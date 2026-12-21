@@ -339,6 +339,7 @@ export function cloneState(s: GameState): GameState {
     pending: s.pending.slice(),
     discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
     modeAsks: s.modeAsks.slice(),
+    targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
       ...s.combat,
       attackers: s.combat.attackers.map((a) => ({ ...a })),
@@ -838,6 +839,23 @@ function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: 
   return out.sort((a, b) => a.colors.length - b.colors.length || a.id - b.id);
 }
 
+/**
+ * Untapped mana a player can make right now (lands, rocks, creatures, Treasures): the total, how much of it
+ * could be each colour ('C' for sources that make only colourless), and the amount per source.
+ */
+export function manaAvailable(s: GameState, playerId: number): { total: number; colors: Partial<Record<Color | 'C', number>>; byId: Record<number, number> } {
+  const colors: Partial<Record<Color | 'C', number>> = {};
+  const byId: Record<number, number> = {};
+  let total = 0;
+  for (const src of manaSources(s, playerId)) {
+    total += src.amount;
+    byId[src.id] = src.amount;
+    if (src.colors.length === 0) colors.C = (colors.C ?? 0) + src.amount;
+    for (const c of src.colors) colors[c] = (colors[c] ?? 0) + src.amount;
+  }
+  return { total, colors, byId };
+}
+
 /** Colours the lands of a player's opponents could produce (Exotic Orchard). */
 function oppLandColors(s: GameState, playerId: number): Color[] {
   const cs = new Set<Color>();
@@ -1144,6 +1162,17 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
         if (creature === (spec === 'creatureSpell')) out.push({ t: 'item', id: i.id });
       }
       break;
+    case 'opponentCreatureOrWalker':
+      for (const q of s.players) {
+        if (q.eliminated || q.id === controller) continue;
+        for (const id of q.battlefield) {
+          const o = obj(s, id);
+          if (o.def.type !== 'planeswalker' || isCreature(o) || shielded(o, controller) || (checkWard && !wardOk(s, o, controller))) continue;
+          out.push({ t: 'object', id });
+        }
+      }
+      out.push(...rawTargets(s, 'opponentCreature', controller, source, checkWard));
+      break;
     case 'opponentSpell':
       for (const i of s.stack) if (i.kind === 'spell' && i.controller !== controller) out.push({ t: 'item', id: i.id });
       break;
@@ -1169,6 +1198,7 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
             : spec === 'ownPermanent' ? p.id === controller
             : spec === 'opponentNonland' ? p.id !== controller && d.type !== 'land'
             : spec === 'opponentArtifact' ? p.id !== controller && art
+            : spec === 'opponentArtifactOrEnchantment' ? p.id !== controller && (art || ench)
             : false;
           if (ok) out.push({ t: 'object', id });
         }
@@ -1245,6 +1275,7 @@ export function createGame(cfg: GameConfig): GameState {
     pending: [],
     discards: [],
     modeAsks: [],
+    targetAsks: [],
     combat: null,
     status: 'playing',
     winner: null,
@@ -1713,7 +1744,15 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
       if (!pays()) continue;
       const spec = def.spell?.target ?? def.attach;
       if (spec) {
-        for (const t of enumTargets(s, spec, p.id, undefined, true, def.spell?.targetFilter)) out.push(castAction(id, t, x, undefined, gy, v));
+        const biters = def.spell?.effects.some((e) => e.k === 'bite') ? biterOptions(s, p) : [undefined];
+        if (!biters.length) continue;
+        for (const t of enumTargets(s, spec, p.id, undefined, true, def.spell?.targetFilter)) {
+          for (const w of biters) {
+            const a = castAction(id, t, x, undefined, gy, v) as Extract<Action, { type: 'Cast' }>;
+            if (w !== undefined) a.with = w;
+            out.push(a);
+          }
+        }
       } else {
         out.push(castAction(id, undefined, x, undefined, gy, v));
       }
@@ -1732,6 +1771,57 @@ function castAction(id: number, target?: Target, x?: number, mode?: number, gy?:
   if (v.alt) a.alt = true;
   if (v.choose) a.choose = v.choose;
   return a;
+}
+
+/** Creatures of yours that can deal bite damage: strongest first, one per distinct power and damage keywords. */
+function biterOptions(s: GameState, p: Player): number[] {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  const mine = p.battlefield
+    .map((id) => obj(s, id))
+    .filter((o) => isCreature(o) && !hasKeyword(o, 'shroud'))
+    .sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id);
+  for (const o of mine) {
+    const key = [creatureStats(s, o)[0], ...(['deathtouch', 'lifelink', 'trample'] as const).filter((k) => hasKeyword(o, k))].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(o.id);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/** Ways to crew: the engine's pick first, then other sets where every creature is needed (at most 20). */
+export function crewOptions(s: GameState, playerId: number, vehicle: number, n: number): number[][] {
+  const pick = crewers(s, playerId, vehicle, n);
+  if (!pick) return [];
+  const cands = player(s, playerId)
+    .battlefield.map((id) => obj(s, id))
+    .filter((o) => o.id !== vehicle && isCreature(o) && !o.tapped && creatureStats(s, o)[0] > 0)
+    .sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id)
+    .slice(0, 10);
+  const power = cands.map((o) => creatureStats(s, o)[0]);
+  const key = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',');
+  const out: number[][] = [pick];
+  const seen = new Set([key(pick)]);
+  const sets: number[][] = [];
+  for (let mask = 1; mask < 1 << cands.length; mask++) {
+    let sum = 0;
+    let min = Infinity;
+    const ids: number[] = [];
+    for (let i = 0; i < cands.length; i++) {
+      if (!(mask & (1 << i))) continue;
+      sum += power[i] as number;
+      min = Math.min(min, power[i] as number);
+      ids.push((cands[i] as GameObject).id);
+    }
+    if (sum >= n && sum - min < n && !seen.has(key(ids))) {
+      seen.add(key(ids));
+      sets.push(ids);
+    }
+  }
+  sets.sort((a, b) => a.length - b.length || key(a).localeCompare(key(b)));
+  return [...out, ...sets].slice(0, 20);
 }
 
 /** Untapped creatures that can crew (summoning-sick ones too), weakest first, enough for `n` power; null if none. */
@@ -1884,17 +1974,21 @@ function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boole
       for (const x of xs) {
         const payable = (t?: Target) => !needsPay || !!findPayment(s, p.id, activationCost(s, p, o, a, x ?? 0, t), id);
         const victims = a.sacCreature ? sacrificeCandidates(s, p, o, a.sacCreature).slice(0, 12) : [undefined];
+        const crews: (number[] | undefined)[] = a.crew !== undefined ? crewOptions(s, p.id, o.id, a.crew) : [undefined];
         for (const v of victims) {
-          const act = (t?: Target): Action => {
-            const r: Extract<Action, { type: 'Activate' }> = { type: 'Activate', id, ability: idx };
-            if (t) r.target = t;
-            if (x !== undefined) r.x = x;
-            if (v) r.sac = v.id;
-            return r;
-          };
-          if (a.target) {
-            for (const t of enumTargets(s, a.target, p.id, id, true, a.targetFilter)) if (payable(t)) out.push(act(t));
-          } else if (payable()) out.push(act());
+          for (const crew of crews) {
+            const act = (t?: Target): Action => {
+              const r: Extract<Action, { type: 'Activate' }> = { type: 'Activate', id, ability: idx };
+              if (t) r.target = t;
+              if (x !== undefined) r.x = x;
+              if (v) r.sac = v.id;
+              if (crew) r.crew = crew;
+              return r;
+            };
+            if (a.target) {
+              for (const t of enumTargets(s, a.target, p.id, id, true, a.targetFilter)) if (payable(t)) out.push(act(t));
+            } else if (payable()) out.push(act());
+          }
         }
       }
     });
@@ -1931,7 +2025,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.modeAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2044,6 +2138,14 @@ export function legalActions(s: GameState): Action[] {
     // "You may discard": declining is offered last, so bots keep taking the engine's pick.
     if ((s.discards[0] as PendingDiscard).optional) out.push({ type: 'DeclineDiscard' });
     return out;
+  }
+  if (s.targetAsks.length && !s.modeAsks.length) {
+    const item = s.stack.find((i) => i.id === s.targetAsks[0]) as StackItem;
+    const spec = item.ability.target as TargetSpec;
+    const all = enumTargets(s, spec, item.controller, item.source, true, item.ability.targetFilter);
+    const first = item.target;
+    const ordered = first ? [first, ...all.filter((t) => JSON.stringify(t) !== JSON.stringify(first))] : all;
+    return ordered.map((target) => ({ type: 'ChooseTarget', item: item.id, target }));
   }
   if (s.modeAsks.length) {
     const item = s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem;
@@ -2206,6 +2308,7 @@ export function applyAction(
         ability: action.mode !== undefined ? (modeOptions(o.def.spell)[action.mode] as Ability) : (o.def.spell ?? { effects: [], target: o.def.attach }),
         target: action.target ?? null,
         x: action.x,
+        ...(action.with !== undefined ? { with: action.with } : {}),
         ...(action.gy === 'flashback' ? { flashback: true } : {}),
         ...(action.gy === 'exile' || action.gy === 'foretell' ? { fromExile: true } : {}),
         ...(action.gift ? { gift: true } : {}),
@@ -2258,7 +2361,7 @@ export function applyAction(
         const pick = p.battlefield.map((id) => obj(s, id)).filter((x) => matches(s, x, a.sacPermanent)).sort((x, y) => Number(y.tapped) - Number(x.tapped) || x.id - y.id)[0];
         if (pick) move(s, pick.id, 'battlefield', 'graveyard');
       }
-      if (a.crew !== undefined) for (const id of crewers(s, p.id, o.id, a.crew) ?? []) obj(s, id).tapped = true;
+      if (a.crew !== undefined) for (const id of action.crew ?? crewers(s, p.id, o.id, a.crew) ?? []) obj(s, id).tapped = true;
       if (a.tap) o.tapped = true;
       if (a.tapArtifacts) for (const id of artifactsFor(s, p, o.id, true).slice(0, a.tapArtifacts)) obj(s, id).tapped = true;
       if (a.payLifeIdentity) p.life -= p.identity.length;
@@ -2324,6 +2427,16 @@ export function applyAction(
     case 'DeclineDiscard': {
       s.discards.shift();
       log(s, 'chooses not to discard');
+      break;
+    }
+    case 'ChooseTarget': {
+      const item = s.stack.find((i) => i.id === action.item) as StackItem;
+      item.target = action.target;
+      item.wardDue = undefined;
+      if (!payWard(s, item.controller, action.target)) item.fizzle = true;
+      s.targetAsks.shift();
+      s.decider = s.active;
+      log(s, `chooses a target for ${item.sourceName}`);
       break;
     }
     case 'ChooseMode': {
@@ -2916,7 +3029,11 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'bite': {
-        const mine = battlefieldCreatures(s).filter((c) => c.owner === me.id);
+        let mine = battlefieldCreatures(s).filter((c) => c.owner === me.id);
+        // The creature chosen as it was cast, if it is still yours; otherwise your strongest.
+        const chosen = mine.find((c) => c.id === item.with);
+        if (chosen) mine = [chosen];
+        else if (item.with !== undefined) break;
         if (!mine.length || !tObj || !onBattlefield(s, tObj)) break;
         const power = Math.max(...mine.map((c) => creatureStats(s, c)[0]));
         if (tObj.def.type === 'planeswalker') tObj.loyalty -= power;
@@ -4162,9 +4279,12 @@ function flushPending(s: GameState): void {
   for (const { t } of sorted) {
     if (player(s, t.controller).eliminated) continue;
     let target: Target | null = t.preTarget ?? null;
+    let ask = false;
     if (t.ability.target && !target) {
       target = autoTarget(s, t.ability, t.controller, t.source);
       if (!target) continue; // no legal target: the trigger is removed
+      // With a real choice, the controller picks (the engine's pick is listed first).
+      ask = enumTargets(s, t.ability.target, t.controller, t.source, true, t.ability.targetFilter).length > 1;
     }
     s.stack.push({
       id: s.nextItemId++,
@@ -4176,8 +4296,9 @@ function flushPending(s: GameState): void {
       target,
       ...(t.subject !== undefined ? { subject: t.subject } : {}),
       ...(t.x !== undefined ? { x: t.x } : {}),
-      ...(payWard(s, t.controller, target) ? {} : { fizzle: true }),
+      ...(ask ? { wardDue: true } : payWard(s, t.controller, target) ? {} : { fizzle: true }),
     });
+    if (ask) s.targetAsks.push((s.stack[s.stack.length - 1] as StackItem).id);
     // "Choose one" is chosen as the trigger goes on the stack.
     const po = pickOneOf(t.ability);
     if (po && !(po.bothIfCommander && player(s, t.controller).battlefield.some((id) => obj(s, id).isCommander))) s.modeAsks.push((s.stack[s.stack.length - 1] as StackItem).id);
@@ -4213,6 +4334,11 @@ function settle(s: GameState): void {
     s.modeAsks = s.modeAsks.filter((id) => s.stack.some((i) => i.id === id));
     if (s.modeAsks.length) {
       s.decider = (s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem).controller;
+      return;
+    }
+    s.targetAsks = s.targetAsks.filter((id) => s.stack.some((i) => i.id === id));
+    if (s.targetAsks.length) {
+      s.decider = (s.stack.find((i) => i.id === s.targetAsks[0]) as StackItem).controller;
       return;
     }
     if (s.pending.length > 0) {

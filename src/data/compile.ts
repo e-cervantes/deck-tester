@@ -300,7 +300,7 @@ function parseSentence(raw: string): Parsed | null {
   if ((m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost$/i.exec(t))) return { effects: [{ k: 'freeCast', maxMv: Number(m[1]) }] };
   if (/^prevent all combat damage that would be dealt this turn by non-Spider creatures$/i.test(t)) return { effects: [{ k: 'fogNon', subtype: 'Spider' }] };
   if (/^another target creature gets \+2\/\+0 and gains trample until end of turn$/i.test(t)) return { target: 'otherCreature', effects: [{ k: 'pump', power: 2, toughness: 0, keywords: ['trample'] }] };
-  if (/^destroy target artifact or enchantment an opponent controls$/i.test(t)) return { target: 'artifactOrEnchantment', optional: true, effects: [{ k: 'destroy' }] };
+  if (/^destroy target artifact or enchantment an opponent controls$/i.test(t)) return { target: 'opponentArtifactOrEnchantment', effects: [{ k: 'destroy' }] };
   if (/^put a stun counter on it$/i.test(t)) return { effects: [{ k: 'stun' }] };
   if (/^double the power and toughness of each creature you control until end of turn$/i.test(t)) return { effects: [{ k: 'doubleAll' }] };
   if (/^put X \+1\/\+1 counters on target creature, where X is that creature's power$/i.test(t)) return { target: 'creature', effects: [{ k: 'doubleCounters' }] };
@@ -380,8 +380,8 @@ function parseSentence(raw: string): Parsed | null {
   if (/^until end of turn, creatures you control gain trample and get \+X\/\+X, where X is the greatest power among creatures you control$/i.test(t)) {
     return { effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['trample'], byX: 1, xFrom: { of: 'greatestPower' } }] };
   }
-  if (/^target creature you control deals damage equal to its power to target (?:creature|creature or planeswalker) you don't control$/i.test(t)) {
-    return { target: 'opponentCreature', effects: [{ k: 'bite' }] };
+  if ((m = /^target creature you control deals damage equal to its power to target (creature|creature or planeswalker) you don't control$/i.exec(t))) {
+    return { target: m[1] === 'creature' ? 'opponentCreature' : 'opponentCreatureOrWalker', effects: [{ k: 'bite' }] };
   }
   if (/^destroy all tapped creatures$/i.test(t)) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', tapped: true } }] };
   if (/^each player draws a card$/i.test(t)) return { effects: [{ k: 'draw', n: 1 }, { k: 'oppDraw', n: 1 }] };

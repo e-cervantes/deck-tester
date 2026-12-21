@@ -104,6 +104,9 @@ export interface Count {
 export type TargetSpec =
   | 'creature'
   | 'opponentCreature'
+  /** A creature or planeswalker you don't control. */
+  | 'opponentCreatureOrWalker'
+  | 'opponentArtifactOrEnchantment'
   | 'ownCreature'
   | 'any'
   | 'player'
@@ -944,6 +947,10 @@ export interface StackItem {
   flashback?: boolean;
   /** The gift was promised. */
   gift?: boolean;
+  /** Bite: the creature of yours that deals the damage. */
+  with?: number;
+  /** The target was chosen by its controller, so ward is paid then. */
+  wardDue?: boolean;
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
   /** The object that set off a trigger (a creature that entered). */
@@ -994,6 +1001,8 @@ export interface GameState {
   discards: PendingDiscard[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
+  /** Triggers waiting for their controller to pick a target (stack item ids). */
+  targetAsks: number[];
   combat: Combat | null;
   status: Status;
   winner: number | null;
@@ -1022,8 +1031,10 @@ export type Action =
   | { type: 'Foretell'; id: number }
   /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
   | { type: 'Ninjutsu'; id: number; attacker: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number }
+  /** The controller picks the target of a triggered ability as it goes on the stack. */
+  | { type: 'ChooseTarget'; item: number; target: Target }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
+  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[] }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number }

@@ -18,6 +18,8 @@ export {
   pickOneOf,
   explainUnavailable,
   matches,
+  manaAvailable,
+  crewOptions,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';
