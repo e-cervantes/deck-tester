@@ -150,7 +150,7 @@ describe('phone portrait UI', () => {
         await discardOne(page);
         await primaryEnabled(page);
         await expect.poll(gy, { timeout: 10_000 }).toBeGreaterThan(before);
-        await page.getByRole('button', { name: /graveyard/ }).click();
+        await page.getByRole('button', { name: /Your library, graveyard/ }).click();
         expect(await page.locator(`.sheet [data-name="${name}"]`).count()).toBeGreaterThan(0);
         break;
       }
