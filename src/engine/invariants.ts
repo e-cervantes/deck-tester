@@ -49,7 +49,7 @@ export function checkInvariants(s: GameState): void {
 
   for (const p of s.players) {
     if (!Number.isFinite(p.life)) fail(`P${p.id} life is not finite`);
-    if (p.landsPlayed < 0 || p.landsPlayed > 1) fail(`P${p.id} landsPlayed=${p.landsPlayed}`);
+    if (p.landsPlayed < 0 || p.landsPlayed > 3) fail(`P${p.id} landsPlayed=${p.landsPlayed}`);
     if (p.eliminated) {
       const live =
         p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length;

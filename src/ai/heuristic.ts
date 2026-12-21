@@ -234,6 +234,8 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
     case 'draw':
       return 5.5 + (p.hand.length < 4 ? 3 : 0) - (cost > lands ? 3 : 0);
     case 'token':
+      // Counted-from-combat tokens (Arachnogenesis) are only worth it while being attacked.
+      if (d.spell?.effects.some((e) => e.k === 'token' && e.xFrom?.of === 'attackingYou')) return -1;
       return 5 + cost * 0.3;
     case 'permanent':
       if (d.anthem) return myBoard.length >= 2 ? 6 + myBoard.length : -1;
@@ -245,7 +247,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       if (!t || t.t !== 'object') return -1;
       const host = obj(s, t.id);
       const g = d.grants ?? {};
-      if (g.cantAttack || g.cantBlock || g.frozenUnlessMonarch) {
+      if (g.cantAttack || g.cantBlock || g.frozenUnlessMonarch || g.blank) {
         // Pacifism style: only worth it on a dangerous opposing creature.
         if (host.owner === me) return -1;
         const val = creatureValue(s, host) + (level === 2 ? threat(s, me, host.owner) * 0.15 : 0);

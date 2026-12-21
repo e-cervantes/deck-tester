@@ -68,11 +68,13 @@ export interface CardFilter {
   minMv?: number;
   /** Is a commander. */
   commander?: boolean;
+  /** Is any of these card types. */
+  typeAny?: CardType[];
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
 export interface Count {
-  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents';
+  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv';
   filter?: CardFilter;
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
@@ -118,7 +120,13 @@ export type TargetSpec =
   /** An artifact, an enchantment, or a creature with power 4 or greater (Exorcise). */
   | 'artEnchBig'
   /** A nonland permanent card in your graveyard. */
-  | 'graveyardPermanent';
+  | 'graveyardPermanent'
+  /** A creature other than the source. */
+  | 'otherCreature'
+  /** A commander on the battlefield. */
+  | 'commanderCreature'
+  /** A permanent you control. */
+  | 'ownPermanent';
 
 export type Effect = XScaled &
   (
@@ -146,6 +154,8 @@ export type Effect = XScaled &
       colors?: Color[];
       /** Tokens enter tapped. */
       tapped?: boolean;
+      /** The target's controller gets the tokens. */
+      forTarget?: boolean;
       artifact?: boolean;
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[] }
@@ -158,7 +168,7 @@ export type Effect = XScaled &
   /** Damage to every matching creature (and optionally each opponent). */
   | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
-  | { k: 'destroyAll'; filter: CardFilter }
+  | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
   | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; zombies?: boolean; greatest?: boolean }
   | { k: 'monarch' }
@@ -171,7 +181,7 @@ export type Effect = XScaled &
   /** Your creatures get +power/+toughness and keywords until end of turn. */
   | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean }
   /** Your strongest creature deals damage equal to its power to the target. */
-  | { k: 'bite' }
+  | { k: 'bite'; trampleExcess?: boolean }
   /** Create a 0/0 Germ and attach the source (living weapon). */
   | { k: 'livingWeapon' }
   /** A Vehicle becomes a creature until end of turn. */
@@ -233,7 +243,39 @@ export type Effect = XScaled &
   /** Gain life equal to the damage that triggered this. */
   | { k: 'gainDamage' }
   /** Look at the top n cards; each one stays or goes to the graveyard. */
-  | { k: 'surveil'; n: number });
+  | { k: 'surveil'; n: number }
+  /** Prevent all combat damage this turn from creatures that are not of this subtype. */
+  | { k: 'fogNon'; subtype: string }
+  /** The engine picks one of these effect lists ("choose one" on a trigger). */
+  | { k: 'pickOne'; options: Effect[][] }
+  /** For each creature your opponents control, make a 4/4 Beast that fights it. */
+  | { k: 'predation' }
+  /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
+  | { k: 'lootDig'; n: number }
+  /** Put the best permanent card with mana value up to n from your hand onto the battlefield. */
+  | { k: 'freeCast'; maxMv: number }
+  /** Exile the target graveyard card; a creature card gives this a counter and you 1 life. */
+  | { k: 'oozeEat' }
+  /** Counters and/or haste for the creature that set off the trigger. */
+  | { k: 'subjectBoost'; counters?: number; haste?: boolean }
+  /** Double the power and toughness of each of your creatures until end of turn. */
+  | { k: 'doubleAll' }
+  /** Put counters on the target creature equal to its power. */
+  | { k: 'doubleCounters' }
+  /** Deal damage equal to your greatest power, split among opposing creatures. */
+  | { k: 'divideDamage' }
+  /** A +1/+1 counter on each of your two best creatures. */
+  | { k: 'countersUpTo2' }
+  /** Hideaway: exile the best permanent card among the top n face down, the rest to the bottom. */
+  | { k: 'hideaway'; n: number }
+  /** Put the hidden card onto the battlefield. */
+  | { k: 'playHidden' }
+  /** Exile every graveyard. */
+  | { k: 'exileAllGraveyards' }
+  /** Reveal until a land: it enters tapped, the rest go to the bottom. */
+  | { k: 'landDig' }
+  /** Put a stun counter on this. */
+  | { k: 'stun' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -292,7 +334,11 @@ export type TriggerOn =
   /** This permanent is dealt damage. */
   | 'dealtDamage'
   /** One or more +1/+1 counters are put on this permanent. */
-  | 'countersAdded';
+  | 'countersAdded'
+  /** This creature blocks. */
+  | 'blocks'
+  /** The beginning of combat (yours, or every player's with who: 'any'). */
+  | 'combatStart';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -301,7 +347,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean };
   /** Triggers only once each turn. */
   oncePerTurn?: boolean;
   /** cast and combatDamage triggers: whose spell or creature counts (default you). */
@@ -342,7 +388,7 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number };
+  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number };
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
@@ -370,6 +416,10 @@ export interface ManaSource {
   chosen?: boolean;
   /** Works only while its controller has at least this many lands. */
   minLands?: number;
+  /** A creature that taps for mana even while summoning sick (Hulking Raptor adds its mana in the main phase). */
+  noSick?: boolean;
+  /** Produces this much instead while its controller has a creature with this much power. */
+  bonusIf?: { power: number; amount: number };
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -402,7 +452,7 @@ export interface CardDef {
     /** Affects every player's matching creatures. */
     all?: boolean;
     /** Only while this condition holds. */
-    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number };
+    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean };
     /** Base power and toughness become these values. */
     setPT?: [number, number];
     /** Affects only the source itself. */
@@ -431,6 +481,8 @@ export interface CardDef {
     cantBlock?: boolean;
     /** Does not untap during its controller's untap step unless that player is the monarch. */
     frozenUnlessMonarch?: boolean;
+    /** The creature loses all abilities and has these base power and toughness (Kenrith's Transformation). */
+    blank?: [number, number];
     /** The creature gains this creature type. */
     addSubtype?: string;
     /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
@@ -492,6 +544,16 @@ export interface CardDef {
   altCost?: { mana: Cost; tap: { n: number; filter: CardFilter } };
   /** Exiles permanents until it leaves the battlefield (Grasp of Fate). */
   holdsExile?: boolean;
+  /** You may play this many additional lands each turn. */
+  extraLand?: number;
+  /** Can't attack or block unless you control another creature with power 4 or greater. */
+  needsBigAlly?: boolean;
+  /** Can't be blocked by creatures with less power than this. */
+  minBlockerPower?: number;
+  /** Your creatures with power 4 or greater can't be blocked by more than one creature. */
+  singleBlockBig?: boolean;
+  /** Your creatures with a counter on them tap for {G}. */
+  counterMana?: boolean;
   /** An Aura that returns to its owner's hand when the creature it enchants dies. */
   returnOnDeath?: boolean;
   /** Exiled (and its controller gains life) once it has this many counters. */
@@ -548,6 +610,12 @@ export interface GameObject {
   kicked: boolean;
   /** May be cast from the graveyard this turn. */
   gyCastable: boolean;
+  /** Stun counters: skips untapping. */
+  stun: number;
+  /** Lost all abilities to an Aura. */
+  blank: boolean;
+  /** The card hidden face down with hideaway. */
+  hidden: number | undefined;
   /** Exiled until this object leaves the battlefield. */
   heldBy: number | undefined;
   /** Creature types granted by Auras. */
@@ -645,6 +713,8 @@ export interface PendingTrigger {
 export type Status = 'playing' | 'won' | 'draw';
 
 export interface GameState {
+  /** Until end of turn: combat damage from creatures without this subtype is prevented. */
+  fogSubtype: string | null;
   seed: number;
   rngState: number;
   startingLife: number;

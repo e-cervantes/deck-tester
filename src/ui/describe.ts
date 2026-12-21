@@ -73,6 +73,22 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'gainToughness': return 'gain life equal to its toughness';
     case 'gainDamage': return 'gain that much life';
     case 'surveil': return `surveil ${e.n}`;
+    case 'fogNon': return `prevent combat damage from non-${e.subtype} creatures this turn`;
+    case 'pickOne': return 'choose one of several effects';
+    case 'predation': return 'for each opposing creature, make a 4/4 Beast that fights it';
+    case 'lootDig': return `look at the top ${e.n}, put a creature onto the battlefield`;
+    case 'freeCast': return `put a permanent with mana value ${e.maxMv} or less from hand onto the battlefield`;
+    case 'oozeEat': return 'exile a card from a graveyard (creature: +1/+1 counter and 1 life)';
+    case 'subjectBoost': return 'boost the creature that entered';
+    case 'doubleAll': return 'double the power and toughness of your creatures';
+    case 'doubleCounters': return 'put counters on it equal to its power';
+    case 'divideDamage': return 'deal damage split among opposing creatures';
+    case 'countersUpTo2': return '+1/+1 counter on two creatures';
+    case 'hideaway': return `hideaway ${e.n}`;
+    case 'playHidden': return 'put the hidden card onto the battlefield';
+    case 'exileAllGraveyards': return 'exile all graveyards';
+    case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
+    case 'stun': return 'put a stun counter on this';
   }
 };
 

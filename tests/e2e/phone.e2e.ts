@@ -117,9 +117,9 @@ describe('phone landscape UI', () => {
     await page.getByText('Start game').waitFor();
     // The five Foundations Commander decks are the focus: playable, with honest coverage badges.
     expect(await page.locator('.deck:not(.locked)').count()).toBe(5);
-    // Keen Engineering, Wretched Ranks and Calling All Angels are fully implemented (good chips); the other two still show a coverage warning.
-    expect(await page.locator('.deck .chip.warn').count()).toBe(2);
-    expect(await page.locator('.deck .chip.good').count()).toBe(3);
+    // Four of the five are fully implemented (good chips); Reign of Dragons still shows a coverage warning.
+    expect(await page.locator('.deck .chip.warn').count()).toBe(1);
+    expect(await page.locator('.deck .chip.good').count()).toBe(4);
     await page.getByRole('button', { name: 'Practice' }).click();
     expect(await page.locator('.deck .chip.good').count()).toBeGreaterThan(0);
     // Every other precon is locked until the five are complete.

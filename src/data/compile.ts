@@ -211,7 +211,8 @@ function countPhrase(t: string): Count | null {
   if ((m = /^(Forests|Islands|Swamps|Mountains|Plains) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
   if (/^cards in your hand$/i.test(t)) return { of: 'hand' };
   if (/^creatures on the battlefield$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' }, scope: 'all' };
-  if (/^creatures you control$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' } };
+  if (/^creatures? you control$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' } };
+  if ((m = /^creatures? you control with power (\d+) or greater$/i.exec(t))) return { of: 'permanents', filter: { type: 'creature', minPower: Number(m[1]) } };
   if (/^creatures attacking you$/i.test(t)) return { of: 'attackingYou' };
   if (/^creature cards in your graveyard$/i.test(t)) return { of: 'graveyard', filter: { type: 'creature' } };
   if ((m = /^(Zombies|Angels|Dragons|Dinosaurs) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
@@ -264,6 +265,40 @@ function parseSentence(raw: string): Parsed | null {
   if (/^proliferate$/i.test(t)) return { effects: [{ k: 'proliferate' }] };
   if (/^put a (?:\+1\/\+1|page) counter on (?:~|it)$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
   if (/^this ability triggers only once each turn$/i.test(t)) return { effects: [] };
+  if ((m = /^draw a card for each (.+)$/i.exec(t)) && countPhrase(m[1] as string)) return { effects: [{ k: 'draw', n: 0, xFrom: countPhrase(m[1] as string) as Count }] };
+  if ((m = /^you gain (\d+) life for each (.+)$/i.exec(t)) && countPhrase(m[2] as string)) return { effects: [{ k: 'gain', n: 0, byX: Number(m[1]), xFrom: countPhrase(m[2] as string) as Count }] };
+  if (/^draw cards equal to the greatest power among creatures you control$/i.test(t)) return { effects: [{ k: 'draw', n: 0, xFrom: { of: 'greatestPower' } }] };
+  if ((m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost$/i.exec(t))) return { effects: [{ k: 'freeCast', maxMv: Number(m[1]) }] };
+  if (/^prevent all combat damage that would be dealt this turn by non-Spider creatures$/i.test(t)) return { effects: [{ k: 'fogNon', subtype: 'Spider' }] };
+  if (/^another target creature gets \+2\/\+0 and gains trample until end of turn$/i.test(t)) return { target: 'otherCreature', effects: [{ k: 'pump', power: 2, toughness: 0, keywords: ['trample'] }] };
+  if (/^destroy target artifact or enchantment an opponent controls$/i.test(t)) return { target: 'artifactOrEnchantment', optional: true, effects: [{ k: 'destroy' }] };
+  if (/^put a stun counter on it$/i.test(t)) return { effects: [{ k: 'stun' }] };
+  if (/^double the power and toughness of each creature you control until end of turn$/i.test(t)) return { effects: [{ k: 'doubleAll' }] };
+  if (/^put X \+1\/\+1 counters on target creature, where X is that creature's power$/i.test(t)) return { target: 'creature', effects: [{ k: 'doubleCounters' }] };
+  if (/^~ deals X damage divided as you choose among any number of target creatures, where X is the greatest power among creatures you control as you cast ~$/i.test(t)) return { effects: [{ k: 'divideDamage' }] };
+  if (/^put a \+1\/\+1 counter on each of up to two target creatures$/i.test(t)) return { effects: [{ k: 'countersUpTo2' }] };
+  if (/^target permanent you control gains ([a-z ]+?) until end of turn$/i.test(t) && (m = /^target permanent you control gains ([a-z ]+?) until end of turn$/i.exec(t))) {
+    const kws = grantedKeywords(` and gains ${m[1]}`);
+    if (kws?.length) return { target: 'ownPermanent', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: kws }] };
+  }
+  if ((m = /^target creature you control gets ([+-]\d+)\/([+-]\d+) and gains ([a-z ]+?) until end of turn$/i.exec(t))) {
+    const kws = grantedKeywords(` and gains ${m[3]}`);
+    if (kws?.length) return { target: 'ownCreature', effects: [{ k: 'pump', power: Number(m[1]), toughness: Number(m[2]), keywords: kws }] };
+  }
+  if ((m = /^target commander gains ([a-z ]+?) until end of turn$/i.exec(t))) {
+    const kws = grantedKeywords(` and gains ${m[1]}`);
+    if (kws?.length) return { target: 'commanderCreature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: kws }] };
+  }
+  if ((m = /^each creature you control with power 4 or greater gets \+1\/\+1 and gains trample until end of turn$/i.exec(t))) {
+    return { effects: [{ k: 'pumpAll', power: 1, toughness: 1, keywords: ['trample'], filter: { type: 'creature', minPower: 4 } }] };
+  }
+  if (/^exile all graveyards$/i.test(t)) return { effects: [{ k: 'exileAllGraveyards' }] };
+  if (/^you may play the exiled card without paying its mana cost$/i.test(t)) return { effects: [{ k: 'playHidden' }] };
+  if ((m = /^its controller creates (.+)$/i.exec(t))) {
+    const inner = parseSentence(`create ${m[1]}`);
+    if (inner) return { effects: inner.effects.map((x) => (x.k === 'token' ? { ...x, forTarget: true } : x)) };
+  }
+  if ((m = /^hideaway (\d+)$/i.exec(t))) return { effects: [{ k: 'hideaway', n: Number(m[1]) }] };
   if (/^they draw a card if none of those creatures attacked you$/i.test(t)) return { effects: [{ k: 'draw', n: 1, who: 'target' }] };
   if (/^you become the monarch$/i.test(t)) return { effects: [{ k: 'monarch' }] };
   if (/^tap enchanted creature$/i.test(t)) return { effects: [{ k: 'tapAttached' }] };
@@ -539,6 +574,25 @@ function parseEffects(text: string): Parsed | null {
   if (/^return target creature card from your graveyard to the battlefield\. if it's an angel, put two \+1\/\+1 counters on it\.?$/i.test(text.trim())) {
     return { target: 'graveyardCreature', effects: [{ k: 'reanimate', counterIf: { subtype: 'Angel', n: 2 } }] };
   }
+  if (/^create X 1\/2 green Spider creature tokens with reach, where X is the number of creatures attacking you\. prevent all combat damage that would be dealt this turn by non-Spider creatures\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'token', n: 0, xFrom: { of: 'attackingYou' }, power: 1, toughness: 2, name: 'Spider', colors: ['G'], keywords: ['reach'] }, { k: 'fogNon', subtype: 'Spider' }] };
+  }
+  if (/^for each creature your opponents control, create a 4\/4 green Phyrexian Beast creature token\. each of those tokens fights a different one of those creatures\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'predation' }] };
+  }
+  if (/^exile target card from a graveyard\. if it was a creature card, put a \+1\/\+1 counter on ~ and you gain 1 life\.?$/i.test(text.trim())) {
+    return { target: 'graveyardCard', effects: [{ k: 'oozeEat' }] };
+  }
+  if (/^put a \+1\/\+1 counter on it\. it gains haste until end of turn\.?$/i.test(text.trim())) return { effects: [{ k: 'subjectBoost', counters: 1, haste: true }] };
+  if (/^target creature you control deals damage equal to its power to target creature you don't control\. if the creature you control has trample, excess damage is dealt to that creature's controller instead\.?$/i.test(text.trim())) {
+    return { target: 'opponentCreature', effects: [{ k: 'bite', trampleExcess: true }] };
+  }
+  if (/^look at the top six cards of your library\. you may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield\. put the rest on the bottom(?: of your library)? in a random order\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'lootDig', n: 6 }] };
+  }
+  if (/^reveal cards from the top of your library until you reveal a land card\. put that card onto the battlefield tapped and the rest on the bottom of your library in a random order\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'landDig' }] };
+  }
   if (/^each opponent draws a card, then you draw a card for each opponent who drew a card this way\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'oppDraw', n: 1 }, { k: 'draw', n: 0, xFrom: { of: 'opponents' } }] };
   }
@@ -676,6 +730,17 @@ function parseTriggerHead(line: string): TriggerHead | null {
   }
   if ((m = /^[Aa]t the beginning of your upkeep, if you're the monarch, ?/.exec(line))) return { trig: { on: 'upkeep', cond: { monarch: true } }, rest: line.slice(m[0].length) };
   if ((m = /^[Aa]t the beginning of your end step, ?/.exec(line))) return { trig: { on: 'endStep' }, rest: line.slice(m[0].length) };
+  // Tramplesaurus Rex
+  if ((m = /^[Ww]henever ~ attacks while you don't control another Dinosaur, ?/.exec(line))) return { trig: { on: 'attacks', cond: { noOtherSubtype: 'Dinosaur' } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Aa]t the beginning of combat on your turn, if creatures you control have total power (\d+) or greater, ?/.exec(line))) {
+    return { trig: { on: 'combatStart', cond: { totalPower: Number(m[1]) } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Aa]t the beginning of each combat, ?/.exec(line))) return { trig: { on: 'combatStart', who: 'any' }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever ~ or another creature you control enters(?: the battlefield)?, ?/.exec(line))) return { trig: { on: 'creatureEtb', includeSelf: true }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]hen ~ enters, if the gift was promised, ?/.exec(line))) return { trig: { on: 'etb', cond: { kicked: true } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]hen ~ enters, if you control a creature with power (\d+) or greater, ?/.exec(line))) return { trig: { on: 'etb', cond: { hasCreatureWithPower: Number(m[1]) } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever an opponent casts an instant or sorcery spell, ?/.exec(line))) return { trig: { on: 'cast', who: 'opp', filter: { typeAny: ['instant', 'sorcery'] } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever ~ blocks, ?/.exec(line))) return { trig: { on: 'blocks' }, rest: line.slice(m[0].length) };
   // Angels
   if ((m = /^[Ww]henever you gain life for the first time each turn, ?/.exec(line))) return { trig: { on: 'youGainLife', cond: { firstGain: true } }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever you gain life, ?/.exec(line))) return { trig: { on: 'youGainLife' }, rest: line.slice(m[0].length) };
@@ -754,6 +819,7 @@ function manaFromEffect(effectText: string): ManaSource | null {
     return { colors: [m[1] as Color, m[2] as Color, m[3] as Color], amount: 1 };
   }
   if (/^Add one mana of any color\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1 };
+  if (/^Add one mana of any color\. If you control a creature with power 4 or greater, add two mana of any one color instead\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1, bonusIf: { power: 4, amount: 2 } };
   if (/^Add one mana of the chosen colou?r\.?$/i.test(effectText)) return { colors: [], amount: 1, chosen: true };
   if (/^Add one mana of any color in your commander's color identity\.?$/i.test(effectText)) {
     return { colors: [], any: true, amount: 1 };
@@ -810,6 +876,10 @@ function costTokens(cost: string): CostInfo | null {
       extras.payLifeIdentity = true;
       continue;
     }
+    if (/^Sacrifice a Desert$/.test(p)) {
+      sac = true;
+      continue;
+    }
     if (/^Remove a page counter from ~$/.test(p)) {
       extras.removeCounter = true;
       continue;
@@ -843,6 +913,10 @@ function parseGrants(rest: string): Grants | null {
   let r = rest.trim().replace(/\.$/, '');
   const g: Grants = {};
   let m: RegExpExecArray | null;
+  if (/^loses all abilities and is a green Elk creature with base power and toughness 3\/3$/.test(r)) return { blank: [3, 3] };
+  if ((m = /^gets \+X\/\+X, where X is the greatest mana value among your commanders$/.exec(r))) {
+    return { perCount: { count: { of: 'commanderMv' }, power: 1, toughness: 1 } };
+  }
   if ((m = /,?\s*(?:and )?is an? ([A-Z][a-z]+) in addition to its other types$/.exec(r))) {
     g.addSubtype = m[1] as string;
     r = r.slice(0, m.index);
@@ -978,7 +1052,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     // Text that cannot change a game here is noted, not flagged.
-    if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
+    if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion|escalate)\b/i.test(line)) {
       (def.notes ??= []).push(line);
       continue;
     }
@@ -1155,6 +1229,77 @@ export function compileCard(raw: RawCard): Compiled {
       }
     }
 
+    // Tramplesaurus Rex
+    if ((m = /^hideaway (\d+)$/i.exec(line))) {
+      triggers.push({ on: 'etb', effects: [{ k: 'hideaway', n: Number(m[1]) }] });
+      continue;
+    }
+    if (/^~ costs \{X\} less to cast, where X is the total power of creatures you control\.?$/i.test(line)) {
+      def.selfReduce = { count: { of: 'totalPower' }, per: 1 };
+      continue;
+    }
+    if (/^creature spells you cast with power 4 or greater cost \{2\} less to cast\.?$/i.test(line)) {
+      def.reduce = { filter: { type: 'creature', minPower: 4 }, n: 2 };
+      continue;
+    }
+    if (/^at the beginning of your first main phase, add \{G\}\{G\}\.?$/i.test(line)) {
+      mana = { colors: ['G'], amount: 2, noSick: true };
+      continue;
+    }
+    if (/^you may play an additional land on each of your turns\.?$/i.test(line)) {
+      def.extraLand = 1;
+      continue;
+    }
+    if (/^(?:~|Rhonas) can't attack or block unless you control another creature with power 4 or greater\.?$/i.test(line)) {
+      def.needsBigAlly = true;
+      continue;
+    }
+    if (/^~ can't be blocked by creatures with power 2 or less\.?$/i.test(line)) {
+      def.minBlockerPower = 3;
+      continue;
+    }
+    if (/^each creature you control with power 4 or greater can't be blocked by more than one creature\.?$/i.test(line)) {
+      def.singleBlockBig = true;
+      continue;
+    }
+    if (/^you may cast green creature spells as though they had flash\.?$/i.test(line)) {
+      def.flashFor = { type: 'creature', color: 'G' };
+      continue;
+    }
+    if (/^~ has hexproof as long as it's untapped\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, self: true, keywords: ['hexproof'], cond: { untapped: true } });
+      continue;
+    }
+    if ((m = /^(other )?creatures you control have ([a-z ]+?)\.?$/i.exec(line)) && KEYWORDS[(m[2] as string).toLowerCase()]) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, ...(m[1] ? { other: true } : {}), keywords: [KEYWORDS[(m[2] as string).toLowerCase()] as Keyword] });
+      continue;
+    }
+    if (/^each creature you control with a counter on it has "\{T\}: Add \{G\}\."$/i.test(line)) {
+      def.counterMana = true;
+      continue;
+    }
+    if (/^when ~ enters, destroy all creatures with flying\. put a \+1\/\+1 counter on ~ for each creature destroyed this way\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'destroyAll', filter: { type: 'creature', keyword: 'flying' }, countersSelf: true }] });
+      continue;
+    }
+    if (/^at the beginning of your end step, draw two cards if you control the creature with the greatest power or tied for the greatest power\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', cond: { greatestPower: true }, effects: [{ k: 'draw', n: 2 }] });
+      continue;
+    }
+    if (/^whenever ~ attacks or blocks, choose one —$/i.test(line)) {
+      const options: Effect[][] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
+        const parsed = parseEffects((allLines[++li] as string).replace(/^•\s*/, ''));
+        if (parsed && !parsed.target) options.push(parsed.effects);
+        else issues.push(`• ${allLines[li]}`);
+      }
+      if (options.length >= 2) {
+        triggers.push({ on: 'attacks', effects: [{ k: 'pickOne', options }] });
+        triggers.push({ on: 'blocks', effects: [{ k: 'pickOne', options }] });
+      }
+      continue;
+    }
+
     // Simple statics
     if (/^~ attacks each combat if able\.?$/i.test(line)) {
       keywords.add('mustAttack');
@@ -1287,7 +1432,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     // "Choose one —" with bullet modes (instants and sorceries)
-    if ((type === 'instant' || type === 'sorcery') && (m = /^choose (one|two) —$/i.exec(line))) {
+    if ((type === 'instant' || type === 'sorcery') && (m = /^choose (one|two|one or more) —$/i.exec(line))) {
       const two = m[1]!.toLowerCase() === 'two';
       const modes: Ability[] = [];
       let ok = true;
@@ -1481,6 +1626,9 @@ export function compileCard(raw: RawCard): Compiled {
       } else if ((sm = /\s*Activate only if you have at least 7 life more than your starting life total and only as a sorcery\.?$/i.exec(eff))) {
         cond.lifeOver = 7;
         sorcery = true;
+        eff = eff.slice(0, sm.index);
+      } else if ((sm = /\s+if creatures you control have total power (\d+) or greater\.?$/i.exec(eff))) {
+        cond.totalPower = Number(sm[1]);
         eff = eff.slice(0, sm.index);
       } else if ((sm = /\s*Activate only if you control five or more lands\.?$/i.exec(eff))) {
         minLands = 5;
