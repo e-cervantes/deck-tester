@@ -9,6 +9,31 @@ const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8
 const card = (name: string): CardDef => lib[name] as CardDef;
 
 describe('player choices', () => {
+  it('Decimate: the caster picks each target in turn, and only picks that leave every kind fillable', () => {
+    let s = blankGame();
+    const golem = give(s, 1, { ...creature('Golem', 3, 3), typeLine: 'Artifact Creature — Golem' }, 'battlefield');
+    const stone = give(s, 2, card('Mind Stone'), 'battlefield');
+    const aura = give(s, 3, { id: 'E', name: 'Ench', type: 'enchantment', cost: { generic: 3 }, power: 0, toughness: 0 }, 'battlefield');
+    const land = give(s, 3, card('Forest'), 'battlefield');
+    const dec = give(s, 0, card('Decimate'), 'hand');
+    giveLands(s, 0, ['R', 'G', 'R', 'G']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === dec));
+    expect(s.pickAsks).toHaveLength(1);
+    expect(s.decider).toBe(0);
+    // Artifact: the Golem is the only creature, so taking it as the artifact would leave no creature.
+    expect(legalActions(s)).toEqual([{ type: 'PickTarget', id: stone }]);
+    s = act(s, { type: 'PickTarget', id: stone });
+    expect(legalActions(s)).toContainEqual({ type: 'PickTarget', id: golem });
+    s = act(s, { type: 'PickTarget', id: golem });
+    s = act(s, { type: 'PickTarget', id: aura });
+    // The land: one of the opponent's Forest or the caster's own lands; pick the opponent's.
+    expect(legalActions(s)[0]).toEqual({ type: 'PickTarget', id: land });
+    s = act(s, { type: 'PickTarget', id: land });
+    expect(s.pickAsks).toEqual([]);
+    s = resolveAll(s);
+    for (const id of [golem, stone, aura, land]) expect(s.players.some((p) => p.graveyard.includes(id))).toBe(true);
+  });
+
   it('Grasp of Fate: its controller picks one nonland permanent of each opponent, or none', () => {
     let s = blankGame();
     const bear = give(s, 1, creature('Bear', 2, 2), 'battlefield');

@@ -18,6 +18,8 @@ import {
   type PendingSacrifice,
   type PendingTap,
   type PendingHold,
+  type PendingPick,
+  type PickKind,
   type PendingTrigger,
   type Player,
   type StackItem,
@@ -345,6 +347,7 @@ export function cloneState(s: GameState): GameState {
     sacrifices: s.sacrifices.length ? s.sacrifices.map((d) => ({ ...d })) : s.sacrifices,
     tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
     holdAsks: s.holdAsks.slice(),
+    pickAsks: s.pickAsks.length ? s.pickAsks.map((d) => ({ ...d })) : s.pickAsks,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -895,7 +898,7 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
  */
 export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
     if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
@@ -1328,6 +1331,7 @@ export function createGame(cfg: GameConfig): GameState {
     sacrifices: [],
     tapAsks: [],
     holdAsks: [],
+    pickAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -2152,7 +2156,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2173,6 +2177,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
     else if (d.extraDiscard && p.hand.filter((h) => h !== id).length < d.extraDiscard) reason = `Needs ${d.extraDiscard} other card${d.extraDiscard > 1 ? 's' : ''} in hand to discard`;
     else if (d.noCastBefore && p.turns < d.noCastBefore) reason = `Can't be cast before your turn ${d.noCastBefore}`;
     else if (!findPayment(s, p.id, spellCost(s, o, { x: d.xCost ? 1 : undefined }), undefined, d.improvise, o)) reason = mana(spellCost(s, o, { x: d.xCost ? 1 : undefined }));
+    else if (d.spell?.effects.some((e) => e.k === 'decimate') && !decimateOk(s)) reason = 'Needs a different target artifact, creature, enchantment and land on the battlefield';
     else reason = 'No legal target';
     out.push({ kind: 'cast', reason });
     return out;
@@ -2259,6 +2264,16 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.pickAsks.length) {
+    // The engine's own pick comes first (an opponent's best, else your least valuable).
+    const a = s.pickAsks[0] as PendingPick;
+    const item = s.stack.find((i) => i.id === a.item) as StackItem;
+    const taken = new Set(item.picks ?? []);
+    // Only choices that still leave a legal target for every remaining kind.
+    return decimateChoices(s, p.id, a.kinds[0] as PickKind, taken)
+      .filter((o) => canFillKinds(s, p.id, a.kinds.slice(1), new Set([...taken, o.id])))
+      .map((o) => ({ type: 'PickTarget', id: o.id }));
+  }
   if (s.holdAsks.length) {
     // The engine's own pick (the most valuable permanent) comes first; exiling nothing is offered last.
     const h = s.holdAsks[0] as PendingHold;
@@ -2467,6 +2482,8 @@ export function applyAction(
         ...(action.gift ? { gift: true } : {}),
       });
       if (!payWard(s, p.id, action.target ?? null)) (s.stack[s.stack.length - 1] as StackItem).fizzle = true;
+      // Decimate: its caster chooses one target of each kind now.
+      if (o.def.spell?.effects.some((e) => e.k === 'decimate')) s.pickAsks.push({ player: p.id, item: (s.stack[s.stack.length - 1] as StackItem).id, kinds: ['artifact', 'creature', 'enchantment', 'land'] });
       for (const q of s.players) {
         if (q.eliminated) continue;
         for (const id of q.battlefield) {
@@ -2575,6 +2592,15 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'PickTarget': {
+      const a = s.pickAsks[0] as PendingPick;
+      const item = s.stack.find((i) => i.id === a.item) as StackItem;
+      item.picks = [...(item.picks ?? []), action.id];
+      log(s, `targets ${obj(s, action.id).def.name} with ${item.sourceName}`);
+      a.kinds = a.kinds.slice(1);
+      if (!a.kinds.length) s.pickAsks.shift();
       break;
     }
     case 'HoldChoice': {
@@ -2864,21 +2890,37 @@ const DECIMATE_KINDS = (s: GameState, o: GameObject, kind: 'artifact' | 'creatur
   kind === 'artifact' ? isArtifact(o.def) : kind === 'creature' ? isCreature(o) : kind === 'land' ? o.def.type === 'land' : o.def.type === 'enchantment' || /\bEnchantment\b/.test(o.def.typeLine ?? '');
 
 /** Decimate's choice of one permanent of a kind: an opponent's best, else your least valuable. */
-function decimatePick(s: GameState, me: number, kind: 'artifact' | 'creature' | 'enchantment' | 'land', taken: Set<number>): GameObject | undefined {
+function decimatePick(s: GameState, me: number, kind: PickKind, taken: Set<number>): GameObject | undefined {
+  return decimateChoices(s, me, kind, taken)[0];
+}
+
+/** Every legal Decimate target of a kind, the engine's pick first: opponents' best, then your own least valuable. */
+function decimateChoices(s: GameState, me: number, kind: PickKind, taken: Set<number>): GameObject[] {
   const all = s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((o) => !taken.has(o.id) && DECIMATE_KINDS(s, o, kind) && !shielded(o, me));
   const value = (o: GameObject) => (isCreature(o) ? creatureValue(s, o) : manaValue(o.def.cost));
-  return all.filter((o) => o.owner !== me).sort((a, b) => value(b) - value(a) || a.id - b.id)[0] ?? all.sort((a, b) => value(a) - value(b) || a.id - b.id)[0];
+  const theirs = all.filter((o) => o.owner !== me).sort((a, b) => value(b) - value(a) || a.id - b.id);
+  const mine = all.filter((o) => o.owner === me).sort((a, b) => value(a) - value(b) || a.id - b.id);
+  return [...theirs, ...mine];
+}
+
+function legalPickCount(s: GameState, a: PendingPick): number {
+  const item = s.stack.find((i) => i.id === a.item) as StackItem;
+  const taken = new Set(item.picks ?? []);
+  return decimateChoices(s, a.player, a.kinds[0] as PickKind, taken).filter((o) => canFillKinds(s, a.player, a.kinds.slice(1), new Set([...taken, o.id]))).length;
+}
+
+/** Whether each of `kinds` can still get its own target, none of them in `taken`. */
+function canFillKinds(s: GameState, me: number, kinds: PickKind[], taken: Set<number>): boolean {
+  if (!kinds.length) return true;
+  return decimateChoices(s, me, kinds[0] as PickKind, taken).some((o) => canFillKinds(s, me, kinds.slice(1), new Set([...taken, o.id])));
 }
 
 /** Decimate can be cast only when there is a legal target of every kind. */
 function decimateOk(s: GameState): boolean {
-  const taken = new Set<number>();
-  for (const kind of ['artifact', 'creature', 'enchantment', 'land'] as const) {
-    const pick = decimatePick(s, -1, kind, taken);
-    if (!pick) return false;
-    taken.add(pick.id);
-  }
-  return true;
+  const kinds: PickKind[] = ['artifact', 'creature', 'enchantment', 'land'];
+  // Quick check first: every kind needs at least one candidate.
+  if (kinds.some((k) => !decimatePick(s, -1, k, new Set()))) return false;
+  return canFillKinds(s, -1, kinds, new Set());
 }
 
 /** Equipment a player could move onto `to`: unattached first, then by how much it gives. */
@@ -3047,10 +3089,13 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'decimate': {
-        const chosen = new Set<number>();
-        for (const kind of ['artifact', 'creature', 'enchantment', 'land'] as const) {
-          const pick = decimatePick(s, me.id, kind, chosen);
-          if (pick) chosen.add(pick.id);
+        // The targets chosen on casting; without them (an old replay), the engine's picks.
+        const chosen = new Set<number>(item.picks ?? []);
+        if (!item.picks) {
+          for (const kind of ['artifact', 'creature', 'enchantment', 'land'] as const) {
+            const pick = decimatePick(s, me.id, kind, chosen);
+            if (pick) chosen.add(pick.id);
+          }
         }
         for (const id of chosen) {
           const o = obj(s, id);
@@ -4519,6 +4564,11 @@ function settle(s: GameState): void {
         finishTurn(s);
         continue;
       }
+    }
+    s.pickAsks = s.pickAsks.filter((a) => s.stack.some((i) => i.id === a.item) && !player(s, a.player).eliminated && legalPickCount(s, a) > 0);
+    if (s.pickAsks.length) {
+      s.decider = (s.pickAsks[0] as PendingPick).player;
+      return;
     }
     s.holdAsks = s.holdAsks.filter(
       (h) => !player(s, h.player).eliminated && !player(s, h.from).eliminated && player(s, h.player).battlefield.includes(h.source) && holdCandidates(s, player(s, h.from)).length > 0,

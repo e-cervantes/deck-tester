@@ -85,7 +85,7 @@ export class Session {
     const top = s.stack[s.stack.length - 1];
     const t = top?.target;
     const mineHit = !!t && (t.t === 'player' ? t.id === HUMAN : t.t === 'object' ? !!s.players[HUMAN]?.battlefield.includes(t.id) : s.stack.find((i) => i.id === t.id)?.controller === HUMAN);
-    const showIt = !!top && top.controller !== HUMAN && ((top.kind === 'spell' && !!t) || mineHit);
+    const showIt = !!top && top.controller !== HUMAN && ((top.kind === 'spell' && (!!t || !!top.picks?.length)) || mineHit);
     if (s.stack.length > 0 && only(['PassPriority']) && !showIt) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'blockers' && only(['DoneBlocking'])) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'attackers' && only(['DoneAttacking'])) return legal[0] as Action;
