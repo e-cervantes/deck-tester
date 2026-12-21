@@ -23,6 +23,21 @@ describe('choosing discards', () => {
     expect(s.active).toBe(1);
   });
 
+  it('end step triggers go on the stack before the hand-size discard is chosen', () => {
+    let s = blankGame();
+    give(s, 0, creature('Watcher', 1, 1, { triggers: [{ on: 'endStep', effects: [{ k: 'gain', n: 3 }] }] }), 'battlefield');
+    const hand = Array.from({ length: 8 }, (_, i) => give(s, 0, creature(`Card ${i}`, 1, 1), 'hand'));
+    s.step = 'main2';
+    s = act(s, { type: 'PassMain' });
+    expect(s.pending).toEqual([]);
+    expect(s.stack.map((i) => i.sourceName)).toEqual(['Watcher']);
+    expect(s.discards).toEqual([{ player: 0, n: 1, endTurn: true }]);
+    s = act(s, { type: 'Discard', id: hand[2]! });
+    s = resolveAll(s);
+    expect(s.players[0]!.life).toBe(43);
+    expect(s.players[0]!.hand).toHaveLength(7);
+  });
+
   it('a discard effect waits for the choice, and a rummage draws only afterwards', () => {
     let s = blankGame();
     giveLands(s, 0, ['R']);

@@ -3588,6 +3588,8 @@ function settle(s: GameState): void {
       }
     }
     if (s.discards.length) {
+      // Triggers that already happened (draws before a hand-size discard, say) go on the stack now.
+      if (s.pending.length > 0) flushPending(s);
       s.decider = (s.discards[0] as PendingDiscard).player;
       return;
     }
