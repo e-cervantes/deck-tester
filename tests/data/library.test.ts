@@ -39,6 +39,26 @@ d('shipped data', () => {
     expect(c.unsupported.length).toBeGreaterThan(0);
   });
 
+  it('every creature type a supported card refers to exists on some card or token', () => {
+    const known = new Set<string>();
+    for (const c of Object.values(lib)) {
+      const tl = c.typeLine ?? '';
+      if (tl.includes('—')) for (const w of tl.split('—')[1]!.trim().split(/\s+/)) known.add(w);
+    }
+    const bad: string[] = [];
+    const walk = (o: unknown, name: string): void => {
+      if (Array.isArray(o)) o.forEach((x) => walk(x, name));
+      else if (o && typeof o === 'object')
+        for (const [k, v] of Object.entries(o)) {
+          if (k === 'token' || k === 'name') continue;
+          if ((k === 'subtype' || k === 'notSubtype') && typeof v === 'string' && !known.has(v)) bad.push(`${name}: ${v}`);
+          else walk(v, name);
+        }
+    };
+    for (const c of Object.values(lib)) if (!c.flagged) walk({ ...c, text: undefined, typeLine: undefined }, c.name);
+    expect(bad).toEqual([]);
+  });
+
   it('an unknown card falls back to a flagged vanilla body', () => {
     const entry: DeckEntry = { ...decks[0]!, cards: [['Not A Real Card', 99]], commanders: ['Also Fake'] };
     const built = buildDeck(entry, lib);

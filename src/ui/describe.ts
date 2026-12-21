@@ -40,7 +40,13 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'oppDraw': return `each opponent draws ${e.n}`;
     case 'mill': return `mill ${e.n}`;
     case 'exileGraveyard': return "exile target player's graveyard";
-    case 'pumpAll': return 'your creatures get a boost until end of turn';
+    case 'pumpAll': {
+      const who = `${e.all ? 'all' : 'your'} ${e.filter?.subtype ? `${e.filter.subtype}s` : 'creatures'}`;
+      const parts: string[] = [];
+      if (e.power || e.toughness) parts.push(`get ${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}`);
+      if (e.keywords?.length) parts.push(`gain ${e.keywords.join(', ')}`);
+      return `${who} ${parts.join(' and ') || 'get a boost'} until end of turn`;
+    }
     case 'bite': return 'your strongest creature deals damage to target';
     case 'livingWeapon': return 'make a Germ and attach';
     case 'crew': return 'becomes a creature until end of turn';
@@ -120,7 +126,10 @@ export function rulesSummary(def: CardDef): string[] {
   const out: string[] = [];
   if (def.keywords?.length) out.push(def.keywords.join(', '));
   if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
-  if (def.anthem) out.push(`${def.anthem.other ? 'Other creatures' : 'Creatures'} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
+  if (def.anthem) {
+    const kind = def.anthem.filter?.subtype ? `${def.anthem.filter.subtype}s` : 'creatures';
+    out.push(`${def.anthem.other ? `Other ${kind}` : kind[0]!.toUpperCase() + kind.slice(1)} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
+  }
   if (def.xCost) out.push('X is chosen when cast');
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');

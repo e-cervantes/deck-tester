@@ -171,3 +171,11 @@ The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 82
 - Commanders show a 👑 badge on the battlefield. Each board has a command zone next to the lands showing the commander, its tax and a glow when it can be cast; the commander left the hand fan.
 - Board tiles colour power/toughness green when raised and red when lowered from the printed values.
 - Every life change floats a "-N" / "+N" over the player's avatar or life badge (combat, effects, life loss and gain).
+
+## Round 14 – token names and creature types in lords
+
+- "1/1 colorless Thopter artifact creature token" makes an artifact Thopter (was a creature named "Thopter artifact", so no art and not an artifact). Same for Servo, Myr, Construct and other artifact tokens.
+- Triggers that happened before a hand-size discard go on the stack before the player chooses.
+- Plural creature types: Zombies, Faeries, Elves, Dwarves, Wolves, Heroes, Pegasus, Oxen and others singularise correctly ("Other Zombies you control" used to look for "Zomby").
+- Lord lines whose leading word is a colour or "Colorless"/"Commander" use the matching filter (Bad Moon, Forsaken Monument, Bastion Protector). Words that are not creature types ("Attacking", "Legendary", "Historic", "Enchantment") flag the card instead of silently matching nothing; a data test checks every type a supported card refers to exists.
+- Ability labels name the creature type ("all Zombies gain menace until end of turn").

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardLibrary, DeckEntry } from '../../src/data/library';
 import { replayGame } from '../../src/engine';
+import { abilityText, rulesSummary } from '../../src/ui/describe';
 import { ImageCache, imageUrl, pickToken, tokenKey, tokenSearchUrl } from '../../src/ui/images';
 import { Session, configFor } from '../../src/ui/session';
 import { encodeDeck, encodeGame, parseFragment, type SharedGame } from '../../src/ui/share';
@@ -180,5 +181,16 @@ describe('updatePrecons', () => {
     expect(fetched.some((u) => u.includes('Known_TST'))).toBe(false);
     expect(fetched.some((u) => u.includes('Other_TST'))).toBe(false);
     expect(progress.at(-1)).toBe('1/1');
+  });
+});
+
+describe('describe', () => {
+  it('names the creature type of lords and "all Zombies" abilities', () => {
+    expect(abilityText({ effects: [{ k: 'pumpAll', all: true, power: 0, toughness: 0, keywords: ['menace'], filter: { subtype: 'Zombie' } }] })).toBe(
+      'all Zombies gain menace until end of turn',
+    );
+    expect(abilityText({ effects: [{ k: 'pumpAll', power: 2, toughness: 1 }] })).toBe('your creatures get +2/+1 until end of turn');
+    const lord = { anthem: { power: 1, toughness: 1, filter: { subtype: 'Zombie' }, other: true } } as unknown as Parameters<typeof rulesSummary>[0];
+    expect(rulesSummary(lord)).toContain('Other Zombies you control get +1/+1');
   });
 });
