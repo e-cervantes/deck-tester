@@ -144,3 +144,9 @@ The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 82
 - Targeted spell options in the card sheet are grouped by who controls the target and its type.
 - Image loader retries rate limits and network blips, remembers 404s, and finds tokens on Scryfall by exact name.
 - A dimmed "Game over" modal offers replay link, new game and view board.
+
+## Round 10 – discards and token art
+
+- Discards are chosen by the discarding player. `askDiscard` queues `{ player, n, draw?, endTurn? }` on `GameState.discards`; while the queue is not empty, `settle` stops and `legalActions` offers only `Discard` actions to that player (the engine's own pick first, so bots that take the first option play as before). Covers hand size at cleanup (the turn ends once done), discard effects, rummage (draws after the choice), loot-everyone, discard costs and extra discard costs. With no real choice (hand no bigger than the count) cards go at once. Still automatic: Thirst for Discovery style "discard two unless you discard an artifact".
+- State-based actions now exile any card that comes back to a player who has already lost (a delayed return could put one on their battlefield).
+- Token art comes from a Scryfall search (`!"Name" t:token`), picking the printing whose shown face matches the name, kind, power/toughness and colours. The exact-name lookup was dropped: it returns double-faced tokens showing a different token on the front (Treasure showed a Dinosaur).

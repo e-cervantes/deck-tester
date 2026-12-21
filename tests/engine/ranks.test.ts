@@ -269,10 +269,13 @@ describe('graveyard abilities and counts', () => {
     let s = blankGame();
     const land = give(s, 0, { id: 'gr', name: 'Sanitarium', type: 'land', cost: { generic: 0 }, power: 0, toughness: 0, activated: [{ tap: true, mana: { generic: 2 }, effects: [{ k: 'eachLoot' }] }] }, 'battlefield');
     giveLands(s, 0, ['B', 'B']);
-    give(s, 1, creature('Card', 1, 1), 'hand');
+    const card = give(s, 1, creature('Card', 1, 1), 'hand');
     s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === land)));
+    // Seat 1 drew, so it holds two cards and chooses which to discard.
+    expect(s.decider).toBe(1);
+    s = act(s, { type: 'Discard', id: card });
     expect(s.players[1]!.hand).toHaveLength(1);
-    expect(s.players[1]!.graveyard.length).toBe(1);
+    expect(s.players[1]!.graveyard).toEqual([card]);
   });
   it('Endless Ranks of the Dead makes half the number of Zombies, rounded down', () => {
     let s = blankGame();
