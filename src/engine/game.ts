@@ -2024,8 +2024,9 @@ export function applyAction(
       const pay = findPayment(s, p.id, spellCost(s, o, action), undefined, o.def.improvise, o);
       if (!pay) throw new Error('Cannot pay');
       const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => obj(s, sid).def.mana?.hasteDragon);
+      const ancestry = o.def.type === 'creature' && pay.some((sid) => obj(s, sid).def.mana?.ancestry);
       tapForMana(s, pay);
-      if (o.def.type === 'creature' && pay.some((sid) => obj(s, sid).def.mana?.ancestry)) {
+      if (ancestry) {
         const mine = subs(o);
         const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
         if (shared) scry(s, p, 1);
