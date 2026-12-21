@@ -1,0 +1,149 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { CardLibrary } from '../../src/data/library';
+import { creatureStats, enumTargets, legalActions, type CardDef, type GameState } from '../../src/engine';
+import { act, attack, blankGame, creature, find, give, giveLands, resolveAll } from '../helpers/scenario';
+
+// Limit Break (FINAL FANTASY VII) cards, compiled from the shipped card data.
+const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
+const card = (name: string): CardDef => {
+  const d = lib[name];
+  if (!d) throw new Error(`missing ${name}`);
+  expect(d.flagged).toBeUndefined();
+  return d;
+};
+
+const stats = (s: GameState, id: number) => creatureStats(s, s.objects[id]!);
+/** Pass priority once so static effects are recomputed. */
+const settle = (s: GameState) => act(s, { type: 'PassMain' });
+
+describe('Limit Break: Equipment', () => {
+  it('Cloud grabs an Equipment as he enters, draws per equipped attacker and makes Treasure at power 7', () => {
+    let s = blankGame();
+    const hammer = give(s, 0, card('Colossus Hammer'), 'battlefield');
+    const cloud = give(s, 0, card('Cloud, Ex-SOLDIER'), 'hand');
+    giveLands(s, 0, ['R', 'G', 'W', 'W', 'W']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === cloud)));
+    expect(s.objects[hammer]!.attachedTo).toBe(cloud);
+    expect(stats(s, cloud)).toEqual([14, 14]);
+    const hand = s.players[0]!.hand.length;
+    s = attack(s, [cloud], 1);
+    expect(s.players[0]!.hand.length).toBe(hand + 1);
+    expect(s.players[0]!.battlefield.filter((id) => s.objects[id]?.def.name === 'Treasure')).toHaveLength(2);
+  });
+
+  it('grants base power, lost and legendary-only keywords, shroud and landwalk', () => {
+    let s = blankGame();
+    const bird = give(s, 0, creature('Bird', 1, 1, { keywords: ['flying'] }), 'battlefield');
+    const hammer = give(s, 0, card('Colossus Hammer'), 'battlefield');
+    s.objects[hammer]!.attachedTo = bird;
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    const arm = give(s, 0, card('Wrecking Ball Arm'), 'battlefield');
+    s.objects[arm]!.attachedTo = bear;
+    const hero = give(s, 0, creature('Hero', 2, 2, { legendary: true }), 'battlefield');
+    const helm = give(s, 0, card("Champion's Helm"), 'battlefield');
+    s.objects[helm]!.attachedTo = hero;
+    const greaves = give(s, 0, card('Lightning Greaves'), 'battlefield');
+    const elf = give(s, 0, creature('Elf', 1, 1), 'battlefield');
+    s.objects[greaves]!.attachedTo = elf;
+    s = settle(s);
+    expect(stats(s, bird)).toEqual([11, 11]);
+    expect(s.objects[bird]!.lostKw).toEqual(['flying']);
+    expect(stats(s, bear)).toEqual([7, 7]);
+    expect(s.objects[bear]!.grantMinBlock).toBe(3);
+    expect(s.objects[hero]!.grantKw).toContain('hexproof');
+    // Shroud: not even its controller can target it.
+    expect(enumTargets(s, 'ownCreature', 0).some((t) => t.t === 'object' && t.id === elf)).toBe(false);
+    expect(enumTargets(s, 'ownCreature', 0).some((t) => t.t === 'object' && t.id === bear)).toBe(true);
+  });
+
+  it('Puresteel Paladin makes equip free with three artifacts; Helitrooper and Professor Hojo make it cheaper', () => {
+    let s = blankGame();
+    const sword = give(s, 0, card('Sword of the Animist'), 'battlefield');
+    const heli = give(s, 0, card('Helitrooper'), 'battlefield');
+    const equips = (st: GameState) => legalActions(st).filter((a) => a.type === 'Activate' && a.id === sword);
+    // Equip {2} targeting Helitrooper costs {0}; the other creature still needs {2}.
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    expect(equips(s).map((a) => (a as { target?: { id: number } }).target?.id)).toEqual([heli]);
+    give(s, 0, card('Professor Hojo'), 'battlefield');
+    // Hojo: the first ability that targets your creature this turn costs {2} less.
+    expect(equips(s).map((a) => (a as { target?: { id: number } }).target?.id)).toContain(bear);
+    const hand = s.players[0]!.hand.length;
+    s = act(s, find(s, (a) => a.type === 'Activate' && a.id === sword && (a as { target?: { id: number } }).target?.id === bear));
+    s = resolveAll(s);
+    expect(s.objects[sword]!.attachedTo).toBe(bear);
+    expect(s.players[0]!.hand.length).toBe(hand + 1);
+    // Used once this turn: moving it to the bear again costs full price (no lands).
+    expect(equips(s).map((a) => (a as { target?: { id: number } }).target?.id)).toEqual([heli]);
+    // Puresteel Paladin with three artifacts: equip {0} anywhere.
+    give(s, 0, card('Puresteel Paladin'), 'battlefield');
+    give(s, 0, card('Skullclamp'), 'battlefield');
+    give(s, 0, card('Explorer\'s Scope'), 'battlefield');
+    expect(equips(s).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Skullclamp draws two when the equipped creature dies; Mask of Memory loots on combat damage', () => {
+    let s = blankGame();
+    const elf = give(s, 0, creature('Elf', 1, 2), 'battlefield');
+    const clamp = give(s, 0, card('Skullclamp'), 'battlefield');
+    s.objects[clamp]!.attachedTo = elf;
+    // 1/2 with +1/-1 is a 2/1; 1 damage kills it.
+    s.objects[elf]!.damage = 1;
+    s = resolveAll(settle(s));
+    expect(s.players[0]!.graveyard).toContain(elf);
+    expect(s.players[0]!.hand.length).toBe(2);
+
+    let t = blankGame();
+    const rogue = give(t, 0, creature('Rogue', 2, 2), 'battlefield');
+    const mask = give(t, 0, card('Mask of Memory'), 'battlefield');
+    t.objects[mask]!.attachedTo = rogue;
+    give(t, 0, creature('Junk', 1, 1), 'hand');
+    t = resolveAll(attack(t, [rogue], 1));
+    // Drew two, then must discard one: the discard is the player's choice.
+    if (t.discards.length) t = act(t, legalActions(t)[0]!);
+    expect(t.players[0]!.hand.length).toBe(2);
+  });
+
+  it('Red XIII gives modified creatures vigilance and trample; Barret makes Rebels and equips them', () => {
+    let s = blankGame();
+    give(s, 0, card('Red XIII, Proud Warrior'), 'battlefield');
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    const plain = give(s, 0, creature('Plain', 2, 2), 'battlefield');
+    s.objects[bear]!.counters = 1;
+    s = settle(s);
+    expect(s.objects[bear]!.grantKw).toEqual(expect.arrayContaining(['vigilance', 'trample']));
+    expect(s.objects[plain]!.grantKw ?? []).not.toContain('trample');
+
+    let t = blankGame();
+    give(t, 0, card('Barret, Avalanche Leader'), 'battlefield');
+    const blade = give(t, 0, card("Hero's Blade"), 'hand');
+    giveLands(t, 0, ['W', 'W']);
+    t = resolveAll(act(t, find(t, (a) => a.type === 'Cast' && a.id === blade)));
+    const rebel = t.players[0]!.battlefield.find((id) => t.objects[id]!.def.name === 'Rebel');
+    expect(rebel).toBeDefined();
+    t = resolveAll(act(t, { type: 'PassMain' }));
+    expect(t.objects[blade]!.attachedTo).toBeDefined();
+  });
+
+  it('Summoning Materia lets the equipped creature tap for G; Conqueror\'s Flail silences opponents on your turn', () => {
+    let s = blankGame();
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    const materia = give(s, 0, card('Summoning Materia'), 'battlefield');
+    s.objects[materia]!.attachedTo = bear;
+    s = settle(s);
+    expect(s.objects[bear]!.grantMana).toBe('G');
+    expect(stats(s, bear)).toEqual([4, 4]);
+
+    let t = blankGame();
+    const ogre = give(t, 0, creature('Ogre', 3, 3, { cost: { generic: 2, R: 1 } }), 'battlefield');
+    const flail = give(t, 0, card("Conqueror's Flail"), 'battlefield');
+    t.objects[flail]!.attachedTo = ogre;
+    giveLands(t, 1, ['U', 'U']);
+    give(t, 1, { id: 'Shock', name: 'Shock', type: 'instant', cost: { generic: 0, U: 1 }, power: 0, toughness: 0, spell: { effects: [{ k: 'draw', n: 1 }] } }, 'hand');
+    t = settle(t);
+    // Red plus the Flail itself (colourless): one colour.
+    expect(stats(t, ogre)).toEqual([4, 4]);
+    t.decider = 1;
+    expect(legalActions(t).some((a) => a.type === 'Cast')).toBe(false);
+  });
+});

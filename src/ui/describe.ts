@@ -21,7 +21,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'exile': return 'exile';
     case 'wrath': return 'destroy all creatures';
     case 'ramp': return `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
-    case 'treasure': return `make ${e.n} Treasure`;
+    case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return creature to hand';
     case 'scry': return `scry ${e.n}`;
     case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
@@ -117,6 +117,14 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'exileAllGraveyards': return 'exile all graveyards';
     case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
     case 'stun': return 'put a stun counter on this';
+    case 'grabEquipment': return e.all ? 'attach your unattached Equipment to it' : 'attach an Equipment you control to it';
+    case 'attachBestTo': return 'attach an Equipment you control to target creature';
+    case 'attachToSubject': return 'attach this to that creature';
+    case 'shuriken': return "tap the defender's strongest creature, +1/+1 counters for the power difference";
+    case 'topLandIn': return 'look at the top card: a land goes onto the battlefield tapped';
+    case 'damageDefender': return `deal ${e.n} damage to the defending player`;
+    case 'countersSelf': return `+${e.n} counter on this`;
+    case 'zackPass': return "move this creature's counters and Equipment to target creature";
   }
 };
 

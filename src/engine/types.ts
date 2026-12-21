@@ -32,7 +32,11 @@ export type Keyword =
   /** Cannot be blocked by Walls. */
   | 'noWalls'
   /** Cannot be blocked (this turn, when it comes from a temporary effect). */
-  | 'unblockable';
+  | 'unblockable'
+  /** Cannot be the target of spells or abilities, not even its controller's. */
+  | 'shroud'
+  /** Cannot be blocked while the defending player controls a nonbasic land. */
+  | 'nonbasicLandwalk';
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
@@ -70,11 +74,20 @@ export interface CardFilter {
   commander?: boolean;
   /** Is any of these card types. */
   typeAny?: CardType[];
+  /** An Equipment is attached to it. */
+  equipped?: boolean;
+  /** Is attacking right now. */
+  attacking?: boolean;
+  /** Has a counter, an Equipment or an Aura its controller controls attached ("modified"). */
+  modified?: boolean;
+  legendary?: boolean;
+  /** Artifact, legendary or Saga. */
+  historic?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
 export interface Count {
-  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv';
+  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv' | 'colorsAmong' | 'oppMoreCreatures' | 'opponentsAttacked';
   filter?: CardFilter;
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
@@ -127,7 +140,12 @@ export type TargetSpec =
   /** A commander on the battlefield. */
   | 'commanderCreature'
   /** A permanent you control. */
-  | 'ownPermanent';
+  | 'ownPermanent'
+  /** Any card in your own graveyard (narrow it with targetFilter). */
+  | 'ownGraveyardCard'
+  | 'tappedCreature'
+  /** An artifact you don't control. */
+  | 'opponentArtifact';
 
 export type Effect = XScaled &
   (
@@ -143,7 +161,7 @@ export type Effect = XScaled &
   | { k: 'wrath' }
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
   | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
-  | { k: 'treasure'; n: number }
+  | { k: 'treasure'; n: number; /** Only if the source has at least this much power. */ ifSourcePower?: number }
   | { k: 'regrow'; drawIf?: string }
   /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
   | { k: 'scry'; n: number }
@@ -320,7 +338,23 @@ export type Effect = XScaled &
   /** Create a Treasure if you control a Dragon or hold one in hand (behold). */
   | { k: 'beholdTreasure' }
   /** Discard lands you have no use for, then draw that many cards. */
-  | { k: 'rummageAny' });
+  | { k: 'rummageAny' }
+  /** Attach your best Equipment (unattached ones first) to the source; `all`: every unattached Equipment. */
+  | { k: 'grabEquipment'; all?: boolean }
+  /** Attach the source (an Equipment) to the creature that set off the trigger. */
+  | { k: 'attachToSubject' }
+  /** Attach your best Equipment (unattached ones first) to the target creature. */
+  | { k: 'attachBestTo' }
+  /** Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. */
+  | { k: 'shuriken' }
+  /** Look at the top card: a land goes onto the battlefield tapped. */
+  | { k: 'topLandIn' }
+  /** Damage to the player the source is attacking. */
+  | { k: 'damageDefender'; n: number }
+  /** +1/+1 counters on the source, whatever the ability targets. */
+  | { k: 'countersSelf'; n: number }
+  /** Zack Fair: the sacrificed source's counters (item.x) and Equipment (item.subject) go to the target creature. */
+  | { k: 'zackPass' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -340,6 +374,10 @@ export interface Ability {
   pick?: 2;
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
+  /** Narrows the targets of `target` further. */
+  targetFilter?: CardFilter;
+  /** Tiered: this mode costs this much more mana. */
+  extraCost?: Cost;
 }
 
 export type TriggerOn =
@@ -383,7 +421,11 @@ export type TriggerOn =
   /** This creature blocks. */
   | 'blocks'
   /** The beginning of combat (yours, or every player's with who: 'any'). */
-  | 'combatStart';
+  | 'combatStart'
+  /** The creature this Equipment is attached to dies. */
+  | 'equippedDies'
+  /** One or more creatures you control become the target of an activated ability. */
+  | 'ownCreatureTargeted';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -405,6 +447,8 @@ export interface Trigger extends Ability {
   yours?: boolean;
   /** combatDamage: "one or more" matching creatures trigger it once per damage step. */
   once?: boolean;
+  /** combatDamage: only the creature this Equipment is attached to counts. */
+  equippedHost?: boolean;
 }
 
 export interface Activated extends Ability {
@@ -448,6 +492,8 @@ export interface Activated extends Ability {
   fromGraveyard?: boolean;
   /** Generic cost reduced by n when the count reaches `atLeast`. */
   reduceFlat?: { count: Count; atLeast: number; n: number };
+  /** Cost: sacrifice a permanent you control that matches (a Treasure). */
+  sacPermanent?: CardFilter;
 }
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
@@ -461,6 +507,12 @@ export interface ManaSource {
   amount: number;
   /** Sacrificed when tapped for mana (Treasure). */
   sacrifice?: boolean;
+  /** Deals 1 damage to its controller when it pays for coloured mana (painlands; Spire of Industry). */
+  pain?: boolean;
+  /** Coloured mana (of `colors`, or any with `any`) only while you control an artifact; otherwise {C}. */
+  colorIfArtifact?: boolean;
+  /** Any colour that a land an opponent controls could produce (Exotic Orchard). */
+  oppColors?: boolean;
   /** Spend this mana only to cast spells that match. */
   only?: CardFilter;
   /** Produces mana of the colour chosen as it entered. */
@@ -503,7 +555,7 @@ export interface CardDef {
     /** Affects every player's matching creatures. */
     all?: boolean;
     /** Only while this condition holds. */
-    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean };
+    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean; yourTurn?: boolean };
     /** Base power and toughness become these values. */
     setPT?: [number, number];
     /** Affects only the source itself. */
@@ -538,6 +590,16 @@ export interface CardDef {
     addSubtype?: string;
     /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
     perCount?: { count: Count; power: number; toughness: number };
+    /** Keywords only while the creature is legendary. */
+    legendaryKeywords?: Keyword[];
+    /** The creature loses these keywords. */
+    loseKeywords?: Keyword[];
+    /** Base power and toughness become these values. */
+    basePT?: [number, number];
+    /** Can't be blocked by creatures with less power than this. */
+    minBlockerPower?: number;
+    /** The creature has "{T}: Add this colour". */
+    mana?: Color;
   };
   /** Vehicle: a creature only while crewed. */
   vehicle?: boolean;
@@ -635,6 +697,18 @@ export interface CardDef {
   loyalty?: number;
   /** Land subtypes (Forest, Island, ...) for land-fetching effects. */
   landTypes?: string[];
+  /** Equip abilities of your Equipment cost {0} while you control this many artifacts (Puresteel Paladin). */
+  equipFree?: { artifacts: number };
+  /** Equip abilities that target this cost this much less. */
+  equipDiscount?: number;
+  /** `topCast` works only while this Equipment is attached to a creature, and gives no haste. */
+  topCastAttached?: boolean;
+  /** Nonartifact spells you cast have improvise (Inspiring Statuary). */
+  improviseOthers?: boolean;
+  /** While this Equipment is attached, your opponents can't cast spells during your turn. */
+  silenceOpps?: boolean;
+  /** The first activated ability you activate during your turn that targets your creature costs {2} less (Professor Hojo). */
+  hojo?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
   flagged?: string;
   /** Parts of the text that are ignored because they cannot change this engine's games (cycling, changeling...). */
@@ -709,6 +783,12 @@ export interface GameObject {
   grantKw?: Keyword[];
   noAttack?: boolean;
   noBlock?: boolean;
+  /** Keywords removed by an attached Equipment. */
+  lostKw?: Keyword[];
+  /** Can't be blocked by creatures with less power (from an Equipment). */
+  grantMinBlock?: number;
+  /** Taps for this colour (from an Equipment). */
+  grantMana?: Color;
 }
 
 export interface Player {
@@ -730,6 +810,12 @@ export interface Player {
   drawsThisTurn: number;
   /** Times this player gained life this turn. */
   gainsThisTurn: number;
+  /** Total life gained this turn. */
+  lifeGainedThisTurn: number;
+  /** The turn this player last activated an ability targeting their own creature during their turn (Professor Hojo). */
+  ownTargetTurn: number;
+  /** All damage that would be dealt to this player is prevented during this turn. */
+  preventDamageTurn: number;
   /** Turns this player has taken. */
   turns: number;
   /** Objects that dealt combat damage to this player this turn. */
