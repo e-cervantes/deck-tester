@@ -137,3 +137,10 @@ The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 82
 - Tokens stack by name and state (new/sick vs ready, tapped, counters, damage, combat role) with a ×N badge.
 - The view follows the bot whose turn it is. A combat banner names attacker, defender and blockers; tiles carry ⚔/🛡 target labels.
 - Cast options are labelled (flashback, kicked, gift, alternate cost, from exile/top/graveyard).
+
+## Round 9 – phone feedback
+
+- The opponent's half mirrors ours (creatures next to the middle of the table).
+- Targeted spell options in the card sheet are grouped by who controls the target and its type.
+- Image loader retries rate limits and network blips, remembers 404s, and finds tokens on Scryfall by exact name.
+- A dimmed "Game over" modal offers replay link, new game and view board.
