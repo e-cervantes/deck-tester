@@ -116,7 +116,15 @@
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
-        return `Cast${x}${tax}${mode}${named}${t}`;
+        const how =
+          a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
+          a.gy === 'exile' ? ' from exile' :
+          a.gy === 'top' ? ' from the top of your library' :
+          a.gy === 'static' ? ' from your graveyard' :
+          a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
+          a.gift ? ' with the gift promised' :
+          a.alt ? ' for its alternate cost' : '';
+        return `Cast${how}${x}${tax}${mode}${named}${t}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
@@ -203,21 +211,76 @@
     { k: 'main2', label: 'Main 2', icon: '◇' },
   ] as const;
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
-  const myBoard = $derived.by(() => {
-    const all = me.battlefield.map(obj);
+  /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
+  type Stack = { o: GameObject; n: number };
+  function stacksOf(list: GameObject[]): Stack[] {
+    const out: Stack[] = [];
+    const seen = new Map<string, Stack>();
+    for (const o of list) {
+      if (!o.isToken) {
+        out.push({ o, n: 1 });
+        continue;
+      }
+      const atk = gs.combat?.attackers.find((a) => a.id === o.id);
+      const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
+      const hit = seen.get(key);
+      if (hit) hit.n++;
+      else {
+        const st = { o, n: 1 };
+        seen.set(key, st);
+        out.push(st);
+      }
+    }
+    return out;
+  }
+  const boardOf = (p: Player) => {
+    const all = p.battlefield.map(obj);
     return {
-      creatures: all.filter((o) => o.def.type === 'creature'),
+      crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
+      support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
       lands: all.filter((o) => o.def.type === 'land'),
-      other: all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'land'),
     };
+  };
+  const myBoard = $derived(boardOf(me));
+  const oppBoard = $derived(boardOf(gs.players[focus === HUMAN ? 1 : focus] as Player));
+  const short = (o: GameObject) => o.def.name.split(',')[0] as string;
+
+  /** What each creature in combat is doing, so it can be labelled on its tile. */
+  function combatNote(o: GameObject): string {
+    const c = gs.combat;
+    if (!c) return '';
+    const atk = c.attackers.find((a) => a.id === o.id);
+    if (atk) return `⚔ ${names[atk.target]}`;
+    const blk = c.blocks.find((b) => b.blocker === o.id);
+    return blk ? `🛡 ${short(obj(blk.attacker))}` : '';
+  }
+  const combatLines = $derived.by(() => {
+    const c = gs.combat;
+    if (!c || c.attackers.length === 0) return [] as string[];
+    const lines: string[] = [];
+    const byTarget = new Map<number, Map<string, number>>();
+    for (const a of c.attackers) {
+      const o = obj(a.id);
+      const label = `${short(o)} ${creatureStats(gs, o).join('/')}`;
+      const m = byTarget.get(a.target) ?? new Map<string, number>();
+      m.set(label, (m.get(label) ?? 0) + 1);
+      byTarget.set(a.target, m);
+    }
+    for (const [t, m] of byTarget) {
+      lines.push(`⚔ ${names[gs.active]} attacks ${names[t]}: ${[...m].map(([l, n]) => (n > 1 ? `${l} ×${n}` : l)).join(', ')}`);
+    }
+    for (const b of c.blocks) lines.push(`🛡 ${names[obj(b.blocker).owner]}'s ${short(obj(b.blocker))} blocks ${short(obj(b.attacker))}`);
+    return lines;
   });
-  const oppBoard = $derived.by(() => {
-    const all = (gs.players[focus === HUMAN ? 1 : focus] as Player).battlefield.map(obj);
-    return {
-      creatures: all.filter((o) => o.def.type === 'creature'),
-      lands: all.filter((o) => o.def.type === 'land'),
-      other: all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'land'),
-    };
+
+  // The table follows the bot whose turn it is.
+  let lastActive = -1;
+  $effect(() => {
+    const a = gs.active;
+    if (a === lastActive) return;
+    lastActive = a;
+    if (a !== HUMAN && !replay) focus = a;
   });
   const oppId = $derived(focus === HUMAN ? 1 : focus);
   const oppP = $derived(gs.players[oppId] as Player);
@@ -252,6 +315,31 @@
   }
 </script>
 
+{#snippet tiles(list: Stack[], size: 'xs' | 'sm' | 'md')}
+  {#each list as st (st.o.id)}
+    {@const o = st.o}
+    <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
+      power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
+      attacking={attackingIds.has(o.id)} count={st.n} note={combatNote(o)}
+      {size} {showImages} onclick={() => tapCard(o.id)} />
+  {/each}
+{/snippet}
+
+{#snippet board(b: ReturnType<typeof boardOf>, mine: boolean)}
+  <div class="rows">
+    <div class="row crit" aria-label="Creatures and planeswalkers">
+      {@render tiles(b.crit, mine ? 'md' : 'sm')}
+      {#if b.crit.length === 0}<span class="dim small">No creatures</span>{/if}
+    </div>
+    <div class="row support" aria-label="Artifacts and enchantments">
+      {@render tiles(b.support, mine ? 'sm' : 'xs')}
+    </div>
+  </div>
+  <div class="lands">
+    {#each b.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
+  </div>
+{/snippet}
+
 <div class="game" data-testid="game">
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
@@ -278,35 +366,16 @@
   </header>
 
   <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+    {#if combatLines.length}
+      <div class="combatbar" data-testid="combat" role="status">{#each combatLines as l}<div>{l}</div>{/each}</div>
+    {/if}
     <div class="half opp-half" aria-label="Opponent battlefield">
-      <div class="lane main">
-        {#each oppBoard.creatures as o (o.id)}
-          <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
-            power={creatureStats(gs, o)[0]} toughness={creatureStats(gs, o)[1]} attacking={attackingIds.has(o.id)}
-            size="sm" {showImages} onclick={() => tapCard(o.id)} />
-        {/each}
-        {#each oppBoard.other as o (o.id)}<CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} />{/each}
-        {#if oppBoard.creatures.length + oppBoard.other.length === 0}<span class="dim small">No permanents</span>{/if}
-      </div>
-      <div class="lands">
-        {#each oppBoard.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
-      </div>
+      {@render board(oppBoard, false)}
       <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>Gy {oppP.graveyard.length}</button>
     </div>
 
     <div class="half my-half" aria-label="Your battlefield">
-      <div class="lane main">
-        {#each myBoard.creatures as o (o.id)}
-          <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
-            power={creatureStats(gs, o)[0]} toughness={creatureStats(gs, o)[1]} attacking={attackingIds.has(o.id)}
-            size="md" {showImages} onclick={() => tapCard(o.id)} />
-        {/each}
-        {#each myBoard.other as o (o.id)}<CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}
-        {#if myBoard.creatures.length + myBoard.other.length === 0}<span class="dim small">No permanents</span>{/if}
-      </div>
-      <div class="lands">
-        {#each myBoard.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
-      </div>
+      {@render board(myBoard, true)}
     </div>
 
     {#if gs.stack.length}
@@ -463,6 +532,12 @@
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
   .my-half { border-top: 1px solid #ffffff12; }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
+  .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+  .row { display: flex; gap: 5px; align-items: center; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .row.crit { flex: 1.25; }
+  .row.support { flex: 1; border-top: 1px dashed #ffffff14; padding-top: 2px; }
+  .combatbar { position: absolute; left: var(--edge); right: var(--edge); top: 2px; z-index: 6; pointer-events: none; padding: 4px 8px; border-radius: 10px; background: #2a0f0fd9; border: 1px solid #b34a38; font-size: 11px; line-height: 1.35; }
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
   .lane.wrap { flex-wrap: wrap; overflow: visible; }

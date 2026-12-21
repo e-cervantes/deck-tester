@@ -130,3 +130,10 @@ Known approximations: Hit the Mother Lode and Breaching Dragonstorm put a perman
 Casting a permanent that asks for a creature type now offers one Cast action per type (the eight most common in your cards, the engine's own pick first; `Cast.choose`), and a sacrifice cost offers one Activate action per creature you could sacrifice (`Activate.sac`, least valuable first, so bots behave as before). The card sheet lists them as "name Goblin" and "sacrifice Elf (1/1)". Still automatic: the Outpost Siege mode, colour choices, and "each player sacrifices" effects where you are the victim.
 
 The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 824x384 landscape) and a 360x640 phone: no horizontal overflow, the action button and hand on screen, the opponent hand fan not covering the seat switcher, and the card sheet inside the screen.
+
+## Round 8 – table readability
+
+- Board is two rows per side: creatures and planeswalkers first, then artifacts and enchantments; lands stay in a pile.
+- Tokens stack by name and state (new/sick vs ready, tapped, counters, damage, combat role) with a ×N badge.
+- The view follows the bot whose turn it is. A combat banner names attacker, defender and blockers; tiles carry ⚔/🛡 target labels.
+- Cast options are labelled (flashback, kicked, gift, alternate cost, from exile/top/graveyard).
