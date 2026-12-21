@@ -1887,9 +1887,21 @@ function runAbility(s: GameState, item: StackItem): void {
     const e = scaleX(s, item.controller, raw, item.x);
     switch (e.k) {
       case 'damage': {
-        if (tPlayer) loseLife(s, tPlayer.id, e.n);
-        else if (tObj && tObj.def.type === 'planeswalker') tObj.loyalty -= e.n;
-        else if (tObj) tObj.damage += e.n;
+        let dn = e.n;
+        if (e.subjectPower) {
+          const sj = item.subject !== undefined ? s.objects[item.subject] : undefined;
+          dn = sj ? Math.max(0, creatureStats(s, sj)[0]) : 0;
+        }
+        if (tPlayer) loseLife(s, tPlayer.id, dn);
+        else if (tObj && tObj.def.type === 'planeswalker') tObj.loyalty -= dn;
+        else if (tObj) tObj.damage += dn;
+        break;
+      }
+      case 'rummage': {
+        if (me.hand.length) {
+          move(s, pickDiscard(s, me), 'hand', 'graveyard');
+          for (let i = 0; i < e.n; i++) draw(s, me);
+        }
         break;
       }
       case 'attach': {

@@ -130,7 +130,9 @@ export type TargetSpec =
 
 export type Effect = XScaled &
   (
-  | { k: 'damage'; n: number }
+  | { k: 'damage'; n: number; subjectPower?: boolean }
+  /** "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. */
+  | { k: 'rummage'; n: number }
   | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
   | { k: 'gain'; n: number }
   | { k: 'drain'; n: number }

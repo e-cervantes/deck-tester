@@ -365,7 +365,12 @@ function parseSentence(raw: string): Parsed | null {
   }
   if ((m = /^each opponent draws (a|one|two|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'oppDraw', n: num(m[1] as string) as number }] };
   if ((m = /^mill (a|one|two|three|four|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'mill', n: num(m[1] as string) as number }] };
-  if ((m = /^you may discard a card\. if you do, draw (two|three|a) cards?$/i.exec(t))) return null;
+  if ((m = /^you may discard a card\. if you do, draw (two|three|a) cards?$/i.exec(t))) return { effects: [{ k: 'rummage', n: num(m[1] as string) as number }] };
+  if (/^it deals damage equal to its power to any target$/i.test(t)) {
+    const spec = targetPhrase('any target');
+    if (spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: 0, subjectPower: true }] };
+  }
+  if (/^Dragons you control get \+1\/\+0 until end of turn$/.test(t)) return { effects: [{ k: 'pumpAll', power: 1, toughness: 0, filter: { subtype: 'Dragon' } }] };
   if (/^each opponent sacrifices a creature(?: of their choice)?$/i.test(t) || /^each other player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'eachOpp' }] };
   if (/^each player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'each' }] };
   if (/^exile target player's graveyard$/i.test(t)) return { target: 'opponent', effects: [{ k: 'exileGraveyard' }] };
@@ -576,6 +581,7 @@ function parseEffects(text: string): Parsed | null {
   if (/^each other player sacrifices a creature of their choice\. you create a 2\/2 black Zombie creature token for each creature sacrificed this way\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'sacrifice', who: 'eachOpp', zombies: true }] };
   }
+  if ((w = /^you may discard a card\. if you do, draw (a|two|three) cards?\.?$/i.exec(text.trim()))) return { effects: [{ k: 'rummage', n: num(w[1] as string) as number }] };
   if (/^draw three cards\. then discard two cards unless you discard an artifact card\.?$/i.test(text.trim())) return { effects: [{ k: 'thirst' }] };
   if (/^return target creature card from your graveyard to the battlefield\. if it's an angel, put two \+1\/\+1 counters on it\.?$/i.test(text.trim())) {
     return { target: 'graveyardCreature', effects: [{ k: 'reanimate', counterIf: { subtype: 'Angel', n: 2 } }] };
@@ -668,6 +674,10 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (six|seven|five) or more lands, ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: { lands: ({ five: 5, six: 6, seven: 7 } as Record<string, number>)[m[1] as string] } }, rest: line.slice(m[0].length) };
   }
+  if (/^[Ww]henever a creature you control enters, ?/.test(line)) {
+    return { trig: { on: 'creatureEtb', includeSelf: true }, rest: line.replace(/^[Ww]henever a creature you control enters, ?/, '') };
+  }
+  if ((m = /^[Ww]henever you cast a creature spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { type: 'creature' } }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever ~ or another Dragon you control enters(?: the battlefield)?, ?/.exec(line))) {
     return { trig: { on: 'creatureEtb', filter: { subtype: 'Dragon' }, includeSelf: true }, rest: line.slice(m[0].length) };
   }
@@ -1148,6 +1158,15 @@ export function compileCard(raw: RawCard): Compiled {
     }
 
     // Reign of Dragons
+    if (/^whenever you cast a noncreature or Dragon spell, ~ deals 1 damage to each opponent\.?$/i.test(line)) {
+      const eff: Effect[] = [{ k: 'lose', n: 1, who: 'eachOpp' }];
+      triggers.push({ on: 'cast', filter: { notType: 'creature' }, effects: eff }, { on: 'cast', filter: { subtype: 'Dragon' }, effects: eff });
+      continue;
+    }
+    if (/^whenever a creature you control with flying enters, it gains haste until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', includeSelf: true, filter: { type: 'creature', keyword: 'flying' }, effects: [{ k: 'subjectBoost', haste: true }] });
+      continue;
+    }
     if (/^each dragon you control enters with an additional \+1\/\+1 counter on it\.?$/i.test(line)) {
       def.enterBonus = { filter: { subtype: 'Dragon' }, n: 1 };
       continue;

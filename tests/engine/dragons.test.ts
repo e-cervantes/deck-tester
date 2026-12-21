@@ -45,4 +45,32 @@ describe('Dragon payoffs', () => {
     const def = compiled('Dragonmaster Outcast', 'At the beginning of your upkeep, if you control six or more lands, create a 5/5 red Dragon creature token with flying.', 'Creature — Human Shaman', 1, 1, '{R}');
     expect(def.triggers?.[0]?.cond?.lands).toBe(6);
   });
+  it('Bitter Reunion: discard a card, then draw two', () => {
+    const def = compiled('Bitter Reunion', 'Haste\nWhen ~ enters, you may discard a card. If you do, draw two cards.', 'Enchantment', 0, 0, '{1}{R}');
+    expect(def.triggers?.[0]?.effects[0]).toEqual({ k: 'rummage', n: 2 });
+    const s = blankGame();
+    give(s, 0, creature('Junk', 1, 1));
+    const id = give(s, 0, def);
+    giveLands(s, 0, ['R', 'R']);
+    const hand = s.players[0]!.hand.length;
+    const s2 = resolveAll(cast(s, id));
+    expect(s2.players[0]!.hand.length).toBe(hand);
+  });
+  it('Warstorm Surge: a creature entering deals damage equal to its power', () => {
+    const def = compiled('Warstorm Surge', 'Whenever a creature you control enters, it deals damage equal to its power to any target.', 'Enchantment', 0, 0, '{5}{R}');
+    expect(def.triggers?.[0]?.effects[0]).toMatchObject({ k: 'damage', subjectPower: true });
+    const s = blankGame();
+    give(s, 0, def, 'battlefield');
+    const id = give(s, 0, dragon('Big', 5, 5, { cost: { generic: 1 } }));
+    giveLands(s, 0, ['R']);
+    const before = s.players.slice(1).map((p) => p.life);
+    const s2 = resolveAll(cast(s, id));
+    expect(s2.players.slice(1).map((p) => p.life).some((l, i) => l === (before[i] as number) - 5)).toBe(true);
+  });
+  it('Firespitter Whelp and Lathliss compile', () => {
+    const whelp = compiled('Firespitter Whelp', 'Flying\nWhenever you cast a noncreature or Dragon spell, ~ deals 1 damage to each opponent.', 'Creature — Dragon', 2, 2, '{3}{R}');
+    expect(whelp.triggers?.length).toBe(2);
+    const lath = compiled('Lathliss', '{1}{R}: Dragons you control get +1/+0 until end of turn.', 'Creature — Dragon', 6, 6, '{4}{R}{R}');
+    expect(lath.activated?.[0]?.effects[0]).toMatchObject({ k: 'pumpAll', power: 1, filter: { subtype: 'Dragon' } });
+  });
 });

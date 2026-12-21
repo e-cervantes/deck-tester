@@ -62,6 +62,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'allowCast': return 'you may cast the target card this turn';
     case 'topdeck': return 'put the target card on top of your library';
     case 'libraryThird': return 'put this third from the top of your library';
+    case 'rummage': return `you may discard a card; if you do, draw ${e.n}`;
     case 'eachLoot': return 'each player draws a card, then discards a card';
     case 'returnSelf': return 'return this to the battlefield';
     case 'regrowBest': return 'if the gift was promised, return a creature card to hand';
