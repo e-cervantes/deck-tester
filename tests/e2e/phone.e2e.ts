@@ -79,6 +79,8 @@ async function primaryEnabled(page: Page) {
 async function discardOne(page: Page) {
   await page.locator('.hand .slot.can button.tile').first().click();
   await page.getByRole('button', { name: 'Discard this card' }).click();
+  // The sheet closes once the discard is applied; only then is the next prompt (if any) current.
+  await page.locator('.sheet').waitFor({ state: 'detached' });
 }
 
 const turnNumber = async (page: Page) => Number(((await page.locator('.turn').first().textContent()) ?? '').match(/T(\d+)/)?.[1]);
@@ -147,7 +149,7 @@ describe('phone portrait UI', () => {
         const name = await page.locator('.hand .slot.can button.tile').first().getAttribute('data-name');
         await discardOne(page);
         await primaryEnabled(page);
-        expect(await gy()).toBeGreaterThan(before);
+        await expect.poll(gy, { timeout: 10_000 }).toBeGreaterThan(before);
         await page.getByRole('button', { name: /graveyard/ }).click();
         expect(await page.locator(`.sheet [data-name="${name}"]`).count()).toBeGreaterThan(0);
         break;
@@ -160,24 +162,75 @@ describe('phone portrait UI', () => {
     await ctx.close();
   }, 180_000);
 
+  it('opens the sidebar menu with every item, and closes it with back', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 824 } });
+    await page.goto(URL);
+    await page.getByTestId('menu-button').click();
+    const bar = page.getByTestId('sidebar');
+    await bar.waitFor();
+    for (const item of [/Update precons/, /Share my deck/, /Download card images/, /Share app/, /About and licences/]) {
+      expect(await bar.getByRole('button', { name: item }).count()).toBe(1);
+    }
+    for (const sp of ['normal', 'fast', 'instant']) expect(await bar.getByRole('button', { name: sp, exact: true }).count()).toBe(1);
+    await bar.getByRole('button', { name: /About and licences/ }).click();
+    expect(await page.getByTestId('about').textContent()).toContain('Fan Content Policy');
+    const box = await bar.boundingBox();
+    expect(box && box.x >= 0 && box.width <= 384).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/sidebar.png` });
+    await page.goBack();
+    await bar.waitFor({ state: 'detached' });
+    // The footer link opens the same menu at the About section.
+    await page.getByRole('button', { name: 'About', exact: true }).click();
+    await page.getByTestId('about').waitFor();
+    await page.keyboard.press('Escape');
+    await bar.waitFor({ state: 'detached' });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('offers to continue a game after leaving it', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    await startGame(page);
+    await playHumanTurn(page);
+    const turn = await turnNumber(page);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByTestId('game').waitFor();
+    expect(await turnNumber(page)).toBeGreaterThanOrEqual(turn);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
     await page.getByText('Start game').waitFor();
-    // The five Foundations Commander decks are the focus: playable, with honest coverage badges.
-    expect(await page.locator('.deck:not(.locked)').count()).toBe(5);
-    // All five are fully implemented (good chips), so nothing is locked.
-    expect(await page.locator('.deck .chip.warn').count()).toBe(0);
-    expect(await page.locator('.deck .chip.good').count()).toBe(5);
-    await page.getByRole('button', { name: 'Practice' }).click();
-    expect(await page.locator('.deck .chip.good').count()).toBeGreaterThan(0);
-    // With the five complete, every other precon is unlocked.
-    await page.getByRole('button', { name: /Precons/ }).click();
-    expect(await page.locator('.deck.locked').count()).toBe(0);
-    expect(await page.locator('.deck:not(.locked)').count()).toBeGreaterThan(100);
+    // The home screen is just your deck, the opponents and Start; Start stays on screen.
+    const vp = page.viewportSize() as { width: number; height: number };
+    const startBox = await page.getByRole('button', { name: 'Start game' }).boundingBox();
+    expect(startBox && startBox.y + startBox.height <= vp.height).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/setup.png` });
+    // Tapping your deck opens the deck list: the five Foundations decks are featured, all supported.
+    await page.getByTestId('my-deck').click();
+    const picker = page.getByTestId('deck-picker');
+    await picker.waitFor();
+    const featured = picker.locator('.group + li, .group ~ li').first();
+    await featured.waitFor();
+    expect(await picker.locator('.deck.locked').count()).toBe(0);
+    expect(await picker.locator('.deck').count()).toBeGreaterThan(100);
+    const firstFive = await picker.locator('.deck').evaluateAll((els: Element[]) => els.slice(0, 5).map((e: Element) => !!e.querySelector('.chip.good')));
+    expect(firstFive).toEqual([true, true, true, true, true]);
+    await page.screenshot({ path: `${SHOTS}/deck-picker.png` });
+    await picker.getByRole('button', { name: 'Practice' }).click();
+    expect(await picker.locator('.deck .chip.good').count()).toBeGreaterThan(0);
+    // Picking a deck closes the list and shows it as yours.
+    const name = ((await picker.locator('.deck b').nth(1).textContent()) ?? '').trim();
+    await picker.locator('.deck').nth(1).click();
+    expect(await page.getByTestId('deck-picker').count()).toBe(0);
+    expect(await page.getByTestId('my-deck').textContent()).toContain(name);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `${SHOTS}/setup.png` });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -254,7 +307,7 @@ describe('phone portrait UI', () => {
     await ctx.setOffline(true);
     await page.reload();
     await page.getByText('Start game').waitFor();
-    expect(await page.locator('.deck').count()).toBeGreaterThan(0);
+    expect(await page.getByTestId('my-deck').count()).toBe(1);
     await startGame(page);
     const before = await turnNumber(page);
     await playHumanTurn(page);
@@ -269,13 +322,16 @@ describe('phone portrait UI', () => {
     const stamps: string[] = [];
     const { ctx, page } = await newContext({ mockImages: stamps });
     await page.goto(URL);
-    await page.getByRole('button', { name: 'Images', exact: true }).click();
+    await page.getByTestId('menu-button').click();
+    await page.getByRole('button', { name: /Download card images/ }).click();
     await page.getByText(/images saved|unavailable/).waitFor({ timeout: 120_000 });
     expect(stamps.length).toBeGreaterThan(20);
     const gaps = stamps.slice(1).map((t, i) => Number(t) - Number(stamps[i]));
     // Never faster than about 10 requests a second.
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(80);
 
+    await page.keyboard.press('Escape');
+    await page.getByTestId('sidebar').waitFor({ state: 'detached' });
     const count = stamps.length;
     await ctx.setOffline(true);
     await startGame(page);

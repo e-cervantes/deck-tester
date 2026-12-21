@@ -1,21 +1,32 @@
 <script lang="ts">
-  import { deckCoverage, FOCUS_DECK_IDS, focusComplete, isLocked, type DeckEntry } from '../data/library';
+  import { deckCoverage, FOCUS_DECK_IDS, isLocked, type DeckEntry } from '../data/library';
   import { COLORS } from '../engine';
   import type { Library } from './data';
   import { loadLibrary } from './data';
+  import DeckPicker from './DeckPicker.svelte';
   import { images } from './images';
   import { encodeDeck, linkFor, type SharedGame } from './share';
+  import Sidebar from './Sidebar.svelte';
   import { updatePrecons } from './update';
+
+  /** A saved game that can be picked up again. */
+  export interface Resumable {
+    label: string;
+    onContinue: () => void;
+    onDiscard: () => void;
+  }
 
   interface Props {
     lib: Library;
     notice?: string;
+    resume?: Resumable | null;
     onStart: (g: SharedGame) => void;
     onLibrary: (l: Library) => void;
   }
-  let { lib, notice = '', onStart, onLibrary }: Props = $props();
+  let { lib, notice = '', resume = null, onStart, onLibrary }: Props = $props();
 
   const SAVED = 'deck-tester:setup';
+  const SPEED = 'deck-tester:speed';
   const saved = (() => {
     try {
       return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 };
@@ -24,63 +35,75 @@
     }
   })();
 
-  const practice = lib.decks.filter((d) => d.kind === 'practice');
-  const fallback = (i: number) => practice[i % practice.length]?.id ?? lib.decks[i]?.id ?? '';
-  const locked = (d: DeckEntry) => isLocked(d, lib.decks, lib.cards);
+  const decks = () => lib.decks;
+  const locked = (d: DeckEntry) => isLocked(d, decks(), lib.cards);
   const open = (id: string) => {
-    const d = lib.decks.find((x) => x.id === id);
+    const d = decks().find((x) => x.id === id);
     return !!d && !locked(d);
   };
-  const focusIds = FOCUS_DECK_IDS.filter((id) => lib.decks.some((d) => d.id === id));
-  const defaults = [...focusIds, ...practice.map((d) => d.id)].slice(0, 4);
-  let slots = $state<string[]>(
-    (saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaults.length === 4 ? defaults : [fallback(1), fallback(5), fallback(9), fallback(13)]) as string[],
-  );
-  const unlockedAll = focusComplete(lib.decks, lib.cards);
+  const deckById = (id: string) => decks().find((d) => d.id === id);
+  function defaultSlots(): string[] {
+    const practice = decks().filter((d) => d.kind === 'practice').map((d) => d.id);
+    const focus = FOCUS_DECK_IDS.filter((id) => decks().some((d) => d.id === id));
+    const pool = [...focus, ...practice, ...decks().map((d) => d.id)];
+    return pool.slice(0, 4);
+  }
+  let slots = $state<string[]>(saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaultSlots());
   let level = $state<1 | 2>(saved.level ?? 2);
-  let slot = $state(0);
-  let tab = $state<'focus' | 'practice' | 'precon'>('focus');
-  let query = $state('');
+  let speed = $state<string>(localStorage.getItem(SPEED) || 'normal');
+  /** Seat whose deck is being picked, or null when the picker is closed. */
+  let picking = $state<number | null>(null);
+  let menu = $state(false);
+  let about = $state(false);
   let status = $state('');
   let busy = $state(false);
 
-  const coverage = new Map<string, ReturnType<typeof deckCoverage>>();
-  const cov = (d: DeckEntry) => {
-    let c = coverage.get(d.id);
-    if (!c) coverage.set(d.id, (c = deckCoverage(d, lib.cards)));
-    return c;
-  };
+  const pip = (identity: string[]) => COLORS.filter((c) => identity.includes(c)).join('') || '—';
+  const shortName = (d: DeckEntry | undefined) => d?.name.replace(/^Practice: /, '') ?? 'Pick a deck';
+  const mine = $derived(deckById(slots[0] as string));
+  const mineCov = $derived(mine ? deckCoverage(mine, lib.cards) : null);
 
-  const shown = $derived(
-    lib.decks
-      .filter((d) =>
-        tab === 'focus' ? FOCUS_DECK_IDS.includes(d.id)
-        : tab === 'practice' ? d.kind === 'practice' || d.id.startsWith('custom-')
-        : d.kind === 'precon' && !FOCUS_DECK_IDS.includes(d.id),
-      )
-      .filter((d) => {
-        const q = query.trim().toLowerCase();
-        return !q || d.name.toLowerCase().includes(q) || d.commanders.join(' ').toLowerCase().includes(q) || d.code.toLowerCase() === q;
-      })
-      .slice(0, 120),
-  );
-  const deckById = (id: string) => lib.decks.find((d) => d.id === id);
+  // Commander art for "your deck" (from the image cache; a text card without it).
+  let art = $state<string | null>(null);
+  $effect(() => {
+    art = null;
+    const id = mine ? lib.cards[mine.commanders[0] ?? '']?.scryfallId : undefined;
+    if (!id) return;
+    let live = true;
+    images.get(id, 'small').then((u) => live && (art = u));
+    return () => {
+      live = false;
+    };
+  });
 
-  function pip(identity: string[]) {
-    return COLORS.filter((c) => identity.includes(c)).join('') || '—';
+  function persist() {
+    localStorage.setItem(SAVED, JSON.stringify({ slots, level }));
   }
 
-  function randomize() {
-    const pool = lib.decks.filter((d) => d.id !== slots[0] && !locked(d) && d.kind !== 'practice' === (tab !== 'practice'));
+  function pick(id: string) {
+    if (picking === null) return;
+    slots[picking] = id;
+    picking = null;
+    persist();
+  }
+
+  function shuffle() {
+    const pool = decks().filter((d) => d.id !== slots[0] && !locked(d) && d.kind === 'precon');
     if (pool.length === 0) return;
     for (let i = 1; i < 4; i++) slots[i] = pool[Math.floor(Math.random() * pool.length)]!.id;
+    persist();
   }
 
   function start() {
     if (!slots.every(open)) return;
-    localStorage.setItem(SAVED, JSON.stringify({ slots, level }));
+    persist();
     const custom = slots.map(deckById).filter((d): d is DeckEntry => !!d && d.id.startsWith('custom-'));
     onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...slots], level, actions: [], custom });
+  }
+
+  function setSpeed(s: string) {
+    speed = s;
+    localStorage.setItem(SPEED, s);
   }
 
   async function update() {
@@ -119,136 +142,159 @@
     busy = false;
   }
 
-  async function shareApp() {
-    const url = location.href.split('#')[0] as string;
-    if (navigator.share) await navigator.share({ title: 'Deck Tester', text: 'Offline Commander deck tester', url }).catch(() => {});
+  async function share(title: string, url: string, copied: string) {
+    if (navigator.share) await navigator.share({ title, url }).catch(() => {});
     else {
       await navigator.clipboard?.writeText(url);
-      status = 'Link copied.';
+      status = copied;
     }
   }
-
+  const shareApp = () => share('Deck Tester', location.href.split('#')[0] as string, 'Link copied.');
   async function shareDeck() {
-    const d = deckById(slots[slot] as string);
-    if (!d) return;
-    const url = linkFor(await encodeDeck(d));
-    if (navigator.share) await navigator.share({ title: d.name, url }).catch(() => {});
-    else {
-      await navigator.clipboard?.writeText(url);
-      status = 'Deck link copied.';
-    }
+    const d = deckById(slots[0] as string);
+    if (d) await share(d.name, linkFor(await encodeDeck(d)), 'Deck link copied.');
+  }
+
+  // Swipe in from the left edge opens the menu.
+  let edgeX: number | null = null;
+  const edgeDown = (e: PointerEvent) => (edgeX = e.clientX < 24 ? e.clientX : null);
+  function edgeUp(e: PointerEvent) {
+    if (edgeX !== null && e.clientX - edgeX > 60) menu = true;
+    edgeX = null;
   }
 </script>
 
-<main>
-  <div class="col side">
-    <header>
+<main onpointerdown={edgeDown} onpointerup={edgeUp}>
+  <header class="top">
+    <button class="ghost icon" onclick={() => (menu = true)} aria-label="Open menu" data-testid="menu-button">☰</button>
+    <div class="grow">
       <h1>Deck Tester</h1>
       <p class="dim small">Commander pod vs 3 bots. Works offline.</p>
-    </header>
-    {#if notice}<p class="chip good">{notice}</p>{/if}
+    </div>
+  </header>
+  {#if notice}<p class="chip good">{notice}</p>{/if}
+  {#if status && !menu}<p class="small status" role="status">{status}</p>{/if}
 
-    <section class="seats">
-      {#each slots as id, i}
-        {@const d = deckById(id)}
-        <button class="seat" class:active={slot === i} onclick={() => (slot = i)}>
-          <span class="small dim">{i === 0 ? 'You' : `Bot ${i}`}</span>
-          <span class="ellipsis">{d?.name ?? 'Pick a deck'}</span>
-        </button>
-      {/each}
+  {#if resume}
+    <section class="card resume">
+      <div class="grow">
+        <div class="label">Game in progress</div>
+        <b class="ellipsis" style="display:block">{resume.label}</b>
+      </div>
+      <button class="ghost small" onclick={resume.onDiscard} aria-label="Discard saved game">✕</button>
+      <button class="primary" onclick={resume.onContinue}>Continue</button>
     </section>
+  {/if}
 
-    <button class="primary startbtn" onclick={start} disabled={slots.some((id) => !open(id))}>Start game</button>
+  <button class="card mydeck" onclick={() => (picking = 0)} data-testid="my-deck" aria-label={`Your deck: ${shortName(mine)}. Tap to change.`}>
+    <span class="art">{#if art}<img src={art} alt="" />{:else}<span class="noart">{mine?.commanders[0] ?? ''}</span>{/if}</span>
+    <span class="grow info">
+      <span class="label">Your deck</span>
+      <b class="name">{shortName(mine)}</b>
+      <span class="small dim ellipsis">{mine?.commanders[0] ?? ''}</span>
+      <span class="row chips">
+        <span class="chip">{pip(mine?.identity ?? [])}</span>
+        {#if mineCov}{#if mineCov.fully}<span class="chip good">✓ supported</span>{:else}<span class="chip warn">{Math.round((100 * mineCov.supported) / mineCov.total)}%</span>{/if}{/if}
+      </span>
+      <span class="change">Change ›</span>
+    </span>
+  </button>
 
+  <section class="card opps" aria-label="Opponents">
     <div class="row">
-      <button class="grow" onclick={randomize}>Random opponents</button>
-      <select class="level" bind:value={level} aria-label="Bot level">
-        <option value={1}>Bots: normal</option>
-        <option value={2}>Bots: smart</option>
-      </select>
+      <span class="label grow">Opponents</span>
+      <button class="ghost small" onclick={shuffle} aria-label="Random opponents">🎲 Shuffle</button>
     </div>
-
-    <div class="row more">
-      <button class="grow" disabled={busy} onclick={update}>Update precons</button>
-      <button class="grow" disabled={busy} onclick={downloadImages}>Images</button>
+    {#each [1, 2, 3] as i}
+      <button class="opp" onclick={() => (picking = i)} aria-label={`Bot ${i}: ${shortName(deckById(slots[i] as string))}. Tap to change.`}>
+        <span class="dim small seatno">Bot {i}</span>
+        <span class="grow ellipsis">{shortName(deckById(slots[i] as string))}</span>
+        <span class="dim">›</span>
+      </button>
+    {/each}
+    <div class="row seg" role="radiogroup" aria-label="Bot level">
+      <button class="grow" class:primary={level === 1} role="radio" aria-checked={level === 1} onclick={() => ((level = 1), persist())}>Normal bots</button>
+      <button class="grow" class:primary={level === 2} role="radio" aria-checked={level === 2} onclick={() => ((level = 2), persist())}>Smart bots</button>
     </div>
-    <div class="row more">
-      <button class="grow" onclick={shareDeck}>Share deck</button>
-      <button class="grow" onclick={shareApp}>Share app</button>
+  </section>
+
+  <footer class="small dim">
+    Unofficial Fan Content · not endorsed by Wizards · <button class="linkish" onclick={() => ((menu = true), (about = true))}>About</button>
+  </footer>
+
+  <div class="startbar">
+    <button class="primary startbtn" onclick={start} disabled={slots.some((id) => !open(id))}>Start game</button>
+  </div>
+</main>
+
+{#if picking !== null}
+  <DeckPicker {lib} title={picking === 0 ? 'Your deck' : `Bot ${picking}'s deck`} selected={slots[picking] as string} onPick={pick} onClose={() => (picking = null)} />
+{/if}
+
+<Sidebar open={menu} onClose={() => ((menu = false), (about = false))}>
+  {#if resume}
+    <div class="sect">Game</div>
+    <button class="item" onclick={() => ((menu = false), resume?.onContinue())}>▶ Continue game</button>
+  {/if}
+  <div class="sect">Decks</div>
+  <button class="item" disabled={busy} onclick={update}>⟳ Update precons</button>
+  <button class="item" onclick={shareDeck}>↗ Share my deck</button>
+  <div class="sect">Settings</div>
+  <button class="item" disabled={busy} onclick={downloadImages}>⬇ Download card images</button>
+  <div class="small dim sub">Saves the images of all four chosen decks for offline play.</div>
+  <div class="sub">
+    <div class="small dim">Game speed</div>
+    <div class="row seg">
+      {#each ['normal', 'fast', 'instant'] as sp}
+        <button class="grow" class:primary={speed === sp} onclick={() => setSpeed(sp)}>{sp}</button>
+      {/each}
     </div>
-    {#if status}<p class="small" role="status">{status}</p>{/if}
-
-
-    <footer class="small dim">
+  </div>
+  <div class="sect">About</div>
+  <button class="item" onclick={shareApp}>↗ Share app</button>
+  <button class="item" onclick={() => (about = !about)} aria-expanded={about}>ⓘ About and licences</button>
+  {#if about}
+    <div class="small dim aboutbox" data-testid="about">
       Deck Tester is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
       Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Free and
       non-commercial. Images load from Scryfall on your device and are never bundled. Card data:
       MTGJSON{lib.meta ? ` (built ${lib.meta.built})` : ''}. Software under the MIT license.
-    </footer>
-  </div>
-
-  <div class="col decklist">
-    <div class="row tabs">
-      {#each [['focus', 'Foundations'], ['practice', 'Practice'], ['precon', unlockedAll ? 'Precons' : 'Precons 🔒']] as const as [k, label]}
-        <button class="grow" class:primary={tab === k} onclick={() => (tab = k)}>{label}</button>
-      {/each}
     </div>
-    <input type="search" placeholder="Search deck or commander" bind:value={query} />
-    {#if !unlockedAll}
-      <p class="small dim lockmsg">
-        🔒 Other precons unlock once all five Foundations Commander decks are fully implemented.
-      </p>
-    {/if}
-
-    <ul class="decks">
-      {#each shown as d (d.id)}
-        {@const c = cov(d)}
-        {@const lk = locked(d)}
-        <li>
-          <button class="deck" class:chosen={slots[slot] === d.id} class:locked={lk} disabled={lk} onclick={() => (slots[slot] = d.id)}>
-            <span class="grow">
-              <b class="ellipsis" style="display:block">{lk ? '🔒 ' : ''}{d.name}</b>
-              <span class="small dim ellipsis" style="display:block">{d.commanders[0]} · {d.code} · {pip(d.identity)}</span>
-            </span>
-            {#if lk}<span class="chip">locked</span>
-            {:else if c.fully}<span class="chip good">✓ supported</span>
-            {:else}<span class="chip warn">{Math.round((100 * c.supported) / c.total)}%</span>{/if}
-          </button>
-        </li>
-      {/each}
-      {#if shown.length === 0}<li class="dim">No decks match.</li>{/if}
-    </ul>
-    <p class="small dim">
-      ✓ means every non-basic card's rules are implemented. A percentage is the share implemented; the rest play as
-      plain creatures or do nothing (marked ⚠ in game).
-    </p>
-  </div>
-</main>
+  {/if}
+  {#if status}<p class="small" role="status">{status}</p>{/if}
+</Sidebar>
 
 <style>
-  main { padding: 12px max(14px, env(safe-area-inset-left)) 20px; display: flex; flex-direction: column; gap: 12px; min-height: 100%; max-width: 1100px; margin: 0 auto; }
-  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  @media (orientation: landscape) and (min-width: 600px) {
-    main { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); align-items: start; height: 100%; }
-    .col { max-height: 100%; }
-    .decklist { height: 100%; overflow: hidden; }
-    .decks { overflow-y: auto; flex: 1; min-height: 0; }
-    .side { overflow-y: auto; }
-  }
-  .seats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .seat { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 10px; min-height: 52px; text-align: left; overflow: hidden; }
-  .seat.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
-  .tabs button { padding: 0 6px; }
-  .level { width: auto; flex: none; }
-  button { white-space: nowrap; }
-  .decks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .deck { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; min-height: 52px; }
-  .deck.chosen { border-color: var(--gold); }
-  .deck.locked { opacity: 0.5; }
-  .lockmsg { margin: 0; }
-  .more button { padding: 0 8px; }
-  .startbtn { min-height: 52px; font-size: 16px; }
-  h1 { font-size: 22px; }
-  header p { margin: 2px 0 0; }
-  footer { margin-top: 4px; }
+  main { position: relative; display: flex; flex-direction: column; gap: 12px; min-height: 100%; box-sizing: border-box; max-width: 560px; margin: 0 auto; padding: 8px max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  .top { display: flex; align-items: center; gap: 6px; }
+  .icon { font-size: 20px; min-width: 44px; padding: 0; }
+  h1 { font-size: 22px; margin: 0; }
+  .top p { margin: 1px 0 0; }
+  .status { margin: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+  .resume { display: flex; align-items: center; gap: 8px; border-color: var(--gold); }
+  .mydeck { display: flex; gap: 12px; align-items: stretch; text-align: left; width: 100%; min-height: 0; padding: 10px; white-space: normal; }
+  .art { flex: none; width: 92px; height: 128px; border-radius: 8px; overflow: hidden; background: var(--panel2); display: flex; align-items: flex-end; }
+  .art img { width: 100%; height: 100%; object-fit: cover; }
+  .noart { padding: 6px; font-size: 11px; color: var(--dim); }
+  .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .name { font-size: 18px; line-height: 1.2; }
+  .chips { gap: 6px; flex-wrap: wrap; }
+  .change { margin-top: auto; color: var(--gold); font-size: 13px; }
+  .opps { display: flex; flex-direction: column; gap: 6px; }
+  .opp { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; background: var(--panel2); }
+  .seatno { width: 40px; flex: none; }
+  .seg { gap: 6px; }
+  .seg button { padding: 0 6px; min-height: 38px; }
+  .small.ghost { min-height: 36px; }
+  footer { margin-top: auto; padding: 4px 0; text-align: center; }
+  .linkish { background: none; border: 0; min-height: 0; padding: 0; color: var(--gold); font-size: inherit; text-decoration: underline; }
+  .startbar { position: sticky; bottom: 0; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
+  .startbtn { width: 100%; min-height: 54px; font-size: 17px; }
+  .sect { margin: 12px 4px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+  .item { text-align: left; background: none; border-color: transparent; width: 100%; }
+  .item:not(:disabled):active { background: var(--panel2); }
+  .sub { padding: 0 6px 4px; }
+  .aboutbox { padding: 6px; line-height: 1.45; }
 </style>

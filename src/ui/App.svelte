@@ -4,19 +4,95 @@
   import Game from './Game.svelte';
   import { parseFragment } from './share';
   import { Session, configFor } from './session';
-  import Setup from './Setup.svelte';
+  import Setup, { type Resumable } from './Setup.svelte';
   import type { SharedGame } from './share';
+
+  /** The game in progress, saved as its config and actions so it can be replayed exactly. */
+  const CURRENT = 'deck-tester:current-game';
 
   let lib = $state.raw<Library | null>(null);
   let error = $state('');
   let session = $state.raw<Session | null>(null);
   let replay = $state(false);
   let notice = $state('');
+  let resume = $state<Resumable | null>(null);
+
+  function saveCurrent() {
+    if (!session || replay) return;
+    try {
+      if (session.state.status === 'playing') localStorage.setItem(CURRENT, JSON.stringify(session.toShared()));
+      else localStorage.removeItem(CURRENT);
+    } catch {
+      /* storage full or unavailable: the game just isn't resumable */
+    }
+  }
+
+  /** Offer the saved game, if any, on the home screen. */
+  function checkResume(l: Library) {
+    resume = null;
+    let game: SharedGame;
+    try {
+      const raw = localStorage.getItem(CURRENT);
+      if (!raw) return;
+      game = JSON.parse(raw) as SharedGame;
+    } catch {
+      return;
+    }
+    const discard = () => {
+      localStorage.removeItem(CURRENT);
+      resume = null;
+    };
+    try {
+      const s = Session.resume(game, l.cards, l.decks);
+      if (s.state.status !== 'playing') return discard();
+      const name = (id: string) => l.decks.find((d) => d.id === id)?.name.replace(/^Practice: /, '') ?? id;
+      resume = {
+        label: `${name(game.decks[0] as string)} · turn ${s.state.turn}`,
+        onContinue: () => {
+          session = s;
+          replay = false;
+          resume = null;
+        },
+        onDiscard: discard,
+      };
+    } catch {
+      discard(); // decks changed since it was saved
+    }
+  }
+
+  // Save the game every couple of seconds while it changes, and when the page is hidden.
+  $effect(() => {
+    if (!session || replay) return;
+    let last = -1;
+    const tick = () => {
+      if (session && session.actions.length !== last) {
+        last = session.actions.length;
+        saveCurrent();
+      }
+    };
+    const iv = setInterval(tick, 2000);
+    const hide = () => saveCurrent();
+    addEventListener('pagehide', hide);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      clearInterval(iv);
+      removeEventListener('pagehide', hide);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  });
+
+  function exitGame() {
+    saveCurrent();
+    session = null;
+    if (lib) checkResume(lib);
+  }
 
   function start(game: SharedGame) {
     try {
       session = new Session(game, configFor(game, (lib as Library).cards, (lib as Library).decks));
       replay = false;
+      resume = null;
+      saveCurrent();
     } catch (e) {
       error = (e as Error).message;
     }
@@ -47,6 +123,7 @@
   onMount(async () => {
     try {
       lib = await loadLibrary();
+      checkResume(lib);
       await openFragment(lib);
     } catch (e) {
       error = `Could not load card data: ${(e as Error).message}`;
@@ -60,9 +137,9 @@
 {#if !lib}
   <div class="msg"><p class="dim">Loading…</p></div>
 {:else if session}
-  <Game {session} {replay} lib={lib} onExit={() => (session = null)} />
+  <Game {session} {replay} lib={lib} onExit={exitGame} />
 {:else}
-  <Setup {lib} {notice} onStart={start} onLibrary={(l) => (lib = l)} />
+  <Setup {lib} {notice} {resume} onStart={start} onLibrary={(l) => (lib = l)} />
 {/if}
 
 <style>
