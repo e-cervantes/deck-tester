@@ -824,8 +824,8 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top'; kicked?: true; gift?: true; alt?: true }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top'; kicked?: true; gift?: true; alt?: true; choose?: string }
+  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number }

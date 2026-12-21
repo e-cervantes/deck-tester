@@ -115,13 +115,15 @@
         const x = a.x !== undefined ? ` X=${a.x}` : '';
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
-        return `Cast${x}${tax}${mode}${t}`;
+        const named = a.choose ? ` · name ${a.choose}` : '';
+        return `Cast${x}${tax}${mode}${named}${t}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
-        return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${t}`;
+        const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
+        return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
       }
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
@@ -449,9 +451,9 @@
   .seat.active .avatar { border-style: dashed; }
   .seat.out { opacity: 0.3; }
   .avatar { flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 35% 30%, #5b4a7a, #1d1630); border: 3px solid var(--ring, var(--gold)); }
-  .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: visible; }
+  .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: hidden; }
   .backs { display: flex; justify-content: center; height: 100%; padding-top: 0; transform: translateY(-10px); }
-  .back { width: 30px; height: 42px; margin-left: -12px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
+  .back { width: 22px; height: 32px; margin-left: -13px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
   .lifebadge { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 52px; height: 36px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; border-radius: 40% 40% 50% 50%; background: radial-gradient(circle at 50% 30%, #4c4c58, #17171f); border: 2px solid #b9a36a; box-shadow: 0 0 12px #4cc3ff55; z-index: 4; }
   .topright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
   .oppname { max-width: 72px; }
@@ -517,6 +519,8 @@
       grid-template-areas: 'top top' 'field actions' 'me actions';
     }
     .top { grid-template-columns: 150px minmax(0, 1fr) 190px; }
+    .oppcenter { overflow: visible; }
+    .back { width: 30px; height: 42px; margin-left: -12px; }
     .oppname { max-width: 100px; }
     .lands { width: 120px; }
     .hand { padding: 0 12px 0 120px; }
