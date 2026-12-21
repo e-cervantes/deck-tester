@@ -376,3 +376,29 @@ describe('spells and permanents', () => {
     expect(hasKeyword(s.objects[d]!, 'haste')).toBe(true);
   });
 });
+
+describe('player choices', () => {
+  it('offers a creature type to name when casting a permanent that asks for one', () => {
+    const s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'R', 'R']);
+    for (const t of ['Elf', 'Elf', 'Goblin', 'Goblin']) give(s, 0, creature(`${t} x`, 1, 1, { typeLine: `Creature — ${t}` }), 'library');
+    const horn = give(s, 0, real("Herald's Horn"));
+    const casts = legalActions(s).filter((a) => a.type === 'Cast' && a.id === horn);
+    expect(casts.length).toBeGreaterThan(1);
+    const goblin = casts.find((a) => a.type === 'Cast' && a.choose === 'Goblin');
+    expect(goblin).toBeDefined();
+    const s2 = resolveAll(act(s, goblin!));
+    expect(s2.objects[horn]!.chosen).toBe('Goblin');
+  });
+  it('lets you choose which creature to sacrifice', () => {
+    const s = blankGame();
+    const outlet = give(s, 0, { ...creature('Outlet', 0, 4), type: 'artifact', activated: [{ tap: false, sacCreature: { other: true }, effects: [{ k: 'gain', n: 1 }] }] } as CardDef, 'battlefield');
+    const a = give(s, 0, creature('Small', 1, 1), 'battlefield');
+    const b = give(s, 0, creature('Big', 5, 5), 'battlefield');
+    const acts = legalActions(s).filter((x) => x.type === 'Activate' && x.id === outlet);
+    expect(acts.map((x) => (x.type === 'Activate' ? x.sac : -1))).toEqual([a, b]);
+    const s2 = resolveAll(act(s, acts[1]!));
+    expect(s2.players[0]!.graveyard).toContain(b);
+    expect(s2.players[0]!.battlefield).toContain(a);
+  });
+});

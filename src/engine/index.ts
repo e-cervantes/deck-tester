@@ -14,6 +14,7 @@ export {
   castCost,
   identityOf,
   modeOptions,
+  typeChoices,
   matches,
 } from './game';
 export { checkInvariants } from './invariants';

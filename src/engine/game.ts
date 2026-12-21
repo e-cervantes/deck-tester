@@ -552,7 +552,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     o.damage = 0;
     o.loyalty = o.def.loyalty ?? 0;
     o.loyaltyUsed = false;
-    if (o.def.chooseType) o.chosen = chooseFor(s, o);
+    if (o.def.chooseType) o.chosen = o.chosen ?? chooseFor(s, o);
     if (o.def.chooseMode) o.chosen = p.battlefield.filter((x) => isCreature(obj(s, x))).length >= 3 ? 'Dragons' : 'Khans';
     if (o.def.type !== 'land') {
       p.etbThisTurn++;
@@ -638,6 +638,16 @@ function chooseFor(s: GameState, o: GameObject): string | undefined {
     }
   }
   return best;
+}
+
+/** Creature types a player may name, the engine's own pick first, then the most common ones. */
+export function typeChoices(s: GameState, p: Player): string[] {
+  const tally = new Map<string, number>();
+  for (const id of [...p.library, ...p.hand, ...p.battlefield, ...p.graveyard, ...p.command]) {
+    const d = obj(s, id).def;
+    if (d.type === 'creature') for (const t of subtypesOf(d)) tally.set(t, (tally.get(t) ?? 0) + 1);
+  }
+  return [...tally].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([k]) => k);
 }
 
 /** True when an 'enters tapped unless ...' land meets its condition (it enters untapped). */
@@ -1390,10 +1400,15 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
       x = maxX(s, p.id, o);
       if (x < 1) continue;
     }
-    const variants: { kicked?: true; gift?: true; alt?: true }[] = [{}];
+    let variants: { kicked?: true; gift?: true; alt?: true; choose?: string }[] = [{}];
     if (def.kicker && !gy) variants.push({ kicked: true });
     if (def.gift) variants.push({ gift: true });
     if (def.altCost && !gy && tapCandidates(s, p, def.altCost.tap.filter).length >= def.altCost.tap.n) variants.push({ alt: true });
+    if (def.chooseType === 'type' && !gy) {
+      // The player names a creature type as the permanent is cast; the engine's own pick comes first.
+      const types = typeChoices(s, p);
+      if (types.length > 1) variants = variants.flatMap((v) => types.map((t) => ({ ...v, choose: t })));
+    }
     for (const v of variants) {
       if (!findPayment(s, p.id, spellCost(s, o, { x, gy, ...(v.kicked ? { kicked: true as const } : {}), ...(v.alt ? { alt: true as const } : {}) }), undefined, def.improvise, o)) continue;
       const modes = modeOptions(def.spell);
@@ -1415,7 +1430,7 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
   }
 }
 
-function castAction(id: number, target?: Target, x?: number, mode?: number, gy?: 'flashback' | 'static' | 'exile' | 'top', v: { kicked?: true; gift?: true; alt?: true } = {}): Action {
+function castAction(id: number, target?: Target, x?: number, mode?: number, gy?: 'flashback' | 'static' | 'exile' | 'top', v: { kicked?: true; gift?: true; alt?: true; choose?: string } = {}): Action {
   const a: Extract<Action, { type: 'Cast' }> = { type: 'Cast', id };
   if (target) a.target = target;
   if (x !== undefined) a.x = x;
@@ -1424,6 +1439,7 @@ function castAction(id: number, target?: Target, x?: number, mode?: number, gy?:
   if (v.kicked) a.kicked = true;
   if (v.gift) a.gift = true;
   if (v.alt) a.alt = true;
+  if (v.choose) a.choose = v.choose;
   return a;
 }
 
@@ -1557,14 +1573,18 @@ function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boole
       const xs = a.xCost ? activationXs(s, p, o, a) : [undefined];
       for (const x of xs) {
         if ((a.mana || a.reduce || a.xCost) && !findPayment(s, p.id, activationCost(s, p, o, a, x ?? 0), id)) continue;
-        const act = (t?: Target): Action => {
-          const r: Extract<Action, { type: 'Activate' }> = { type: 'Activate', id, ability: idx };
-          if (t) r.target = t;
-          if (x !== undefined) r.x = x;
-          return r;
-        };
-        if (a.target) for (const t of enumTargets(s, a.target, p.id, id)) out.push(act(t));
-        else out.push(act());
+        const victims = a.sacCreature ? sacrificeCandidates(s, p, o, a.sacCreature).slice(0, 12) : [undefined];
+        for (const v of victims) {
+          const act = (t?: Target): Action => {
+            const r: Extract<Action, { type: 'Activate' }> = { type: 'Activate', id, ability: idx };
+            if (t) r.target = t;
+            if (x !== undefined) r.x = x;
+            if (v) r.sac = v.id;
+            return r;
+          };
+          if (a.target) for (const t of enumTargets(s, a.target, p.id, id)) out.push(act(t));
+          else out.push(act());
+        }
       }
     });
   }
@@ -1742,6 +1762,7 @@ export function applyAction(
       const zone: ZoneName = action.gy === 'exile' ? 'exile' : action.gy === 'top' ? 'library' : action.gy ? 'graveyard' : p.command.includes(o.id) ? 'command' : 'hand';
       removeFrom(p[zone], o.id);
       o.impulse = undefined;
+      if (action.choose) o.chosen = action.choose;
       if (action.gy === 'top') o.tempKeywords = [...o.tempKeywords, 'haste'];
       if (hasteMana) o.tempKeywords = [...o.tempKeywords, 'haste'];
       if (zone === 'command') o.castCount++;
@@ -1800,7 +1821,8 @@ export function applyAction(
       if (a.payLifeIdentity) p.life -= p.identity.length;
       let sacPower: number | undefined;
       if (a.sacCreature) {
-        const victim = sacrificeCandidates(s, p, o, a.sacCreature)[0] as GameObject;
+        const options = sacrificeCandidates(s, p, o, a.sacCreature);
+        const victim = (action.sac !== undefined ? options.find((c) => c.id === action.sac) : undefined) ?? (options[0] as GameObject);
         sacPower = Math.max(0, creatureStats(s, victim)[0]);
         move(s, victim.id, 'battlefield', 'graveyard');
       }

@@ -38,9 +38,9 @@ async function waitForServer() {
   throw new Error('preview server did not start');
 }
 
-async function newContext(opts: { mockImages?: string[] } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
+async function newContext(opts: { mockImages?: string[]; viewport?: { width: number; height: number } } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 780 },
+    viewport: opts.viewport ?? { width: 390, height: 780 },
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
@@ -155,6 +155,40 @@ describe('phone portrait UI', () => {
     expect(errors).toEqual([]);
     await ctx.close();
   });
+
+  for (const [name, viewport] of [
+    ['Samsung Galaxy A55 portrait', { width: 384, height: 824 }],
+    ['Samsung Galaxy A55 landscape', { width: 824, height: 384 }],
+    ['small phone portrait', { width: 360, height: 640 }],
+  ] as const) {
+    it(`lays out the table cleanly on a ${name}`, async () => {
+      const { ctx, page, errors } = await newContext({ viewport });
+      await page.goto(URL);
+      await startGame(page);
+      const fit = async () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await fit()).toBeLessThanOrEqual(0);
+      const box = async (sel: string) => page.locator(sel).first().boundingBox();
+      const vp = page.viewportSize() as { width: number; height: number };
+      // The action button and the hand stay on screen.
+      const primary = await box('[data-testid=primary]');
+      expect(primary && primary.x >= 0 && primary.x + primary.width <= vp.width && primary.y + primary.height <= vp.height).toBe(true);
+      const hand = await box('[data-testid=hand] .tile');
+      expect(hand && hand.y >= 0 && hand.y < vp.height).toBe(true);
+      // The opponent's hand fan never covers the opponent switcher.
+      const seats = await page.locator('.seat').evaluateAll((els: Element[]) => els.map((e: Element) => e.getBoundingClientRect().toJSON()));
+      const fan = await box('.oppcenter');
+      const lastSeat = seats[seats.length - 1];
+      if (fan && lastSeat) expect(fan.x).toBeGreaterThanOrEqual(lastSeat.x + lastSeat.width - 1);
+      // Opening a card shows its text without leaving the screen.
+      await page.locator('[data-testid=hand] .tile').first().click();
+      const sheet = await box('.sheet');
+      expect(sheet && sheet.x >= 0 && sheet.x + sheet.width <= vp.width + 1 && sheet.y >= 0).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/${name.replace(/\s+/g, '-')}.png` });
+      expect(await fit()).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
 
   it('works with the network off after the first visit', async () => {
     const { ctx, page, errors } = await newContext();
