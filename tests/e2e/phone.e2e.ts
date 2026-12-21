@@ -40,7 +40,7 @@ async function waitForServer() {
 
 async function newContext(opts: { mockImages?: string[] } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
-    viewport: { width: 360, height: 740 },
+    viewport: { width: 740, height: 360 },
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
@@ -69,7 +69,7 @@ const primaryEnabled = (page: Page) =>
     { timeout: 60_000 },
   );
 
-const turnNumber = async (page: Page) => Number(((await page.locator('.top b').first().textContent()) ?? '').replace(/\D/g, ''));
+const turnNumber = async (page: Page) => Number(((await page.locator('.turn').first().textContent()) ?? '').match(/T(\d+)/)?.[1]);
 
 /** Play one human turn using only taps: lands and spells first, then walk through combat to the end of turn. */
 async function playHumanTurn(page: Page) {
@@ -78,7 +78,9 @@ async function playHumanTurn(page: Page) {
     const card = page.locator('.hand .slot.can button.tile').first();
     if (!(await card.count())) break;
     await card.click();
-    await page.locator('.sheet button.primary').first().click();
+    // A land plays straight away; anything else opens the card sheet with its options.
+    const option = page.locator('.sheet button.primary').first();
+    if (await option.count()) await option.click();
     await primaryEnabled(page);
   }
   for (let guard = 0; guard < 8; guard++) {
@@ -108,14 +110,20 @@ afterAll(async () => {
   server?.kill();
 });
 
-describe('phone UI', () => {
+describe('phone landscape UI', () => {
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
     await page.getByText('Start game').waitFor();
+    // The five Foundations Commander decks are the focus: playable, with honest coverage badges.
+    expect(await page.locator('.deck:not(.locked)').count()).toBe(5);
+    expect(await page.locator('.deck .chip.warn').count()).toBe(5);
+    await page.getByRole('button', { name: 'Practice' }).click();
     expect(await page.locator('.deck .chip.good').count()).toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'Precons' }).click();
-    expect(await page.locator('.deck .chip.warn').count()).toBeGreaterThan(5);
+    // Every other precon is locked until the five are complete.
+    await page.getByRole('button', { name: /Precons/ }).click();
+    expect(await page.locator('.deck.locked').count()).toBeGreaterThan(100);
+    expect(await page.locator('.deck:not(.locked)').count()).toBe(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SHOTS}/setup.png` });
@@ -134,7 +142,7 @@ describe('phone UI', () => {
       const over = await page.getByText('New game').count();
       if (over) break;
       await playHumanTurn(page);
-      sawBoard ||= (await page.locator('.board .tile').count()) > 0;
+      sawBoard ||= (await page.locator('[data-testid=board] .tile').count()) > 0;
       if (t === 2) await page.screenshot({ path: `${SHOTS}/game.png` });
     }
     await primaryEnabled(page).catch(() => undefined);
@@ -176,7 +184,7 @@ describe('phone UI', () => {
     const stamps: string[] = [];
     const { ctx, page } = await newContext({ mockImages: stamps });
     await page.goto(URL);
-    await page.getByRole('button', { name: 'Download images' }).click();
+    await page.getByRole('button', { name: 'Images', exact: true }).click();
     await page.getByText(/images saved|unavailable/).waitFor({ timeout: 120_000 });
     expect(stamps.length).toBeGreaterThan(20);
     const gaps = stamps.slice(1).map((t, i) => Number(t) - Number(stamps[i]));
@@ -186,7 +194,7 @@ describe('phone UI', () => {
     const count = stamps.length;
     await ctx.setOffline(true);
     await startGame(page);
-    await page.locator('.hand .tile img, .board .tile img').first().waitFor({ timeout: 20_000 });
+    await page.locator('.hand .tile img, [data-testid=board] .tile img').first().waitFor({ timeout: 20_000 });
     expect(stamps.length).toBe(count); // nothing was requested again
     await page.screenshot({ path: `${SHOTS}/game-images.png` });
     await ctx.close();
