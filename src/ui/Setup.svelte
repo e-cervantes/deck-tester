@@ -98,7 +98,7 @@
     if (!slots.every(open)) return;
     persist();
     const custom = slots.map(deckById).filter((d): d is DeckEntry => !!d && d.id.startsWith('custom-'));
-    onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...slots], level, actions: [], custom });
+    onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...slots], level, actions: [], custom, mulligan: true });
   }
 
   function setSpeed(s: string) {
@@ -219,7 +219,7 @@
   </section>
 
   <footer class="small dim">
-    Unofficial Fan Content · not endorsed by Wizards · <button class="linkish" onclick={() => ((menu = true), (about = true))}>About</button>
+    <span data-testid="version">v{__APP_VERSION__}</span> · Unofficial Fan Content · not endorsed by Wizards · <button class="linkish" onclick={() => ((menu = true), (about = true))}>About</button>
   </footer>
 
   <div class="startbar">

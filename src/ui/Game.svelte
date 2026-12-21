@@ -37,7 +37,8 @@
   let focus = $state(HUMAN);
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number }>(null);
+  // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll'; id?: number; zone?: number; stack?: number[] }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -64,6 +65,12 @@
     return { item, labels, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
   });
   let modeHidden = $state<number | null>(null);
+  /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
+  const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
+  function mulliganTap(id: number) {
+    if (myMulligan && myMulligan.putBack > 0) act({ type: 'PutBack', id });
+    else tapCard(id);
+  }
   /** A trigger of mine waiting for me to pick its target. */
   const myTargetAsk = $derived.by(() => {
     if (!myTurn || !gs.targetAsks.length || gs.modeAsks.length) return null;
@@ -74,8 +81,56 @@
   let targetHidden = $state<number | null>(null);
   const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number }) : null);
 
-  function refresh() {
-    gs = session.state;
+  /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
+  async function refresh() {
+    const next = session.state;
+    const lunges = combatLunges(gs, next);
+    if (lunges.length) {
+      animating = true;
+      try {
+        for (const l of lunges) await lunge(l.from, l.to);
+      } finally {
+        animating = false;
+      }
+    }
+    gs = next;
+  }
+
+  let animating = false;
+  const LUNGE_MS: Record<Speed, number> = { normal: 520, fast: 260, instant: 0 };
+  /** Each attacker and what it hits (its first blocker, else the player it attacks), as on-screen elements. */
+  function combatLunges(prev: GameState, next: GameState): { from: HTMLElement; to: HTMLElement }[] {
+    const c = prev.combat;
+    if (replay || !c || c.damageDone || !c.attackers.length || LUNGE_MS[speed] === 0) return [];
+    if (next.combat && !next.combat.damageDone) return [];
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return [];
+    const out: { from: HTMLElement; to: HTMLElement }[] = [];
+    for (const a of c.attackers) {
+      const from = document.querySelector<HTMLElement>(`[data-oids~="${a.id}"]`);
+      const blocker = c.blocks.find((b) => b.attacker === a.id)?.blocker;
+      const to =
+        (blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null) ??
+        document.querySelector<HTMLElement>(a.target === HUMAN ? '[data-testid="my-life"]' : a.target === oppId ? '[data-testid="opp-life"]' : `[data-testid="opp-${a.target}"]`);
+      if (from && to) out.push({ from, to });
+    }
+    return out;
+  }
+  async function lunge(from: HTMLElement, to: HTMLElement) {
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    const dx = (b.left + b.width / 2 - (a.left + a.width / 2)) * 0.8;
+    const dy = (b.top + b.height / 2 - (a.top + a.height / 2)) * 0.8;
+    from.classList.add('lunging');
+    try {
+      await from.animate(
+        [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(1.12)`, offset: 0.55 }, { transform: 'none' }],
+        { duration: LUNGE_MS[speed], easing: 'ease-in-out' },
+      ).finished;
+    } catch {
+      /* cancelled when the view is torn down */
+    } finally {
+      from.classList.remove('lunging');
+    }
   }
 
   async function advance() {
@@ -87,21 +142,22 @@
         const auto = session.autoAction();
         if (auto) {
           session.apply(auto);
-          refresh();
+          await refresh();
           continue;
         }
         if (session.state.decider === HUMAN) break;
         const ms = SPEED_MS[speed];
         if (ms > 0 || ++n % 20 === 0) await new Promise((r) => setTimeout(r, ms));
         session.botStep();
-        refresh();
+        await refresh();
       }
     } finally {
       busy = false;
     }
   }
 
-  function act(a: Action) {
+  async function act(a: Action) {
+    if (animating) return;
     sheet = null;
     try {
       session.apply(a);
@@ -109,7 +165,7 @@
       flash((e as Error).message);
       return;
     }
-    refresh();
+    await refresh();
     void advance();
   }
 
@@ -246,8 +302,8 @@
     refresh();
   }
 
-  function tapCard(id: number) {
-    sheet = { kind: 'card', id };
+  function tapCard(id: number, stack?: number[]) {
+    sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
   const lastLog = $derived(gs.log.slice(-2));
@@ -322,7 +378,7 @@
   ] as const;
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
-  type Stack = { o: GameObject; n: number };
+  type Stack = { o: GameObject; n: number; ids: number[] };
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
   const attachments = $derived.by(() => {
     const onField = new Set(gs.players.flatMap((p) => p.battlefield));
@@ -343,16 +399,18 @@
     const seen = new Map<string, Stack>();
     for (const o of list) {
       if (!o.isToken || attachments.has(o.id)) {
-        out.push({ o, n: 1 });
+        out.push({ o, n: 1, ids: [o.id] });
         continue;
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
       const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
-      if (hit) hit.n++;
-      else {
-        const st = { o, n: 1 };
+      if (hit) {
+        hit.n++;
+        hit.ids.push(o.id);
+      } else {
+        const st = { o, n: 1, ids: [o.id] };
         seen.set(key, st);
         out.push(st);
       }
@@ -376,9 +434,8 @@
     );
   }
   const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
-  function tapLands(st: LandStack, seat: number) {
-    if (st.nonbasic && st.list.length > 1) sheet = { kind: 'lands', zone: seat };
-    else tapCard(st.list[0]!.id);
+  function tapLands(st: LandStack) {
+    tapCard(st.list[0]!.id, st.list.map((o) => o.id));
   }
 
   const boardOf = (p: Player) => {
@@ -468,7 +525,7 @@
   {#each list as st (st.o.id)}
     {@const o = st.o}
     {@const att = attachments.get(o.id) ?? []}
-    <span class="host" style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
+    <span class="host" data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
         <span class="attached" style:--i={i} aria-label={`${a.def.name}, attached to ${o.def.name}`}>
           <CardTile def={a.def} tapped={false} size={size} {showImages} onclick={() => tapCard(a.id)} />
@@ -477,7 +534,7 @@
       <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
         power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
-        {size} {showImages} onclick={() => tapCard(o.id)} />
+        {size} {showImages} onclick={() => tapCard(o.id, st.ids)} />
     </span>
   {/each}
 {/snippet}
@@ -502,7 +559,7 @@
         {@const tapped = st.list[0]!.tapped}
         <span class="land" class:tappedland={tapped} data-testid={tapped ? 'land-stack-tapped' : 'land-stack'}>
           <CardTile def={st.list[0]!.def} {tapped} size="xs" {showImages} count={st.list.length}
-            note={tapped ? 'tapped' : ''} onclick={() => tapLands(st, b.seat)} />
+            note={tapped ? 'tapped' : ''} onclick={() => tapLands(st)} />
         </span>
       {/each}
     </div>
@@ -610,6 +667,8 @@
       <b class="result">{winnerText}</b>
       <button onclick={() => shareLink()}>Replay link</button>
       <button class="primary" onclick={onExit}>New game</button>
+    {:else if myMulligan}
+      <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myTargetAsk}
       <b class="result discardask">{myTargetAsk.item.sourceName}: choose a target</b>
       <button class="primary orb" onclick={() => (targetHidden = null)} data-testid="primary-target">Choose</button>
@@ -638,6 +697,35 @@
   </footer>
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
+
+  {#if myMulligan}
+    <div class="mullscrim" role="presentation"></div>
+    <div class="mull" role="dialog" aria-label="Opening hand" data-testid="mulligan">
+      <h2>Opening hand</h2>
+      <p class="dim small">
+        {#if myMulligan.putBack}
+          Tap {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put back into your library (it is shuffled afterwards).
+        {:else if myMulligan.taken === 0}
+          {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Your first mulligan is free.
+        {:else}
+          Mulligan {myMulligan.taken} · {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Keeping puts {myMulligan.taken - 1} card{myMulligan.taken - 1 === 1 ? '' : 's'} back.
+        {/if}
+      </p>
+      <div class="mullcards">
+        {#each me.hand as id (id)}<CardTile def={obj(id).def} size="md" {showImages} selected={myMulligan.putBack > 0} onclick={() => mulliganTap(id)} />{/each}
+      </div>
+      {#if !myMulligan.putBack}
+        <div class="row">
+          <button class="grow primary" onclick={() => act({ type: 'Keep' })} data-testid="keep">Keep</button>
+          {#if legal.some((a) => a.type === 'Mulligan')}
+            <button class="grow" onclick={() => act({ type: 'Mulligan' })} data-testid="mulligan-again">
+              Mulligan{myMulligan.taken === 0 ? ' (free)' : ` (put ${myMulligan.taken} back)`}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
 
   {#if gs.status !== 'playing' && !replay && !overHidden}
     <div class="overscrim" role="presentation"></div>
@@ -672,18 +760,25 @@
       {/each}
     </div>
   </Sheet>
-{:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
-  <Sheet title={`${names[sheet.zone]} · nonbasic lands`} onClose={() => (sheet = null)}>
-    <div class="lane wrap">
-      {#each (gs.players[sheet.zone] as Player).battlefield.map(obj).filter((o) => o.def.type === 'land' && !o.def.basic) as o (o.id)}
-        <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />
-      {/each}
-    </div>
-  </Sheet>
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
   {@const opts = optionsFor(o.id)}
   <Sheet title={o.def.name} onClose={() => (sheet = null)}>
+    {#if sheet.stack}
+      {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
+      {#if pile.length > 1}
+        <div class="stackstrip" data-testid="stack-strip" aria-label={`In this stack (${pile.length})`}>
+          <span class="dim small">In this stack ({pile.length})</span>
+          <div class="lane">
+            {#each pile as id (id)}
+              {@const c = obj(id)}
+              <CardTile def={c.def} tapped={c.tapped} size="xs" {showImages} selected={id === o.id} counters={c.counters} damage={c.damage}
+                onclick={() => tapCard(id, sheet?.stack)} />
+            {/each}
+          </div>
+        </div>
+      {/if}
+    {/if}
     <div class="detail">
       <CardTile def={o.def} tapped={false} size="lg" {showImages} counters={o.counters} damage={o.damage}
         power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined} />
@@ -763,6 +858,7 @@
     <button onclick={() => shareLink()}>Share replay link</button>
     <button onclick={() => shareLink('bug report')}>Report a bug (copies replay link)</button>
     <button onclick={onExit}>{replay ? 'Close replay' : 'Leave game'}</button>
+    <p class="dim small" data-testid="menu-version">Deck Tester v{__APP_VERSION__}</p>
   </Sheet>
 {/if}
 
@@ -808,6 +904,9 @@
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
   .row { display: flex; gap: 5px; align-items: center; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
+  :global(.lunging) { position: relative; z-index: 12; }
+  .stackstrip { display: flex; flex-direction: column; gap: 2px; }
+  .stackstrip .lane { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
   .row.crit { flex: 1.25; }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
@@ -895,6 +994,10 @@
   .reason { font-size: 12px; color: #ffb38a; }
   .grouphead { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim, #9aa6bd); }
   .overscrim { position: fixed; inset: 0; background: #000b; z-index: 30; }
+  .mullscrim { position: fixed; inset: 0; background: #000c; z-index: 15; }
+  .mull { position: fixed; z-index: 16; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 96vw); max-height: 92%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; text-align: center; }
+  .mull h2 { margin: 0; font-size: 18px; }
+  .mullcards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .over { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 20px; text-align: center; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; }
   .over h2 { margin: 0; font-size: 22px; }
   .over .verdict { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold, #e6c15e); }

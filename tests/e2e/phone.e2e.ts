@@ -108,6 +108,8 @@ async function playHumanTurn(page: Page) {
 async function startGame(page: Page) {
   await page.getByRole('button', { name: 'Start game' }).click();
   await page.getByTestId('game').waitFor();
+  // The opening hand: keep it.
+  await page.getByTestId('keep').click();
 }
 
 beforeAll(async () => {
@@ -125,6 +127,26 @@ afterAll(async () => {
 });
 
 describe('phone portrait UI', () => {
+  it('shows the opening hand: one free mulligan, then cards go back', async () => {
+    const { ctx, page, errors } = await newContext({ mockImages: [] });
+    await page.goto(URL);
+    // The landing page says which version is being tested.
+    expect(await page.getByTestId('version').textContent()).toMatch(/^v\d+\.\d+\.\d+$/);
+    await page.getByRole('button', { name: 'Start game' }).click();
+    await page.getByTestId('mulligan').waitFor();
+    expect(await page.locator('[data-testid=mulligan] button.tile').count()).toBe(7);
+    await page.screenshot({ path: `${SHOTS}/mulligan.png` });
+    await page.getByRole('button', { name: 'Mulligan (free)' }).click();
+    await page.getByRole('button', { name: 'Mulligan (put 1 back)' }).click();
+    await page.getByTestId('keep').click();
+    expect(await page.getByTestId('mulligan').textContent()).toMatch(/Tap 1 card to put back/);
+    await page.locator('[data-testid=mulligan] button.tile').first().click();
+    await page.getByTestId('mulligan').waitFor({ state: 'detached' });
+    await page.getByTestId('primary').waitFor();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  }, 60_000);
+
   it('lets me choose what to discard when my hand is too big', async () => {
     const { ctx, page, errors } = await newContext({ mockImages: [] });
     await page.goto(URL);

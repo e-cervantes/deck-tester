@@ -1001,6 +1001,11 @@ export interface GameState {
   discards: PendingDiscard[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
+  /**
+   * Before the first turn: seats still choosing whether to keep their opening hand. `taken` counts
+   * mulligans so far (the first is free); `putBack` is how many cards are still to go back.
+   */
+  mulligan: { seats: number[]; taken: number; putBack: number } | null;
   /** Triggers waiting for their controller to pick a target (stack item ids). */
   targetAsks: number[];
   combat: Combat | null;
@@ -1031,6 +1036,12 @@ export type Action =
   | { type: 'Foretell'; id: number }
   /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
   | { type: 'Ninjutsu'; id: number; attacker: number }
+  /** Opening hand: keep it. */
+  | { type: 'Keep' }
+  /** Opening hand: shuffle it away and draw a new one (the first is free, then one card goes back per extra mulligan). */
+  | { type: 'Mulligan' }
+  /** After keeping a mulligan: put this card back into the library (the library is shuffled once all are back). */
+  | { type: 'PutBack'; id: number }
   /** The controller picks the target of a triggered ability as it goes on the stack. */
   | { type: 'ChooseTarget'; item: number; target: Target }
   | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
@@ -1055,6 +1066,8 @@ export interface GameConfig {
   handSize?: number;
   /** Redraw up to twice (free) when the opening hand has fewer than 2 or more than 5 lands. Default true. */
   autoMulligan?: boolean;
+  /** Seats that see their opening hand and choose Keep or Mulligan themselves (no automatic redraw for them). */
+  chooseMulligan?: number[];
   /** Keep a human-readable game log. Off by default for speed. */
   log?: boolean;
 }

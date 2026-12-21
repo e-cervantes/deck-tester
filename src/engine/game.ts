@@ -339,6 +339,7 @@ export function cloneState(s: GameState): GameState {
     pending: s.pending.slice(),
     discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
     modeAsks: s.modeAsks.slice(),
+    mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
       ...s.combat,
@@ -1275,6 +1276,7 @@ export function createGame(cfg: GameConfig): GameState {
     pending: [],
     discards: [],
     modeAsks: [],
+    mulligan: null,
     targetAsks: [],
     combat: null,
     status: 'playing',
@@ -1323,7 +1325,7 @@ export function createGame(cfg: GameConfig): GameState {
   for (const p of s.players) {
     shuffleInPlace(p.library, () => rand(s));
     for (let i = 0; i < handSize; i++) draw(s, p);
-    if (cfg.autoMulligan !== false) {
+    if (cfg.autoMulligan !== false && !cfg.chooseMulligan?.includes(p.id)) {
       for (let m = 0; m < 2 && (landCount(p) < 2 || landCount(p) > 5); m++) {
         p.library.push(...p.hand);
         p.hand = [];
@@ -1335,9 +1337,65 @@ export function createGame(cfg: GameConfig): GameState {
   s.pending = []; // opening draws trigger nothing
 
   s.active = Math.floor(rand(s) * s.players.length);
+  const choosers = s.players.map((p) => p.id).filter((id) => cfg.chooseMulligan?.includes(id));
+  if (choosers.length) {
+    // The first turn starts once every choosing seat has kept a hand.
+    s.mulligan = { seats: choosers, taken: 0, putBack: 0 };
+    s.decider = choosers[0] as number;
+    return s;
+  }
   beginTurn(s, true);
   settle(s);
   return s;
+}
+
+/** Opening hand choices: Keep (then put cards back after a second or later mulligan), or Mulligan. */
+function mulliganActions(s: GameState): Action[] {
+  const m = s.mulligan as NonNullable<GameState['mulligan']>;
+  const p = player(s, m.seats[0] as number);
+  if (m.putBack > 0) return p.hand.map((id) => ({ type: 'PutBack', id }));
+  const out: Action[] = [{ type: 'Keep' }];
+  if (m.taken < 6) out.push({ type: 'Mulligan' });
+  return out;
+}
+
+function applyMulligan(s: GameState, action: Action): void {
+  const m = s.mulligan as NonNullable<GameState['mulligan']>;
+  const p = player(s, m.seats[0] as number);
+  const done = () => {
+    m.seats.shift();
+    m.taken = 0;
+    m.putBack = 0;
+    if (m.seats.length) {
+      s.decider = m.seats[0] as number;
+      return;
+    }
+    s.mulligan = null;
+    beginTurn(s, true);
+    settle(s);
+  };
+  if (action.type === 'Mulligan') {
+    m.taken++;
+    p.library.push(...p.hand);
+    p.hand = [];
+    shuffleInPlace(p.library, () => rand(s));
+    for (let i = 0; i < 7; i++) draw(s, p);
+    s.pending = [];
+    log(s, `P${p.id} mulligans (${m.taken})`);
+  } else if (action.type === 'Keep') {
+    // One free mulligan; after that, one card goes back for each further mulligan.
+    m.putBack = Math.max(0, m.taken - 1);
+    log(s, `P${p.id} keeps${m.putBack ? `, putting ${m.putBack} back` : ''}`);
+    if (m.putBack === 0) done();
+  } else if (action.type === 'PutBack') {
+    removeFrom(p.hand, action.id);
+    p.library.push(action.id);
+    m.putBack--;
+    if (m.putBack === 0) {
+      shuffleInPlace(p.library, () => rand(s));
+      done();
+    }
+  }
 }
 
 function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
@@ -2128,6 +2186,7 @@ function blockTaxOf(s: GameState, combat: NonNullable<GameState['combat']>): num
 
 export function legalActions(s: GameState): Action[] {
   if (s.status !== 'playing') return [];
+  if (s.mulligan) return mulliganActions(s);
   const p = player(s, s.decider);
   const out: Action[] = [];
 
@@ -2263,6 +2322,10 @@ export function applyAction(
   }
   const s = cloneState(state);
   const p = player(s, s.decider);
+  if (s.mulligan) {
+    applyMulligan(s, action);
+    return s;
+  }
 
   switch (action.type) {
     case 'PlayLand': {

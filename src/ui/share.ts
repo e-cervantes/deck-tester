@@ -13,6 +13,8 @@ export interface SharedGame {
   custom?: DeckEntry[];
   /** Free text from "Report a bug". */
   note?: string;
+  /** The human chooses Keep or Mulligan for the opening hand (games before this option replay without it). */
+  mulligan?: true;
 }
 
 const toB64 = (bytes: Uint8Array) => {
