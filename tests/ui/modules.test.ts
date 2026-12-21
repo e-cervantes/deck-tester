@@ -32,6 +32,23 @@ describe('ImageCache', () => {
     for (let i = 1; i < f.calls.length; i++) expect(f.calls[i]! - f.calls[i - 1]!).toBeGreaterThanOrEqual(100);
   });
 
+  it('retries rate limits, gives up on 404s, and finds tokens by name', async () => {
+    const urls: string[] = [];
+    let n = 0;
+    const fetchImpl = (async (u: string) => {
+      urls.push(u);
+      if (u.includes('named')) return new Response('', { status: ++n < 3 ? 429 : 200 });
+      return new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+    const cache = new ImageCache({ fetchImpl, sleep: async () => {}, makeUrl: () => 'blob:x' });
+    expect(await cache.get('token:Phyrexian Beast')).toBe('blob:x');
+    expect(urls[0]).toContain('named?exact=Phyrexian%20Beast');
+    expect(urls).toHaveLength(3);
+    expect(await cache.get('gone')).toBeNull();
+    expect(await cache.get('gone')).toBeNull();
+    expect(urls.filter((u) => u.includes('gone'))).toHaveLength(1);
+  });
+
   it('does not refetch the same image, and returns null when offline without caching the failure', async () => {
     const f = makeFetch();
     const cache = new ImageCache({ fetchImpl: f.fetchImpl, now: f.clock, sleep: async () => {}, makeUrl: () => 'blob:x' });

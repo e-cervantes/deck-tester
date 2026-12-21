@@ -26,7 +26,7 @@
   let src = $state<string | null>(null);
   $effect(() => {
     src = null;
-    const id = def.scryfallId;
+    const id = def.scryfallId ?? (def.id.startsWith('token:') ? def.id : undefined);
     if (!showImages || !id) return;
     let live = true;
     images.get(id, 'small').then((u) => live && (src = u));

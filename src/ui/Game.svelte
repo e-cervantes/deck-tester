@@ -139,6 +139,39 @@
     }
   }
 
+  /** Spell and ability options with a target, grouped by who controls it and what it is. */
+  const CATEGORIES: [string, (o: GameObject) => boolean][] = [
+    ['Creatures', (o) => o.def.type === 'creature'],
+    ['Planeswalkers', (o) => o.def.type === 'planeswalker'],
+    ['Enchantments', (o) => o.def.type === 'enchantment'],
+    ['Artifacts', (o) => o.def.type === 'artifact'],
+    ['Lands', (o) => o.def.type === 'land'],
+  ];
+  function groupTargets(opts: Action[]) {
+    const plain: Action[] = [];
+    const groups = new Map<string, { rank: number; head: string; items: Action[] }>();
+    for (const a of opts) {
+      const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? a.target : null;
+      if (!t) { plain.push(a); continue; }
+      let rank = 0;
+      let head = 'Other';
+      if (t.t === 'player') head = 'Players';
+      else if (t.t === 'item') { rank = 1; head = 'On the stack'; }
+      else {
+        const o = obj(t.id);
+        const c = CATEGORIES.findIndex(([, f]) => f(o));
+        const who = o.owner === HUMAN ? 'Yours' : names[o.owner];
+        // Opponents first (in seat order), yours last; then by category.
+        rank = 10 + (o.owner === HUMAN ? 900 : o.owner * 10) + (c < 0 ? 9 : c);
+        head = `${who} · ${c < 0 ? 'Other' : CATEGORIES[c]![0]}`;
+      }
+      const g = groups.get(head) ?? { rank, head, items: [] };
+      g.items.push(a);
+      groups.set(head, g);
+    }
+    return { plain, groups: [...groups.values()].sort((x, y) => x.rank - y.rank) };
+  }
+
   const optionsFor = (id: number) =>
     legal.filter((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
@@ -176,6 +209,7 @@
   }
 
   const lastLog = $derived(gs.log.slice(-2));
+  let overHidden = $state(false);
   const winnerText = $derived(
     gs.status === 'won' ? (gs.winner === HUMAN ? 'You win!' : `${names[gs.winner as number]} wins`) : gs.status === 'draw' ? 'Draw' : '',
   );
@@ -439,6 +473,18 @@
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 
+  {#if gs.status !== 'playing' && !replay && !overHidden}
+    <div class="overscrim" role="presentation"></div>
+    <div class="over" role="dialog" aria-modal="true" aria-label="Game over" data-testid="game-over">
+      <h2>Game over</h2>
+      <p class="verdict">{winnerText}</p>
+      <p class="dim small">Turn {gs.turn}</p>
+      <button onclick={() => shareLink()}>Replay link</button>
+      <button class="primary" onclick={onExit}>New game</button>
+      <button class="ghost" onclick={() => (overHidden = true)}>View board</button>
+    </div>
+  {/if}
+
 </div>
 
 {#if sheet?.kind === 'card' && sheetCard}
@@ -457,8 +503,15 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
-    {#each opts as a}
+    {@const g = groupTargets(opts)}
+    {#each g.plain as a}
       <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
+    {/each}
+    {#each g.groups as grp (grp.head)}
+      <div class="grouphead">{grp.head}</div>
+      {#each grp.items as a}
+        <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
+      {/each}
     {/each}
     {#if opts.length === 0 && myTurn}<p class="dim small">Nothing to do with this card right now.</p>{/if}
   </Sheet>
@@ -536,6 +589,9 @@
   .row { display: flex; gap: 5px; align-items: center; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
   .row.crit { flex: 1.25; }
+  /* The opponent's half mirrors ours: their creatures sit next to the middle of the table. */
+  .opp-half .rows { flex-direction: column-reverse; }
+  .opp-half .row.support { border-top: 0; padding-top: 0; border-bottom: 1px dashed #ffffff14; padding-bottom: 2px; }
   .row.support { flex: 1; border-top: 1px dashed #ffffff14; padding-top: 2px; }
   .combatbar { position: absolute; left: var(--edge); right: var(--edge); top: 2px; z-index: 6; pointer-events: none; padding: 4px 8px; border-radius: 10px; background: #2a0f0fd9; border: 1px solid #b34a38; font-size: 11px; line-height: 1.35; }
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -580,6 +636,12 @@
   .actions .orb { min-height: 46px; }
   .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
   .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
+  .grouphead { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim, #9aa6bd); }
+  .overscrim { position: fixed; inset: 0; background: #000b; z-index: 30; }
+  .over { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 20px; text-align: center; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; }
+  .over h2 { margin: 0; font-size: 22px; }
+  .over .verdict { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold, #e6c15e); }
+  .over p { margin: 0; }
   .detail { display: flex; gap: 12px; align-items: flex-start; }
   .rules { font-size: 14px; line-height: 1.4; }
   .rules p { margin: 6px 0 0; }

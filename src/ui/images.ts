@@ -15,13 +15,21 @@ export interface ImageCacheOptions {
   makeUrl?: (blob: Blob) => string;
 }
 
+/**
+ * `id` is a Scryfall card id, or `token:<Name>` for a token, which Scryfall
+ * finds by exact name.
+ */
 export const imageUrl = (id: string, version: ImageVersion) =>
-  `https://api.scryfall.com/cards/${id}?format=image&version=${version}`;
+  id.startsWith('token:')
+    ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(id.slice(6))}&format=image&version=${version}`
+    : `https://api.scryfall.com/cards/${id}?format=image&version=${version}`;
 
 export class ImageCache {
   private opts: Required<ImageCacheOptions>;
   private memory = new Map<string, Promise<string | null>>();
   private last = 0;
+  /** Ids Scryfall does not know (404): never asked for again this session. */
+  private missing = new Set<string>();
   private chain: Promise<unknown> = Promise.resolve();
   /** Network requests started (for tests and the settings screen). */
   requests = 0;
@@ -40,9 +48,10 @@ export class ImageCache {
   /** Object URL for the image, or null when it is not cached and cannot be fetched. */
   get(id: string, version: ImageVersion = 'small', opts: { network?: boolean } = {}): Promise<string | null> {
     const key = `${version}/${id}`;
+    if (this.missing.has(key)) return Promise.resolve(null);
     let p = this.memory.get(key);
     if (!p) {
-      p = this.load(id, version, opts.network ?? true);
+      p = this.load(id, version, opts.network ?? true, key);
       this.memory.set(key, p);
       // Do not remember failures: a later call may succeed once the network is back.
       p.then((v) => v === null && this.memory.delete(key));
@@ -59,7 +68,7 @@ export class ImageCache {
     return typeof caches === 'undefined' ? null : caches.open(this.opts.cacheName);
   }
 
-  private async load(id: string, version: ImageVersion, network: boolean): Promise<string | null> {
+  private async load(id: string, version: ImageVersion, network: boolean, key = ''): Promise<string | null> {
     const url = imageUrl(id, version);
     const cache = await this.cache();
     const hit = await cache?.match(url);
@@ -69,16 +78,26 @@ export class ImageCache {
     const run = this.chain.then(async () => {
       const wait = this.last + this.opts.intervalMs - this.opts.now();
       if (wait > 0) await this.opts.sleep(wait);
-      this.last = this.opts.now();
-      this.requests++;
-      try {
-        const res = await this.opts.fetchImpl(url, { mode: 'cors' });
-        if (!res.ok) return null;
-        await cache?.put(url, res.clone());
-        return this.opts.makeUrl(await res.blob());
-      } catch {
-        return null; // offline: the UI shows a text tile instead
+      // Rate limits and hiccups are retried a few times; a 404 is final.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt > 0) await this.opts.sleep(600 * attempt * attempt);
+        this.last = this.opts.now();
+        this.requests++;
+        try {
+          const res = await this.opts.fetchImpl(url, { mode: 'cors' });
+          if (res.ok) {
+            await cache?.put(url, res.clone());
+            return this.opts.makeUrl(await res.blob());
+          }
+          if (res.status === 404) {
+            this.missing.add(key);
+            return null;
+          }
+        } catch {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+        }
       }
+      return null; // the UI shows a text tile instead
     });
     this.chain = run.catch(() => null);
     return run;
