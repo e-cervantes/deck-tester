@@ -312,3 +312,72 @@ describe('triggers with filters, cast triggers, monarch, investigate', () => {
     expect(t.players[0]!.battlefield).toContain(big);
   });
 });
+
+describe('vehicles, living weapon, bite, mass pump, extra costs', () => {
+  const ship: CardDef = { ...creature('Ship', 4, 4, { cost: { generic: 2 } }), typeLine: 'Artifact — Vehicle', vehicle: true, activated: [{ tap: false, crew: 2, effects: [{ k: 'crew' }] }] };
+
+  it('a vehicle is only a creature while crewed, tapping the crew', () => {
+    let s = blankGame();
+    const v = give(s, 0, ship, 'battlefield', { ready: true });
+    const crew = give(s, 0, creature('Pilot', 2, 2), 'battlefield', { ready: true });
+    expect(legalActions(s).some((a) => a.type === 'Activate' && a.id === v)).toBe(true);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === v)));
+    expect(s.objects[crew]!.tapped).toBe(true);
+    expect(s.objects[v]!.crewed).toBe(true);
+    s = act(s, { type: 'PassMain' });
+    expect(legalActions(s).some((a) => a.type === 'Attack' && a.id === v)).toBe(true);
+    // At end of turn it stops being a creature again.
+    s = act(s, { type: 'DoneAttacking' });
+    s = act(s, { type: 'PassMain' });
+    expect(s.objects[v]!.crewed).toBe(false);
+  });
+
+  it('cannot crew without enough power', () => {
+    const s = blankGame();
+    const v = give(s, 0, ship, 'battlefield', { ready: true });
+    give(s, 0, creature('Tiny', 1, 1), 'battlefield', { ready: true });
+    expect(legalActions(s).some((a) => a.type === 'Activate' && a.id === v)).toBe(false);
+  });
+
+  it('living weapon makes a Germ and attaches', () => {
+    let s = blankGame();
+    const blade: CardDef = {
+      id: 'Blade', name: 'Blade', type: 'artifact', cost: { generic: 1 }, power: 0, toughness: 0, typeLine: 'Artifact — Equipment',
+      grants: { power: 1, toughness: 1 },
+      triggers: [{ on: 'etb', effects: [{ k: 'livingWeapon' }] }],
+    };
+    const b = give(s, 0, blade);
+    giveLands(s, 0, ['G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === b)));
+    const germ = s.players[0]!.battlefield.find((id) => s.objects[id]!.def.name === 'Phyrexian Germ')!;
+    expect(s.objects[b]!.attachedTo).toBe(germ);
+    expect(statsOf(s, germ)).toEqual([1, 1]);
+  });
+
+  it('bite uses the strongest creature; mass pump and extra discard work', () => {
+    let s = blankGame();
+    const big = give(s, 0, creature('Big', 5, 5), 'battlefield', { ready: true });
+    const target = give(s, 1, creature('Foe', 3, 5), 'battlefield');
+    const bite = give(s, 0, spell('Bite', 'instant', { generic: 0, G: 1 }, { target: 'opponentCreature', effects: [{ k: 'bite' }] }));
+    giveLands(s, 0, ['G', 'G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === bite)));
+    expect(s.players[1]!.graveyard).toContain(target);
+    expect(s.objects[big]!.damage).toBe(0); // one-sided
+
+    const rally = give(s, 0, spell('Rally', 'instant', { generic: 0, G: 1 }, { effects: [{ k: 'pumpAll', power: 2, toughness: 2, keywords: ['trample'] }] }));
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === rally)));
+    expect(statsOf(s, big)).toEqual([7, 7]);
+    expect(hasKeyword(s.objects[big]!, 'trample')).toBe(true);
+
+    const t = blankGame();
+    const loot: CardDef = { ...spell('Loot', 'instant', { generic: 0, U: 1 }, { effects: [{ k: 'draw', n: 2 }] }), extraDiscard: 1 };
+    const l = give(t, 0, loot);
+    give(t, 0, creature('Spare', 1, 1));
+    giveLands(t, 0, ['U']);
+    const hand = t.players[0]!.hand.length;
+    const after = resolveAll(act(t, find(t, (a) => a.type === 'Cast' && a.id === l)));
+    // -1 cast, -1 discarded, +2 drawn
+    expect(after.players[0]!.hand.length).toBe(hand - 2 + 2);
+    expect(after.players[0]!.graveyard.length).toBe(2);
+  });
+});

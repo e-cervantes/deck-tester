@@ -248,6 +248,22 @@ function parseSentence(raw: string): Parsed | null {
 
   if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
   if (/^you become the monarch$/i.test(t)) return { effects: [{ k: 'monarch' }] };
+  // Optional good effects are simply taken ("you may draw a card").
+  if ((m = /^you may (draw .+|gain .+|create .+|put (?:a|an|one|two|\d+) \+1\/\+1 counters? on .+|scry .+)$/i.exec(t))) return parseSentence(m[1] as string);
+  if ((m = /^creatures you control gain ([a-z ]+) until end of turn$/i.exec(t)) && KEYWORDS[(m[1] as string).toLowerCase()]) {
+    return { effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: [KEYWORDS[(m[1] as string).toLowerCase()] as Keyword] }] };
+  }
+  if ((m = /^creatures you control get ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(t))) return { effects: [{ k: 'pumpAll', power: Number(m[1]), toughness: Number(m[2]) }] };
+  if (/^until end of turn, creatures you control gain trample and get \+X\/\+X, where X is the greatest power among creatures you control$/i.test(t)) {
+    return { effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['trample'], byX: 1, xFrom: { of: 'greatestPower' } }] };
+  }
+  if (/^target creature you control deals damage equal to its power to target (?:creature|creature or planeswalker) you don't control$/i.test(t)) {
+    return { target: 'opponentCreature', effects: [{ k: 'bite' }] };
+  }
+  if (/^destroy all tapped creatures$/i.test(t)) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', tapped: true } }] };
+  if (/^each player draws a card$/i.test(t)) return { effects: [{ k: 'draw', n: 1 }, { k: 'oppDraw', n: 1 }] };
+  if (/^draw X cards, then discard a card$/i.test(t)) return { effects: [{ k: 'draw', n: 0, byX: 1 }, { k: 'discard', n: 1 }] };
+  if (/^destroy target nonland permanent an opponent controls$/i.test(t)) return { target: 'opponentNonland', effects: [{ k: 'destroy' }] };
   if ((m = /^investigate(?: (once|twice|two|three))?$/i.exec(t))) return { effects: [{ k: 'investigate', n: m[1] ? ({ once: 1, twice: 2 } as Record<string, number>)[m[1].toLowerCase()] ?? (num(m[1]) as number) : 1 }] };
   if ((m = /^lose (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'you' }] };
   if ((m = /^loses (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'target' }] };
@@ -636,6 +652,9 @@ function parseGrants(rest: string): Grants | null {
     if ((m = /^gets ([+-]\d+)\/([+-]\d+)(?:,? and |, |$)/.exec(r))) {
       g.power = (g.power ?? 0) + Number(m[1]);
       g.toughness = (g.toughness ?? 0) + Number(m[2]);
+    } else if ((m = /^gets ([+-]\d+)\/([+-]\d+) for each (artifact and\/or enchantment|artifact|creature) you control(?:,? and |, |$)/.exec(r))) {
+      const filter: CardFilter = m[3] === 'artifact' ? { artifact: true } : m[3] === 'creature' ? { type: 'creature' } : { artifactOrEnchantment: true };
+      g.perCount = { count: { of: 'permanents', filter }, power: Number(m[1]), toughness: Number(m[2]) };
     } else if ((m = /^can't attack or block(?:,? and |, |$)/.exec(r))) {
       g.cantAttack = true;
       g.cantBlock = true;
@@ -675,6 +694,7 @@ export function compileCard(raw: RawCard): Compiled {
   else if (types.includes('Instant')) type = 'instant';
   else if (types.includes('Sorcery')) type = 'sorcery';
   else if (types.includes('Planeswalker')) type = 'planeswalker';
+  else if (subtypes.includes('Vehicle')) type = 'creature';
   else if (types.includes('Artifact')) type = 'artifact';
   else {
     type = 'enchantment';
@@ -684,8 +704,8 @@ export function compileCard(raw: RawCard): Compiled {
   if (raw.layout && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
     issues.push(`layout ${raw.layout}`);
   }
-  if (subtypes.some((s) => ['Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))) {
-    issues.push(`subtype ${subtypes.find((s) => ['Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))}`);
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))) {
+    issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))}`);
   }
 
   const parsedCost = parseManaCost(raw.manaCost);
@@ -708,6 +728,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (raw.loyalty !== undefined && raw.loyalty !== '' && Number.isFinite(n)) def.loyalty = n;
     else issues.push(`loyalty ${raw.loyalty}`);
   }
+  if (subtypes.includes('Vehicle')) def.vehicle = true;
   if (supertypes.includes('Legendary')) def.legendary = true;
   if (supertypes.includes('Basic')) def.basic = true;
   if (raw.colorIdentity) def.identity = raw.colorIdentity.filter((c): c is Color => (COLORS as readonly string[]).includes(c));
@@ -790,6 +811,18 @@ export function compileCard(raw: RawCard): Compiled {
         continue;
       }
       issues.push(line);
+      continue;
+    }
+    if (def.vehicle && (m = /^crew (\d+)$/i.exec(line))) {
+      activated.push({ tap: false, crew: Number(m[1]), effects: [{ k: 'crew' }] });
+      continue;
+    }
+    if (subtypes.includes('Equipment') && /^living weapon$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'livingWeapon' }] });
+      continue;
+    }
+    if ((m = /^as an additional cost to cast ~, discard (a|one|two) cards?\.?$/i.exec(line))) {
+      def.extraDiscard = num(m[1] as string) as number;
       continue;
     }
     // X permanents that enter with X +1/+1 counters

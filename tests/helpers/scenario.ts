@@ -104,6 +104,7 @@ export function give(
     castCount: 0,
     loyalty: zone === 'battlefield' ? (def.loyalty ?? 0) : 0,
     loyaltyUsed: false,
+    crewed: false,
     attachedTo: undefined,
     grantP: 0,
     grantT: 0,

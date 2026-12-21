@@ -35,6 +35,7 @@ export interface CardFilter {
   notSubtype?: string;
   color?: Color;
   artifact?: boolean;
+  artifactOrEnchantment?: boolean;
   nontoken?: boolean;
   token?: boolean;
   minPower?: number;
@@ -129,7 +130,15 @@ export type Effect = XScaled &
   /** Each other player draws n cards. */
   | { k: 'oppDraw'; n: number }
   | { k: 'mill'; n: number }
-  | { k: 'exileGraveyard' });
+  | { k: 'exileGraveyard' }
+  /** Your creatures get +power/+toughness and keywords until end of turn. */
+  | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[] }
+  /** Your strongest creature deals damage equal to its power to the target. */
+  | { k: 'bite' }
+  /** Create a 0/0 Germ and attach the source (living weapon). */
+  | { k: 'livingWeapon' }
+  /** A Vehicle becomes a creature until end of turn. */
+  | { k: 'crew' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -184,6 +193,8 @@ export interface Activated extends Ability {
   mana?: Cost;
   /** Sacrifice the source as a cost. */
   sacrifice?: boolean;
+  /** Crew N: tap untapped creatures with total power N or more. */
+  crew?: number;
 }
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
@@ -244,7 +255,19 @@ export interface CardDef {
   /** Aura: what it can enchant (chosen when cast). */
   attach?: TargetSpec;
   /** What an Aura or Equipment gives the creature it is attached to. */
-  grants?: { power?: number; toughness?: number; keywords?: Keyword[]; cantAttack?: boolean; cantBlock?: boolean };
+  grants?: {
+    power?: number;
+    toughness?: number;
+    keywords?: Keyword[];
+    cantAttack?: boolean;
+    cantBlock?: boolean;
+    /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
+    perCount?: { count: Count; power: number; toughness: number };
+  };
+  /** Vehicle: a creature only while crewed. */
+  vehicle?: boolean;
+  /** Additional cost to cast: discard this many other cards. */
+  extraDiscard?: number;
   /** Cannot block. */
   cantBlock?: boolean;
   /** Cannot be countered. */
@@ -291,6 +314,8 @@ export interface GameObject {
   attachedTo?: number;
   /** Planeswalker loyalty counters. */
   loyalty: number;
+  /** Vehicle crewed this turn. */
+  crewed: boolean;
   /** A loyalty ability was already used this turn. */
   loyaltyUsed: boolean;
   /** Bonuses from attached Auras and Equipment; recomputed after every action. */

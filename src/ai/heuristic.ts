@@ -315,6 +315,7 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
     const evasive = g.keywords?.some((k) => k === 'flying' || k === 'trample' || k === 'menace') ? 1 : 0;
     return 3.5 + (g.power ?? 0) * 0.5 + creatureValue(s, host) * 0.1 + evasive;
   }
+  if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.loyalty !== undefined) return scoreLoyalty(s, a, ab, o, me, level);
   if (eff.some((e) => e.k === 'ramp')) return 10;
   if (eff.some((e) => e.k === 'draw')) return lands >= 6 || o.def.mana ? (ab.sacrifice && o.def.mana && lands < 6 ? -1 : 3) : 3.5;

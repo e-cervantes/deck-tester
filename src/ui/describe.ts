@@ -40,6 +40,10 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'oppDraw': return `each opponent draws ${e.n}`;
     case 'mill': return `mill ${e.n}`;
     case 'exileGraveyard': return "exile target player's graveyard";
+    case 'pumpAll': return 'your creatures get a boost until end of turn';
+    case 'bite': return 'your strongest creature deals damage to target';
+    case 'livingWeapon': return 'make a Germ and attach';
+    case 'crew': return 'becomes a creature until end of turn';
   }
 };
 
