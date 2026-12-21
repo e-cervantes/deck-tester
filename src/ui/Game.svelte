@@ -40,7 +40,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll'; id?: number; zone?: number; stack?: number[] }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; basic?: boolean }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -518,29 +518,7 @@
     }
     return out;
   }
-  /** Basic lands stack by name; all nonbasic lands share one pile (tap it to see them). */
-  type LandStack = { key: string; list: GameObject[]; nonbasic: boolean };
-  function landStacks(lands: GameObject[]): LandStack[] {
-    const m = new Map<string, LandStack>();
-    for (const o of lands) {
-      // Each basic land is one stack (its note counts the tapped ones) to keep the column short;
-      // the nonbasic pile is split into untapped and tapped.
-      const key = o.def.basic ? o.def.name : `~nonbasic|${o.tapped ? 'tapped' : 'up'}`;
-      const st = m.get(key) ?? { key, list: [], nonbasic: !o.def.basic };
-      st.list.push(o);
-      m.set(key, st);
-    }
-    const name = (st: LandStack) => (st.nonbasic ? '' : st.list[0]!.def.name);
-    // Untapped lands first in each stack, so the card it opens can still tap for mana.
-    for (const st of m.values()) st.list.sort((a, b) => Number(a.tapped) - Number(b.tapped) || a.id - b.id);
-    return [...m.values()].sort(
-      (a, b) => Number(a.nonbasic) - Number(b.nonbasic) || name(a).localeCompare(name(b)) || Number(a.list[0]!.tapped) - Number(b.list[0]!.tapped),
-    );
-  }
   const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
-  function tapLands(st: LandStack) {
-    tapCard(st.list[0]!.id, st.list.map((o) => o.id));
-  }
 
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
@@ -548,7 +526,8 @@
     return {
       crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
-      lands: landStacks(all.filter((o) => o.def.type === 'land')),
+      basics: all.filter((o) => o.def.type === 'land' && o.def.basic),
+      nonbasics: all.filter((o) => o.def.type === 'land' && !o.def.basic),
       mana: manaAvailable(gs, p.id),
       pool: poolOf(gs, p),
       seat: p.id,
@@ -665,14 +644,19 @@
         </span>
       {/if}
     </div>
+    <!-- Lands are two buttons, Basic and Nonbasic, each opening a view of those lands (tap for mana, see Auras on them). -->
     <div class="lands">
-      {#each b.lands as st (st.key)}
-        {@const nTapped = st.list.filter((o) => o.tapped).length}
-        {@const tapped = nTapped === st.list.length}
-        <span class="land" class:tappedland={tapped} data-testid={tapped ? 'land-stack-tapped' : 'land-stack'}>
-          <CardTile def={st.list[0]!.def} {tapped} size="xs" {showImages} count={st.list.length}
-            note={tapped ? 'tapped' : nTapped ? `${nTapped} used` : ''} onclick={() => tapLands(st)} />
-        </span>
+      {#each [{ basic: true, list: b.basics }, { basic: false, list: b.nonbasics }] as grp (grp.basic)}
+        {#if grp.list.length}
+          {@const used = grp.list.filter((o) => o.tapped).length}
+          <button class="landbtn" class:alltapped={used === grp.list.length} onclick={() => (sheet = { kind: 'lands', zone: b.seat, basic: grp.basic })}
+            data-testid={grp.basic ? (mine ? 'my-basics' : 'opp-basics') : mine ? 'my-nonbasics' : 'opp-nonbasics'}
+            aria-label={`${grp.basic ? 'Basic' : 'Nonbasic'} lands: ${grp.list.length}, ${used} tapped`}>
+            <span class="landkind">{grp.basic ? 'Basic' : 'Nonbasic'}</span>
+            <b>×{grp.list.length}</b>
+            <span class="landused">{used ? `${used} used` : 'all up'}</span>
+          </button>
+        {/if}
       {/each}
     </div>
     {#if b.command.length}
@@ -1035,6 +1019,23 @@
       {:else if opts.length === 0}<p class="dim small">Nothing to do with this card right now.</p>{/if}
     {/if}
   </Sheet>
+{:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
+  {@const lb = boardOf(gs.players[sheet.zone] as Player)}
+  {@const list = (sheet.basic ? lb.basics : lb.nonbasics).slice().sort((a, b) => a.def.name.localeCompare(b.def.name) || Number(a.tapped) - Number(b.tapped) || a.id - b.id)}
+  <Sheet title={`${names[sheet.zone]} · ${sheet.basic ? 'basic' : 'nonbasic'} lands (${list.length})`} onClose={() => (sheet = null)}>
+    <p class="dim small">{list.filter((o) => !o.tapped).length} untapped · {list.filter((o) => o.tapped).length} tapped{sheet.zone === HUMAN ? '. Tap a land for mana with its button, or open it.' : ''}</p>
+    <div class="landview" data-testid="land-view">
+      {#each list as o (o.id)}
+        {@const auras = attachments.get(o.id) ?? []}
+        {@const taps = manual.filter((a): a is Extract<Action, { type: 'TapMana' }> => a.type === 'TapMana' && a.id === o.id)}
+        <div class="landcell">
+          <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} note={o.tapped ? 'tapped' : ''} onclick={() => tapCard(o.id, list.map((x) => x.id))} />
+          {#each auras as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>✦ {a.def.name}</button>{/each}
+          {#each taps as a (a.color)}<button class="small tapbtn" onclick={() => act(a)}>Tap {a.color === 'C' ? '◇' : a.color}</button>{/each}
+        </div>
+      {/each}
+    </div>
+  </Sheet>
 {:else if sheet?.kind === 'attackAll'}
   <Sheet title="Attack with everything" onClose={() => (sheet = null)}>
     {#each attackTargets as t}
@@ -1135,8 +1136,14 @@
   .tax { position: absolute; right: -3px; bottom: -3px; font-size: 9px; font-weight: 800; padding: 0 3px; border-radius: 5px; background: #000c; color: var(--gold); }
   .cmdlabel { position: absolute; top: -7px; left: 4px; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: var(--bg); padding: 0 2px; }
   .lands { flex: 1; min-height: 0; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
-  .land { margin: 0 0 2px; }
-  .land.tappedland { opacity: 0.75; }
+  .landbtn { display: flex; flex-direction: column; align-items: center; gap: 0; width: 100%; min-height: 0; padding: 3px 2px; margin-bottom: 3px; border-radius: 8px; font-size: 10px; line-height: 1.15; background: #2a3a2c; border-color: #4d6b50; }
+  .landbtn b { font-size: 14px; }
+  .landbtn.alltapped { opacity: 0.6; }
+  .landkind { font-weight: 700; color: var(--dim); }
+  .landused { color: var(--dim); }
+  .landview { display: flex; flex-wrap: wrap; gap: 8px; }
+  .landcell { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
+  .tapbtn { min-height: 30px; padding: 0 8px; width: 100%; }
   .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
   .manatotal { color: var(--gold); }
   .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
