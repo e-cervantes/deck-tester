@@ -999,6 +999,8 @@ export interface GameState {
   pending: PendingTrigger[];
   /** Cards a player must choose to discard, oldest first. Nothing else happens until they are chosen. */
   discards: PendingDiscard[];
+  /** Players who still have to choose creatures to sacrifice ("each player sacrifices a creature of their choice"), oldest first. */
+  sacrifices: PendingSacrifice[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
   /**
@@ -1014,6 +1016,14 @@ export interface GameState {
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export interface PendingSacrifice {
+  player: number;
+  /** Creatures still to sacrifice. */
+  n: number;
+  /** Each creature sacrificed gives this player a 2/2 black Zombie. */
+  zombiesFor?: number;
 }
 
 export interface PendingDiscard {
@@ -1053,6 +1063,8 @@ export type Action =
   | { type: 'Block'; blocker: number; attacker: number }
   | { type: 'DoneBlocking' }
   | { type: 'Discard'; id: number }
+  /** Choose a creature to sacrifice for a pending "sacrifices a creature of their choice". */
+  | { type: 'SacrificeChoice'; id: number }
   | { type: 'DeclineDiscard' }
   | { type: 'ChooseMode'; item: number; mode: number };
 
