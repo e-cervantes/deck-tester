@@ -51,7 +51,7 @@ In the app, **Update precon list** fetches any newer precons straight from MTGJS
 
 ## Known simplifications
 
-See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; auras, equipment, planeswalkers, X spells, modal spells and most one-off card text are not implemented; triggered-ability targets are chosen by the engine.
+See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; the engine now handles single-X spells, "choose one" spells, Auras and Equipment that only change stats, keywords or attacking and blocking, and planeswalker loyalty abilities (planeswalkers cannot be attacked in combat yet), but most one-off card text is still not implemented; triggered-ability targets are chosen by the engine.
 
 ## License and legal
 

@@ -117,11 +117,16 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        return `Cast${tax}${t}`;
+        const x = a.x !== undefined ? ` X=${a.x}` : '';
+        const modeAb = a.mode !== undefined ? o.def.spell?.modes?.[a.mode] : undefined;
+        const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
+        return `Cast${x}${tax}${mode}${t}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
-        return `${ab ? abilityText(ab) || 'Activate' : 'Activate'}${t}`;
+        const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
+        const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
+        return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${t}`;
       }
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;

@@ -102,6 +102,8 @@ export function give(
     isToken: opts.token ?? false,
     isCommander: false,
     castCount: 0,
+    loyalty: zone === 'battlefield' ? (def.loyalty ?? 0) : 0,
+    loyaltyUsed: false,
   };
   s.players[seat]![zone].push(id);
   return id;

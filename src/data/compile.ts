@@ -35,6 +35,7 @@ export interface RawCard {
   keywords?: string[];
   colorIdentity?: string[];
   layout?: string;
+  loyalty?: string;
   identifiers?: { scryfallId?: string; scryfallOracleId?: string };
 }
 
@@ -97,14 +98,18 @@ const BASIC_LAND_COLOR: Record<string, Color> = {
 // Mana costs
 // ---------------------------------------------------------------------------
 
-export function parseManaCost(raw: string | undefined): { cost: Cost; approx: boolean; hasX: boolean } {
+export function parseManaCost(raw: string | undefined): { cost: Cost; approx: boolean; hasX: boolean; xCount: number } {
   const cost: Cost = { generic: 0 };
   let approx = false;
   let hasX = false;
+  let xCount = 0;
   for (const m of (raw ?? '').matchAll(/\{([^}]+)\}/g)) {
     const sym = m[1] as string;
     if (/^\d+$/.test(sym)) cost.generic += Number(sym);
-    else if (sym === 'X' || sym === 'Y' || sym === 'Z') hasX = true;
+    else if (sym === 'X' || sym === 'Y' || sym === 'Z') {
+      hasX = true;
+      xCount++;
+    }
     else if (sym === 'C') cost.generic += 1;
     else if ((COLORS as readonly string[]).includes(sym)) {
       const c = sym as Color;
@@ -117,7 +122,7 @@ export function parseManaCost(raw: string | undefined): { cost: Cost; approx: bo
       else cost.generic += Number(sym.split('/')[0]) || 1;
     }
   }
-  return { cost, approx, hasX };
+  return { cost, approx, hasX, xCount };
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +211,26 @@ function parseSentence(raw: string): Parsed | null {
     const spec = targetPhrase(m[2] as string);
     if (spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: Number(m[1]) }] };
     return null;
+  }
+  // X effects (amount chosen as X when the spell is cast)
+  if ((m = /^(?:~|it) deals X damage to each opponent$/i.exec(t))) {
+    return { effects: [{ k: 'lose', n: 0, byX: 1, who: 'eachOpp' }] };
+  }
+  if ((m = /^(?:~|it) deals X damage to (.+)$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: 0, byX: 1 }] };
+    return null;
+  }
+  if (/^(?:you )?draw X cards?$/i.test(t)) return { effects: [{ k: 'draw', n: 0, byX: 1 }] };
+  if (/^target player draws X cards?$/i.test(t)) return { target: 'player', effects: [{ k: 'draw', n: 0, byX: 1, who: 'target' }] };
+  if (/^you gain X life$/i.test(t)) return { effects: [{ k: 'gain', n: 0, byX: 1 }] };
+  if (/^each opponent loses X life$/i.test(t)) return { effects: [{ k: 'lose', n: 0, byX: 1, who: 'eachOpp' }] };
+  if ((m = /^put X \+1\/\+1 counters on (~|target creature(?: you control)?)$/i.exec(t))) {
+    const eff: Effect = { k: 'counters', n: 0, byX: 1 };
+    return m[1] === '~' ? { effects: [eff] } : { target: targetPhrase(m[1] as string) as TargetSpec, effects: [eff] };
+  }
+  if ((m = /^create X (\d+)\/(\d+) (?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+([A-Z][A-Za-z' -]*?) creature tokens?$/.exec(t))) {
+    return { effects: [{ k: 'token', n: 0, byX: 1, power: Number(m[1]), toughness: Number(m[2]), name: m[3] as string }] };
   }
   // Removal
   if ((m = /^destroy (target creature(?: an opponent controls| you don't control)?)$/i.exec(t))) {
@@ -363,7 +388,7 @@ function normalizeLines(raw: RawCard): string[] {
   const names = [raw.name, shortName].filter((x, i, a) => x && a.indexOf(x) === i);
   const lines: string[] = [];
   for (let line of text.split('\n')) {
-    line = line.replace(/\s*\([^)]*\)/g, '').trim();
+    line = line.replace(/\s*\([^)]*\)/g, '').replace(/\u2212/g, '-').trim();
     for (const n of names) line = line.replace(new RegExp(esc(n), 'g'), '~');
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
@@ -418,6 +443,45 @@ function costTokens(cost: string): { tap: boolean; sac: boolean; mana: Cost | nu
   return { tap, sac, mana: empty ? null : mana };
 }
 
+type Grants = NonNullable<CardDef['grants']>;
+
+/** "gets +2/+2 and has flying", "can't attack or block": what an Aura or Equipment gives, or null. */
+function parseGrants(rest: string): Grants | null {
+  let r = rest.trim().replace(/\.$/, '');
+  const g: Grants = {};
+  let m: RegExpExecArray | null;
+  while (r) {
+    if ((m = /^gets ([+-]\d+)\/([+-]\d+)(?:,? and |, |$)/.exec(r))) {
+      g.power = (g.power ?? 0) + Number(m[1]);
+      g.toughness = (g.toughness ?? 0) + Number(m[2]);
+    } else if ((m = /^can't attack or block(?:,? and |, |$)/.exec(r))) {
+      g.cantAttack = true;
+      g.cantBlock = true;
+    } else if ((m = /^can't attack(?:,? and |, |$)/.exec(r))) {
+      g.cantAttack = true;
+    } else if ((m = /^can't block(?:,? and |, |$)/.exec(r))) {
+      g.cantBlock = true;
+    } else if ((m = /^(?:has|have|gains?) ([a-z ,]+)$/.exec(r))) {
+      const kws: Keyword[] = [];
+      for (const part of (m[1] as string).split(/,\s*(?:and\s+)?|\s+and\s+/)) {
+        const k = KEYWORDS[part.trim()];
+        if (!k) return null;
+        kws.push(k);
+      }
+      g.keywords = [...(g.keywords ?? []), ...kws];
+    } else return null;
+    r = r.slice(m[0].length);
+  }
+  return Object.keys(g).length ? g : null;
+}
+
+const ATTACH_SPEC: Record<string, TargetSpec> = {
+  'enchant creature': 'creature',
+  'enchant creature you control': 'ownCreature',
+  'enchant creature an opponent controls': 'opponentCreature',
+  "enchant creature you don't control": 'opponentCreature',
+};
+
 export function compileCard(raw: RawCard): Compiled {
   const issues: string[] = [];
   const types = raw.types ?? [];
@@ -428,21 +492,23 @@ export function compileCard(raw: RawCard): Compiled {
   else if (types.includes('Creature')) type = 'creature';
   else if (types.includes('Instant')) type = 'instant';
   else if (types.includes('Sorcery')) type = 'sorcery';
+  else if (types.includes('Planeswalker')) type = 'planeswalker';
   else if (types.includes('Artifact')) type = 'artifact';
   else {
     type = 'enchantment';
     if (!types.includes('Enchantment')) issues.push(`card type ${types.join(' ') || raw.type}`);
   }
-  if (types.includes('Planeswalker') || types.includes('Battle')) issues.push(`card type ${raw.type}`);
+  if (types.includes('Battle')) issues.push(`card type ${raw.type}`);
   if (raw.layout && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
     issues.push(`layout ${raw.layout}`);
   }
-  if (subtypes.some((s) => ['Equipment', 'Aura', 'Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))) {
-    issues.push(`subtype ${subtypes.find((s) => ['Equipment', 'Aura', 'Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))}`);
+  if (subtypes.some((s) => ['Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))) {
+    issues.push(`subtype ${subtypes.find((s) => ['Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))}`);
   }
 
   const parsedCost = parseManaCost(raw.manaCost);
-  if (parsedCost.hasX) issues.push('X in mana cost');
+  const xSymbols = (raw.manaCost ?? '').match(/\{[XYZ]\}/g) ?? [];
+  if (xSymbols.length > 1 || (xSymbols.length === 1 && xSymbols[0] !== '{X}')) issues.push('multiple X in mana cost');
   const def: CardDef = {
     id: raw.identifiers?.scryfallOracleId ?? raw.name,
     name: raw.name,
@@ -454,6 +520,12 @@ export function compileCard(raw: RawCard): Compiled {
     text: raw.text,
   };
   if (raw.identifiers?.scryfallId) (def as CardDef & { scryfallId?: string }).scryfallId = raw.identifiers.scryfallId;
+  if (parsedCost.hasX && xSymbols.length === 1 && xSymbols[0] === '{X}') def.xCost = true;
+  if (type === 'planeswalker') {
+    const n = Number(raw.loyalty);
+    if (raw.loyalty !== undefined && raw.loyalty !== '' && Number.isFinite(n)) def.loyalty = n;
+    else issues.push(`loyalty ${raw.loyalty}`);
+  }
   if (supertypes.includes('Legendary')) def.legendary = true;
   if (supertypes.includes('Basic')) def.basic = true;
   if (raw.colorIdentity) def.identity = raw.colorIdentity.filter((c): c is Color => (COLORS as readonly string[]).includes(c));
@@ -474,7 +546,9 @@ export function compileCard(raw: RawCard): Compiled {
   const activated: NonNullable<CardDef['activated']> = [];
   let mana: ManaSource | undefined;
 
-  for (const line of normalizeLines(raw)) {
+  const allLines = normalizeLines(raw);
+  for (let li = 0; li < allLines.length; li++) {
+    const line = allLines[li] as string;
     let m: RegExpExecArray | null;
 
     // Keyword line
@@ -504,6 +578,73 @@ export function compileCard(raw: RawCard): Compiled {
     // Text that cannot change a game here is noted, not flagged.
     if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
       (def.notes ??= []).push(line);
+      continue;
+    }
+
+    // Aura: what it can enchant, and what it gives
+    if (subtypes.includes('Aura') && (m = /^enchant .+$/i.exec(line))) {
+      const spec = ATTACH_SPEC[line.toLowerCase().replace(/\.$/, '')];
+      if (spec) def.attach = spec;
+      else issues.push(line);
+      continue;
+    }
+    if ((m = /^(?:enchanted|equipped) creature (.+)$/i.exec(line)) && (subtypes.includes('Aura') || subtypes.includes('Equipment'))) {
+      const g = parseGrants(m[1] as string);
+      if (g) {
+        const prev = def.grants;
+        def.grants = prev
+          ? { ...prev, ...g, power: (prev.power ?? 0) + (g.power ?? 0), toughness: (prev.toughness ?? 0) + (g.toughness ?? 0), keywords: [...(prev.keywords ?? []), ...(g.keywords ?? [])] }
+          : g;
+        continue;
+      }
+      issues.push(line);
+      continue;
+    }
+    // Equipment: Equip {cost}
+    if (subtypes.includes('Equipment') && (m = /^equip ((?:\{[^}]+\})+)$/i.exec(line))) {
+      const c = parseManaCost(m[1] as string);
+      if (!c.approx && !c.hasX) {
+        activated.push({ tap: false, sorcery: true, mana: c.cost, target: 'ownCreature', effects: [{ k: 'attach' }] });
+        continue;
+      }
+      issues.push(line);
+      continue;
+    }
+    // X permanents that enter with X +1/+1 counters
+    if (def.xCost && /^~ enters with X \+1\/\+1 counters on it\.?$/i.test(line)) {
+      def.xCounters = true;
+      continue;
+    }
+    // Planeswalker loyalty abilities: "+1: ...", "-3: ...", "0: ..."
+    if (type === 'planeswalker' && (m = /^\[?([+-]?\d+)\]?: (.+)$/.exec(line))) {
+      const parsed = parseEffects(m[2] as string);
+      if (parsed) {
+        activated.push({
+          tap: false,
+          loyalty: Number(m[1]),
+          ...(parsed.target ? { target: parsed.target } : {}),
+          effects: parsed.effects,
+        });
+        continue;
+      }
+      issues.push(line);
+      continue;
+    }
+    // "Choose one —" with bullet modes (instants and sorceries)
+    if ((type === 'instant' || type === 'sorcery') && /^choose one —$/i.test(line)) {
+      const modes: Ability[] = [];
+      let ok = true;
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
+        const bullet = (allLines[++li] as string).replace(/^•\s*/, '');
+        const parsed = parseEffects(bullet);
+        if (parsed) modes.push({ ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        else {
+          ok = false;
+          issues.push(`• ${bullet}`);
+        }
+      }
+      if (ok && modes.length >= 2) def.spell = { effects: [], modes };
+      else if (ok) issues.push(line);
       continue;
     }
 
@@ -587,6 +728,8 @@ export function compileCard(raw: RawCard): Compiled {
   if (type === 'artifact' && !mana && (raw.text ?? '').includes('Add ')) {
     // e.g. mana rocks with extra clauses: left flagged by the unmatched line already.
   }
+  if (subtypes.includes('Aura') && !def.attach) issues.push('Aura without a supported enchant line');
+  if (subtypes.includes('Equipment') && !activated.some((a) => a.sorcery)) issues.push('Equipment without a supported equip cost');
   if (keywords.size) def.keywords = [...keywords];
   if (triggers.length) def.triggers = triggers;
   if (activated.length) def.activated = activated;

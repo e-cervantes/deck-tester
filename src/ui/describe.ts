@@ -28,6 +28,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'pump': return `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness} until end of turn`;
     case 'counters': return `+${e.n} counter`;
     case 'counter': return 'counter spell';
+    case 'attach': return 'attach to target creature';
     case 'bounce': return 'return to hand';
     case 'reanimate': return 'reanimate';
   }
@@ -40,9 +41,22 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.keywords?.length) out.push(def.keywords.join(', '));
   if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
   if (def.anthem) out.push(`${def.anthem.other ? 'Other creatures' : 'Creatures'} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
-  if (def.spell) out.push(abilityText(def.spell));
+  if (def.xCost) out.push('X is chosen when cast');
+  if (def.spell?.modes) out.push('Choose one: ' + def.spell.modes.map(abilityText).join(' / '));
+  else if (def.spell) out.push(abilityText(def.spell));
+  if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
+  if (def.grants) {
+    const g = def.grants;
+    const bits = [
+      g.power || g.toughness ? `${(g.power ?? 0) >= 0 ? '+' : ''}${g.power ?? 0}/${(g.toughness ?? 0) >= 0 ? '+' : ''}${g.toughness ?? 0}` : '',
+      ...(g.keywords ?? []),
+      g.cantAttack && g.cantBlock ? "can't attack or block" : g.cantAttack ? "can't attack" : g.cantBlock ? "can't block" : '',
+    ].filter(Boolean);
+    out.push(`Attached creature: ${bits.join(', ')}`);
+  }
+  if (def.loyalty !== undefined) out.push(`Loyalty ${def.loyalty}`);
   for (const t of def.triggers ?? []) out.push(`${t.on}: ${abilityText(t)}`);
-  for (const a of def.activated ?? []) out.push(`${a.tap ? 'T' : ''}${a.mana ? ' ' + costText(a.mana) : ''}${a.sacrifice ? ' sac' : ''}: ${abilityText(a)}`);
+  for (const a of def.activated ?? []) out.push(`${a.loyalty !== undefined ? (a.loyalty > 0 ? '+' : '') + a.loyalty + ':' : ''}${a.tap ? 'T' : ''}${a.mana ? ' ' + costText(a.mana) : ''}${a.sacrifice ? ' sac' : ''}: ${abilityText(a)}`);
   return out;
 }
 

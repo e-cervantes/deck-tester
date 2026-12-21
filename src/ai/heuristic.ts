@@ -76,9 +76,13 @@ type Kind =
   | 'pump'
   | 'token'
   | 'permanent'
+  | 'walker'
+  | 'aura'
   | 'other';
 
 function kindOf(d: CardDef): Kind {
+  if (d.type === 'planeswalker') return 'walker';
+  if (d.attach) return 'aura';
   const eff = d.spell?.effects ?? [];
   const has = (k: string) => eff.some((e) => e.k === k);
   if (d.type === 'instant' || d.type === 'sorcery') {
@@ -97,10 +101,21 @@ function kindOf(d: CardDef): Kind {
   return 'permanent';
 }
 
+/** The spell's effect list for this cast (a modal spell's chosen mode). */
+function castEffects(d: CardDef, a: Extract<Action, { type: 'Cast' }>) {
+  return (a.mode !== undefined ? d.spell?.modes?.[a.mode]?.effects : d.spell?.effects) ?? [];
+}
+
+/** Damage an effect list deals with the chosen X. */
+function damageOf(effects: ReturnType<typeof castEffects>, x: number | undefined): number | null {
+  const dmg = effects.find((e) => e.k === 'damage');
+  return dmg && dmg.k === 'damage' ? dmg.n + (dmg.byX ?? 0) * (x ?? 0) : null;
+}
+
 function lethalAgainst(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef): boolean {
   if (a.target?.t !== 'player') return false;
-  const dmg = d.spell?.effects.find((e) => e.k === 'damage');
-  return !!dmg && dmg.k === 'damage' && dmg.n >= (s.players[a.target.id] as Player).life;
+  const dmg = damageOf(castEffects(d, a), a.x);
+  return dmg !== null && dmg >= (s.players[a.target.id] as Player).life;
 }
 
 export function makeHeuristicBot(level: BotLevel = 1): Bot {
@@ -194,7 +209,9 @@ function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayL
 
 function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: number, level: BotLevel): number {
   const o = obj(s, a.id);
-  const d = o.def;
+  const base = o.def;
+  // A modal spell is scored as the mode that was chosen.
+  const d: CardDef = a.mode !== undefined ? { ...base, spell: base.spell?.modes?.[a.mode] } : base;
   const p = s.players[me] as Player;
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const kind = kindOf(d);
@@ -219,6 +236,23 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
     case 'permanent':
       if (d.anthem) return myBoard.length >= 2 ? 6 + myBoard.length : -1;
       return 3 + cost * 0.5;
+    case 'walker':
+      return 6 + cost * 0.6;
+    case 'aura': {
+      const t = a.target;
+      if (!t || t.t !== 'object') return -1;
+      const host = obj(s, t.id);
+      const g = d.grants ?? {};
+      if (g.cantAttack || g.cantBlock) {
+        // Pacifism style: only worth it on a dangerous opposing creature.
+        if (host.owner === me) return -1;
+        const val = creatureValue(s, host) + (level === 2 ? threat(s, me, host.owner) * 0.15 : 0);
+        return val >= 7 ? 4 + val * 0.7 : -1;
+      }
+      if (host.owner !== me) return -1;
+      const gain = (g.power ?? 0) * 2 + (g.toughness ?? 0) + (g.keywords?.length ?? 0) * 2;
+      return gain > 0 ? 3.5 + gain * 0.4 + creatureValue(s, host) * 0.1 : -1;
+    }
     case 'wrath': {
       let others = 0;
       for (const q of s.players) if (q.id !== me && !q.eliminated) others += boardValue(s, q.id);
@@ -233,8 +267,8 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       if (t.t === 'object') {
         const target = obj(s, t.id);
         if (target.owner === me) return -1;
-        const dmg = d.spell?.effects.find((e) => e.k === 'damage');
-        if (dmg && dmg.k === 'damage' && dmg.n < toughness(s, target)) return -1; // would not kill
+        const dmg = damageOf(d.spell?.effects ?? [], a.x);
+        if (dmg !== null && dmg < toughness(s, target)) return -1; // would not kill
         let val = creatureValue(s, target);
         if (level === 2) val += threat(s, me, target.owner) * 0.15;
         // Bounce is weaker than killing.
@@ -272,6 +306,16 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   const p = s.players[me] as Player;
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const eff = ab.effects;
+  if (eff.some((e) => e.k === 'attach')) {
+    // Equip: only an unattached Equipment, onto the creature that benefits most.
+    const t = a.target;
+    if (!t || t.t !== 'object' || o.attachedTo !== undefined) return -1;
+    const host = obj(s, t.id);
+    const g = o.def.grants ?? {};
+    const evasive = g.keywords?.some((k) => k === 'flying' || k === 'trample' || k === 'menace') ? 1 : 0;
+    return 3.5 + (g.power ?? 0) * 0.5 + creatureValue(s, host) * 0.1 + evasive;
+  }
+  if (ab.loyalty !== undefined) return scoreLoyalty(s, a, ab, o, me, level);
   if (eff.some((e) => e.k === 'ramp')) return 10;
   if (eff.some((e) => e.k === 'draw')) return lands >= 6 || o.def.mana ? (ab.sacrifice && o.def.mana && lands < 6 ? -1 : 3) : 3.5;
   if (eff.some((e) => e.k === 'damage')) {
@@ -290,6 +334,34 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   }
   if (eff.some((e) => e.k === 'counters')) return 3;
   return -1;
+}
+
+/** Planeswalker abilities: plus abilities that do something, minus abilities that kill a threat. */
+function scoreLoyalty(
+  s: GameState,
+  a: Extract<Action, { type: 'Activate' }>,
+  ab: NonNullable<CardDef['activated']>[number],
+  o: GameObject,
+  me: number,
+  level: BotLevel,
+): number {
+  const eff = ab.effects;
+  const t = a.target;
+  const target = t?.t === 'object' ? obj(s, t.id) : null;
+  const hurts = eff.some((e) => ['damage', 'destroy', 'exile', 'bounce'].includes(e.k));
+  if (hurts) {
+    if (t?.t === 'player') return t.id === me ? -1 : 2.5;
+    if (!target || target.owner === me) return -1;
+    const val = creatureValue(s, target) + (level === 2 ? threat(s, me, target.owner) * 0.15 : 0);
+    const dmg = eff.find((e) => e.k === 'damage');
+    if (dmg && dmg.k === 'damage' && dmg.n < toughness(s, target)) return -1;
+    return val >= 6 ? 5 + val * 0.5 : -1;
+  }
+  if (eff.some((e) => e.k === 'draw' || e.k === 'ramp' || e.k === 'treasure' || e.k === 'token')) return 6 + (ab.loyalty ?? 0) * 0.2;
+  if (eff.some((e) => e.k === 'counters' || e.k === 'pump')) return target && target.owner === me ? 4.5 : -1;
+  if (eff.some((e) => e.k === 'regrow' || e.k === 'reanimate')) return 5;
+  // Anything else: use plus and zero abilities to build loyalty, but never spend loyalty on nothing.
+  return (ab.loyalty ?? 0) >= 0 && o.loyalty < 8 ? 2 : -1;
 }
 
 // ---------------------------------------------------------------------------

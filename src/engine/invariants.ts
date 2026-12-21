@@ -35,9 +35,14 @@ export function checkInvariants(s: GameState): void {
   for (const key in s.objects) {
     const o = s.objects[Number(key)]!;
     const onBf = onBattlefield.has(o.id);
-    if (!onBf && (o.tapped || o.damage > 0 || o.summoningSick || o.counters > 0)) {
+    if (!onBf && (o.tapped || o.damage > 0 || o.summoningSick || o.counters > 0 || o.loyalty > 0 || o.attachedTo !== undefined)) {
       fail(`object ${o.id} has battlefield-only state outside the battlefield`);
     }
+    if (onBf && o.attachedTo !== undefined) {
+      const host = s.objects[o.attachedTo];
+      if (!host || !onBattlefield.has(host.id) || host.def.type !== 'creature') fail(`object ${o.id} attached to a missing creature`);
+    }
+    if (onBf && o.def.type === 'planeswalker' && o.loyalty <= 0) fail(`planeswalker ${o.id} at ${o.loyalty} loyalty`);
     if (o.isToken && !onBf) fail(`token ${o.id} outside the battlefield`);
     if (o.isCommander && o.isToken) fail('commander is a token');
   }

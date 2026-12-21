@@ -10,7 +10,7 @@ export interface Cost {
   G?: number;
 }
 
-export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment';
+export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment' | 'planeswalker';
 
 export type Keyword =
   | 'flying'
@@ -39,7 +39,8 @@ export type TargetSpec =
   | 'spell'
   | 'graveyardCreature';
 
-export type Effect =
+export type Effect = XScaled &
+  (
   | { k: 'damage'; n: number }
   | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
   | { k: 'gain'; n: number }
@@ -66,11 +67,20 @@ export type Effect =
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
-  | { k: 'reanimate' };
+  | { k: 'reanimate' }
+  /** Attach the source (an Equipment) to the target creature. */
+  | { k: 'attach' });
+
+/** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
+export interface XScaled {
+  byX?: number;
+}
 
 export interface Ability {
   target?: TargetSpec;
   effects: Effect[];
+  /** "Choose one": the caster picks one of these when casting; the chosen mode becomes the spell's ability. */
+  modes?: Ability[];
 }
 
 export type TriggerOn =
@@ -90,6 +100,10 @@ export interface Trigger extends Ability {
 
 export interface Activated extends Ability {
   tap: boolean;
+  /** Only at sorcery speed (main phase, empty stack): Equip, planeswalker abilities. */
+  sorcery?: boolean;
+  /** Planeswalker ability: loyalty change (+1, -3...). Once per planeswalker per turn. */
+  loyalty?: number;
   mana?: Cost;
   /** Sacrifice the source as a cost. */
   sacrifice?: boolean;
@@ -125,6 +139,16 @@ export interface CardDef {
   triggers?: Trigger[];
   activated?: Activated[];
   anthem?: { power: number; toughness: number; other?: boolean };
+  /** Aura: what it can enchant (chosen when cast). */
+  attach?: TargetSpec;
+  /** What an Aura or Equipment gives the creature it is attached to. */
+  grants?: { power?: number; toughness?: number; keywords?: Keyword[]; cantAttack?: boolean; cantBlock?: boolean };
+  /** The spell has {X} in its cost; the caster chooses X when casting. */
+  xCost?: boolean;
+  /** Permanent enters with X +1/+1 counters. */
+  xCounters?: boolean;
+  /** Starting loyalty of a planeswalker. */
+  loyalty?: number;
   /** Land subtypes (Forest, Island, ...) for land-fetching effects. */
   landTypes?: string[];
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
@@ -155,6 +179,18 @@ export interface GameObject {
   isCommander: boolean;
   /** Times this card was cast from the command zone (commander tax). */
   castCount: number;
+  /** Aura or Equipment: the creature it is attached to. */
+  attachedTo?: number;
+  /** Planeswalker loyalty counters. */
+  loyalty: number;
+  /** A loyalty ability was already used this turn. */
+  loyaltyUsed: boolean;
+  /** Bonuses from attached Auras and Equipment; recomputed after every action. */
+  grantP?: number;
+  grantT?: number;
+  grantKw?: Keyword[];
+  noAttack?: boolean;
+  noBlock?: boolean;
 }
 
 export interface Player {
@@ -201,6 +237,8 @@ export interface StackItem {
   objectId?: number;
   ability: Ability;
   target: Target | null;
+  /** The value chosen for X when the spell was cast. */
+  x?: number;
 }
 
 export interface PendingTrigger {
@@ -240,7 +278,7 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

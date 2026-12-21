@@ -22,4 +22,4 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 
 ## Status
 
-All six phases of docs/PLAN.md are built (engine with stack/triggers/commander, data compiler and 206 precons, bots level 0-2, batch simulator, offline PWA). Real precons are only 7-30% implemented (median 17%), so the app also ships fully supported Practice decks. See "Known limitations" in docs/PLAN.md before changing rules behaviour. Not built: level 3 lookahead bots, auras/equipment/planeswalkers/X/modal spells.
+All six phases of docs/PLAN.md are built (engine with stack/triggers/commander, data compiler and 206 precons, bots level 0-2, batch simulator, offline PWA). Real precons are only 7-30% implemented (median 17%), so the app also ships fully supported Practice decks. See "Known limitations" in docs/PLAN.md before changing rules behaviour. Engine has single-X spells, choose-one modes, stat/keyword Auras and Equipment, planeswalker loyalty abilities (not attackable). Not built: level 3 lookahead bots, sagas, vehicles, transform/adventure/modal double-faced cards, copy and control-change effects.

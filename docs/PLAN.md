@@ -65,6 +65,14 @@ Engine:
 - Triggered abilities choose their targets by a fixed heuristic; scry keeps or bottoms cards by a simple rule.
 
 Data:
-- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; X costs, `*` power, auras, equipment, vehicles, sagas, planeswalkers, double-faced and split cards are flagged.
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, double-faced and split cards are flagged.
 
 Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.
+
+### Engine features added after the first build
+
+- Single `{X}` in a mana cost: the caster pays X (only the largest affordable X is offered), effects scale with `byX`, permanents can enter with X counters.
+- "Choose one" spells: each mode is a separate Cast action.
+- Auras and Equipment: `attach`/`grants` on the card, recomputed after every action. Auras go to the graveyard when their creature leaves; Equipment stays unattached. Equip is a sorcery-speed activated ability.
+- Planeswalkers: loyalty counters, one loyalty ability per turn, state-based death at 0, damaged by "any target" effects. **Creatures cannot attack planeswalkers yet.**
+- Effect on coverage: only 21 more cards (361 to 382 of 6,586) became fully supported, because the cards that use these features almost all carry other unmatched text. The remaining gap is a long tail of one-off abilities, not these features.
