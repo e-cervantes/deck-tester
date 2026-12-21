@@ -372,6 +372,12 @@ function parseSentence(raw: string): Parsed | null {
   if ((m = /^(?:~|it) deals (\d+) damage to each (non-([A-Z][a-z]+) )?creature$/.exec(t))) {
     return { effects: [{ k: 'sweep', n: Number(m[1]), ...(m[3] ? { filter: { notSubtype: m[3] } } : {}) }] };
   }
+  if ((m = /^(?:~|it) deals X damage to any target, where X is the number of (.+)$/i.exec(t))) {
+    const c = countPhrase(m[1] as string);
+    const spec = targetPhrase('any target');
+    if (c && spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: 0, xFrom: c }] };
+    return null;
+  }
   if ((m = /^(?:~|it) deals X damage to each creature, where X is the number of (.+)$/i.exec(t))) {
     const c = countPhrase(m[1] as string);
     if (c) return { effects: [{ k: 'sweep', n: 0, xFrom: c }] };
@@ -659,6 +665,12 @@ interface TriggerHead {
 function parseTriggerHead(line: string): TriggerHead | null {
   let m: RegExpExecArray | null;
   const SUB = '([A-Z][a-z]+)';
+  if ((m = /^[Ww]henever ~ or another Dragon you control enters(?: the battlefield)?, ?/.exec(line))) {
+    return { trig: { on: 'creatureEtb', filter: { subtype: 'Dragon' }, includeSelf: true }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever a Dragon you control attacks, ?/.exec(line))) {
+    return { trig: { on: 'creatureAttacks', filter: { subtype: 'Dragon' } }, rest: line.slice(m[0].length) };
+  }
   // Whenever a/another <Type> you control enters
   if ((m = new RegExp(`^[Ww]henever (an?|another) (nontoken )?${SUB} you control enters(?: the battlefield)?, ?`).exec(line))) {
     return { trig: { on: 'creatureEtb', filter: { subtype: m[3] as string, ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
@@ -1132,6 +1144,11 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
 
+    // Reign of Dragons
+    if (/^each dragon you control enters with an additional \+1\/\+1 counter on it\.?$/i.test(line)) {
+      def.enterBonus = { filter: { subtype: 'Dragon' }, n: 1 };
+      continue;
+    }
     // Calling All Angels
     if (/^each other Angel you control enters with an additional \+1\/\+1 counter on it for each Angel you already control\.?$/i.test(line)) {
       def.enterBonus = { filter: { subtype: 'Angel' }, n: 1, perMatching: true };
