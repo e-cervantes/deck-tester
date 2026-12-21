@@ -79,6 +79,9 @@
     return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget') };
   });
   let targetHidden = $state<number | null>(null);
+  /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
+  const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
+  const sacrificeIds = $derived(new Set(mySacrifice ? legal.flatMap((a) => (a.type === 'SacrificeChoice' ? [a.id] : [])) : []));
   const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number }) : null);
 
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
@@ -226,6 +229,7 @@
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
+      case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
       default: return a.type;
     }
@@ -265,7 +269,7 @@
   }
 
   const optionsFor = (id: number) =>
-    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    legal.filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice') && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -533,7 +537,7 @@
       {/each}
       <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
         power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
-        attacking={attackingIds.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
+        attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => tapCard(o.id, st.ids)} />
     </span>
   {/each}
@@ -669,6 +673,8 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if mySacrifice}
+      <b class="result discardask" data-testid="sacrifice-prompt">Sacrifice {mySacrifice.n > 1 ? `${mySacrifice.n} creatures` : 'a creature'}: tap one of yours</b>
     {:else if myTargetAsk}
       <b class="result discardask">{myTargetAsk.item.sourceName}: choose a target</b>
       <button class="primary orb" onclick={() => (targetHidden = null)} data-testid="primary-target">Choose</button>

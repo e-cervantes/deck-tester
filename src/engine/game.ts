@@ -15,6 +15,7 @@ import {
   type GameState,
   type Keyword,
   type PendingDiscard,
+  type PendingSacrifice,
   type PendingTrigger,
   type Player,
   type StackItem,
@@ -339,6 +340,7 @@ export function cloneState(s: GameState): GameState {
     pending: s.pending.slice(),
     discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
     modeAsks: s.modeAsks.slice(),
+    sacrifices: s.sacrifices.length ? s.sacrifices.map((d) => ({ ...d })) : s.sacrifices,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -1276,6 +1278,7 @@ export function createGame(cfg: GameConfig): GameState {
     pending: [],
     discards: [],
     modeAsks: [],
+    sacrifices: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -1610,6 +1613,14 @@ function finishTurn(s: GameState): void {
 function burnEachOpp(s: GameState, me: number, n: number): void {
   if (n <= 0) return;
   for (const q of s.players) if (!q.eliminated && q.id !== me) damagePlayer(s, q.id, n);
+}
+
+/** A player's creatures, least valuable first (tokens first): the engine's own sacrifice order. */
+function sacrificeOrder(s: GameState, p: Player): GameObject[] {
+  return p.battlefield
+    .map((id) => obj(s, id))
+    .filter((c) => c.def.type === 'creature')
+    .sort((a, b) => creatureValue(s, a) - creatureValue(s, b));
 }
 
 function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean } = {}): void {
@@ -2083,7 +2094,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2190,6 +2201,10 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.sacrifices.length) {
+    // The engine's own pick (least valuable creature) comes first, so bots keep their old behaviour.
+    return sacrificeOrder(s, p).map((c) => ({ type: 'SacrificeChoice', id: c.id }));
+  }
   if (s.discards.length) {
     // The engine's own pick comes first, so bots that take the first option keep their old behaviour.
     const first = pickDiscard(s, p);
@@ -2485,6 +2500,16 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'SacrificeChoice': {
+      const d = s.sacrifices[0] as PendingSacrifice;
+      // Log first: a sacrificed token stops existing.
+      log(s, `sacrifices ${obj(s, action.id).def.name}`);
+      move(s, action.id, 'battlefield', 'graveyard');
+      if (d.zombiesFor !== undefined && !player(s, d.zombiesFor).eliminated) zombieToken(s, d.zombiesFor);
+      d.n--;
+      if (d.n <= 0 || sacrificeOrder(s, p).length === 0) s.sacrifices.shift();
       break;
     }
     case 'DeclineDiscard': {
@@ -3149,7 +3174,13 @@ function runAbility(s: GameState, item: StackItem): void {
         let sacrificed = 0;
         for (const q of s.players) {
           if (q.eliminated || (e.who === 'eachOpp' && q.id === me.id) || (e.who === 'target' && q.id !== tPlayer?.id)) continue;
-          for (let i = 0; i < (e.n ?? 1); i++) {
+          // A real choice (more creatures than must go, "of their choice"): the player picks.
+          const n = e.n ?? 1;
+          if (!e.greatest && sacrificeOrder(s, q).length > n) {
+            s.sacrifices.push({ player: q.id, n, ...(e.zombies ? { zombiesFor: me.id } : {}) });
+            continue;
+          }
+          for (let i = 0; i < n; i++) {
             const mine = q.battlefield.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature');
             if (!mine.length) break;
             // Sacrifice the creature the player values least (tokens first), or the strongest when "greatest power".
@@ -4387,6 +4418,12 @@ function settle(s: GameState): void {
         finishTurn(s);
         continue;
       }
+    }
+    s.sacrifices = s.sacrifices.filter((d) => !player(s, d.player).eliminated && sacrificeOrder(s, player(s, d.player)).length > 0);
+    if (s.sacrifices.length) {
+      if (s.pending.length > 0) flushPending(s);
+      s.decider = (s.sacrifices[0] as PendingSacrifice).player;
+      return;
     }
     if (s.discards.length) {
       // Triggers that already happened (draws before a hand-size discard, say) go on the stack now.

@@ -124,7 +124,7 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
   return (s, actions) => {
     const me = s.decider;
     // Discards: the engine lists its own (least useful) pick first.
-    if (s.mulligan || s.discards.length || s.modeAsks.length || s.targetAsks.length) return actions[0] as Action;
+    if (s.mulligan || s.discards.length || s.sacrifices.length || s.modeAsks.length || s.targetAsks.length) return actions[0] as Action;
     if (s.stack.length > 0) return respond(s, actions, me, level);
     switch (s.step) {
       case 'main1':

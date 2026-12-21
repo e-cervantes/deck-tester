@@ -205,3 +205,7 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Opening hand: before turn 1 you see your 7 cards and choose Keep or Mulligan (`GameState.mulligan`, `GameConfig.chooseMulligan`, actions `Keep`, `Mulligan`, `PutBack`). The first mulligan is free; after N mulligans in total you keep 7 and put N - 1 cards on the bottom of your library (then it is shuffled). Bots and the simulator keep the old automatic mulligan.
 - Tapping any stack (tokens, basic lands, the nonbasic land pile) shows "In this stack (n)" at the top of the card sheet; each mini card previews that card. This replaces the old nonbasic lands sheet.
 - Combat damage is animated: before the damage is shown, each attacker lunges in turn at its blocker or at the player it attacks (skipped at instant speed, in replays and with reduced motion).
+
+## Round 18 – sacrifice choice
+
+- "Each player (or each opponent) sacrifices a creature of their choice" (Fleshbag Marauder and others) now asks each player with more creatures than they must sacrifice which ones go (`GameState.sacrifices`, action `SacrificeChoice`). Players with no real choice lose theirs at once. The engine's own pick (least valuable creature) is listed first, so bots behave as before. In the app the action bar says to sacrifice, your creatures are highlighted, and each one's card offers "Sacrifice this creature".

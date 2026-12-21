@@ -9,6 +9,34 @@ const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8
 const card = (name: string): CardDef => lib[name] as CardDef;
 
 describe('player choices', () => {
+  it('Fleshbag Marauder: each player with more than one creature chooses which to sacrifice', () => {
+    let s = blankGame();
+    const big = give(s, 0, creature('Big', 5, 5), 'battlefield');
+    const small = give(s, 0, creature('Small', 1, 1), 'battlefield');
+    const lone = give(s, 1, creature('Lone', 2, 2), 'battlefield');
+    const b1 = give(s, 2, creature('Bot A', 4, 4), 'battlefield');
+    const b2 = give(s, 2, creature('Bot B', 1, 1), 'battlefield');
+    const bag = give(s, 0, card('Fleshbag Marauder'), 'hand');
+    giveLands(s, 0, ['B', 'B', 'B']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === bag));
+    while (!s.sacrifices.length) s = act(s, { type: 'PassPriority' });
+    // Seat 1 had no choice: its only creature went at once. Seats 0 and 2 choose.
+    expect(s.players[1]!.graveyard).toContain(lone);
+    expect(s.sacrifices.map((x) => x.player)).toEqual([0, 2]);
+    expect(s.decider).toBe(0);
+    const options = legalActions(s).map((x) => (x as { id: number }).id);
+    expect(new Set(options)).toEqual(new Set([big, small, bag]));
+    s = act(s, { type: 'SacrificeChoice', id: big });
+    expect(s.players[0]!.graveyard).toContain(big);
+    expect(s.players[0]!.battlefield).toContain(small);
+    // The bot takes the engine's pick (its least valuable creature) first in the list.
+    expect(s.decider).toBe(2);
+    s = act(s, legalActions(s)[0] as Action);
+    expect(s.players[2]!.graveyard).toContain(b2);
+    expect(s.players[2]!.battlefield).toContain(b1);
+    expect(s.sacrifices).toEqual([]);
+  });
+
   it('Crew offers each set of creatures that is enough, and taps the chosen ones', () => {
     let s = blankGame();
     const vehicle = give(s, 0, withActivated({ ...creature('Cart', 4, 4), vehicle: true }, [{ tap: false, crew: 3, effects: [{ k: 'crew' }] }]), 'battlefield');
