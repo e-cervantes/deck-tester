@@ -5,7 +5,7 @@ import type { Action, GameState } from './types';
 export type Bot = (state: GameState, actions: Action[]) => Action;
 
 const isDone = (a: Action) =>
-  a.type === 'PassMain' || a.type === 'DoneAttacking' || a.type === 'DoneBlocking';
+  a.type === 'PassMain' || a.type === 'PassPriority' || a.type === 'DoneAttacking' || a.type === 'DoneBlocking';
 
 /**
  * Level 0 bot: random legal actions, biased so games actually progress

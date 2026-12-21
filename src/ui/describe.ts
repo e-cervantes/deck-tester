@@ -1,0 +1,54 @@
+import type { Ability, CardDef, Cost, Effect, GameObject, GameState, Target } from '../engine';
+
+export const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' } as const;
+
+/** "{2}{W}{U}" style text from a cost. */
+export function costText(c: Cost): string {
+  const parts: string[] = [];
+  if (c.generic) parts.push(`${c.generic}`);
+  for (const k of ['W', 'U', 'B', 'R', 'G'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
+  return parts.join(' ') || '0';
+}
+
+const EFFECT_TEXT = (e: Effect): string => {
+  switch (e.k) {
+    case 'damage': return `deal ${e.n} damage`;
+    case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
+    case 'gain': return `gain ${e.n} life`;
+    case 'drain': return `drain ${e.n}`;
+    case 'draw': return `draw ${e.n}`;
+    case 'destroy': return 'destroy';
+    case 'exile': return 'exile';
+    case 'wrath': return 'destroy all creatures';
+    case 'ramp': return `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
+    case 'treasure': return `make ${e.n} Treasure`;
+    case 'regrow': return 'return creature to hand';
+    case 'scry': return `scry ${e.n}`;
+    case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
+    case 'pump': return `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness} until end of turn`;
+    case 'counters': return `+${e.n} counter`;
+    case 'counter': return 'counter spell';
+    case 'bounce': return 'return to hand';
+    case 'reanimate': return 'reanimate';
+  }
+};
+
+export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).join(', ');
+
+export function rulesSummary(def: CardDef): string[] {
+  const out: string[] = [];
+  if (def.keywords?.length) out.push(def.keywords.join(', '));
+  if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
+  if (def.anthem) out.push(`${def.anthem.other ? 'Other creatures' : 'Creatures'} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
+  if (def.spell) out.push(abilityText(def.spell));
+  for (const t of def.triggers ?? []) out.push(`${t.on}: ${abilityText(t)}`);
+  for (const a of def.activated ?? []) out.push(`${a.tap ? 'T' : ''}${a.mana ? ' ' + costText(a.mana) : ''}${a.sacrifice ? ' sac' : ''}: ${abilityText(a)}`);
+  return out;
+}
+
+export function targetLabel(s: GameState, names: string[], t: Target): string {
+  if (t.t === 'player') return names[t.id] as string;
+  if (t.t === 'object') return (s.objects[t.id] as GameObject | undefined)?.def.name ?? 'a creature';
+  const item = s.stack.find((i) => i.id === t.id);
+  return item ? item.sourceName : 'a spell';
+}

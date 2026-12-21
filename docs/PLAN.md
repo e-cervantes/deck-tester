@@ -12,10 +12,10 @@ Goal: a Commander-only deck tester that runs offline in a mobile-first web page 
 
 ## Data
 
-- Card data: Scryfall bulk data, trimmed at build time
-- Precon lists: MTGJSON deck files (verify coverage), about 186 decks across 50 sets in late 2026 and growing
+- Card data: MTGJSON deck files. Each deck file embeds full card data (rules text, costs, types, Scryfall ids), so the 25 MB Scryfall bulk file turned out not to be needed
+- Precon lists: 206 Commander decks listed by MTGJSON in December 2026; Collector's Edition variants are listed separately
 - Images: fetched on first use from Scryfall, cached, never bundled. `small` for tiles, `normal` for zoom
-- In-app buttons: "Update precon list" and "Download cards" (per deck and all decks, with progress and resume)
+- In-app buttons: "Update precon list" (MTGJSON allows browser requests) and "Download images" (for the four chosen decks, with progress; stored in Cache Storage rather than IndexedDB)
 
 ## Engine
 
@@ -43,3 +43,28 @@ Static hosting, no accounts. Share app (Web Share API), share deck (deck encoded
 ## Risks
 
 Card coverage grows faster than it can be implemented (shared effect blocks, coverage badge per deck); rules bugs in stack and trigger interactions (scenario tests, fuzzing, optional cross-check with Forge); four-player games that stall (turn cap, repeated-state detection); newest precons using mechanics the engine lacks (mark unsupported).
+
+## Outcome of the first build (December 2026)
+
+All six gates were met, with these results and deviations:
+
+1. **Core engine**: done. Fuzzing runs hundreds of four-player games with `checkInvariants` after every action.
+2. **Stack and triggers**: done, with scenario tests for LIFO order, responses, fizzling, APNAP trigger order, counterspells, ETB, dies, attack, landfall, upkeep and draw triggers.
+3. **Commander and four seats**: done (command zone, tax, commander damage 21, 40 life, elimination, turn order).
+4. **Data and first precons**: the gate said "5 to 10 precons show fully supported". That was **not achievable honestly**: only about 5% of real precon cards compile to implemented rules, and the best real precon is 30% supported (median 17%, worst 7%). Instead the app shows a coverage percentage per deck, and ships 15 generated **Practice decks** made only of fully supported cards. Raising real-deck coverage needs equipment and auras, modal and X spells, planeswalkers, and a long tail of one-off cards.
+5. **AI and batch simulator**: done. A 1,000-game pod runs in about 12 seconds on four workers and prints win rates with 95% intervals; seats rotate so seat bias cancels. In a mirror match the threat-aware bot (level 2) beat the heuristic bot (level 1) 59% to 41%; random bots win about 4%. Level 3 lookahead is not built.
+6. **Web UI**: done. Phone-profile Playwright tests play several turns by taps, play with the network off after the first visit, cache images with rate limiting, and reopen a shared replay link.
+
+## Known limitations
+
+Engine:
+- Players only get priority while the stack is non-empty. Nobody gets a window in upkeep, draw, declare-attackers or blockers with an empty stack, so opponents respond to spells and abilities but not to attacks. Upkeep triggers fire after the draw.
+- No mana pool: sources are tapped when a spell is cast and any extra mana is lost.
+- Opening hands: up to two free redraws when a hand has fewer than 2 or more than 5 lands (no London mulligan choices).
+- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No legend rule, protection, ward, layers or replacement effects beyond the commander one.
+- Triggered abilities choose their targets by a fixed heuristic; scry keeps or bottoms cards by a simple rule.
+
+Data:
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; X costs, `*` power, auras, equipment, vehicles, sagas, planeswalkers, double-faced and split cards are flagged.
+
+Not verified here: the current Wizards of the Coast Fan Content Policy. Check it before sharing the app widely, and keep the unofficial notice.

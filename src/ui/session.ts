@@ -1,0 +1,91 @@
+/**
+ * A game in progress. All rules live in the engine: this class only holds the
+ * state, the list of actions taken (for replay and sharing), and the bots.
+ */
+import { makeBot } from '../ai';
+import { buildDeck, type CardLibrary, type DeckEntry } from '../data/library';
+import {
+  applyAction,
+  createGame,
+  legalActions,
+  replayGame,
+  type Action,
+  type Bot,
+  type GameConfig,
+  type GameState,
+} from '../engine';
+import type { SharedGame } from './share';
+
+export const HUMAN = 0;
+
+export function configFor(game: Pick<SharedGame, 'seed' | 'decks'>, lib: CardLibrary, decks: DeckEntry[]): GameConfig {
+  const built = game.decks.map((id) => {
+    const entry = decks.find((d) => d.id === id);
+    if (!entry) throw new Error(`Deck "${id}" is not available`);
+    return buildDeck(entry, lib);
+  });
+  return {
+    seed: game.seed,
+    decks: built.map((b) => b.cards),
+    commanders: built.map((b) => b.commander),
+    log: true,
+  };
+}
+
+export class Session {
+  state: GameState;
+  actions: Action[] = [];
+  private bots: Bot[];
+
+  constructor(
+    readonly game: SharedGame,
+    readonly cfg: GameConfig,
+  ) {
+    this.state = createGame(cfg);
+    this.bots = cfg.decks.map((_, seat) => makeBot(game.level, game.seed * 31 + seat));
+  }
+
+  static resume(game: SharedGame, lib: CardLibrary, decks: DeckEntry[]): Session {
+    const s = new Session(game, configFor(game, lib, decks));
+    s.state = replayGame(s.cfg, game.actions);
+    s.actions = [...game.actions];
+    return s;
+  }
+
+  legal(): Action[] {
+    return legalActions(this.state);
+  }
+
+  /** Apply any action (human or bot) and record it. */
+  apply(action: Action): void {
+    this.state = applyAction(this.state, action);
+    this.actions.push(action);
+  }
+
+  /** One bot decision. Returns false when it is the human's turn to decide or the game is over. */
+  botStep(): boolean {
+    if (this.state.status !== 'playing' || this.state.decider === HUMAN) return false;
+    const bot = this.bots[this.state.decider] as Bot;
+    this.apply(bot(this.state, this.legal()));
+    return true;
+  }
+
+  /**
+   * Choices that need no thought are made for the human: passing priority with
+   * nothing to respond with, blocking or attacking with no eligible creature.
+   */
+  autoAction(): Action | null {
+    const s = this.state;
+    if (s.status !== 'playing' || s.decider !== HUMAN) return null;
+    const legal = this.legal();
+    const only = (types: Action['type'][]) => legal.every((a) => types.includes(a.type));
+    if (s.stack.length > 0 && only(['PassPriority'])) return legal[0] as Action;
+    if (s.stack.length === 0 && s.step === 'blockers' && only(['DoneBlocking'])) return legal[0] as Action;
+    if (s.stack.length === 0 && s.step === 'attackers' && only(['DoneAttacking'])) return legal[0] as Action;
+    return null;
+  }
+
+  toShared(extra: Partial<SharedGame> = {}): SharedGame {
+    return { ...this.game, actions: this.actions, ...extra };
+  }
+}

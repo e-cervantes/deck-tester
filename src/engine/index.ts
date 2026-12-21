@@ -1,9 +1,22 @@
 export * from './types';
 export * from './rng';
-export { createGame, legalActions, applyAction, findPayment, sameAction } from './game';
+export {
+  createGame,
+  legalActions,
+  applyAction,
+  findPayment,
+  sameAction,
+  cloneState,
+  hasKeyword,
+  creatureStats,
+  creatureValue,
+  enumTargets,
+  castCost,
+  identityOf,
+} from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';
 export type { Bot } from './bot';
 export { runGame, replayGame } from './run';
 export type { RunResult, RunOptions } from './run';
-export { makeTestDeck } from './testdeck';
+export { makeTestDeck, makeTestCommander } from './testdeck';
