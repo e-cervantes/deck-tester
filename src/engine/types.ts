@@ -1014,6 +1014,8 @@ export interface GameState {
   holdAsks: PendingHold[];
   /** Spells with several targets of different kinds (Decimate) whose caster is still choosing them, oldest first. */
   pickAsks: PendingPick[];
+  /** Library searches for lands (Evolving Wilds, Cultivate) waiting for the player to choose, oldest first. */
+  searchAsks: PendingSearch[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
   /**
@@ -1029,6 +1031,18 @@ export interface GameState {
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export interface PendingSearch {
+  player: number;
+  /** The card or ability searching, for the prompt. */
+  sourceName: string;
+  /** Lands still to put onto the battlefield, then still to put into the hand. */
+  field: number;
+  hand: number;
+  tapped: boolean;
+  /** Land types to search for; without them, basic lands. */
+  types?: string[];
 }
 
 export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land';
@@ -1110,6 +1124,8 @@ export type Action =
   | { type: 'HoldChoice'; id?: number }
   /** Choose the next target of a spell with several kinds of targets (Decimate: artifact, creature, enchantment, land). */
   | { type: 'PickTarget'; id: number }
+  /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
+  | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
   | { type: 'TapMana'; id: number; color: Color | 'C' }
   | { type: 'DeclineDiscard' }

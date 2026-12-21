@@ -229,3 +229,8 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 
 - Decimate: when cast, its caster chooses the target artifact, creature, enchantment and land in turn (`GameState.pickAsks`, `PickTarget`; the choices are stored in `StackItem.picks`). Only choices that still leave a legal target for every remaining kind are offered, and castability now checks that the four can be different permanents. Bots take the engine's pick. The stack shows the chosen targets and they are highlighted; the card says why it cannot be cast when a kind is missing.
 - Basic lands of one name are a single stack again (its note says how many are "used", i.e. tapped; the stack turns sideways when all are tapped), so the land column is shorter and the command zone no longer covers the nonbasic lands. The nonbasic pile stays split into untapped and tapped.
+
+## Round 22 – choose the land a search finds
+
+- Every "search your library for a land" effect (`ramp`: Evolving Wilds, Cultivate, Rampant Growth and others) now lets the player choose each land by name, or find nothing (`GameState.searchAsks`, `SearchChoice`). Lands go to the battlefield first, then to the hand (Cultivate), and the library is shuffled when the search ends. Bots take the engine's pick (the colour they have least of), as before. Triggers from lands already found (landfall) go on the stack before the next choice.
+- The land column is now two buttons, "Basic ×N" and "Nonbasic ×N" (with how many are used), above the command zone, so lands never spill under it. Each opens a land view: every land with its tapped state, the Auras on it, and "Tap W"-style buttons that tap it for mana (your lands only); a land opens its card with the stack strip.
