@@ -535,13 +535,13 @@ function parseSentence(raw: string): Parsed | null {
   }
   if (
     (m =
-      /^[Cc]reate (a|an|one|two|three|four|five|six|eight|thirteen|\d+) (tapped )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+)(artifact )?([A-Z][A-Za-z' -]*?) creature tokens?(?: with ([a-z, ]+?))?$/.exec(
+      /^[Cc]reate (a|an|one|two|three|four|five|six|eight|thirteen|\d+) (tapped )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+)(artifact )?([A-Z][A-Za-z' -]*?)( artifact)? creature tokens?(?: with ([a-z, ]+?))?$/.exec(
         t,
       ))
   ) {
     const kws: Keyword[] = [];
-    if (m[8]) {
-      for (const part of (m[8] as string).split(/,\s*|\s+and\s+/)) {
+    if (m[9]) {
+      for (const part of (m[9] as string).split(/,\s*|\s+and\s+/)) {
         const k = KEYWORDS[part.trim()];
         if (!k) return null;
         kws.push(k);
@@ -559,7 +559,7 @@ function parseSentence(raw: string): Parsed | null {
           name: m[7] as string,
           colors,
           ...(m[2] ? { tapped: true } : {}),
-          ...(m[6] ? { artifact: true } : {}),
+          ...(m[6] || m[8] ? { artifact: true } : {}),
           ...(kws.length ? { keywords: kws } : {}),
         },
       ],
