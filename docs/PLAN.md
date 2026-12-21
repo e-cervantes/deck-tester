@@ -191,3 +191,10 @@ Player choices: triggered abilities with a target now ask their controller when 
 UI: basic lands stack by name and all nonbasic lands share one pile (tap it to see each); each stack shows how many are untapped, and a mana bar shows the mana you can make now (total and per colour). Life-change floats no longer replay when you switch to another opponent.
 
 Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lands making one mana; phasing is "can't attack or block, indestructible and shroud until your next turn"; Zack Fair moves an attached Equipment; Path of Ancestry scries as the spell is cast; Summon: Kujata's targets are picked by the engine (it burns the creatures it can kill, and stops the biggest blockers); its discard uses the normal discard choice and the damage happens with the discard; Sephiroth only puts cell counters on creatures; Yuffie steals only opponents' noncreature artifacts and attaches your best unattached Equipment; Avalanche of Sector 7 counts mana abilities of artifacts with a printed mana ability.
+
+## Round 16 – phone feedback
+
+- Tapping a land in your hand opens its preview (with "Play as land") instead of playing it at once.
+- Land stacks are split into untapped and tapped stacks (the tapped one is turned sideways and labelled), untapped first.
+- Opponents' graveyard and exile: the button on their side reads "Gy N · Exile N", and their library pile opens the same sheet.
+- A creature that "attacks each combat if able" (Darksteel Juggernaut) no longer looks like a hang: the action bar says it must attack and opens its card to choose whom.

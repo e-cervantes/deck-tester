@@ -6,6 +6,7 @@
     modeOptions,
     pickOneOf,
     explainUnavailable,
+    hasKeyword,
     manaAvailable,
     replayGame,
     type Action,
@@ -225,6 +226,12 @@
     [...new Set(legal.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack').map((a) => a.target))],
   );
   const attackAvailable = $derived(legal.filter((a) => a.type === 'Attack'));
+  /** "Attacks each combat if able": until it attacks there is no "Done attacking", so say which creature must go. */
+  const mustAttack = $derived.by(() => {
+    if (gs.step !== 'attackers' || legal.some((a) => a.type === 'DoneAttacking')) return null;
+    const a = legal.find((x): x is Extract<Action, { type: 'Attack' }> => x.type === 'Attack' && hasKeyword(obj(x.id), 'mustAttack'));
+    return a ? obj(a.id) : null;
+  });
 
   function attackAll(target: number) {
     sheet = null;
@@ -357,17 +364,21 @@
   function landStacks(lands: GameObject[]): LandStack[] {
     const m = new Map<string, LandStack>();
     for (const o of lands) {
-      const key = o.def.basic ? o.def.name : '~nonbasic';
+      // Untapped and tapped lands are separate stacks, so you can see at a glance what is left.
+      const key = `${o.def.basic ? o.def.name : '~nonbasic'}|${o.tapped ? 'tapped' : 'up'}`;
       const st = m.get(key) ?? { key, list: [], nonbasic: !o.def.basic };
       st.list.push(o);
       m.set(key, st);
     }
-    return [...m.values()].sort((a, b) => Number(a.nonbasic) - Number(b.nonbasic) || a.key.localeCompare(b.key));
+    const name = (st: LandStack) => (st.nonbasic ? '' : st.list[0]!.def.name);
+    return [...m.values()].sort(
+      (a, b) => Number(a.nonbasic) - Number(b.nonbasic) || name(a).localeCompare(name(b)) || Number(a.list[0]!.tapped) - Number(b.list[0]!.tapped),
+    );
   }
   const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
   function tapLands(st: LandStack, seat: number) {
     if (st.nonbasic && st.list.length > 1) sheet = { kind: 'lands', zone: seat };
-    else tapCard((st.list.find((o) => !o.tapped) ?? st.list[0]!).id);
+    else tapCard(st.list[0]!.id);
   }
 
   const boardOf = (p: Player) => {
@@ -447,11 +458,9 @@
     if (Math.abs(dx) > 70) cycleOpp(dx < 0 ? 1 : -1);
   }
 
-  /** Tapping a card in hand plays a land straight away when that is the only thing it can do. */
+  /** Tapping a card in hand always opens its preview first (lands too). */
   function tapHand(id: number) {
-    const opts = optionsFor(id);
-    if (opts.length === 1 && opts[0]!.type === 'PlayLand') act(opts[0]!);
-    else tapCard(id);
+    tapCard(id);
   }
 </script>
 
@@ -490,10 +499,10 @@
     </div>
     <div class="lands">
       {#each b.lands as st (st.key)}
-        {@const up = st.list.filter((o) => !o.tapped)}
-        <span class="land" data-testid="land-stack">
-          <CardTile def={st.list[0]!.def} tapped={up.length === 0} size="xs" {showImages} count={st.list.length}
-            note={`${up.length}/${st.list.length} up`} onclick={() => tapLands(st, b.seat)} />
+        {@const tapped = st.list[0]!.tapped}
+        <span class="land" class:tappedland={tapped} data-testid={tapped ? 'land-stack-tapped' : 'land-stack'}>
+          <CardTile def={st.list[0]!.def} {tapped} size="xs" {showImages} count={st.list.length}
+            note={tapped ? 'tapped' : ''} onclick={() => tapLands(st, b.seat)} />
         </span>
       {/each}
     </div>
@@ -535,7 +544,7 @@
     </div>
     <div class="topright">
       <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
-      <span class="pile" title="Library">{oppP.library.length}</span>
+      <button class="pile" title="Library (tap for graveyard and exile)" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>{oppP.library.length}</button>
       <button class="ghost icon" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
       <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>⚙</button>
     </div>
@@ -547,7 +556,7 @@
     {/if}
     <div class="half opp-half" aria-label="Opponent battlefield">
       {@render board(oppBoard, false)}
-      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>Gy {oppP.graveyard.length}</button>
+      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })} data-testid="opp-zones" aria-label={`${names[oppId]}'s graveyard and exile`}>Gy {oppP.graveyard.length} · Exile {oppP.exile.length}</button>
     </div>
 
     <div class="half my-half" aria-label="Your battlefield">
@@ -614,6 +623,9 @@
       {:else}
         <b class="result discardask" data-testid="discard-prompt">Choose {myDiscard.n} card{myDiscard.n > 1 ? 's' : ''} to discard{myDiscard.endTurn ? ' (hand size)' : ''}: tap a card in your hand</b>
       {/if}
+    {:else if myTurn && mustAttack}
+      <b class="result discardask" data-testid="must-attack">{short(mustAttack)} must attack: choose whom</b>
+      <button class="primary orb" onclick={() => tapCard(mustAttack.id)} data-testid="primary-must-attack">Choose</button>
     {:else if myTurn && primary}
       {#if gs.step === 'attackers' && attackAvailable.length}
         <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
@@ -820,6 +832,7 @@
   .cmdlabel { position: absolute; top: -7px; left: 4px; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: var(--bg); padding: 0 2px; }
   .lands { flex: 1; min-height: 0; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
   .land { margin: 0 0 2px; }
+  .land.tappedland { opacity: 0.75; }
   .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
   .manatotal { color: var(--gold); }
   .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
