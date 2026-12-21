@@ -1,4 +1,5 @@
 export type Color = 'W' | 'U' | 'B' | 'R' | 'G';
+export const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 export interface Cost {
   generic: number;
@@ -9,9 +10,89 @@ export interface Cost {
   G?: number;
 }
 
-export type CardType = 'land' | 'creature';
+export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment';
 
-/** Static card data. Phase 1 supports lands and vanilla creatures only. */
+export type Keyword =
+  | 'flying'
+  | 'reach'
+  | 'haste'
+  | 'vigilance'
+  | 'trample'
+  | 'deathtouch'
+  | 'lifelink'
+  | 'firstStrike'
+  | 'doubleStrike'
+  | 'defender'
+  | 'flash';
+
+/** What an ability or spell must target. Chosen when it goes on the stack. */
+export type TargetSpec =
+  | 'creature'
+  | 'opponentCreature'
+  | 'ownCreature'
+  | 'any'
+  | 'player'
+  | 'opponent'
+  | 'spell'
+  | 'graveyardCreature';
+
+export type Effect =
+  | { k: 'damage'; n: number }
+  | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
+  | { k: 'gain'; n: number }
+  | { k: 'drain'; n: number }
+  | { k: 'draw'; n: number; who?: 'you' | 'target' }
+  | { k: 'destroy' }
+  | { k: 'exile'; lifeToController?: boolean }
+  | { k: 'wrath' }
+  | { k: 'ramp'; n: number; tapped: boolean }
+  | {
+      k: 'token';
+      n: number;
+      power: number;
+      toughness: number;
+      name: string;
+      keywords?: Keyword[];
+    }
+  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[] }
+  | { k: 'counters'; n: number }
+  | { k: 'counter' }
+  | { k: 'bounce' }
+  | { k: 'reanimate' };
+
+export interface Ability {
+  target?: TargetSpec;
+  effects: Effect[];
+}
+
+export type TriggerOn =
+  | 'etb'
+  | 'dies'
+  | 'attacks'
+  | 'landfall'
+  | 'creatureEtb'
+  | 'anyDies'
+  | 'upkeep'
+  | 'youDraw'
+  | 'oppDraw';
+
+export interface Trigger extends Ability {
+  on: TriggerOn;
+}
+
+export interface Activated extends Ability {
+  tap: boolean;
+  mana?: Cost;
+}
+
+/** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
+export interface ManaSource {
+  colors: Color[];
+  any?: boolean;
+  amount: number;
+}
+
+/** Static card data. Immutable and shared between all copies of a state. */
 export interface CardDef {
   id: string;
   name: string;
@@ -19,11 +100,24 @@ export interface CardDef {
   cost: Cost;
   power: number;
   toughness: number;
-  /** Colour of mana a land taps for. */
-  produces?: Color;
+  keywords?: Keyword[];
+  legendary?: boolean;
+  basic?: boolean;
+  /** Colour identity, used for commanders. */
+  identity?: Color[];
+  mana?: ManaSource;
+  entersTapped?: boolean;
+  spell?: Ability;
+  triggers?: Trigger[];
+  activated?: Activated[];
+  anthem?: { power: number; toughness: number };
+  /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
+  flagged?: string;
+  typeLine?: string;
+  text?: string;
 }
 
-/** One physical card in a game. Zones hold object ids, never the objects themselves. */
+/** One physical card (or token) in a game. Zones hold object ids, never the objects themselves. */
 export interface GameObject {
   id: number;
   def: CardDef;
@@ -31,6 +125,17 @@ export interface GameObject {
   tapped: boolean;
   damage: number;
   summoningSick: boolean;
+  /** +1/+1 counters. */
+  counters: number;
+  /** Until-end-of-turn modifiers. */
+  modPower: number;
+  modToughness: number;
+  tempKeywords: Keyword[];
+  deathtouched: boolean;
+  isToken: boolean;
+  isCommander: boolean;
+  /** Times this card was cast from the command zone (commander tax). */
+  castCount: number;
 }
 
 export interface Player {
@@ -42,10 +147,15 @@ export interface Player {
   battlefield: number[];
   graveyard: number[];
   exile: number[];
+  command: number[];
   eliminated: boolean;
   landsPlayed: number;
   /** Set when the player had to draw from an empty library; checked as a state-based action. */
   drewFromEmpty: boolean;
+  /** Commander colour identity (all five when the player has no commander). */
+  identity: Color[];
+  /** Combat damage received, keyed by the commander's object id. */
+  commanderDamage: Record<number, number>;
 }
 
 export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
@@ -53,8 +163,33 @@ export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
 export interface Combat {
   attackers: { id: number; target: number }[];
   blocks: { blocker: number; attacker: number }[];
+  /** Attackers that were declared blocked (stay blocked if the blocker dies). */
+  blocked: number[];
   /** Defending players still to declare blockers, in turn order. */
   pendingDefenders: number[];
+}
+
+export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } | { t: 'item'; id: number };
+
+export interface StackItem {
+  id: number;
+  kind: 'spell' | 'trigger' | 'ability';
+  /** Object that created the item (the card itself for spells). */
+  source: number;
+  sourceName: string;
+  controller: number;
+  /** For spells: the card on the stack. */
+  objectId?: number;
+  ability: Ability;
+  target: Target | null;
+}
+
+export interface PendingTrigger {
+  source: number;
+  sourceName: string;
+  controller: number;
+  ability: Ability;
+  preTarget?: Target;
 }
 
 export type Status = 'playing' | 'won' | 'draw';
@@ -66,10 +201,16 @@ export interface GameState {
   turn: number;
   active: number;
   step: Step;
-  /** The player who must choose the next action. */
+  /** The player who must choose the next action (priority holder while the stack is non-empty). */
   decider: number;
+  /** Consecutive passes while the stack is non-empty. */
+  passes: number;
   players: Player[];
   objects: Record<number, GameObject>;
+  nextObjectId: number;
+  nextItemId: number;
+  stack: StackItem[];
+  pending: PendingTrigger[];
   combat: Combat | null;
   status: Status;
   winner: number | null;
@@ -80,7 +221,9 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number }
+  | { type: 'Cast'; id: number; target?: Target }
+  | { type: 'Activate'; id: number; ability: number; target?: Target }
+  | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number }
   | { type: 'DoneAttacking' }
@@ -89,9 +232,14 @@ export type Action =
 
 export interface GameConfig {
   seed: number;
+  /** Library for each seat (without the commander). */
   decks: CardDef[][];
+  /** Optional commander per seat. */
+  commanders?: (CardDef | undefined)[];
   startingLife?: number;
   handSize?: number;
+  /** Redraw up to twice (free) when the opening hand has fewer than 2 or more than 5 lands. Default true. */
+  autoMulligan?: boolean;
   /** Keep a human-readable game log. Off by default for speed. */
   log?: boolean;
 }

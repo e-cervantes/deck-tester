@@ -20,7 +20,7 @@ const land = (c: 'W' | 'G' = 'G'): CardDef => ({
   cost: { generic: 0 },
   power: 0,
   toughness: 0,
-  produces: c,
+  mana: { colors: [c], amount: 1 },
 });
 
 const bear = (power = 2, toughness = 2): CardDef => ({
@@ -109,6 +109,7 @@ describe('turn rules', () => {
     const cast = legalActions(s).find((a) => a.type === 'Cast');
     if (!cast) return; // this seed drew no castable bear; covered by other tests
     s = applyAction(s, cast);
+    while (s.stack.length > 0) s = applyAction(s, { type: 'PassPriority' });
     s = applyAction(s, { type: 'PassMain' });
     expect(legalActions(s).some((a) => a.type === 'Attack')).toBe(false);
   });
