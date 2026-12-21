@@ -138,10 +138,22 @@ describe('phone portrait UI', () => {
     await page.screenshot({ path: `${SHOTS}/mulligan.png` });
     await page.getByRole('button', { name: 'Mulligan (free)' }).click();
     await page.getByRole('button', { name: 'Mulligan (put 1 back)' }).click();
+    await page.getByRole('button', { name: 'Mulligan (put 2 back)' }).click();
     await page.getByTestId('keep').click();
-    expect(await page.getByTestId('mulligan').textContent()).toMatch(/Tap 1 card to put back/);
-    await page.locator('[data-testid=mulligan] button.tile').first().click();
+    // Three mulligans: two cards go back. Each is previewed before it is chosen, then the choice is confirmed.
+    expect(await page.getByTestId('mulligan').textContent()).toMatch(/choose 2 cards to put back/);
+    expect(await page.getByTestId('confirm-put').isDisabled()).toBe(true);
+    for (const i of [0, 1]) {
+      await page.locator('.mullcards button.tile').nth(i).click();
+      await page.getByTestId('put-preview').waitFor();
+      await page.getByTestId('toggle-put').click();
+    }
+    await page.getByTestId('confirm-put').click();
     await page.getByTestId('mulligan').waitFor({ state: 'detached' });
+    // Bots may already have played (and you drawn) by now, so check the log rather than the hand size.
+    await page.getByRole('button', { name: 'Log' }).click();
+    expect(await page.locator('.sheet').textContent()).toMatch(/keeps, putting 2 back/);
+    await page.getByRole('button', { name: 'Close' }).click();
     await page.getByTestId('primary').waitFor();
     expect(errors).toEqual([]);
     await ctx.close();

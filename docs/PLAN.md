@@ -217,3 +217,10 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - The stack shows each item as a mini card with its target; tapping it opens the card with "On the stack · targets X". Permanents targeted by something on the stack are highlighted.
 - The app no longer auto-passes over another player's targeted spell, or anything aimed at you or yours, so you see removal and counterspells before they resolve.
 - A counterspell that resolves lunges at the spell it counters, which flashes red with "Countered" and fades away.
+
+## Round 20 – Grasp of Fate choice, mulligan preview, mode labels
+
+- Grasp of Fate ("for each opponent, exile up to one target nonland permanent that player controls until ~ leaves the battlefield") lets its controller choose, per opponent, which permanent to exile or none (`GameState.holdAsks`, `HoldChoice`; bots take the engine's pick, the most valuable permanent).
+- Cards exiled until a permanent leaves (`heldBy`) are drawn tucked under that permanent, like Auras, marked "exiled"; its card lists them.
+- Mulligan put-back: tap a card to preview it, mark "Put this back", and confirm "Put back n/N" once exactly N are chosen (after N mulligans, N - 1 cards go back).
+- Pump effects that only grant keywords read "gains indestructible until end of turn" (not "+0/+0"), and modal spells' cast buttons use the card's own bullet text.

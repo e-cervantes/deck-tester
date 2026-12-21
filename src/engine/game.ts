@@ -17,6 +17,7 @@ import {
   type PendingDiscard,
   type PendingSacrifice,
   type PendingTap,
+  type PendingHold,
   type PendingTrigger,
   type Player,
   type StackItem,
@@ -343,6 +344,7 @@ export function cloneState(s: GameState): GameState {
     modeAsks: s.modeAsks.slice(),
     sacrifices: s.sacrifices.length ? s.sacrifices.map((d) => ({ ...d })) : s.sacrifices,
     tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
+    holdAsks: s.holdAsks.slice(),
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -893,7 +895,7 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
  */
 export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
     if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
@@ -1325,6 +1327,7 @@ export function createGame(cfg: GameConfig): GameState {
     modeAsks: [],
     sacrifices: [],
     tapAsks: [],
+    holdAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -1667,6 +1670,15 @@ function sacrificeOrder(s: GameState, p: Player): GameObject[] {
     .map((id) => obj(s, id))
     .filter((c) => c.def.type === 'creature')
     .sort((a, b) => creatureValue(s, a) - creatureValue(s, b));
+}
+
+/** Nonland permanents of a player that a Grasp of Fate can exile, most valuable first. */
+function holdCandidates(s: GameState, q: Player): GameObject[] {
+  const worth = (o: GameObject) => (isCreature(o) ? creatureValue(s, o) : manaValue(o.def.cost) * 2);
+  return q.battlefield
+    .map((id) => obj(s, id))
+    .filter((o) => o.def.type !== 'land' && !hasKeyword(o, 'hexproof'))
+    .sort((a, b) => worth(b) - worth(a) || a.id - b.id);
 }
 
 function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean } = {}): void {
@@ -2140,7 +2152,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2247,6 +2259,11 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.holdAsks.length) {
+    // The engine's own pick (the most valuable permanent) comes first; exiling nothing is offered last.
+    const h = s.holdAsks[0] as PendingHold;
+    return [...holdCandidates(s, player(s, h.from)).map((o): Action => ({ type: 'HoldChoice', id: o.id })), { type: 'HoldChoice' }];
+  }
   if (s.tapAsks.length) {
     // The engine's own pick (least valuable creatures) comes first.
     return tapCandidates(s, p, (s.tapAsks[0] as PendingTap).filter).map((c) => ({ type: 'TapChoice', id: c.id }));
@@ -2558,6 +2575,18 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'HoldChoice': {
+      const h = s.holdAsks.shift() as PendingHold;
+      if (action.id === undefined) {
+        log(s, `exiles nothing of P${h.from}'s`);
+        break;
+      }
+      const pick = obj(s, action.id);
+      log(s, `exiles ${pick.def.name} with ${obj(s, h.source).def.name}`);
+      move(s, pick.id, 'battlefield', 'exile');
+      if (s.objects[pick.id] && player(s, pick.owner).exile.includes(pick.id)) pick.heldBy = h.source;
       break;
     }
     case 'TapChoice': {
@@ -3597,15 +3626,10 @@ function runAbility(s: GameState, item: StackItem): void {
       case 'holdExile': {
         const src = selfOnField(s, item);
         if (!src) break;
+        // Its controller picks one permanent of each opponent (or none).
         for (const q of s.players) {
-          if (q.id === me.id || q.eliminated) continue;
-          const pick = q.battlefield
-            .map((id) => obj(s, id))
-            .filter((o) => o.def.type !== 'land' && !hasKeyword(o, 'hexproof'))
-            .sort((a, b) => (isCreature(b) ? creatureValue(s, b) : manaValue(b.def.cost) * 2) - (isCreature(a) ? creatureValue(s, a) : manaValue(a.def.cost) * 2) || a.id - b.id)[0];
-          if (!pick) continue;
-          move(s, pick.id, 'battlefield', 'exile');
-          if (s.objects[pick.id] && player(s, pick.owner).exile.includes(pick.id)) pick.heldBy = src.id;
+          if (q.id === me.id || q.eliminated || !holdCandidates(s, q).length) continue;
+          s.holdAsks.push({ player: me.id, from: q.id, source: src.id });
         }
         break;
       }
@@ -4495,6 +4519,14 @@ function settle(s: GameState): void {
         finishTurn(s);
         continue;
       }
+    }
+    s.holdAsks = s.holdAsks.filter(
+      (h) => !player(s, h.player).eliminated && !player(s, h.from).eliminated && player(s, h.player).battlefield.includes(h.source) && holdCandidates(s, player(s, h.from)).length > 0,
+    );
+    if (s.holdAsks.length) {
+      if (s.pending.length > 0) flushPending(s);
+      s.decider = (s.holdAsks[0] as PendingHold).player;
+      return;
     }
     s.tapAsks = s.tapAsks.filter((d) => !player(s, d.player).eliminated && tapCandidates(s, player(s, d.player), d.filter).length > 0);
     if (s.tapAsks.length) {

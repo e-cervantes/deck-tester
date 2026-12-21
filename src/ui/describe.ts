@@ -25,7 +25,12 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'regrow': return 'return creature to hand';
     case 'scry': return `scry ${e.n}`;
     case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
-    case 'pump': return `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness} until end of turn`;
+    case 'pump': {
+      const stats = e.power || e.toughness ? `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}` : '';
+      const kws = (e.keywords ?? []).join(', ');
+      if (!stats && kws) return `gains ${kws} until end of turn`;
+      return `${stats || '+0/+0'}${kws ? ` and ${kws}` : ''} until end of turn`;
+    }
     case 'counters': return `+${e.n} counter`;
     case 'counter': return 'counter spell';
     case 'attach': return 'attach to target creature';

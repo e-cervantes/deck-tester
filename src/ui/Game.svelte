@@ -75,9 +75,22 @@
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
   const stackTargets = $derived(new Set(gs.stack.flatMap((i) => (i.target?.t === 'object' ? [i.target.id] : []))));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
+  /** Putting cards back: tap a card to preview it, mark the ones to put back, then confirm. */
+  let putPick = $state<number[]>([]);
+  let peek = $state<number | null>(null);
   function mulliganTap(id: number) {
-    if (myMulligan && myMulligan.putBack > 0) act({ type: 'PutBack', id });
+    if (myMulligan && myMulligan.putBack > 0) peek = id;
     else tapCard(id);
+  }
+  function togglePut(id: number) {
+    putPick = putPick.includes(id) ? putPick.filter((x) => x !== id) : [...putPick, id];
+    peek = null;
+  }
+  async function confirmPutBack() {
+    const ids = putPick;
+    putPick = [];
+    peek = null;
+    for (const id of ids) await act({ type: 'PutBack', id });
   }
   /** A trigger of mine waiting for me to pick its target. */
   const myTargetAsk = $derived.by(() => {
@@ -87,6 +100,14 @@
     return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget') };
   });
   let targetHidden = $state<number | null>(null);
+  /** My Grasp of Fate choosing what to exile from one opponent. */
+  const myHoldAsk = $derived.by(() => {
+    if (!myTurn || !gs.holdAsks.length) return null;
+    const h = gs.holdAsks[0]!;
+    return { ...h, actions: legal.filter((a): a is Extract<Action, { type: 'HoldChoice' }> => a.type === 'HoldChoice') };
+  });
+  let holdHidden = $state<string | null>(null);
+  const holdKey = (h: { source: number; from: number }) => `${h.source}:${h.from}`;
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
   const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
   const sacrificeIds = $derived(new Set(mySacrifice || myTapAsk ? legal.flatMap((a) => (a.type === 'SacrificeChoice' || a.type === 'TapChoice' ? [a.id] : [])) : []));
@@ -242,7 +263,10 @@
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x !== undefined ? ` X=${a.x}` : '';
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
-        const mode = modeAb ? `: ${abilityText(modeAb)}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
+        // Name the mode with the card's own bullet line when the bullets line up with the modes.
+        const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
+        const modeName = modeAb && a.mode !== undefined && bullets.length === modeOptions(o.def.spell).length ? bullets[a.mode] : modeAb ? abilityText(modeAb) : '';
+        const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
@@ -424,6 +448,17 @@
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
   type Stack = { o: GameObject; n: number; ids: number[] };
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
+  /** Cards exiled "until this leaves the battlefield" (Grasp of Fate), keyed by the permanent holding them. */
+  const held = $derived.by(() => {
+    const m = new Map<number, GameObject[]>();
+    for (const p of gs.players) {
+      for (const id of p.exile) {
+        const o = obj(id);
+        if (o.heldBy !== undefined) m.set(o.heldBy, [...(m.get(o.heldBy) ?? []), o]);
+      }
+    }
+    return m;
+  });
   const attachments = $derived.by(() => {
     const onField = new Set(gs.players.flatMap((p) => p.battlefield));
     const m = new Map<number, GameObject[]>();
@@ -569,11 +604,12 @@
 {#snippet tiles(list: Stack[], size: 'xs' | 'sm' | 'md')}
   {#each list as st (st.o.id)}
     {@const o = st.o}
-    {@const att = attachments.get(o.id) ?? []}
+    {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
     <span class="host" data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
-        <span class="attached" style:--i={i} aria-label={`${a.def.name}, attached to ${o.def.name}`}>
-          <CardTile def={a.def} tapped={false} size={size} {showImages} onclick={() => tapCard(a.id)} />
+        {@const exiled = a.heldBy === o.id}
+        <span class="attached" class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
+          <CardTile def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
       <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
@@ -723,6 +759,9 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if myHoldAsk}
+      <b class="result discardask" data-testid="hold-prompt">{obj(myHoldAsk.source).def.name}: exile a permanent of {names[myHoldAsk.from]}</b>
+      <button class="primary orb" onclick={() => (holdHidden = null)} data-testid="primary-hold">Choose</button>
     {:else if myTapAsk}
       <b class="result discardask" data-testid="tap-prompt">Tap {myTapAsk.n} more creature{myTapAsk.n > 1 ? 's' : ''} for the cost: tap one of yours</b>
     {:else if mySacrifice}
@@ -762,7 +801,7 @@
       <h2>Opening hand</h2>
       <p class="dim small">
         {#if myMulligan.putBack}
-          Tap {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put back into your library (it is shuffled afterwards).
+          You took {myMulligan.taken} mulligans (the first is free): choose {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put back into your library (it is shuffled afterwards). Tap a card to see it.
         {:else if myMulligan.taken === 0}
           {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Your first mulligan is free.
         {:else}
@@ -770,8 +809,25 @@
         {/if}
       </p>
       <div class="mullcards">
-        {#each me.hand as id (id)}<CardTile def={obj(id).def} size="md" {showImages} selected={myMulligan.putBack > 0} onclick={() => mulliganTap(id)} />{/each}
+        {#each me.hand as id (id)}<CardTile def={obj(id).def} size="md" {showImages} selected={putPick.includes(id)} note={putPick.includes(id) ? 'put back' : ''} onclick={() => mulliganTap(id)} />{/each}
       </div>
+      {#if myMulligan.putBack && peek !== null && me.hand.includes(peek)}
+        <div class="peek" data-testid="put-preview">
+          <CardTile def={obj(peek).def} size="lg" {showImages} />
+          <div class="grow rules">
+            <b>{obj(peek).def.name}</b>
+            <div class="dim small">{obj(peek).def.typeLine ?? obj(peek).def.type} · {costText(obj(peek).def.cost)}</div>
+            {#each (obj(peek).def.text ?? '').split('\n') as line}<p class="small">{line}</p>{/each}
+            <button class:primary={!putPick.includes(peek)} onclick={() => peek !== null && togglePut(peek)} data-testid="toggle-put"
+              disabled={!putPick.includes(peek) && putPick.length >= myMulligan.putBack}>{putPick.includes(peek) ? 'Keep in hand' : 'Put this back'}</button>
+          </div>
+        </div>
+      {/if}
+      {#if myMulligan.putBack}
+        <button class="primary" disabled={putPick.length !== myMulligan.putBack} onclick={confirmPutBack} data-testid="confirm-put">
+          Put back {putPick.length}/{myMulligan.putBack}
+        </button>
+      {/if}
       {#if !myMulligan.putBack}
         <div class="row">
           <button class="grow primary" onclick={() => act({ type: 'Keep' })} data-testid="keep">Keep</button>
@@ -806,6 +862,22 @@
         <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
       {/each}
     </div>
+  </Sheet>
+{:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
+  <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
+    <p class="dim small">Exile up to one nonland permanent {names[myHoldAsk.from]} controls until {obj(myHoldAsk.source).def.name} leaves the battlefield.</p>
+    <div class="holdlist" data-testid="hold-options">
+      {#each myHoldAsk.actions as a (a.id ?? -1)}
+        {#if a.id !== undefined}
+          {@const c = obj(a.id)}
+          <div class="holdrow">
+            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { holdHidden = holdKey(myHoldAsk); tapCard(c.id); }} />
+            <button class="primary grow" onclick={() => act(a)}>Exile {c.def.name}</button>
+          </div>
+        {/if}
+      {/each}
+    </div>
+    <button onclick={() => act({ type: 'HoldChoice' })} data-testid="hold-none">Exile nothing</button>
   </Sheet>
 {:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
   {@const g = groupTargets(myTargetAsk.actions)}
@@ -872,6 +944,7 @@
         {#if st.flags.length}<div class="small dim">{st.flags.join(' · ')}</div>{/if}
         {#if host}<button class="ghost small linkish" onclick={() => tapCard(host.id)}>Attached to {host.def.name} ›</button>{/if}
         {#each att as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>{a.def.type === 'enchantment' ? 'Enchanted by' : 'Equipped with'} {a.def.name} ›</button>{/each}
+        {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>Exiled until it leaves: {h.def.name} ›</button>{/each}
       </div>
     {/if}
     {@const g = groupTargets(opts)}
@@ -1072,6 +1145,11 @@
   .mullscrim { position: fixed; inset: 0; background: #000c; z-index: 15; }
   .mull { position: fixed; z-index: 16; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 96vw); max-height: 92%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; text-align: center; }
   .mull h2 { margin: 0; font-size: 18px; }
+  .holdlist { display: flex; flex-direction: column; gap: 6px; }
+  .holdrow { display: flex; gap: 8px; align-items: center; }
+  .attached.heldcard { filter: saturate(0.5) brightness(0.8); }
+  .peek { display: flex; gap: 10px; text-align: left; padding: 8px; border-radius: 12px; background: #ffffff0d; }
+  .peek .rules p { margin: 4px 0; }
   .mullcards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .over { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 20px; text-align: center; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; }
   .over h2 { margin: 0; font-size: 22px; }
