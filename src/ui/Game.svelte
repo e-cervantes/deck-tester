@@ -73,7 +73,7 @@
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
-  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => (i.target?.t === 'object' ? [i.target.id] : []))));
+  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...(i.picks ?? [])])));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
   /** Putting cards back: tap a card to preview it, mark the ones to put back, then confirm. */
   let putPick = $state<number[]>([]);
@@ -107,6 +107,16 @@
     return { ...h, actions: legal.filter((a): a is Extract<Action, { type: 'HoldChoice' }> => a.type === 'HoldChoice') };
   });
   let holdHidden = $state<string | null>(null);
+  /** My spell with several kinds of targets (Decimate) waiting for its next target. */
+  const myPickAsk = $derived.by(() => {
+    if (!myTurn || !gs.pickAsks.length) return null;
+    const a = gs.pickAsks[0]!;
+    const item = gs.stack.find((i) => i.id === a.item);
+    if (!item) return null;
+    return { item, kind: a.kinds[0]!, left: a.kinds.length, actions: legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget') };
+  });
+  let pickHidden = $state<string | null>(null);
+  const pickKey = (p: { item: { id: number }; left: number }) => `${p.item.id}:${p.left}`;
   const holdKey = (h: { source: number; from: number }) => `${h.source}:${h.from}`;
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
   const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
@@ -501,13 +511,16 @@
   function landStacks(lands: GameObject[]): LandStack[] {
     const m = new Map<string, LandStack>();
     for (const o of lands) {
-      // Untapped and tapped lands are separate stacks, so you can see at a glance what is left.
-      const key = `${o.def.basic ? o.def.name : '~nonbasic'}|${o.tapped ? 'tapped' : 'up'}`;
+      // Each basic land is one stack (its note counts the tapped ones) to keep the column short;
+      // the nonbasic pile is split into untapped and tapped.
+      const key = o.def.basic ? o.def.name : `~nonbasic|${o.tapped ? 'tapped' : 'up'}`;
       const st = m.get(key) ?? { key, list: [], nonbasic: !o.def.basic };
       st.list.push(o);
       m.set(key, st);
     }
     const name = (st: LandStack) => (st.nonbasic ? '' : st.list[0]!.def.name);
+    // Untapped lands first in each stack, so the card it opens can still tap for mana.
+    for (const st of m.values()) st.list.sort((a, b) => Number(a.tapped) - Number(b.tapped) || a.id - b.id);
     return [...m.values()].sort(
       (a, b) => Number(a.nonbasic) - Number(b.nonbasic) || name(a).localeCompare(name(b)) || Number(a.list[0]!.tapped) - Number(b.list[0]!.tapped),
     );
@@ -642,10 +655,11 @@
     </div>
     <div class="lands">
       {#each b.lands as st (st.key)}
-        {@const tapped = st.list[0]!.tapped}
+        {@const nTapped = st.list.filter((o) => o.tapped).length}
+        {@const tapped = nTapped === st.list.length}
         <span class="land" class:tappedland={tapped} data-testid={tapped ? 'land-stack-tapped' : 'land-stack'}>
           <CardTile def={st.list[0]!.def} {tapped} size="xs" {showImages} count={st.list.length}
-            note={tapped ? 'tapped' : ''} onclick={() => tapLands(st)} />
+            note={tapped ? 'tapped' : nTapped ? `${nTapped} used` : ''} onclick={() => tapLands(st)} />
         </span>
       {/each}
     </div>
@@ -713,7 +727,7 @@
           {@const src = gs.objects[item.objectId ?? item.source]}
           <button class="item" data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
             {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
-            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}</span>
+            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
           </button>
         {/each}
       </aside>
@@ -759,6 +773,9 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if myPickAsk}
+      <b class="result discardask" data-testid="pick-prompt">{myPickAsk.item.sourceName}: choose the target {myPickAsk.kind}</b>
+      <button class="primary orb" onclick={() => (pickHidden = null)} data-testid="primary-pick">Choose</button>
     {:else if myHoldAsk}
       <b class="result discardask" data-testid="hold-prompt">{obj(myHoldAsk.source).def.name}: exile a permanent of {names[myHoldAsk.from]}</b>
       <button class="primary orb" onclick={() => (holdHidden = null)} data-testid="primary-hold">Choose</button>
@@ -860,6 +877,22 @@
     <div data-testid="mode-choice" class="modes">
       {#each myModeAsk.actions as a (a.mode)}
         <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
+      {/each}
+    </div>
+  </Sheet>
+{:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
+  <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
+    {#if myPickAsk.item.picks?.length}
+      <p class="dim small">Chosen: {myPickAsk.item.picks.map((id) => obj(id).def.name).join(', ')}</p>
+    {/if}
+    <div class="holdlist" data-testid="pick-options">
+      {#each myPickAsk.actions as a (a.id)}
+        {@const c = obj(a.id)}
+        {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
+        <div class="holdrow">
+          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { pickHidden = pickKey(myPickAsk); tapCard(c.id); }} />
+          <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
+        </div>
       {/each}
     </div>
   </Sheet>

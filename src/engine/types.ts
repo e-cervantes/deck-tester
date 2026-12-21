@@ -964,6 +964,8 @@ export interface StackItem {
   mode?: number;
   /** The spell was cast from exile (foretold or impulse). */
   fromExile?: boolean;
+  /** Decimate: the permanents its caster chose, one of each kind. */
+  picks?: number[];
 }
 
 export interface PendingTrigger {
@@ -1010,6 +1012,8 @@ export interface GameState {
   tapAsks: PendingTap[];
   /** "For each opponent, exile up to one target nonland permanent" (Grasp of Fate): one choice per opponent, oldest first. */
   holdAsks: PendingHold[];
+  /** Spells with several targets of different kinds (Decimate) whose caster is still choosing them, oldest first. */
+  pickAsks: PendingPick[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
   /**
@@ -1025,6 +1029,16 @@ export interface GameState {
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land';
+
+export interface PendingPick {
+  player: number;
+  /** The spell on the stack; chosen targets go to its `picks`. */
+  item: number;
+  /** Kinds still to choose, in order. */
+  kinds: PickKind[];
 }
 
 export interface PendingHold {
@@ -1094,6 +1108,8 @@ export type Action =
   | { type: 'TapChoice'; id: number }
   /** Choose the permanent a Grasp of Fate exiles from one opponent; without `id`, exile nothing ("up to one"). */
   | { type: 'HoldChoice'; id?: number }
+  /** Choose the next target of a spell with several kinds of targets (Decimate: artifact, creature, enchantment, land). */
+  | { type: 'PickTarget'; id: number }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
   | { type: 'TapMana'; id: number; color: Color | 'C' }
   | { type: 'DeclineDiscard' }
