@@ -62,7 +62,7 @@ Engine:
 - No mana pool: sources are tapped when a spell is cast and any extra mana is lost.
 - Opening hands: up to two free redraws when a hand has fewer than 2 or more than 5 lands (no London mulligan choices).
 - Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No legend rule, protection, ward, layers or replacement effects beyond the commander one.
-- Triggered abilities choose their targets by a fixed heuristic; scry keeps or bottoms cards by a simple rule.
+- Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
 
 Data:
 - Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, double-faced and split cards are flagged.
@@ -179,3 +179,15 @@ The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 82
 - Plural creature types: Zombies, Faeries, Elves, Dwarves, Wolves, Heroes, Pegasus, Oxen and others singularise correctly ("Other Zombies you control" used to look for "Zomby").
 - Lord lines whose leading word is a colour or "Colorless"/"Commander" use the matching filter (Bad Moon, Forsaken Monument, Bastion Protector). Words that are not creature types ("Attacking", "Legendary", "Historic", "Enchantment") flag the card instead of silently matching nothing; a data test checks every type a supported card refers to exists.
 - Ability labels name the creature type ("all Zombies gain menace until end of turn").
+
+## Round 15 – Limit Break (FINAL FANTASY VII) at 100%, and player choices
+
+Limit Break (Cloud, Ex-SOLDIER) has no unsupported card and joins the library test that plays a game with zero flagged cards. Other cards that became supported on the way: Melee creatures, Ninja of the Deep Hours, Brotherhood Vertibird, Filigree Attendant.
+
+Engine additions: shroud, nonbasic landwalk, Equipment-matters statics (base stats, lost keywords, minimum blocker power, mana for the equipped creature, free and cheaper equip, equipped-creature-dies triggers), painlands, Exotic Orchard, Spire of Industry, Path of Ancestry, reveal lands, Tiered and overload as costed modes, foretell (special action, cast from exile on a later turn), convoke, phasing, damage prevention for a player, Decimate, control change (`GameObject.realOwner`: the permanent moves to the new controller and goes back when it leaves or the control ends), ninjutsu (after blocks the attacking player gets one window when they can use it), creature Sagas (lore kept apart from +1/+1 counters), cell counters, power-only dynamic stats, ward for other artifacts, "you win the game", and "until you exile another card with this" (Furious Rise). Combat-damage triggers now resolve before the combat phase ends, so "there is an additional combat phase after this phase" works.
+
+Player choices: triggered abilities with a target now ask their controller when there is more than one legal target (`GameState.targetAsks`, `ChooseTarget`; the engine's pick is listed first, so bots behave as before). Crew lists each set of creatures that is just enough (`Activate.crew`, the engine's pick first). Bite spells let you choose which of your creatures deals the damage (`Cast.with`), and Bite Down can target planeswalkers. Scrapshooter targets only opponents' artifacts and enchantments.
+
+UI: basic lands stack by name and all nonbasic lands share one pile (tap it to see each); each stack shows how many are untapped, and a mana bar shows the mana you can make now (total and per colour). Life-change floats no longer replay when you switch to another opponent.
+
+Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lands making one mana; phasing is "can't attack or block, indestructible and shroud until your next turn"; Zack Fair moves an attached Equipment; Path of Ancestry scries as the spell is cast; Summon: Kujata's targets are picked by the engine (it burns the creatures it can kill, and stops the biggest blockers); its discard uses the normal discard choice and the damage happens with the discard; Sephiroth only puts cell counters on creatures; Yuffie steals only opponents' noncreature artifacts and attaches your best unattached Equipment; Avalanche of Sector 7 counts mana abilities of artifacts with a printed mana ability.

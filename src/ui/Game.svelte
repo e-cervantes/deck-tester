@@ -6,6 +6,7 @@
     modeOptions,
     pickOneOf,
     explainUnavailable,
+    manaAvailable,
     replayGame,
     type Action,
     type GameObject,
@@ -35,7 +36,7 @@
   let focus = $state(HUMAN);
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll'; id?: number; zone?: number }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -62,6 +63,14 @@
     return { item, labels, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
   });
   let modeHidden = $state<number | null>(null);
+  /** A trigger of mine waiting for me to pick its target. */
+  const myTargetAsk = $derived.by(() => {
+    if (!myTurn || !gs.targetAsks.length || gs.modeAsks.length) return null;
+    const item = gs.stack.find((i) => i.id === gs.targetAsks[0]);
+    if (!item) return null;
+    return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget') };
+  });
+  let targetHidden = $state<number | null>(null);
   const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number }) : null);
 
   function refresh() {
@@ -122,35 +131,42 @@
   }
   if (replay) seek(session.actions.length);
 
+  const FACE_DOWN = { id: 'face-down', name: 'Foretold card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
+
   // ---- describing things ----
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
       case 'PlayLand': return 'Play as land';
+      case 'Foretell': return `Foretell: pay 2, exile it face down (cast later for ${costText(obj(a.id).def.foretell ?? { generic: 0 })})`;
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x !== undefined ? ` X=${a.x}` : '';
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
-        const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
+        const mode = modeAb ? `: ${abilityText(modeAb)}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
           a.gy === 'exile' ? ' from exile' :
+          a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
           a.gy === 'static' ? ' from your graveyard' :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.alt ? ' for its alternate cost' : '';
-        return `Cast${how}${x}${tax}${mode}${named}${t}`;
+        const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
+        return `Cast${how}${x}${tax}${mode}${named}${t}${biter}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
-        return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
+        const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
+        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
       }
+      case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
@@ -170,7 +186,7 @@
     const plain: Action[] = [];
     const groups = new Map<string, { rank: number; head: string; items: Action[] }>();
     for (const a of opts) {
-      const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? a.target : null;
+      const t = (a.type === 'Cast' || a.type === 'Activate' || a.type === 'ChooseTarget') && a.target ? a.target : null;
       if (!t) { plain.push(a); continue; }
       let rank = 0;
       let head = 'Other';
@@ -192,7 +208,7 @@
   }
 
   const optionsFor = (id: number) =>
-    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -231,8 +247,9 @@
   let overHidden = $state(false);
 
   // ---- life changes float up from each player's life total ("-3", "+2") ----
-  type Float = { key: number; pid: number; n: number };
-  let floats = $state<Float[]>([]);
+  type Float = { key: number; pid: number; n: number; at: number };
+  // Raw state: the timeout below removes floats by key, and they must never come back when a view is re-drawn.
+  let floats = $state.raw<Float[]>([]);
   let floatKey = 0;
   let lastLife: number[] | null = null;
   $effect(() => {
@@ -243,13 +260,25 @@
     const fresh: Float[] = [];
     now.forEach((l, pid) => {
       const d = l - (before[pid] ?? l);
-      if (d !== 0) fresh.push({ key: ++floatKey, pid, n: d });
+      if (d !== 0) fresh.push({ key: ++floatKey, pid, n: d, at: Date.now() });
     });
     if (!fresh.length) return;
     floats = [...floats, ...fresh];
-    setTimeout(() => (floats = floats.filter((f) => !fresh.includes(f))), 1600);
+    const keys = new Set(fresh.map((f) => f.key));
+    setTimeout(() => (floats = floats.filter((f) => !keys.has(f.key))), 1600);
   });
   const floatsFor = (pid: number) => floats.filter((f) => f.pid === pid);
+  // The big badge in the middle shows one opponent at a time: switching to another seat never replays
+  // a change that happened before that seat was shown.
+  let shownAt = $state(0);
+  let shownId = -1;
+  $effect(() => {
+    if (oppId !== shownId) {
+      shownId = oppId;
+      shownAt = Date.now();
+    }
+  });
+  const centerFloats = (pid: number) => floats.filter((f) => f.pid === pid && f.at >= shownAt);
   const winnerText = $derived(
     gs.status === 'won' ? (gs.winner === HUMAN ? 'You win!' : `${names[gs.winner as number]} wins`) : gs.status === 'draw' ? 'Draw' : '',
   );
@@ -323,13 +352,33 @@
     }
     return out;
   }
+  /** Basic lands stack by name; all nonbasic lands share one pile (tap it to see them). */
+  type LandStack = { key: string; list: GameObject[]; nonbasic: boolean };
+  function landStacks(lands: GameObject[]): LandStack[] {
+    const m = new Map<string, LandStack>();
+    for (const o of lands) {
+      const key = o.def.basic ? o.def.name : '~nonbasic';
+      const st = m.get(key) ?? { key, list: [], nonbasic: !o.def.basic };
+      st.list.push(o);
+      m.set(key, st);
+    }
+    return [...m.values()].sort((a, b) => Number(a.nonbasic) - Number(b.nonbasic) || a.key.localeCompare(b.key));
+  }
+  const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
+  function tapLands(st: LandStack, seat: number) {
+    if (st.nonbasic && st.list.length > 1) sheet = { kind: 'lands', zone: seat };
+    else tapCard((st.list.find((o) => !o.tapped) ?? st.list[0]!).id);
+  }
+
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
     const all = p.battlefield.map(obj).filter((o) => !isAttached(o));
     return {
       crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
-      lands: all.filter((o) => o.def.type === 'land'),
+      lands: landStacks(all.filter((o) => o.def.type === 'land')),
+      mana: manaAvailable(gs, p.id),
+      seat: p.id,
       command: p.command.map(obj),
     };
   };
@@ -435,8 +484,18 @@
     </div>
   </div>
   <div class="leftcol">
+    <div class="manabar" aria-label="Untapped mana" data-testid={mine ? 'my-mana' : 'opp-mana'}>
+      <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
+      {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
+    </div>
     <div class="lands">
-      {#each b.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
+      {#each b.lands as st (st.key)}
+        {@const up = st.list.filter((o) => !o.tapped)}
+        <span class="land" data-testid="land-stack">
+          <CardTile def={st.list[0]!.def} tapped={up.length === 0} size="xs" {showImages} count={st.list.length}
+            note={`${up.length}/${st.list.length} up`} onclick={() => tapLands(st, b.seat)} />
+        </span>
+      {/each}
     </div>
     {#if b.command.length}
       <div class="cmdzone" aria-label="Command zone" data-testid={mine ? 'my-command' : 'opp-command'}>
@@ -471,7 +530,7 @@
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
       <div class="lifebadge" data-testid="opp-life">{oppP.life}
-        {#each floatsFor(oppId) as f (f.key)}<span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+        {#each centerFloats(oppId) as f (f.key)}<span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
       </div>
     </div>
     <div class="topright">
@@ -542,6 +601,9 @@
       <b class="result">{winnerText}</b>
       <button onclick={() => shareLink()}>Replay link</button>
       <button class="primary" onclick={onExit}>New game</button>
+    {:else if myTargetAsk}
+      <b class="result discardask">{myTargetAsk.item.sourceName}: choose a target</b>
+      <button class="primary orb" onclick={() => (targetHidden = null)} data-testid="primary-target">Choose</button>
     {:else if myModeAsk}
       <b class="result discardask">{myModeAsk.item.sourceName}: choose one</b>
       <button class="primary orb" onclick={() => (modeHidden = null)} data-testid="primary-mode">Choose</button>
@@ -584,6 +646,25 @@
     <div data-testid="mode-choice" class="modes">
       {#each myModeAsk.actions as a (a.mode)}
         <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
+      {/each}
+    </div>
+  </Sheet>
+{:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
+  {@const g = groupTargets(myTargetAsk.actions)}
+  <Sheet title={`${myTargetAsk.item.sourceName} — choose a target`} onClose={() => (targetHidden = myTargetAsk.item.id)}>
+    <div data-testid="target-choice" class="modes">
+      <p class="dim small">{abilityText(myTargetAsk.item.ability)}</p>
+      {#each g.groups as grp (grp.head)}
+        <div class="grouphead">{grp.head}</div>
+        {#each grp.items as a}<button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>{/each}
+      {/each}
+    </div>
+  </Sheet>
+{:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
+  <Sheet title={`${names[sheet.zone]} · nonbasic lands`} onClose={() => (sheet = null)}>
+    <div class="lane wrap">
+      {#each (gs.players[sheet.zone] as Player).battlefield.map(obj).filter((o) => o.def.type === 'land' && !o.def.basic) as o (o.id)}
+        <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />
       {/each}
     </div>
   </Sheet>
@@ -657,7 +738,7 @@
     <h3 class="small dim">Graveyard</h3>
     <div class="lane wrap">{#each zoneCards(sheet.zone, 'graveyard') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
     <h3 class="small dim">Exile</h3>
-    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
+    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.foretold !== undefined && sheet.zone !== HUMAN ? FACE_DOWN : o.def} size="sm" {showImages} onclick={() => { if (o.foretold === undefined || sheet?.zone === HUMAN) tapCard(o.id); }} />{/each}</div>
   </Sheet>
 {:else if sheet?.kind === 'menu'}
   <Sheet title="Menu" onClose={() => (sheet = null)}>
@@ -738,7 +819,10 @@
   .tax { position: absolute; right: -3px; bottom: -3px; font-size: 9px; font-weight: 800; padding: 0 3px; border-radius: 5px; background: #000c; color: var(--gold); }
   .cmdlabel { position: absolute; top: -7px; left: 4px; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: var(--bg); padding: 0 2px; }
   .lands { flex: 1; min-height: 0; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
-  .land { margin-right: -6px; margin-bottom: -24px; }
+  .land { margin: 0 0 2px; }
+  .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
+  .manatotal { color: var(--gold); }
+  .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
   .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
   .stackbox .item { padding: 2px 0; border-top: 1px solid #ffffff14; }

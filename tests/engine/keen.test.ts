@@ -454,6 +454,6 @@ function attackAll(s: ReturnType<typeof blankGame>, ids: number[]) {
   for (const id of ids) s = act(s, { type: 'Attack', id, target: 1 });
   s = act(s, { type: 'DoneAttacking' });
   s = resolveAll(s);
-  while (s.step === 'blockers' && s.status === 'playing') s = act(s, { type: 'DoneBlocking' });
+  while (s.step === 'blockers' && s.status === 'playing' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
   return resolveAll(s);
 }

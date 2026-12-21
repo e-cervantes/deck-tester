@@ -21,7 +21,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'exile': return 'exile';
     case 'wrath': return 'destroy all creatures';
     case 'ramp': return `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
-    case 'treasure': return `make ${e.n} Treasure`;
+    case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return creature to hand';
     case 'scry': return `scry ${e.n}`;
     case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
@@ -102,7 +102,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'gainDamage': return 'gain that much life';
     case 'surveil': return `surveil ${e.n}`;
     case 'fogNon': return `prevent combat damage from non-${e.subtype} creatures this turn`;
-    case 'pickOne': return 'choose one of several effects';
+    case 'pickOne': return e.bothIfCommander ? 'choose one (both if you control a commander)' : 'choose one of several effects';
     case 'predation': return 'for each opposing creature, make a 4/4 Beast that fights it';
     case 'lootDig': return `look at the top ${e.n}, put a creature onto the battlefield`;
     case 'freeCast': return `put a permanent with mana value ${e.maxMv} or less from hand onto the battlefield`;
@@ -117,6 +117,37 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'exileAllGraveyards': return 'exile all graveyards';
     case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
     case 'stun': return 'put a stun counter on this';
+    case 'grabEquipment': return e.all ? 'attach your unattached Equipment to it' : 'attach an Equipment you control to it';
+    case 'attachBestTo': return 'attach an Equipment you control to target creature';
+    case 'attachToSubject': return 'attach this to that creature';
+    case 'shuriken': return "tap the defender's strongest creature, +1/+1 counters for the power difference";
+    case 'topLandIn': return 'look at the top card: a land goes onto the battlefield tapped';
+    case 'damageDefender': return `deal ${e.n} damage to the defending player`;
+    case 'countersSelf': return `+${e.n} counter on this`;
+    case 'destroyTappedPerOpp': return "destroy each opponent's best tapped creature";
+    case 'destroyOppArtifacts': return "destroy each artifact you don't control";
+    case 'indestructibleAll': return 'your permanents gain indestructible until end of turn';
+    case 'preventDamageToYou': return 'prevent all damage to you this turn';
+    case 'meteorDestroy': return 'for each opponent, destroy an artifact or land';
+    case 'decimate': return 'destroy an artifact, a creature, an enchantment and a land';
+    case 'tapTarget': return 'tap target';
+    case 'reattachGear': return `return up to ${e.n} Aura and/or Equipment cards attached to it`;
+    case 'phaseOutAll': return 'your nonland permanents phase out';
+    case 'untapAll': return 'untap all creatures you control';
+    case 'extraCombatIfFirst': return 'if this is the first combat, an additional combat phase follows';
+    case 'countersUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.subtype}s you control`;
+    case 'caitSith': return 'scry 1, exile the top card (playable this turn); the target gets +X/+0, X = its mana value';
+    case 'burnBest': return `${e.n} damage to each of up to ${e.count} opposing creatures`;
+    case 'noBlockBest': return `up to ${e.count} opposing creatures can't block this turn`;
+    case 'kujataFire': return "discard a card, draw two; each opponent takes damage equal to the discarded card's mana value";
+    case 'damageOtherOpps': return `if its power is ${e.ifSourcePower} or more, the same damage to each other opponent`;
+    case 'stealHeld': return 'gain control of it for as long as you control this';
+    case 'stealArtifacts': return 'gain control of all artifacts that player controls';
+    case 'winGame': return e.ifArtifacts ? `with ${e.ifArtifacts} or more artifacts, you win the game` : 'you win the game';
+    case 'aerith': return 'return it to your hand (to the battlefield if you gained 7 or more life this turn)';
+    case 'sephiroth': return 'a cell counter on it; your modified creatures have base 7/5 this turn';
+    case 'furiousRise': return 'exile the top card; play it until this exiles another';
+    case 'zackPass': return "move this creature's counters and Equipment to target creature";
   }
 };
 

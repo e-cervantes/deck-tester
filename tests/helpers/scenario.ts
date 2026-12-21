@@ -111,6 +111,15 @@ export function give(
     grantKw: undefined,
     noAttack: false,
     noBlock: false,
+    foretold: undefined,
+    phasedUntil: undefined,
+    realOwner: undefined,
+    ctrlHeldBy: undefined,
+    cell: undefined,
+    lore: undefined,
+    lostKw: undefined,
+    grantMinBlock: undefined,
+    grantMana: undefined,
     chosen: undefined,
     baseDef: undefined,
     impulse: undefined,
@@ -149,12 +158,12 @@ export function find(s: GameState, pred: (a: Action) => boolean): Action {
   return a;
 }
 
-/** Everyone passes priority until the stack is empty (modal triggers take the engine's pick). */
+/** Everyone passes priority until the stack is empty (modal triggers and trigger targets take the engine's pick). */
 export function resolveAll(s: GameState): GameState {
   let n = 0;
   while (s.stack.length > 0 && s.status === 'playing') {
     // A "choose one" trigger waiting for its mode: take the engine's own pick (listed first).
-    s = act(s, s.modeAsks.length ? (legalActions(s)[0] as Action) : { type: 'PassPriority' });
+    s = act(s, s.modeAsks.length || s.targetAsks.length ? (legalActions(s)[0] as Action) : { type: 'PassPriority' });
     if (++n > 200) throw new Error('stack never emptied');
   }
   return s;
@@ -173,7 +182,7 @@ export function attack(s: GameState, ids: number[], target: number, blocks: [num
   s = resolveAll(s);
   if (s.step === 'blockers') {
     for (const [blocker, attacker] of blocks) s = act(s, { type: 'Block', blocker, attacker });
-    while (s.step === 'blockers' && s.status === 'playing') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.status === 'playing' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
   }
   return s;
 }

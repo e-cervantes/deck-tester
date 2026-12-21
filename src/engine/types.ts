@@ -32,7 +32,13 @@ export type Keyword =
   /** Cannot be blocked by Walls. */
   | 'noWalls'
   /** Cannot be blocked (this turn, when it comes from a temporary effect). */
-  | 'unblockable';
+  | 'unblockable'
+  /** Cannot be the target of spells or abilities, not even its controller's. */
+  | 'shroud'
+  /** Cannot be blocked while the defending player controls a nonbasic land. */
+  | 'nonbasicLandwalk'
+  /** Can't block (until end of turn, from an effect). */
+  | 'cantBlock';
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
@@ -70,11 +76,20 @@ export interface CardFilter {
   commander?: boolean;
   /** Is any of these card types. */
   typeAny?: CardType[];
+  /** An Equipment is attached to it. */
+  equipped?: boolean;
+  /** Is attacking right now. */
+  attacking?: boolean;
+  /** Has a counter, an Equipment or an Aura its controller controls attached ("modified"). */
+  modified?: boolean;
+  legendary?: boolean;
+  /** Artifact, legendary or Saga. */
+  historic?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
 export interface Count {
-  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv';
+  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv' | 'colorsAmong' | 'oppMoreCreatures' | 'opponentsAttacked';
   filter?: CardFilter;
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
@@ -89,6 +104,9 @@ export interface Count {
 export type TargetSpec =
   | 'creature'
   | 'opponentCreature'
+  /** A creature or planeswalker you don't control. */
+  | 'opponentCreatureOrWalker'
+  | 'opponentArtifactOrEnchantment'
   | 'ownCreature'
   | 'any'
   | 'player'
@@ -127,7 +145,12 @@ export type TargetSpec =
   /** A commander on the battlefield. */
   | 'commanderCreature'
   /** A permanent you control. */
-  | 'ownPermanent';
+  | 'ownPermanent'
+  /** Any card in your own graveyard (narrow it with targetFilter). */
+  | 'ownGraveyardCard'
+  | 'tappedCreature'
+  /** An artifact you don't control. */
+  | 'opponentArtifact';
 
 export type Effect = XScaled &
   (
@@ -139,11 +162,11 @@ export type Effect = XScaled &
   | { k: 'drain'; n: number }
   | { k: 'draw'; n: number; who?: 'you' | 'target' }
   | { k: 'destroy' }
-  | { k: 'exile'; lifeToController?: boolean }
+  | { k: 'exile'; lifeToController?: boolean; /** Only while you control this many artifacts (metalcraft). */ ifArtifacts?: number }
   | { k: 'wrath' }
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
   | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
-  | { k: 'treasure'; n: number }
+  | { k: 'treasure'; n: number; /** Only if the source has at least this much power. */ ifSourcePower?: number }
   | { k: 'regrow'; drawIf?: string }
   /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
   | { k: 'scry'; n: number }
@@ -161,7 +184,7 @@ export type Effect = XScaled &
       forTarget?: boolean;
       artifact?: boolean;
     }
-  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[] }
+  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
@@ -228,7 +251,7 @@ export type Effect = XScaled &
   /** Each player draws a card, then discards a card. */
   | { k: 'eachLoot' }
   /** Return the source from the graveyard to the battlefield with counters. */
-  | { k: 'returnSelf'; counters: number }
+  | { k: 'returnSelf'; counters: number; tapped?: boolean }
   /** If the gift was promised, return the best creature card from your graveyard to hand. */
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
@@ -250,7 +273,7 @@ export type Effect = XScaled &
   /** Prevent all combat damage this turn from creatures that are not of this subtype. */
   | { k: 'fogNon'; subtype: string }
   /** The engine picks one of these effect lists ("choose one" on a trigger). */
-  | { k: 'pickOne'; options: Effect[][] }
+  | { k: 'pickOne'; options: Effect[][]; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean }
   /** For each creature your opponents control, make a 4/4 Beast that fights it. */
   | { k: 'predation' }
   /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
@@ -320,10 +343,74 @@ export type Effect = XScaled &
   /** Create a Treasure if you control a Dragon or hold one in hand (behold). */
   | { k: 'beholdTreasure' }
   /** Discard lands you have no use for, then draw that many cards. */
-  | { k: 'rummageAny' });
+  | { k: 'rummageAny' }
+  /** Attach your best Equipment (unattached ones first) to the source; `all`: every unattached Equipment. */
+  | { k: 'grabEquipment'; all?: boolean }
+  /** Attach the source (an Equipment) to the creature that set off the trigger. */
+  | { k: 'attachToSubject' }
+  /** Attach your best Equipment (unattached ones first) to the target creature. */
+  | { k: 'attachBestTo'; /** To the source instead of the target. */ self?: boolean }
+  /** Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. */
+  | { k: 'shuriken' }
+  /** Look at the top card: a land goes onto the battlefield tapped. */
+  | { k: 'topLandIn' }
+  /** Damage to the player the source is attacking. */
+  | { k: 'damageDefender'; n: number }
+  /** +1/+1 counters on the source, whatever the ability targets. */
+  | { k: 'countersSelf'; n: number }
+  /** Zack Fair: the sacrificed source's counters (item.x) and Equipment (item.subject) go to the target creature. */
+  | { k: 'zackPass' }
+  /** Destroy the best tapped creature of each opponent. */
+  | { k: 'destroyTappedPerOpp' }
+  /** Destroy each artifact you don't control. */
+  | { k: 'destroyOppArtifacts' }
+  /** Permanents you control gain indestructible until end of turn. */
+  | { k: 'indestructibleAll' }
+  /** Prevent all damage that would be dealt to you this turn. */
+  | { k: 'preventDamageToYou' }
+  /** For each opponent, destroy their best artifact or land. */
+  | { k: 'meteorDestroy' }
+  /** Destroy an artifact, a creature, an enchantment and a land (opponents' first). */
+  | { k: 'decimate' }
+  /** Tap the target permanent. */
+  | { k: 'tapTarget' }
+  /** Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. */
+  | { k: 'reattachGear'; n: number }
+  /** Your nonland permanents phase out until your next turn. */
+  | { k: 'phaseOutAll' }
+  /** Untap all creatures you control. */
+  | { k: 'untapAll' }
+  /** An additional combat phase, only if this is the first combat phase of the turn. */
+  | { k: 'extraCombatIfFirst' }
+  /** A +1/+1 counter on each of up to `count` creatures you control of this subtype. */
+  | { k: 'countersUpTo'; n: number; count: number; subtype: string }
+  /** Scry 1, exile the top card (playable this turn); the target gets +X/+0, X = that card's mana value. */
+  | { k: 'caitSith' }
+  /** n damage to each of up to `count` opposing creatures, the engine's pick. */
+  | { k: 'burnBest'; n: number; count: number }
+  /** Up to `count` opposing creatures can't block this turn, the engine's pick. */
+  | { k: 'noBlockBest'; count: number }
+  /** Discard a card, draw two; damage equal to the discarded card's mana value to each opponent. */
+  | { k: 'kujataFire' }
+  /** The damage just dealt (X) is dealt to each other opponent too, if the source has this much power. */
+  | { k: 'damageOtherOpps'; ifSourcePower: number }
+  /** Gain control of the target for as long as you control the source. */
+  | { k: 'stealHeld' }
+  /** Gain control of all artifacts the target player controls. */
+  | { k: 'stealArtifacts' }
+  /** You win the game (if you control this many artifacts). */
+  | { k: 'winGame'; ifArtifacts?: number }
+  /** Return the target creature card to hand, or to the battlefield if you gained 7 or more life this turn. */
+  | { k: 'aerith' }
+  /** A cell counter on the target; each modified creature you control has base 7/5 until end of turn. */
+  | { k: 'sephiroth' }
+  /** Exile the top card; it is playable until this source exiles another card. */
+  | { k: 'furiousRise' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
+  /** Happens only if the spell was cast from exile (foretold). */
+  onlyFromExile?: boolean;
   byX?: number;
   /** Use a counted value as X instead of the chosen X. */
   xFrom?: Count;
@@ -340,6 +427,10 @@ export interface Ability {
   pick?: 2;
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
+  /** Narrows the targets of `target` further. */
+  targetFilter?: CardFilter;
+  /** Tiered: this mode costs this much more mana. */
+  extraCost?: Cost;
 }
 
 export type TriggerOn =
@@ -383,7 +474,13 @@ export type TriggerOn =
   /** This creature blocks. */
   | 'blocks'
   /** The beginning of combat (yours, or every player's with who: 'any'). */
-  | 'combatStart';
+  | 'combatStart'
+  /** The creature this Equipment is attached to dies. */
+  | 'equippedDies'
+  /** One or more creatures you control become the target of an activated ability. */
+  | 'ownCreatureTargeted'
+  /** An opponent activates an ability of an artifact they control (mana abilities included). */
+  | 'oppActivatesArtifact';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -392,7 +489,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -405,6 +502,10 @@ export interface Trigger extends Ability {
   yours?: boolean;
   /** combatDamage: "one or more" matching creatures trigger it once per damage step. */
   once?: boolean;
+  /** combatDamage: only the creature this Equipment is attached to counts. */
+  equippedHost?: boolean;
+  /** X is the life you gained this turn, as it triggers (Aerith). */
+  xLifeGained?: boolean;
 }
 
 export interface Activated extends Ability {
@@ -448,6 +549,8 @@ export interface Activated extends Ability {
   fromGraveyard?: boolean;
   /** Generic cost reduced by n when the count reaches `atLeast`. */
   reduceFlat?: { count: Count; atLeast: number; n: number };
+  /** Cost: sacrifice a permanent you control that matches (a Treasure). */
+  sacPermanent?: CardFilter;
 }
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
@@ -461,6 +564,14 @@ export interface ManaSource {
   amount: number;
   /** Sacrificed when tapped for mana (Treasure). */
   sacrifice?: boolean;
+  /** Deals 1 damage to its controller when it pays for coloured mana (painlands; Spire of Industry). */
+  pain?: boolean;
+  /** Coloured mana (of `colors`, or any with `any`) only while you control an artifact; otherwise {C}. */
+  colorIfArtifact?: boolean;
+  /** Any colour that a land an opponent controls could produce (Exotic Orchard). */
+  oppColors?: boolean;
+  /** Path of Ancestry: scry 1 when this pays for a creature spell that shares a creature type with your commander. */
+  ancestry?: boolean;
   /** Spend this mana only to cast spells that match. */
   only?: CardFilter;
   /** Produces mana of the colour chosen as it entered. */
@@ -489,7 +600,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number } };
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[] };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
@@ -503,7 +614,7 @@ export interface CardDef {
     /** Affects every player's matching creatures. */
     all?: boolean;
     /** Only while this condition holds. */
-    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean };
+    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean; yourTurn?: boolean };
     /** Base power and toughness become these values. */
     setPT?: [number, number];
     /** Affects only the source itself. */
@@ -538,6 +649,16 @@ export interface CardDef {
     addSubtype?: string;
     /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
     perCount?: { count: Count; power: number; toughness: number };
+    /** Keywords only while the creature is legendary. */
+    legendaryKeywords?: Keyword[];
+    /** The creature loses these keywords. */
+    loseKeywords?: Keyword[];
+    /** Base power and toughness become these values. */
+    basePT?: [number, number];
+    /** Can't be blocked by creatures with less power than this. */
+    minBlockerPower?: number;
+    /** The creature has "{T}: Add this colour". */
+    mana?: Color;
   };
   /** Vehicle: a creature only while crewed. */
   vehicle?: boolean;
@@ -635,6 +756,30 @@ export interface CardDef {
   loyalty?: number;
   /** Land subtypes (Forest, Island, ...) for land-fetching effects. */
   landTypes?: string[];
+  /** Foretell: during your turn pay {2} to exile it face down; cast it on a later turn for this cost. */
+  foretell?: Cost;
+  /** Convoke: your untapped creatures can each pay for {1} or one mana of their colour. */
+  convoke?: boolean;
+  /** Equip abilities of your Equipment cost {0} while you control this many artifacts (Puresteel Paladin). */
+  equipFree?: { artifacts: number };
+  /** Equip abilities that target this cost this much less. */
+  equipDiscount?: number;
+  /** `topCast` works only while this Equipment is attached to a creature, and gives no haste. */
+  topCastAttached?: boolean;
+  /** Nonartifact spells you cast have improvise (Inspiring Statuary). */
+  improviseOthers?: boolean;
+  /** While this Equipment is attached, your opponents can't cast spells during your turn. */
+  silenceOpps?: boolean;
+  /** The first activated ability you activate during your turn that targets your creature costs {2} less (Professor Hojo). */
+  hojo?: boolean;
+  /** Ninjutsu: return an unblocked attacker you control to hand to put this onto the battlefield attacking. */
+  ninjutsu?: Cost;
+  /** Power equal to a count (toughness is printed). */
+  dynamicPower?: Count;
+  /** Other artifacts you control have ward {n}. */
+  wardOthers?: number;
+  /** A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. */
+  plainSaga?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
   flagged?: string;
   /** Parts of the text that are ignored because they cannot change this engine's games (cycling, changeling...). */
@@ -694,7 +839,7 @@ export interface GameObject {
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
-  impulse: { until: number; burn?: number } | undefined;
+  impulse: { until: number; burn?: number; /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number } | undefined;
   /** Creature types gained until end of turn. */
   tmpTypes: string[] | undefined;
   /** Base power and toughness until end of turn. */
@@ -709,6 +854,24 @@ export interface GameObject {
   grantKw?: Keyword[];
   noAttack?: boolean;
   noBlock?: boolean;
+  /** Foretold (exiled face down) on this turn. */
+  foretold?: number;
+  /** Phased out until its controller's turn with this number. */
+  phasedUntil?: number;
+  /** Controlled by `owner` (which zones follow) but owned by this player: control changes back when it leaves the battlefield. */
+  realOwner?: number;
+  /** Control lasts only while this object stays under the new controller (Yuffie). */
+  ctrlHeldBy?: number;
+  /** Cell counters (Sephiroth): they make the creature modified. */
+  cell?: number;
+  /** Lore counters of a creature Saga (other Sagas use `counters`). */
+  lore?: number;
+  /** Keywords removed by an attached Equipment. */
+  lostKw?: Keyword[];
+  /** Can't be blocked by creatures with less power (from an Equipment). */
+  grantMinBlock?: number;
+  /** Taps for this colour (from an Equipment). */
+  grantMana?: Color;
 }
 
 export interface Player {
@@ -730,6 +893,12 @@ export interface Player {
   drawsThisTurn: number;
   /** Times this player gained life this turn. */
   gainsThisTurn: number;
+  /** Total life gained this turn. */
+  lifeGainedThisTurn: number;
+  /** The turn this player last activated an ability targeting their own creature during their turn (Professor Hojo). */
+  ownTargetTurn: number;
+  /** All damage that would be dealt to this player is prevented during this turn. */
+  preventDamageTurn: number;
   /** Turns this player has taken. */
   turns: number;
   /** Objects that dealt combat damage to this player this turn. */
@@ -753,6 +922,10 @@ export interface Combat {
   blocked: number[];
   /** Defending players still to declare blockers, in turn order. */
   pendingDefenders: number[];
+  /** The attacking player was already offered ninjutsu after blocks. */
+  ninjaAsked?: boolean;
+  /** Combat damage was dealt; the phase ends once its triggers have resolved. */
+  damageDone?: boolean;
 }
 
 export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } | { t: 'item'; id: number };
@@ -774,12 +947,18 @@ export interface StackItem {
   flashback?: boolean;
   /** The gift was promised. */
   gift?: boolean;
+  /** Bite: the creature of yours that deals the damage. */
+  with?: number;
+  /** The target was chosen by its controller, so ward is paid then. */
+  wardDue?: boolean;
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
   /** The object that set off a trigger (a creature that entered). */
   subject?: number;
   /** The option chosen for a "choose one" trigger (index into its pickOne options). */
   mode?: number;
+  /** The spell was cast from exile (foretold or impulse). */
+  fromExile?: boolean;
 }
 
 export interface PendingTrigger {
@@ -800,6 +979,8 @@ export interface GameState {
   fogSubtype: string | null;
   /** Additional combat phases still to come this turn. */
   extraCombats: number;
+  /** Combat phases begun this turn. */
+  combatsThisTurn: number;
   seed: number;
   rngState: number;
   startingLife: number;
@@ -820,6 +1001,8 @@ export interface GameState {
   discards: PendingDiscard[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
+  /** Triggers waiting for their controller to pick a target (stack item ids). */
+  targetAsks: number[];
   combat: Combat | null;
   status: Status;
   winner: number | null;
@@ -838,12 +1021,20 @@ export interface PendingDiscard {
   endTurn?: boolean;
   /** "You may discard": the player can decline (and then draws nothing). */
   optional?: boolean;
+  /** Each opponent takes damage equal to the discarded card's mana value (Summon: Kujata). */
+  burnMv?: boolean;
 }
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top'; kicked?: true; gift?: true; alt?: true; choose?: string }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number }
+  /** Pay {2} and exile a card with foretell from your hand face down. */
+  | { type: 'Foretell'; id: number }
+  /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
+  | { type: 'Ninjutsu'; id: number; attacker: number }
+  /** The controller picks the target of a triggered ability as it goes on the stack. */
+  | { type: 'ChooseTarget'; item: number; target: Target }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
+  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[] }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number }
