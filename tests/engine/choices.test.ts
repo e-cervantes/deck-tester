@@ -9,6 +9,39 @@ const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8
 const card = (name: string): CardDef => lib[name] as CardDef;
 
 describe('player choices', () => {
+  it('Evolving Wilds and Cultivate: the player chooses which basic lands the search finds', () => {
+    let s = blankGame();
+    const wilds = give(s, 0, card('Evolving Wilds'), 'battlefield', { ready: true });
+    for (const n of ['Forest', 'Forest', 'Island', 'Plains']) give(s, 0, card(n), 'library');
+    give(s, 0, card('Sol Ring'), 'library');
+    s = act(s, find(s, (x) => x.type === 'Activate' && x.id === wilds));
+    while (!s.searchAsks.length) s = act(s, { type: 'PassPriority' });
+    // One option per land name (no Sol Ring), and "find nothing" last.
+    const opts = legalActions(s);
+    const found = opts.slice(0, -1).map((a) => (a as { name: string }).name);
+    expect(found).toEqual(expect.arrayContaining(['Forest', 'Island', 'Plains']));
+    expect(found).not.toContain('Sol Ring');
+    expect(new Set(found).size).toBe(found.length);
+    expect(opts.at(-1)).toEqual({ type: 'SearchChoice' });
+    s = act(s, { type: 'SearchChoice', name: 'Island' });
+    expect(s.searchAsks).toEqual([]);
+    const island = s.players[0]!.battlefield.map((id) => s.objects[id]!).find((o) => o.def.name === 'Island')!;
+    expect(island.tapped).toBe(true);
+
+    // Cultivate: one to the battlefield tapped, one to the hand.
+    const cult = give(s, 0, card('Cultivate'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G']);
+    s = { ...s, step: 'main1' as const };
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === cult));
+    while (!s.searchAsks.length) s = act(s, { type: 'PassPriority' });
+    s = act(s, { type: 'SearchChoice', name: 'Plains' });
+    expect(s.searchAsks).toHaveLength(1);
+    s = act(s, { type: 'SearchChoice', name: 'Forest' });
+    expect(s.searchAsks).toEqual([]);
+    expect(s.players[0]!.battlefield.some((id) => s.objects[id]!.def.name === 'Plains')).toBe(true);
+    expect(s.players[0]!.hand.some((id) => s.objects[id]!.def.name === 'Forest')).toBe(true);
+  });
+
   it('Decimate: the caster picks each target in turn, and only picks that leave every kind fillable', () => {
     let s = blankGame();
     const golem = give(s, 1, { ...creature('Golem', 3, 3), typeLine: 'Artifact Creature — Golem' }, 'battlefield');

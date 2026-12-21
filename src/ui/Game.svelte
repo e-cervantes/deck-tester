@@ -116,6 +116,18 @@
     return { item, kind: a.kinds[0]!, left: a.kinds.length, actions: legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget') };
   });
   let pickHidden = $state<string | null>(null);
+  /** My library search for lands (Evolving Wilds): one option per land name, with how many copies are left. */
+  const mySearch = $derived.by(() => {
+    if (!myTurn || !gs.searchAsks.length) return null;
+    const a = gs.searchAsks[0]!;
+    const lib = me.library.map(obj);
+    const options = legal
+      .filter((x): x is Extract<Action, { type: 'SearchChoice' }> => x.type === 'SearchChoice' && x.name !== undefined)
+      .map((x) => ({ action: x, def: lib.find((o) => o.def.name === x.name)!.def, copies: lib.filter((o) => o.def.name === x.name).length }));
+    return { ...a, options };
+  });
+  let searchHidden = $state<string | null>(null);
+  const searchKey = (a: { sourceName: string; field: number; hand: number }) => `${a.sourceName}:${a.field}:${a.hand}:${gs.log.length}`;
   const pickKey = (p: { item: { id: number }; left: number }) => `${p.item.id}:${p.left}`;
   const holdKey = (h: { source: number; from: number }) => `${h.source}:${h.from}`;
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
@@ -773,6 +785,9 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if mySearch}
+      <b class="result discardask" data-testid="search-prompt">{mySearch.sourceName}: search for a land</b>
+      <button class="primary orb" onclick={() => (searchHidden = null)} data-testid="primary-search">Choose</button>
     {:else if myPickAsk}
       <b class="result discardask" data-testid="pick-prompt">{myPickAsk.item.sourceName}: choose the target {myPickAsk.kind}</b>
       <button class="primary orb" onclick={() => (pickHidden = null)} data-testid="primary-pick">Choose</button>
@@ -879,6 +894,21 @@
         <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
       {/each}
     </div>
+  </Sheet>
+{:else if mySearch && searchHidden !== searchKey(mySearch)}
+  <Sheet title={`${mySearch.sourceName} — search your library`} onClose={() => (searchHidden = searchKey(mySearch))}>
+    <p class="dim small">
+      {mySearch.field > 0 ? `Choose a land to put onto the battlefield${mySearch.tapped ? ' tapped' : ''}` : 'Choose a land to put into your hand'}{mySearch.field + mySearch.hand > 1 ? ` (${mySearch.field + mySearch.hand} to find)` : ''}. Your library is shuffled afterwards.
+    </p>
+    <div class="holdlist" data-testid="search-options">
+      {#each mySearch.options as opt (opt.def.name)}
+        <div class="holdrow">
+          <CardTile def={opt.def} size="sm" {showImages} count={opt.copies} />
+          <button class="primary grow" onclick={() => act(opt.action)}>{opt.def.name} <span class="small">({opt.copies} left)</span></button>
+        </div>
+      {/each}
+    </div>
+    <button onclick={() => act({ type: 'SearchChoice' })} data-testid="search-none">Find nothing</button>
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>

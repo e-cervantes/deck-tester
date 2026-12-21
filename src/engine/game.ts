@@ -19,6 +19,7 @@ import {
   type PendingTap,
   type PendingHold,
   type PendingPick,
+  type PendingSearch,
   type PickKind,
   type PendingTrigger,
   type Player,
@@ -348,6 +349,7 @@ export function cloneState(s: GameState): GameState {
     tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
     holdAsks: s.holdAsks.slice(),
     pickAsks: s.pickAsks.length ? s.pickAsks.map((d) => ({ ...d })) : s.pickAsks,
+    searchAsks: s.searchAsks.length ? s.searchAsks.map((d) => ({ ...d })) : s.searchAsks,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -898,7 +900,7 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
  */
 export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
     if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
@@ -1332,6 +1334,7 @@ export function createGame(cfg: GameConfig): GameState {
     tapAsks: [],
     holdAsks: [],
     pickAsks: [],
+    searchAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -2156,7 +2159,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2264,6 +2267,11 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.searchAsks.length) {
+    // One option per land name, the engine's pick first; finding nothing is offered last.
+    const names = searchOrder(s, p, s.searchAsks[0] as PendingSearch).map((o) => o.def.name);
+    return [...[...new Set(names)].map((name): Action => ({ type: 'SearchChoice', name })), { type: 'SearchChoice' }];
+  }
   if (s.pickAsks.length) {
     // The engine's own pick comes first (an opponent's best, else your least valuable).
     const a = s.pickAsks[0] as PendingPick;
@@ -2591,6 +2599,22 @@ export function applyAction(
         s.discards.shift();
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
+      }
+      break;
+    }
+    case 'SearchChoice': {
+      const a = s.searchAsks[0] as PendingSearch;
+      if (action.name === undefined) {
+        log(s, 'finds nothing');
+        s.searchAsks.shift();
+        shuffleInPlace(p.library, () => rand(s));
+        break;
+      }
+      const id = searchOrder(s, p, a).find((o) => o.def.name === action.name)!.id;
+      putFoundLand(s, p, a, id);
+      if (a.field + a.hand === 0 || searchOrder(s, p, a).length === 0) {
+        s.searchAsks.shift();
+        shuffleInPlace(p.library, () => rand(s));
       }
       break;
     }
@@ -3569,7 +3593,7 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'ramp': {
-        rampLands(s, me, e);
+        rampLands(s, me, e, item.sourceName);
         break;
       }
       case 'treasure': {
@@ -4101,41 +4125,48 @@ function scry(s: GameState, p: Player, n: number, toGraveyard = false): void {
   p.library.push(...keep.reverse());
 }
 
-function rampLands(s: GameState, p: Player, e: Extract<Effect, { k: 'ramp' }>): void {
-  const wanted = e.n + (e.toHand ?? 0);
+/** Lands a search can find, the engine's pick first (the colour the player has least of), library top first. */
+function searchOrder(s: GameState, p: Player, a: Pick<PendingSearch, 'types'>): GameObject[] {
   const fits = (o: GameObject) =>
-    e.types ? o.def.type === 'land' && (o.def.landTypes?.some((t) => e.types?.includes(t)) ?? false) : !!o.def.basic;
-  for (let i = 0; i < wanted; i++) {
-    // Take the land of the colour the player has least of.
-    const have: Record<string, number> = {};
-    for (const id of p.battlefield) {
-      const m = obj(s, id).def.mana;
-      if (m) for (const c of m.colors) have[c] = (have[c] ?? 0) + 1;
-    }
-    let best = -1;
-    let bestScore = Infinity;
-    for (let k = p.library.length - 1; k >= 0; k--) {
-      const o = obj(s, p.library[k] as number);
-      if (!fits(o)) continue;
-      const score = (have[o.def.mana?.colors[0] ?? 'C'] ?? 0) + (o.def.mana?.colors.length ? 0 : 5);
-      if (score < bestScore) {
-        bestScore = score;
-        best = k;
-      }
-    }
-    if (best < 0) break;
-    const [id] = p.library.splice(best, 1) as [number];
-    if (i < e.n) {
-      p.battlefield.push(id);
-      const o = obj(s, id);
-      o.tapped = e.tapped || (o.def.entersTapped ?? false);
-      o.summoningSick = true;
-      fireOn(s, p.id, 'landfall', id);
-    } else {
-      p.hand.push(id);
-    }
+    a.types ? o.def.type === 'land' && (o.def.landTypes?.some((t) => a.types?.includes(t)) ?? false) : !!o.def.basic;
+  const have: Record<string, number> = {};
+  for (const id of p.battlefield) {
+    const m = obj(s, id).def.mana;
+    if (m) for (const c of m.colors) have[c] = (have[c] ?? 0) + 1;
   }
-  shuffleInPlace(p.library, () => rand(s));
+  const score = (o: GameObject) => (have[o.def.mana?.colors[0] ?? 'C'] ?? 0) + (o.def.mana?.colors.length ? 0 : 5);
+  const out: { o: GameObject; k: number }[] = [];
+  for (let k = p.library.length - 1; k >= 0; k--) {
+    const o = obj(s, p.library[k] as number);
+    if (fits(o)) out.push({ o, k });
+  }
+  // Stable: equal scores keep library order (top first), as the old automatic search did.
+  return out.sort((x, y) => score(x.o) - score(y.o) || y.k - x.k).map((x) => x.o);
+}
+
+/** Put a land found by a search onto the battlefield (while some are still due there), else into the hand. */
+function putFoundLand(s: GameState, p: Player, a: PendingSearch, id: number): void {
+  removeFrom(p.library, id);
+  const o = obj(s, id);
+  if (a.field > 0) {
+    a.field--;
+    p.battlefield.push(id);
+    o.tapped = a.tapped || (o.def.entersTapped ?? false);
+    o.summoningSick = true;
+    log(s, `puts ${o.def.name} onto the battlefield`);
+    fireOn(s, p.id, 'landfall', id);
+  } else {
+    a.hand--;
+    p.hand.push(id);
+    log(s, `puts ${o.def.name} into their hand`);
+  }
+}
+
+/** "Search your library for a land": the player chooses each land (see SearchChoice); the library is shuffled after. */
+function rampLands(s: GameState, p: Player, e: Extract<Effect, { k: 'ramp' }>, sourceName: string): void {
+  const a: PendingSearch = { player: p.id, sourceName, field: e.n, hand: e.toHand ?? 0, tapped: e.tapped, ...(e.types ? { types: e.types } : {}) };
+  if (a.field + a.hand > 0 && searchOrder(s, p, a).length > 0) s.searchAsks.push(a);
+  else shuffleInPlace(p.library, () => rand(s));
 }
 
 // ---------------------------------------------------------------------------
@@ -4565,8 +4596,16 @@ function settle(s: GameState): void {
         continue;
       }
     }
+    s.searchAsks = s.searchAsks.filter((a) => !player(s, a.player).eliminated);
+    if (s.searchAsks.length) {
+      // Landfall from lands already found goes on the stack now.
+      if (s.pending.length > 0) flushPending(s);
+      s.decider = (s.searchAsks[0] as PendingSearch).player;
+      return;
+    }
     s.pickAsks = s.pickAsks.filter((a) => s.stack.some((i) => i.id === a.item) && !player(s, a.player).eliminated && legalPickCount(s, a) > 0);
     if (s.pickAsks.length) {
+      if (s.pending.length > 0) flushPending(s);
       s.decider = (s.pickAsks[0] as PendingPick).player;
       return;
     }
@@ -4580,6 +4619,7 @@ function settle(s: GameState): void {
     }
     s.tapAsks = s.tapAsks.filter((d) => !player(s, d.player).eliminated && tapCandidates(s, player(s, d.player), d.filter).length > 0);
     if (s.tapAsks.length) {
+      if (s.pending.length > 0) flushPending(s);
       s.decider = (s.tapAsks[0] as PendingTap).player;
       return;
     }
