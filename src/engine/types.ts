@@ -64,11 +64,15 @@ export interface CardFilter {
   nonbasic?: boolean;
   /** Has any of these subtypes. */
   subtypeAny?: string[];
+  /** Mana value at least this. */
+  minMv?: number;
+  /** Is a commander. */
+  commander?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
 export interface Count {
-  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou';
+  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents';
   filter?: CardFilter;
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
@@ -110,7 +114,11 @@ export type TargetSpec =
   | 'graveyardCreatureAny'
   | 'graveyardCreatureOther'
   | 'graveyardZombie'
-  | 'attackingCreature';
+  | 'attackingCreature'
+  /** An artifact, an enchantment, or a creature with power 4 or greater (Exorcise). */
+  | 'artEnchBig'
+  /** A nonland permanent card in your graveyard. */
+  | 'graveyardPermanent';
 
 export type Effect = XScaled &
   (
@@ -144,7 +152,7 @@ export type Effect = XScaled &
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
-  | { k: 'reanimate' }
+  | { k: 'reanimate'; counterIf?: { subtype: string; n: number } }
   /** Attach the source (an Equipment) to the target creature. */
   | { k: 'attach' }
   /** Damage to every matching creature (and optionally each opponent). */
@@ -154,7 +162,7 @@ export type Effect = XScaled &
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
   | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; zombies?: boolean; greatest?: boolean }
   | { k: 'monarch' }
-  | { k: 'investigate'; n: number }
+  | { k: 'investigate'; n: number; who?: 'targetOwner' }
   | { k: 'discard'; n: number; who?: 'target' }
   /** Each other player draws n cards. */
   | { k: 'oppDraw'; n: number }
@@ -211,7 +219,21 @@ export type Effect = XScaled &
   /** If the gift was promised, return the best creature card from your graveyard to hand. */
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
-  | { k: 'bontu' });
+  | { k: 'bontu' }
+  /** Exile up to n more opposing artifacts and enchantments besides the target. */
+  | { k: 'exileExtra'; n: number }
+  /** For each opponent, exile their best nonland permanent until the source leaves the battlefield. */
+  | { k: 'holdExile' }
+  /** Return the target nonland permanent card to hand, or to the battlefield when the land that triggered this is a Plains. */
+  | { k: 'regrowPerm'; plainsToField?: boolean }
+  /** Add a counter to each of your permanents that has one. */
+  | { k: 'proliferate' }
+  /** Gain life equal to the toughness of the creature that triggered this. */
+  | { k: 'gainToughness' }
+  /** Gain life equal to the damage that triggered this. */
+  | { k: 'gainDamage' }
+  /** Look at the top n cards; each one stays or goes to the graveyard. */
+  | { k: 'surveil'; n: number });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -227,6 +249,10 @@ export interface Ability {
   effects: Effect[];
   /** "Choose one": the caster picks one of these when casting; the chosen mode becomes the spell's ability. */
   modes?: Ability[];
+  /** "Choose two": the caster picks this many of the modes (their effects run in order). */
+  pick?: 2;
+  /** "Up to": with no worthwhile target the ability does nothing. */
+  optional?: boolean;
 }
 
 export type TriggerOn =
@@ -252,7 +278,21 @@ export type TriggerOn =
   /** Any permanent (matching the filter) enters under your control. */
   | 'permanentEtb'
   /** The creature this Equipment is attached to attacks. */
-  | 'equippedAttacks';
+  | 'equippedAttacks'
+  /** You gain life. */
+  | 'youGainLife'
+  /** Another permanent you control leaves the battlefield (filter: it had counters). */
+  | 'permLeaves'
+  /** A creature you control (matching the filter) attacks. */
+  | 'creatureAttacks'
+  /** You attack with two or more creatures. */
+  | 'youAttack2'
+  /** Another player attacks with two or more creatures. */
+  | 'otherAttack2'
+  /** This permanent is dealt damage. */
+  | 'dealtDamage'
+  /** One or more +1/+1 counters are put on this permanent. */
+  | 'countersAdded';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -261,7 +301,9 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; kicked?: boolean; untapped?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean };
+  /** Triggers only once each turn. */
+  oncePerTurn?: boolean;
   /** cast and combatDamage triggers: whose spell or creature counts (default you). */
   who?: 'you' | 'opp' | 'any';
   /** combatDamage: only the source itself dealing damage counts. */
@@ -300,7 +342,9 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { artifactInHand?: boolean };
+  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number };
+  /** Cost: remove a counter from the source. */
+  removeCounter?: boolean;
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
   sacCreature?: { filter?: CardFilter; other: boolean };
   /** Cost: discard this many cards. */
@@ -320,6 +364,12 @@ export interface ManaSource {
   amount: number;
   /** Sacrificed when tapped for mana (Treasure). */
   sacrifice?: boolean;
+  /** Spend this mana only to cast spells that match. */
+  only?: CardFilter;
+  /** Produces mana of the colour chosen as it entered. */
+  chosen?: boolean;
+  /** Works only while its controller has at least this many lands. */
+  minLands?: number;
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -352,7 +402,7 @@ export interface CardDef {
     /** Affects every player's matching creatures. */
     all?: boolean;
     /** Only while this condition holds. */
-    cond?: { commander?: boolean; artifacts?: number };
+    cond?: { commander?: boolean; artifacts?: number; life?: number; lifeOver?: number };
     /** Base power and toughness become these values. */
     setPT?: [number, number];
     /** Affects only the source itself. */
@@ -363,7 +413,7 @@ export interface CardDef {
   /** As it enters, the controller chooses a creature type or a colour. */
   chooseType?: 'type' | 'color';
   /** Cost reduction for spells you cast that match the filter (generic mana only). */
-  reduce?: { filter: CardFilter; n: number };
+  reduce?: { filter: CardFilter; n: number; /** Per +1/+1 counter on the source. */ perCounter?: boolean };
   /** This spell costs {n} less for each thing counted. */
   selfReduce?: { count: Count; per: number };
   /** Power and toughness equal to a count (characteristic-defining ability). */
@@ -381,6 +431,8 @@ export interface CardDef {
     cantBlock?: boolean;
     /** Does not untap during its controller's untap step unless that player is the monarch. */
     frozenUnlessMonarch?: boolean;
+    /** The creature gains this creature type. */
+    addSubtype?: string;
     /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
     perCount?: { count: Count; power: number; toughness: number };
   };
@@ -416,6 +468,32 @@ export interface CardDef {
   exileOppDying?: boolean;
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
+  /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
+  enterBonus?: { filter: CardFilter; n: number; perMatching?: boolean };
+  /** Enters with this many counters. */
+  entersWith?: number;
+  /** You have hexproof. */
+  playerHexproof?: boolean;
+  /** You can't lose the game and your opponents can't win. */
+  cantLose?: boolean;
+  /** All combat damage that would be dealt to this is prevented. */
+  preventCombat?: boolean;
+  /** Each time you would gain life, you gain this much more. */
+  lifeBonus?: number;
+  /** While attacking, each creature that blocks costs this much generic mana. */
+  blockTax?: number;
+  /** The attack tax applies only while this is untapped. */
+  taxUntapped?: boolean;
+  /** Clues you control have exalted. */
+  cluesExalted?: boolean;
+  /** Cannot be cast during your first n-1 turns. */
+  noCastBefore?: number;
+  /** Alternative cost: pay this mana and tap creatures that match. */
+  altCost?: { mana: Cost; tap: { n: number; filter: CardFilter } };
+  /** Exiles permanents until it leaves the battlefield (Grasp of Fate). */
+  holdsExile?: boolean;
+  /** An Aura that returns to its owner's hand when the creature it enchants dies. */
+  returnOnDeath?: boolean;
   /** Exiled (and its controller gains life) once it has this many counters. */
   counterExile?: { at: number; gain: number };
   /** Cannot be countered. */
@@ -470,6 +548,14 @@ export interface GameObject {
   kicked: boolean;
   /** May be cast from the graveyard this turn. */
   gyCastable: boolean;
+  /** Exiled until this object leaves the battlefield. */
+  heldBy: number | undefined;
+  /** Creature types granted by Auras. */
+  grantTypes: string[] | undefined;
+  /** Damage already reported to "is dealt damage" triggers. */
+  damageSeen: number;
+  /** The turn this object last used a once-per-turn trigger. */
+  trigTurn: number;
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Bonuses from attached Auras and Equipment; recomputed after every action. */
@@ -497,6 +583,10 @@ export interface Player {
   monarch: boolean;
   /** Cards drawn this turn. */
   drawsThisTurn: number;
+  /** Times this player gained life this turn. */
+  gainsThisTurn: number;
+  /** Turns this player has taken. */
+  turns: number;
   /** Objects that dealt combat damage to this player this turn. */
   damagedBy: number[];
   /** Commander colour identity (all five when the player has no commander). */
@@ -537,6 +627,8 @@ export interface StackItem {
   gift?: boolean;
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
+  /** The object that set off a trigger (a creature that entered). */
+  subject?: number;
 }
 
 export interface PendingTrigger {
@@ -545,6 +637,9 @@ export interface PendingTrigger {
   controller: number;
   ability: Ability;
   preTarget?: Target;
+  subject?: number;
+  /** An amount carried by the trigger (damage dealt). */
+  x?: number;
 }
 
 export type Status = 'playing' | 'won' | 'draw';
@@ -576,7 +671,7 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static'; kicked?: true; gift?: true }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static'; kicked?: true; gift?: true; alt?: true }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

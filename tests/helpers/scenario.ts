@@ -115,6 +115,10 @@ export function give(
     baseDef: undefined,
     kicked: false,
     gyCastable: false,
+    heldBy: undefined,
+    grantTypes: undefined,
+    damageSeen: 0,
+    trigTurn: 0,
   };
   s.players[seat]![zone].push(id);
   return id;

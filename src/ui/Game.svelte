@@ -3,6 +3,7 @@
   import {
     creatureStats,
     legalActions,
+    modeOptions,
     replayGame,
     type Action,
     type GameObject,
@@ -112,7 +113,7 @@
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x !== undefined ? ` X=${a.x}` : '';
-        const modeAb = a.mode !== undefined ? o.def.spell?.modes?.[a.mode] : undefined;
+        const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
         return `Cast${x}${tax}${mode}${t}`;
       }

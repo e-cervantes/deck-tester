@@ -54,7 +54,7 @@ export function checkInvariants(s: GameState): void {
       const live =
         p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length;
       if (live > 0) fail(`eliminated P${p.id} still has cards in play zones`);
-    } else if (s.status === 'playing' && p.life <= 0) {
+    } else if (s.status === 'playing' && p.life <= 0 && !p.battlefield.some((id) => s.objects[id]?.def.cantLose)) {
       fail(`P${p.id} has life ${p.life} but was not eliminated`);
     }
     for (const id of p.command) {

@@ -17,6 +17,8 @@ import {
   creatureStats,
   creatureValue,
   hasKeyword,
+  matches,
+  modeOptions,
   type Action,
   type CardDef,
   type GameObject,
@@ -86,7 +88,7 @@ function kindOf(d: CardDef): Kind {
   const eff = d.spell?.effects ?? [];
   const has = (k: string) => eff.some((e) => e.k === k);
   if (d.type === 'instant' || d.type === 'sorcery') {
-    if (has('wrath')) return 'wrath';
+    if (has('wrath') || has('destroyAll') || has('destroyAllTypes')) return 'wrath';
     if (has('counter')) return 'counter';
     if (has('destroy') || has('exile') || has('bounce')) return 'removal';
     if (has('damage')) return 'burn';
@@ -103,7 +105,7 @@ function kindOf(d: CardDef): Kind {
 
 /** The spell's effect list for this cast (a modal spell's chosen mode). */
 function castEffects(d: CardDef, a: Extract<Action, { type: 'Cast' }>) {
-  return (a.mode !== undefined ? d.spell?.modes?.[a.mode]?.effects : d.spell?.effects) ?? [];
+  return (a.mode !== undefined ? modeOptions(d.spell)[a.mode]?.effects : d.spell?.effects) ?? [];
 }
 
 /** Damage an effect list deals with the chosen X. */
@@ -211,7 +213,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   const o = obj(s, a.id);
   const base = o.def;
   // A modal spell is scored as the mode that was chosen.
-  const d: CardDef = a.mode !== undefined ? { ...base, spell: base.spell?.modes?.[a.mode] } : base;
+  const d: CardDef = a.mode !== undefined ? { ...base, spell: modeOptions(base.spell)[a.mode] } : base;
   const p = s.players[me] as Player;
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const kind = kindOf(d);
@@ -254,9 +256,21 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       return gain > 0 ? 3.5 + gain * 0.4 + creatureValue(s, host) * 0.1 : -1;
     }
     case 'wrath': {
+      // Which creatures would die: everything for a wrath, the filtered ones for a partial sweep, none for artifact-only sweeps.
+      const eff = d.spell?.effects ?? [];
+      const hits = (o: GameObject): boolean =>
+        eff.some((e) => e.k === 'wrath' || (e.k === 'destroyAll' && matches(s, o, e.filter)) || (e.k === 'destroyAllTypes' && e.types.includes('creature')));
       let others = 0;
-      for (const q of s.players) if (q.id !== me && !q.eliminated) others += boardValue(s, q.id);
-      const diff = others - boardValue(s, me) * 1.3;
+      let mine = 0;
+      for (const q of s.players) {
+        if (q.eliminated) continue;
+        for (const o of creaturesOf(s, q.id)) {
+          if (!hits(o)) continue;
+          if (q.id === me) mine += creatureValue(s, o);
+          else others += creatureValue(s, o);
+        }
+      }
+      const diff = others - mine * 1.3;
       return diff > 6 ? 6 + diff / 3 : -1;
     }
     case 'removal':

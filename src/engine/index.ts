@@ -13,6 +13,8 @@ export {
   enumTargets,
   castCost,
   identityOf,
+  modeOptions,
+  matches,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';

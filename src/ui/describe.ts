@@ -66,6 +66,13 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'returnSelf': return 'return this to the battlefield';
     case 'regrowBest': return 'if the gift was promised, return a creature card to hand';
     case 'bontu': return 'sacrifice spare lands and draw that many cards';
+    case 'exileExtra': return `also exile up to ${e.n} more artifacts or enchantments`;
+    case 'holdExile': return 'exile a permanent from each opponent until this leaves';
+    case 'regrowPerm': return e.plainsToField ? 'return a permanent card to hand (to the battlefield for a Plains)' : 'return a permanent card to hand';
+    case 'proliferate': return 'add a counter to each permanent you control that has one';
+    case 'gainToughness': return 'gain life equal to its toughness';
+    case 'gainDamage': return 'gain that much life';
+    case 'surveil': return `surveil ${e.n}`;
   }
 };
 
@@ -80,7 +87,7 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');
   if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
-  if (def.spell?.modes) out.push('Choose one: ' + def.spell.modes.map(abilityText).join(' / '));
+  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
   else if (def.spell) out.push(abilityText(def.spell));
   if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
   if (def.grants) {

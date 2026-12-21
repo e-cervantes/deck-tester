@@ -48,7 +48,7 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
     const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);
