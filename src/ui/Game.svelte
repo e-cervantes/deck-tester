@@ -194,10 +194,10 @@
   const sheetCard = $derived(sheet?.kind === 'card' && sheet.id !== undefined ? obj(sheet.id) : null);
 
   const PHASES = [
-    { k: 'main1', label: 'Main' },
-    { k: 'attackers', label: 'Attack' },
-    { k: 'blockers', label: 'Block' },
-    { k: 'main2', label: 'Main 2' },
+    { k: 'main1', label: 'Main', icon: '◆' },
+    { k: 'attackers', label: 'Attack', icon: '⚔' },
+    { k: 'blockers', label: 'Block', icon: '🛡' },
+    { k: 'main2', label: 'Main 2', icon: '◇' },
   ] as const;
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   const myBoard = $derived.by(() => {
@@ -217,6 +217,29 @@
     };
   });
   const oppId = $derived(focus === HUMAN ? 1 : focus);
+  const oppP = $derived(gs.players[oppId] as Player);
+
+  /** Fan layout: rotate each card around a point below the hand, like Arena. */
+  function fan(i: number, n: number, deg = 3.2, drop = 1.6): string {
+    const mid = (n - 1) / 2;
+    const d = i - mid;
+    return `transform: rotate(${(d * deg).toFixed(1)}deg) translateY(${(d * d * drop).toFixed(1)}px);`;
+  }
+
+  /** Switch which opponent's side of the table is shown: tap a seat, or swipe across the opponent's board. */
+  function cycleOpp(dir: 1 | -1) {
+    const ids = oppSeats.map((p) => p.id);
+    const i = ids.indexOf(oppId);
+    focus = ids[(i + dir + ids.length) % ids.length] as number;
+  }
+  let swipeX: number | null = null;
+  const swipeStart = (e: PointerEvent) => (swipeX = e.clientX);
+  function swipeEnd(e: PointerEvent) {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 70) cycleOpp(dx < 0 ? 1 : -1);
+  }
 
   /** Tapping a card in hand plays a land straight away when that is the only thing it can do. */
   function tapHand(id: number) {
@@ -227,35 +250,31 @@
 </script>
 
 <div class="game" data-testid="game">
-  <header class="topbar">
-    <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>☰</button>
-    <div class="phases" aria-label="Turn phase">
-      <span class="turn">T{gs.turn} · {names[gs.active]}</span>
-      {#each PHASES as ph}
-        <span class="pip" class:on={gs.step === ph.k && gs.stack.length === 0} class:mine={gs.active === HUMAN}>{ph.label}</span>
+  <header class="top">
+    <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
+      {#each oppSeats as p (p.id)}
+        <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
+          onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
+          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>{p.life}</span>
+          <span class="seatname ellipsis">{names[p.id]}{#if p.monarch} ♛{/if}</span>
+        </button>
       {/each}
-      {#if gs.stack.length}<span class="pip on stackpip">Stack</span>{/if}
-      <span class="lastlog dim ellipsis">{lastLog[lastLog.length - 1] ?? ''}</span>
     </div>
-    <button class="ghost icon" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
+    <div class="oppcenter" aria-label={`${names[oppId]} hand and life`}>
+      <div class="backs">
+        {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
+      </div>
+      <div class="lifebadge" data-testid="opp-life">{oppP.life}</div>
+    </div>
+    <div class="topright">
+      <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
+      <span class="pile" title="Library">{oppP.library.length}</span>
+      <button class="ghost icon" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
+      <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>⚙</button>
+    </div>
   </header>
 
-  <section class="opps">
-    {#each oppSeats as p (p.id)}
-      <button class="plate" class:focus={oppId === p.id && focus !== HUMAN} class:active={gs.active === p.id} class:out={p.eliminated} onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`}>
-        <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>{p.life}</span>
-        <span class="info">
-          <b class="ellipsis">{names[p.id]}</b>
-          <span class="dim ellipsis">{deckNames[p.id]}</span>
-          <span class="dim counts">✋{p.hand.length} 📚{p.library.length} ⚔{p.battlefield.filter((id) => obj(id).def.type === 'creature').length}</span>
-        </span>
-        {#if p.monarch}<span class="crown" title="Monarch">♛</span>{/if}
-        {#if p.eliminated}<span class="chip warn">out</span>{/if}
-      </button>
-    {/each}
-  </section>
-
-  <section class="field" data-testid="board">
+  <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     <div class="half opp-half" aria-label="Opponent battlefield">
       <div class="lane main">
         {#each oppBoard.creatures as o (o.id)}
@@ -269,7 +288,7 @@
       <div class="lands">
         {#each oppBoard.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
       </div>
-      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>Gy {(gs.players[oppId] as Player).graveyard.length}</button>
+      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>Gy {oppP.graveyard.length}</button>
     </div>
 
     <div class="half my-half" aria-label="Your battlefield">
@@ -298,26 +317,36 @@
   </section>
 
   <section class="me">
-    <button class="avatar me-avatar" data-testid="my-life" onclick={() => (focus = HUMAN)} aria-label="Your life">
-      <b>{me.life}</b><small>You{#if me.monarch} ♛{/if}</small>
-    </button>
+    <div class="mybadges">
+      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>You{#if me.monarch} ♛{/if}</span>
+      <button class="pile mypile" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
+    </div>
     {#each Object.entries(me.commanderDamage) as [id, n]}
       <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
     {/each}
     <div class="hand" data-testid="hand">
-      {#each me.command as id (id)}
-        <span class="slot cmd"><CardTile def={obj(id).def} selected size="md" {showImages} onclick={() => tapCard(id)} /></span>
+      {#each me.command as id, i (id)}
+        <span class="slot cmd" style={fan(i, me.command.length + me.hand.length)}><CardTile def={obj(id).def} selected size="md" {showImages} onclick={() => tapCard(id)} /></span>
       {/each}
-      {#each me.hand as id (id)}
+      {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast') && a.id === id)}
-        <span class="slot" class:can><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
+        <span class="slot" class:can style={fan(i + me.command.length, me.command.length + me.hand.length)}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length + me.command.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
-    <button class="ghost libcount" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your graveyard and exile">📚{me.library.length}<br />Gy {me.graveyard.length}</button>
+    <div class="lifebadge mine" data-testid="my-life" aria-label="Your life">{me.life}</div>
   </section>
 
   <footer class="actions">
+    <div class="phases" aria-label="Turn phase">
+      <span class="turn">T{gs.turn} · {names[gs.active]}</span>
+      <span class="pips">
+        {#each PHASES as ph}
+          <span class="pip" title={ph.label} class:on={gs.step === ph.k && gs.stack.length === 0} class:mine={gs.active === HUMAN}>{ph.icon}</span>
+        {/each}
+        {#if gs.stack.length}<span class="pip on stackpip" title="Stack">≡</span>{/if}
+      </span>
+    </div>
     {#if replay}
       <input type="range" min="0" max={session.actions.length} value={step} oninput={(e) => seek(Number(e.currentTarget.value))} aria-label="Replay position" />
       <button onclick={onExit}>Close</button>
@@ -331,8 +360,9 @@
       {/if}
       <button class="primary orb" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
     {:else}
-      <button class="primary orb" disabled data-testid="primary">Opponent…</button>
+      <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
+    <span class="lastlog dim small">{lastLog[lastLog.length - 1] ?? ''}</span>
   </footer>
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
@@ -393,76 +423,85 @@
 {/if}
 
 <style>
-  /* Landscape-first, Arena-like table: opponents on top, their board, your board, your hand along the bottom,
-     and the big action button on the right. */
+  /* Landscape-first table in the style of MTG Arena: the opponent's hand, life and library sit across the top,
+     your hand fans along the bottom with your life at its centre, and the Next button is bottom right. */
   .game {
     --edge: max(8px, env(safe-area-inset-left));
     position: relative; height: 100%; width: 100%; overflow: hidden;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 104px;
-    grid-template-rows: 30px 50px minmax(0, 1fr) 96px;
-    grid-template-areas: 'top top' 'opps opps' 'field actions' 'me actions';
-    background: radial-gradient(120% 90% at 50% 0%, #1c2b46 0%, #0d1424 55%, #080c16 100%);
+    grid-template-columns: minmax(0, 1fr) 118px;
+    grid-template-rows: 58px minmax(0, 1fr) 104px;
+    grid-template-areas: 'top top' 'field actions' 'me actions';
+    background:
+      radial-gradient(60% 40% at 50% 50%, #ffffff0c, transparent),
+      radial-gradient(130% 100% at 50% 40%, #3a2c4a 0%, #231a33 55%, #120d1c 100%);
   }
   .game > * { min-width: 0; min-height: 0; }
-  .topbar { grid-area: top; display: flex; align-items: center; gap: 6px; padding: 0 var(--edge); background: #070b14cc; border-bottom: 1px solid #ffffff14; }
-  .icon { min-height: 28px; min-width: 36px; padding: 0; border: 0; }
-  .phases { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
-  .turn { font-size: 11px; color: var(--dim); margin-right: 8px; white-space: nowrap; }
-  .pip { font-size: 10px; padding: 2px 8px; border-radius: 99px; background: #ffffff0d; color: var(--dim); white-space: nowrap; }
-  .pip.on { background: linear-gradient(#f3d27a, #c9902e); color: #1b1608; font-weight: 700; }
-  .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); color: #fff; }
-  .pip.stackpip { background: linear-gradient(#7fb2f0, #3a6ea8); color: #fff; }
+  .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
-  .opps { grid-area: opps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px var(--edge) 2px; }
-  .plate { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 4px; min-height: 0; height: 100%; border-radius: 28px; background: #0d1626e6; overflow: hidden; text-align: left; position: relative; }
-  .plate.focus { border-color: var(--gold); box-shadow: 0 0 10px #e8c36a55; }
-  .plate.active:not(.focus) { border-color: var(--good); }
-  .plate.out { opacity: 0.4; }
-  .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff; background: radial-gradient(circle at 35% 30%, #35496e, #131b2c); border: 3px solid var(--ring, var(--gold)); }
-  .info { display: flex; flex-direction: column; min-width: 0; font-size: 11px; line-height: 1.2; }
-  .counts { font-size: 10px; }
-  .crown { position: absolute; right: 8px; top: 2px; color: var(--gold); }
+  .top { grid-area: top; position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
+  .seats { display: flex; gap: 2px; }
+  .seat { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.7; }
+  .seat .avatar { width: 32px; height: 32px; font-size: 13px; border-width: 2px; }
+  .seatname { font-size: 9px; max-width: 46px; color: var(--dim); }
+  .seat.focus { opacity: 1; }
+  .seat.focus .avatar { width: 38px; height: 38px; box-shadow: 0 0 10px #e8c36a99; }
+  .seat.active .avatar { border-style: dashed; }
+  .seat.out { opacity: 0.3; }
+  .avatar { flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 35% 30%, #5b4a7a, #1d1630); border: 3px solid var(--ring, var(--gold)); }
+  .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: visible; }
+  .backs { display: flex; justify-content: center; height: 100%; padding-top: 0; transform: translateY(-10px); }
+  .back { width: 30px; height: 42px; margin-left: -12px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
+  .lifebadge { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 52px; height: 36px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; border-radius: 40% 40% 50% 50%; background: radial-gradient(circle at 50% 30%, #4c4c58, #17171f); border: 2px solid #b9a36a; box-shadow: 0 0 12px #4cc3ff55; z-index: 4; }
+  .topright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+  .oppname { max-width: 100px; }
+  .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
 
-  .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 2px var(--edge); }
+  .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 0 var(--edge); touch-action: pan-y; }
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
-  .opp-half { background: linear-gradient(#ffffff06, transparent); }
-  .my-half { background: linear-gradient(transparent, #4fa3d114); border-top: 1px solid #ffffff10; }
+  .my-half { border-top: 1px solid #ffffff12; }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
   .lane.wrap { flex-wrap: wrap; overflow: visible; }
-  /* Lands stack up like Arena: a small overlapping pile on the right of each side. */
-  .lands { flex: none; width: 150px; justify-content: flex-end; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
+  /* Lands stack up like Arena: a small overlapping pile at the left of each side. */
+  .lands { order: -1; flex: none; width: 120px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
   .land { margin-right: -6px; margin-bottom: -24px; }
-  .zones { position: absolute; left: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
-  .lastlog { font-size: 10px; max-width: 240px; margin-left: 8px; }
+  .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
   .stackbox .item { padding: 2px 0; border-top: 1px solid #ffffff14; }
   .stackbox.ghostbox { top: auto; bottom: 2px; transform: translateX(-50%); background: transparent; border: 0; box-shadow: none; pointer-events: none; text-align: center; }
 
-  .me { grid-area: me; position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 0 0 var(--edge); overflow: hidden; }
-  .me-avatar { position: absolute; left: var(--edge); top: 2px; z-index: 4; flex-direction: column; width: 54px; height: 54px; min-height: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3d5b88, #121a2b); border: 3px solid var(--gold); display: flex; align-items: center; justify-content: center; line-height: 1; }
-  .me-avatar b { font-size: 19px; color: var(--good); }
-  .me-avatar small { font-size: 9px; color: var(--dim); }
-  .cmdr { position: absolute; left: calc(var(--edge) + 60px); top: 4px; z-index: 4; }
-  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 12px 0 70px; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .hand::-webkit-scrollbar { display: none; }
-  .slot { flex: none; margin-left: -8px; margin-bottom: -22px; transition: transform 0.12s, margin-bottom 0.12s; border-radius: 8px; }
+  .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
+  .mybadges { position: absolute; left: var(--edge); bottom: 6px; z-index: 4; display: flex; align-items: flex-end; gap: 6px; }
+  .me-avatar { width: 50px; height: 50px; font-size: 11px; }
+  .mypile { width: 34px; height: 46px; border: 1px solid #0008; padding: 0; min-height: 0; flex-direction: column; line-height: 1.1; }
+  .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }
+  .cmdr { position: absolute; left: calc(var(--edge) + 100px); top: -2px; z-index: 4; }
+  .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
+  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 12px 0 120px; height: 100%; overflow: visible; }
+  .slot { flex: none; margin-left: -14px; margin-bottom: -16px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
   .slot:first-child { margin-left: 0; }
-  .slot.can { margin-bottom: -6px; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
-  .slot:active, .slot:hover { margin-bottom: -4px; z-index: 5; }
+  .slot.can { margin-bottom: 0; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
+  .slot:active, .slot:hover { margin-bottom: 0; z-index: 5; }
   .slot.cmd { box-shadow: 0 0 0 2px #e8c36aaa; }
-  .libcount { flex: none; align-self: center; font-size: 10px; line-height: 1.3; min-height: 40px; padding: 0 6px; border: 0; color: var(--dim); }
 
-  .actions { grid-area: actions; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px max(8px, env(safe-area-inset-right)) 10px 4px; }
-  .orb { width: 92px; height: 92px; border-radius: 50%; padding: 0; font-size: 13px; line-height: 1.15; border: 3px solid #f3d27a; background: radial-gradient(circle at 35% 25%, #ffe9a8, #d9a032 60%, #9a6a14); color: #241a05; box-shadow: 0 0 18px #e8c36a66, inset 0 -6px 12px #0003; white-space: normal; }
-  .orb:disabled { background: radial-gradient(circle at 35% 25%, #4a5670, #232c40); border-color: #3a4560; color: var(--dim); box-shadow: none; }
+  .actions { grid-area: actions; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; z-index: 5; }
+  .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .turn { font-size: 10px; color: var(--dim); white-space: nowrap; }
+  .pips { display: flex; gap: 4px; align-items: center; }
+  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #ffffff10; color: var(--dim); }
+  .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
+  .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
+  .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
+  .orb { width: 100%; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
+  .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
   .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
-  .actions input { width: 90px; padding: 0; }
+  .actions input { width: 100%; padding: 0; }
   .result { font-size: 14px; text-align: center; }
   .actions button { min-height: 40px; }
-  .actions .orb { min-height: 92px; }
+  .actions .orb { min-height: 46px; }
+  .lastlog { font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
   .toast { position: absolute; left: 40%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
   .detail { display: flex; gap: 10px; }
   .log div { padding: 2px 0; border-bottom: 1px solid var(--line); }
@@ -474,6 +513,6 @@
     .phone { font-size: 52px; transform: rotate(90deg); }
   }
   @media (max-height: 340px) {
-    .game { grid-template-rows: 26px 44px minmax(0, 1fr) 84px; }
+    .game { grid-template-rows: 50px minmax(0, 1fr) 92px; }
   }
 </style>
