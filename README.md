@@ -52,3 +52,18 @@ In the app, **Update precon list** fetches any newer precons straight from MTGJS
 ## Known simplifications
 
 See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; auras, equipment, planeswalkers, X spells, modal spells and most one-off card text are not implemented; triggered-ability targets are chosen by the engine.
+
+## License and legal
+
+Code is released under the [MIT license](LICENSE).
+
+Deck Tester is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+How this project follows the policy:
+
+- Free and non-commercial: no ads, no paywall, no accounts, no donations.
+- No card images are bundled or redistributed. Each player's browser fetches images from Scryfall and caches them locally.
+- No Wizards logos or set symbols are used, and the name does not include "Magic" or "MTG".
+- Card data comes from [MTGJSON](https://mtgjson.com), which has its own license. Images and data from Scryfall are subject to Scryfall's terms.
+
+I could not read the live policy text when adding this (the sandbox blocked the page), so the notice follows the standard template. Check the [current policy](https://company.wizards.com/en/legal/fancontentpolicy) before sharing widely.

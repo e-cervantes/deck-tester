@@ -67,4 +67,4 @@ Engine:
 Data:
 - Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; X costs, `*` power, auras, equipment, vehicles, sagas, planeswalkers, double-faced and split cards are flagged.
 
-Not verified here: the current Wizards of the Coast Fan Content Policy. Check it before sharing the app widely, and keep the unofficial notice.
+Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.

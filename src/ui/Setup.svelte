@@ -191,9 +191,10 @@
   {#if status}<p class="small" role="status">{status}</p>{/if}
 
   <footer class="small dim">
-    Unofficial fan project, free and non-commercial. Not approved or endorsed by Wizards of the Coast. Card names and
-    images are property of their owners; images load from Scryfall on your device and are never bundled. Card data:
-    MTGJSON{lib.meta ? ` (built ${lib.meta.built})` : ''}.
+    Deck Tester is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
+    Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Free and
+    non-commercial. Images load from Scryfall on your device and are never bundled. Card data:
+    MTGJSON{lib.meta ? ` (built ${lib.meta.built})` : ''}. Software under the MIT license.
   </footer>
 </main>
 
