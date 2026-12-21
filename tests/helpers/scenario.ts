@@ -112,6 +112,7 @@ export function give(
     noAttack: false,
     noBlock: false,
     chosen: undefined,
+    baseDef: undefined,
   };
   s.players[seat]![zone].push(id);
   return id;

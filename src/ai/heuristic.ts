@@ -243,7 +243,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       if (!t || t.t !== 'object') return -1;
       const host = obj(s, t.id);
       const g = d.grants ?? {};
-      if (g.cantAttack || g.cantBlock) {
+      if (g.cantAttack || g.cantBlock || g.frozenUnlessMonarch) {
         // Pacifism style: only worth it on a dangerous opposing creature.
         if (host.owner === me) return -1;
         const val = creatureValue(s, host) + (level === 2 ? threat(s, me, host.owner) * 0.15 : 0);
@@ -371,6 +371,8 @@ function scoreLoyalty(
 
 function canBeBlockedBy(s: GameState, atk: GameObject, blocker: GameObject): boolean {
   if (blocker.tapped) return false;
+  if (hasKeyword(atk, 'unblockable')) return false;
+  if (hasKeyword(atk, 'noWalls') && (blocker.def.typeLine ?? '').includes('Wall')) return false;
   if (hasKeyword(atk, 'flying') && !hasKeyword(blocker, 'flying') && !hasKeyword(blocker, 'reach')) return false;
   return true;
 }
@@ -393,8 +395,11 @@ function duel(s: GameState, atk: GameObject, blocker: GameObject): { kills: bool
 }
 
 function declareAttackers(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
-  const done = actions.find((a) => a.type === 'DoneAttacking') as Action;
   const attacks = actions.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack');
+  // A creature that must attack leaves no way to stop: attack the weakest player with it.
+  const done: Action =
+    actions.find((a) => a.type === 'DoneAttacking') ??
+    (attacks.filter((a) => hasKeyword(obj(s, a.id), 'mustAttack')).sort((x, y) => (s.players[x.target] as Player).life - (s.players[y.target] as Player).life)[0] as Action);
   if (attacks.length === 0) return done;
 
   const declared = new Set((s.combat?.attackers ?? []).map((a) => a.id));
@@ -476,6 +481,9 @@ function declareBlockers(s: GameState, actions: Action[], me: number): Action {
   const unblockedDamage = attackers.filter((a) => !alreadyBlocked.has(a.id)).reduce((n, a) => n + power(s, a), 0);
   const cmdDanger = (a: GameObject) => a.isCommander && (p.commanderDamage[a.id] ?? 0) + power(s, a) >= 21;
   const lethal = unblockedDamage >= p.life;
+  // Aetherize-style instants: when the attack would be lethal or nearly so, send the attackers home.
+  const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers'));
+  if (sweepAway && (lethal || p.life - unblockedDamage <= 8)) return sweepAway;
 
   let best: Action | null = null;
   let bestScore = 0;

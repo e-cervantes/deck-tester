@@ -84,3 +84,11 @@ Target: the five FDC precons (Calling All Angels, Keen Engineering, Reign of Dra
 Added: `CardFilter` (type, subtype, colour, artifact, power, chosen type), type lords and keyword grants through `anthem`/`anthems`, cost reducers and affinity, counted values (`Count`, used for `*/*` creatures, X from the board, devotion), cast, combat-damage and end-step triggers with filters, monarch, investigate and Clues, sweepers, "each opponent sacrifices", can't-block, can't-be-countered, "choose a creature type" (the engine picks the most common type in the deck), more target kinds (artifact, enchantment, permanent...), destroy and exile on any permanent.
 
 Result: fully supported cards 382 to 571 of 6,586; those five decks went from 277 to 208 unsupported distinct cards (26% to 45% of their non-basic cards are implemented). Still unsupported there: Vehicles and Crew, Ward, Living weapon, Hideaway, Gift, "choose two", copy effects, additional costs, alternate costs, and many single-card abilities.
+
+### Foundations Commander decks (round 2): Keen Engineering is 100%
+
+Keen Engineering now has no unsupported card (every non-basic card compiles to real rules). Other four decks: Calling All Angels 44%, Reign of Dragons 34%, Tramplesaurus Rex 38%, Wretched Ranks 49%.
+
+Engine additions: attack tax (Propaganda), must-attack (`mustAttack`), Ward and Improvise, instant-speed windows once attackers are declared and before blocks (Misleading Signpost, Aetherize), extra activation costs (sacrifice or tap N artifacts, pay life, counters, return an artifact, {X}, once each turn, cost reduction), colourless mana bonus, no maximum hand size, flash for artifacts, "you may pay {n}. If you do" triggers, second-draw and one-or-more combat-damage triggers, enters-or-leaves-to-graveyard triggers, equipped-creature attack triggers, set-base-power-and-toughness lords (Graaz), copy of power/toughness/types (Duplicant), and many one-card effects.
+
+Known approximations: Ward is paid when the spell or ability is cast and the target list hides warded permanents the caster cannot pay for. Master Transmuter, Sai and the other "sacrifice or return an artifact" costs pick the cheapest artifact (tokens first). Myr Battlesphere always taps every untapped Myr. Bots only cast Aetherize, and never use Misleading Signpost.

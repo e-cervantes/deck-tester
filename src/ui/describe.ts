@@ -44,6 +44,20 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'bite': return 'your strongest creature deals damage to target';
     case 'livingWeapon': return 'make a Germ and attach';
     case 'crew': return 'becomes a creature until end of turn';
+    case 'sacColored': return 'each player sacrifices all coloured permanents';
+    case 'bounceAttackers': return 'return all attacking creatures to hand';
+    case 'destroyAllTypes': return `destroy all ${e.types.join(', ')}`;
+    case 'exileCard': return 'exile target card from a graveyard';
+    case 'exileOppGraveyards': return "exile each opponent's graveyard";
+    case 'thirst': return 'draw three, then discard two unless you discard an artifact';
+    case 'countersAll': return '+1/+1 counter on each matching creature';
+    case 'putArtifact': return 'put an artifact from hand onto the battlefield';
+    case 'digArtifact': return `look at the top ${e.n}, take an artifact`;
+    case 'tapMyr': return 'tap Myr for +X/+0 and X damage';
+    case 'destroyMvDamaged': return 'destroy permanents with mana value X';
+    case 'duplicate': return 'exile target creature and copy its stats';
+    case 'redirect': return 'change who the attacker attacks';
+    case 'tapAttached': return 'tap enchanted creature';
   }
 };
 
@@ -55,6 +69,9 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
   if (def.anthem) out.push(`${def.anthem.other ? 'Other creatures' : 'Creatures'} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
   if (def.xCost) out.push('X is chosen when cast');
+  if (def.ward) out.push(`Ward ${def.ward}`);
+  if (def.improvise) out.push('Improvise');
+  if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
   if (def.spell?.modes) out.push('Choose one: ' + def.spell.modes.map(abilityText).join(' / '));
   else if (def.spell) out.push(abilityText(def.spell));
   if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);

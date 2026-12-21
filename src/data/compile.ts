@@ -248,6 +248,20 @@ function parseSentence(raw: string): Parsed | null {
 
   if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
   if (/^you become the monarch$/i.test(t)) return { effects: [{ k: 'monarch' }] };
+  if (/^tap enchanted creature$/i.test(t)) return { effects: [{ k: 'tapAttached' }] };
+  if (/^each player sacrifices all permanents they control that are one or more colors$/i.test(t)) return { effects: [{ k: 'sacColored' }] };
+  if (/^return all attacking creatures to their owner's hand$/i.test(t)) return { effects: [{ k: 'bounceAttackers' }] };
+  if (/^destroy all artifacts, creatures, and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'creature', 'enchantment'] }] };
+  if (/^counter target creature or planeswalker spell$/i.test(t)) return { target: 'creatureOrPlaneswalkerSpell', effects: [{ k: 'counter' }] };
+  if (/^put a \+1\/\+1 counter on each artifact creature you control$/i.test(t)) return { effects: [{ k: 'countersAll', filter: { type: 'creature', artifact: true } }] };
+  if (/^put a \+1\/\+1 counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^(?:it|~) can't be blocked this turn$/i.test(t)) return { effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
+  if (/^target creature can't be blocked this turn$/i.test(t)) return { target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
+  if (/^you may put an artifact card from your hand onto the battlefield$/i.test(t)) return { effects: [{ k: 'putArtifact' }] };
+  if (/^exile target card from a graveyard$/i.test(t)) return { target: 'graveyardCard', effects: [{ k: 'exileCard' }] };
+  if (/^exile each opponent's graveyard$/i.test(t)) return { effects: [{ k: 'exileOppGraveyards' }] };
+  if ((m = /^return (another )?target artifact card from your graveyard to your hand$/i.exec(t))) return { target: m[1] ? 'graveyardArtifactOther' : 'graveyardArtifact', effects: [{ k: 'regrow' }] };
+  if (/^destroy each nonland permanent with mana value X whose controller was dealt combat damage by ~ this turn$/i.test(t)) return { effects: [{ k: 'destroyMvDamaged' }] };
   // Optional good effects are simply taken ("you may draw a card").
   if ((m = /^you may (draw .+|gain .+|create .+|put (?:a|an|one|two|\d+) \+1\/\+1 counters? on .+|scry .+)$/i.exec(t))) return parseSentence(m[1] as string);
   if ((m = /^creatures you control gain ([a-z ]+) until end of turn$/i.exec(t)) && KEYWORDS[(m[1] as string).toLowerCase()]) {
@@ -465,6 +479,12 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
+  let w: RegExpExecArray | null;
+  if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
+    return { effects: [{ k: 'digArtifact', n: num(w[1] as string) as number }] };
+  }
+  if (/^draw three cards\. then discard two cards unless you discard an artifact card\.?$/i.test(text.trim())) return { effects: [{ k: 'thirst' }] };
+  if (/^you may tap X untapped Myr you control\. if you do, ~ gets \+X\/\+0 until end of turn and deals X damage to the player or planeswalker it's attacking\.?$/i.test(text.trim())) return { effects: [{ k: 'tapMyr' }] };
   const sentences = text
     .split(/(?<=\.)\s+/)
     .map((x) => x.trim())
@@ -503,6 +523,7 @@ function parseEffects(text: string): Parsed | null {
 const TRIGGERS: [RegExp, TriggerOn][] = [
   [/^when(?:ever)? ~ enters(?: the battlefield)?(?: under your control)?, ?/i, 'etb'],
   [/^when ~ dies, ?/i, 'dies'],
+  [/^when ~ is put into a graveyard from the battlefield, ?/i, 'leavesToGy'],
   [/^whenever ~ attacks, ?/i, 'attacks'],
   [/^at the beginning of your upkeep, ?/i, 'upkeep'],
   [/^whenever a land you control enters(?: the battlefield)?, ?/i, 'landfall'],
@@ -565,6 +586,18 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Ww]henever an artifact creature you control deals combat damage to a player, ?/.exec(line))) {
     return { trig: { on: 'combatDamage', filter: { artifact: true } }, rest: line.slice(m[0].length) };
   }
+  if ((m = /^[Ww]henever you cast a colorless spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { colorless: true } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you draw your second card each turn, ?/.exec(line))) return { trig: { on: 'youDraw', cond: { secondDraw: true } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever one or more artifact creatures you control deal combat damage to a player, ?/.exec(line))) {
+    return { trig: { on: 'combatDamage', filter: { type: 'creature', artifact: true }, once: true }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever equipped creature attacks, ?/.exec(line))) return { trig: { on: 'equippedAttacks' }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever ~ or another artifact you control enters, ?/.exec(line))) {
+    return { trig: { on: 'permanentEtb', filter: { artifact: true }, includeSelf: true }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Aa]t the beginning of your upkeep, if you control the artifact with the greatest mana value or tied for the greatest mana value, ?/.exec(line))) {
+    return { trig: { on: 'upkeep', cond: { greatestArtifact: true } }, rest: line.slice(m[0].length) };
+  }
   // turn structure with an intervening if
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (a creature with power (\d+) or greater|an artifact), ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: m[2] ? { hasCreatureWithPower: Number(m[2]) } : { hasArtifact: true } }, rest: line.slice(m[0].length) };
@@ -572,6 +605,15 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Aa]t the beginning of your upkeep, if you're the monarch, ?/.exec(line))) return { trig: { on: 'upkeep', cond: { monarch: true } }, rest: line.slice(m[0].length) };
   if ((m = /^[Aa]t the beginning of your end step, ?/.exec(line))) return { trig: { on: 'endStep' }, rest: line.slice(m[0].length) };
   return null;
+}
+
+/** "You may pay {1}. If you do, draw a card." -> the cost and the effect text. */
+function splitPay(body: string): { pay?: Cost; body: string } {
+  const m = /^you may pay ((?:\{[^}]+\})+)\. if you do, (.+)$/i.exec(body.trim());
+  if (!m) return { body };
+  const c = parseManaCost(m[1] as string);
+  if (c.approx || c.hasX) return { body };
+  return { pay: c.cost, body: m[2] as string };
 }
 
 function normalizeLines(raw: RawCard): string[] {
@@ -586,6 +628,11 @@ function normalizeLines(raw: RawCard): string[] {
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
     line = line.replace(/^[A-Z][A-Za-z']*(?: [A-Za-z']+)? — (?!choose)/, (m) => (/^(Choose|Sagas?)/.test(m) ? m : ''));
+    const leaves = /^(?:When|Whenever) ~ enters(?: the battlefield)? or is put into a graveyard from the battlefield, (.+)$/.exec(line);
+    if (leaves) {
+      lines.push(`When ~ enters, ${leaves[1]}`, `When ~ is put into a graveyard from the battlefield, ${leaves[1]}`);
+      continue;
+    }
     const both = /^(?:When|Whenever) ~ enters(?: the battlefield)? or attacks, (.+)$/.exec(line);
     if (both) {
       lines.push(`When ~ enters, ${both[1]}`, `Whenever ~ attacks, ${both[1]}`);
@@ -618,14 +665,45 @@ function manaFromEffect(effectText: string): ManaSource | null {
   return null;
 }
 
-function costTokens(cost: string): { tap: boolean; sac: boolean; mana: Cost | null } | null {
+interface CostInfo {
+  tap: boolean;
+  sac: boolean;
+  mana: Cost | null;
+  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact'>>;
+}
+
+const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+
+function costTokens(cost: string): CostInfo | null {
   const parts = cost.split(/,\s*/).map((x) => x.trim()).filter(Boolean);
   let tap = false;
   let sac = false;
+  const extras: CostInfo['extras'] = {};
   const symbols: string[] = [];
   for (const p of parts) {
+    let m: RegExpExecArray | null;
     if (p === 'Sacrifice ~') {
       sac = true;
+      continue;
+    }
+    if ((m = /^Sacrifice (an?|two|three) artifacts?$/.exec(p))) {
+      extras.sacArtifacts = COUNT_WORDS[m[1] as string] as number;
+      continue;
+    }
+    if ((m = /^Tap (an?|two|three) untapped artifacts? you control$/.exec(p))) {
+      extras.tapArtifacts = COUNT_WORDS[m[1] as string] as number;
+      continue;
+    }
+    if (/^Pay life equal to the number of colors in your commanders' color identity$/.test(p)) {
+      extras.payLifeIdentity = true;
+      continue;
+    }
+    if (/^Put a page counter on ~$/.test(p)) {
+      extras.addCounter = true;
+      continue;
+    }
+    if (/^Return an artifact you control to its owner's hand$/.test(p)) {
+      extras.returnArtifact = true;
       continue;
     }
     const syms = p.match(/^(?:\{[^}]+\})+$/) ? p.match(/\{[^}]+\}/g) : null;
@@ -635,10 +713,11 @@ function costTokens(cost: string): { tap: boolean; sac: boolean; mana: Cost | nu
       else symbols.push(s);
     }
   }
-  const { cost: mana, approx, hasX } = parseManaCost(symbols.join(''));
-  if (approx || hasX) return null;
+  const { cost: mana, approx, hasX, xCount } = parseManaCost(symbols.join(''));
+  if (approx || (hasX && xCount !== 1)) return null;
+  if (hasX) extras.xCost = true;
   const empty = mana.generic === 0 && COLORS.every((c) => !mana[c]);
-  return { tap, sac, mana: empty ? null : mana };
+  return { tap, sac, mana: empty ? null : mana, extras };
 }
 
 type Grants = NonNullable<CardDef['grants']>;
@@ -781,6 +860,76 @@ export function compileCard(raw: RawCard): Compiled {
     // Text that cannot change a game here is noted, not flagged.
     if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
       (def.notes ??= []).push(line);
+      continue;
+    }
+
+    // Simple statics
+    if (/^~ attacks each combat if able\.?$/i.test(line)) {
+      keywords.add('mustAttack');
+      continue;
+    }
+    if (/^improvise$/i.test(line)) {
+      def.improvise = true;
+      continue;
+    }
+    if ((m = /^ward \{(\d+)\}$/i.exec(line))) {
+      def.ward = Number(m[1]);
+      continue;
+    }
+    if (/^you have no maximum hand size\.?$/i.test(line)) {
+      def.noMaxHand = true;
+      continue;
+    }
+    if (/^you may cast artifact spells as though they had flash\.?$/i.test(line)) {
+      def.flashFor = { artifact: true };
+      continue;
+    }
+    if ((m = /^creatures can't attack you unless their controller pays \{(\d+)\} for each creature they control that's attacking you\.?$/i.exec(line))) {
+      def.attackTax = Number(m[1]);
+      continue;
+    }
+    if (/^whenever you tap a permanent for \{C\}, add an additional \{C\}\.?$/i.test(line)) {
+      def.colorlessBonus = 1;
+      continue;
+    }
+    if ((m = /^when there are (four) or more page counters on ~, exile it\. if you do, you gain (\d+) life\.?$/i.exec(line))) {
+      def.counterExile = { at: num(m[1] as string) as number, gain: Number(m[2]) };
+      continue;
+    }
+    if (/^as long as you control four or more artifacts, ~ has hexproof\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, self: true, keywords: ['hexproof'], cond: { artifacts: 4 } });
+      continue;
+    }
+    // Duplicant
+    if (/^when ~ enters, you may exile target nontoken creature\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'nontokenCreature', effects: [{ k: 'duplicate' }] });
+      continue;
+    }
+    if (/^as long as a card exiled with ~ is a creature card, ~ has the power, toughness, and creature types of the last creature card exiled with it\. it's still a shapeshifter\.?$/i.test(line)) {
+      (def.notes ??= []).push(line);
+      continue;
+    }
+    // Misleading Signpost
+    if (/^when ~ enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'attackingCreature', effects: [{ k: 'redirect' }] });
+      continue;
+    }
+    // Graaz, Unstoppable Juggernaut
+    if (/^juggernauts you control attack each combat if able\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, filter: { subtype: 'Juggernaut' }, keywords: ['mustAttack'] });
+      continue;
+    }
+    if (/^juggernauts you control can't be blocked by walls\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, filter: { subtype: 'Juggernaut' }, keywords: ['noWalls'] });
+      continue;
+    }
+    if (/^other creatures you control have base power and toughness 5\/3 and are juggernauts in addition to their other creature types\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 0, toughness: 0, other: true, setPT: [5, 3], keywords: ['mustAttack', 'noWalls'] });
+      continue;
+    }
+    // Fall from Favor
+    if (subtypes.includes('Aura') && /^enchanted creature doesn't untap during its controller's untap step unless that player is the monarch\.?$/i.test(line)) {
+      def.grants = { ...(def.grants ?? {}), frozenUnlessMonarch: true };
       continue;
     }
 
@@ -988,9 +1137,10 @@ export function compileCard(raw: RawCard): Compiled {
     // Triggered ability with a richer head
     const head = parseTriggerHead(line);
     if (head) {
-      const parsed = parseEffects(head.rest);
+      const sp = splitPay(head.rest);
+      const parsed = parseEffects(sp.body);
       if (parsed) {
-        triggers.push({ ...head.trig, ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        triggers.push({ ...head.trig, ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
       } else issues.push(line);
       continue;
     }
@@ -999,9 +1149,10 @@ export function compileCard(raw: RawCard): Compiled {
     const trig = TRIGGERS.find(([re]) => re.test(line));
     if (trig) {
       const body = line.replace(trig[0], '');
-      const parsed = parseEffects(body);
+      const sp = splitPay(body);
+      const parsed = parseEffects(sp.body);
       if (parsed) {
-        triggers.push({ on: trig[1], ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        triggers.push({ on: trig[1], ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
         continue;
       }
       issues.push(line);
@@ -1009,29 +1160,41 @@ export function compileCard(raw: RawCard): Compiled {
     }
 
     // Activated ability: "<costs>: <effect>"
-    if ((m = /^((?:\{[^}]+\}|Sacrifice ~)(?:,\s*(?:\{[^}]+\}|Sacrifice ~))*): (.+)$/.exec(line))) {
+    if ((m = /^([^:]+): (.+)$/.exec(line))) {
       const costs = costTokens(m[1] as string);
-      const eff = m[2] as string;
+      let eff = m[2] as string;
+      const once = /\s*Activate only once each turn\.?$/i.test(eff);
+      eff = eff.replace(/\s*Activate only once each turn\.?$/i, '');
+      const reduceMatch = /\s*This ability costs \{1\} less to activate for each other artifact you control\.?$/i.test(eff);
+      eff = eff.replace(/\s*This ability costs \{1\} less to activate for each other artifact you control\.?$/i, '');
       if (costs) {
+        const hasExtras = Object.keys(costs.extras).length > 0;
         const asMana = manaFromEffect(eff);
-        if (asMana && costs.tap && !costs.mana) {
+        if (asMana && costs.tap && !costs.mana && !hasExtras) {
           mana = costs.sac ? { ...asMana, sacrifice: true } : asMana;
           continue;
         }
         const parsed = parseEffects(eff);
-        if (parsed && (costs.tap || costs.mana || costs.sac)) {
+        if (parsed && (costs.tap || costs.mana || costs.sac || hasExtras)) {
           activated.push({
             tap: costs.tap,
             ...(costs.mana ? { mana: costs.mana } : {}),
             ...(costs.sac ? { sacrifice: true } : {}),
+            ...costs.extras,
+            ...(once ? { once: true } : {}),
+            ...(reduceMatch ? { reduce: { count: { of: 'permanents' as const, filter: { artifact: true } }, per: 1, excludeSelf: true } } : {}),
             ...(parsed.target ? { target: parsed.target } : {}),
             effects: parsed.effects,
           });
           continue;
         }
+        issues.push(line);
+        continue;
       }
-      issues.push(line);
-      continue;
+      if (/^(?:\{[^}]+\}|Sacrifice ~)(?:,\s*(?:\{[^}]+\}|Sacrifice ~))*: /.test(line)) {
+        issues.push(line);
+        continue;
+      }
     }
 
     // Spell text
