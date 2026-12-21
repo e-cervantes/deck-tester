@@ -198,3 +198,10 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Land stacks are split into untapped and tapped stacks (the tapped one is turned sideways and labelled), untapped first.
 - Opponents' graveyard and exile: the button on their side reads "Gy N · Exile N", and their library pile opens the same sheet.
 - A creature that "attacks each combat if able" (Darksteel Juggernaut) no longer looks like a hang: the action bar says it must attack and opens its card to choose whom.
+
+## Round 17 – version, mulligan, stack preview, attack animation
+
+- The app version (`0.<PR number>.0`, from `package.json` through Vite's `__APP_VERSION__`) is shown on the landing page and in the game menu. Every PR bumps it.
+- Opening hand: before turn 1 you see your 7 cards and choose Keep or Mulligan (`GameState.mulligan`, `GameConfig.chooseMulligan`, actions `Keep`, `Mulligan`, `PutBack`). The first mulligan is free; after N mulligans in total you keep 7 and put N - 1 cards on the bottom of your library (then it is shuffled). Bots and the simulator keep the old automatic mulligan.
+- Tapping any stack (tokens, basic lands, the nonbasic land pile) shows "In this stack (n)" at the top of the card sheet; each mini card previews that card. This replaces the old nonbasic lands sheet.
+- Combat damage is animated: before the damage is shown, each attacker lunges in turn at its blocker or at the player it attacks (skipped at instant speed, in replays and with reduced motion).

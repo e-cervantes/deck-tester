@@ -18,7 +18,7 @@ import type { SharedGame } from './share';
 
 export const HUMAN = 0;
 
-export function configFor(game: Pick<SharedGame, 'seed' | 'decks'>, lib: CardLibrary, decks: DeckEntry[]): GameConfig {
+export function configFor(game: Pick<SharedGame, 'seed' | 'decks' | 'mulligan'>, lib: CardLibrary, decks: DeckEntry[]): GameConfig {
   const built = game.decks.map((id) => {
     const entry = decks.find((d) => d.id === id);
     if (!entry) throw new Error(`Deck "${id}" is not available`);
@@ -28,6 +28,7 @@ export function configFor(game: Pick<SharedGame, 'seed' | 'decks'>, lib: CardLib
     seed: game.seed,
     decks: built.map((b) => b.cards),
     commanders: built.map((b) => b.commander),
+    ...(game.mulligan ? { chooseMulligan: [HUMAN] } : {}),
     log: true,
   };
 }
