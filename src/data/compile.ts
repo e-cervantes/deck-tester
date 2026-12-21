@@ -332,6 +332,8 @@ function parseSentence(raw: string): Parsed | null {
   if (/^destroy all artifacts, creatures, and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'creature', 'enchantment'] }] };
   if (/^counter target creature or planeswalker spell$/i.test(t)) return { target: 'creatureOrPlaneswalkerSpell', effects: [{ k: 'counter' }] };
   if (/^put a \+1\/\+1 counter on each artifact creature you control$/i.test(t)) return { effects: [{ k: 'countersAll', filter: { type: 'creature', artifact: true } }] };
+  if (/^put a (?:gold|page) counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^~ deals X damage to each creature without flying and each planeswalker$/i.test(t)) return { effects: [{ k: 'sweep', n: 0, byX: 1, walkers: true, filter: { notKeyword: 'flying' } }] };
   if (/^put a \+1\/\+1 counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
   if (/^(?:it|~) can't be blocked this turn$/i.test(t)) return { effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
   if (/^target creature can't be blocked this turn$/i.test(t)) return { target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
@@ -365,7 +367,12 @@ function parseSentence(raw: string): Parsed | null {
   }
   if ((m = /^each opponent draws (a|one|two|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'oppDraw', n: num(m[1] as string) as number }] };
   if ((m = /^mill (a|one|two|three|four|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'mill', n: num(m[1] as string) as number }] };
-  if ((m = /^you may discard a card\. if you do, draw (two|three|a) cards?$/i.exec(t))) return null;
+  if ((m = /^you may discard a card\. if you do, draw (two|three|a) cards?$/i.exec(t))) return { effects: [{ k: 'rummage', n: num(m[1] as string) as number }] };
+  if (/^it deals damage equal to its power to any target$/i.test(t)) {
+    const spec = targetPhrase('any target');
+    if (spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: 0, subjectPower: true }] };
+  }
+  if (/^Dragons you control get \+1\/\+0 until end of turn$/.test(t)) return { effects: [{ k: 'pumpAll', power: 1, toughness: 0, filter: { subtype: 'Dragon' } }] };
   if (/^each opponent sacrifices a creature(?: of their choice)?$/i.test(t) || /^each other player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'eachOpp' }] };
   if (/^each player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'each' }] };
   if (/^exile target player's graveyard$/i.test(t)) return { target: 'opponent', effects: [{ k: 'exileGraveyard' }] };
@@ -576,6 +583,9 @@ function parseEffects(text: string): Parsed | null {
   if (/^each other player sacrifices a creature of their choice\. you create a 2\/2 black Zombie creature token for each creature sacrificed this way\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'sacrifice', who: 'eachOpp', zombies: true }] };
   }
+  if ((w = /^you may discard a card\. if you do, draw (a|two|three) cards?\.?$/i.exec(text.trim()))) return { effects: [{ k: 'rummage', n: num(w[1] as string) as number }] };
+  if (/^target creature you control deals damage equal to its power to each other creature and each opponent\.?$/i.test(text.trim())) return { target: 'ownCreature', effects: [{ k: 'ignite' }] };
+  if (/^the owner of target permanent shuffles it into their library, then reveals the top card of their library\. if it's a permanent card, they put it onto the battlefield\.?$/i.test(text.trim())) return { target: 'permanent', effects: [{ k: 'chaosWarp' }] };
   if (/^draw three cards\. then discard two cards unless you discard an artifact card\.?$/i.test(text.trim())) return { effects: [{ k: 'thirst' }] };
   if (/^return target creature card from your graveyard to the battlefield\. if it's an angel, put two \+1\/\+1 counters on it\.?$/i.test(text.trim())) {
     return { target: 'graveyardCreature', effects: [{ k: 'reanimate', counterIf: { subtype: 'Angel', n: 2 } }] };
@@ -668,6 +678,10 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (six|seven|five) or more lands, ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: { lands: ({ five: 5, six: 6, seven: 7 } as Record<string, number>)[m[1] as string] } }, rest: line.slice(m[0].length) };
   }
+  if (/^[Ww]henever a creature you control enters, ?/.test(line)) {
+    return { trig: { on: 'creatureEtb', includeSelf: true }, rest: line.replace(/^[Ww]henever a creature you control enters, ?/, '') };
+  }
+  if ((m = /^[Ww]henever you cast a creature spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { type: 'creature' } }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever ~ or another Dragon you control enters(?: the battlefield)?, ?/.exec(line))) {
     return { trig: { on: 'creatureEtb', filter: { subtype: 'Dragon' }, includeSelf: true }, rest: line.slice(m[0].length) };
   }
@@ -895,7 +909,7 @@ function costTokens(cost: string): CostInfo | null {
       sac = true;
       continue;
     }
-    if (/^Remove a page counter from ~$/.test(p)) {
+    if (/^Remove a (?:page|gold) counter from ~$/.test(p)) {
       extras.removeCounter = true;
       continue;
     }
@@ -992,7 +1006,7 @@ export function compileCard(raw: RawCard): Compiled {
   if (raw.layout && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
     issues.push(`layout ${raw.layout}`);
   }
-  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))) {
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && /^Read ahead/m.test(raw.text ?? ''))) {
     issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))}`);
   }
 
@@ -1038,6 +1052,7 @@ export function compileCard(raw: RawCard): Compiled {
   let mana: ManaSource | undefined;
 
   const allLines = normalizeLines(raw);
+  let havenDragons = false;
   for (let li = 0; li < allLines.length; li++) {
     const line = allLines[li] as string;
     let m: RegExpExecArray | null;
@@ -1148,6 +1163,196 @@ export function compileCard(raw: RawCard): Compiled {
     }
 
     // Reign of Dragons
+    const R1: Cost = { generic: 0, R: 1 };
+    const bullets = (n: number): string[] => {
+      const out: string[] = [];
+      while (out.length < n && li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) out.push((allLines[++li] as string).replace(/^•\s*/, ''));
+      return out;
+    };
+    if (/^when ~ dies, choose one —$/i.test(line) && def.name === 'Atsushi, the Blazing Sky') {
+      const b = bullets(2);
+      if (/^Exile the top two cards of your library\. Until the end of your next turn, you may play those cards\.$/.test(b[0] ?? '') && /^Create three Treasure tokens\.$/.test(b[1] ?? '')) {
+        triggers.push({ on: 'dies', effects: [{ k: 'pickOne', options: [[{ k: 'impulse', n: 2, until: 'next' }], [{ k: 'treasure', n: 3 }]] }] });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^whenever one or more Dragons you control deal combat damage to an opponent, choose one that hasn't been chosen this turn —$/i.test(line)) {
+      const b = bullets(3);
+      if (b.length === 3) {
+        triggers.push({
+          on: 'combatDamage',
+          once: true,
+          filter: { subtype: 'Dragon' },
+          effects: [{ k: 'pickOne', options: [[{ k: 'destroyOppArtifact' }], [{ k: 'burnOthers', n: 4 }], [{ k: 'impulse', n: 1, until: 'turn' }]] }],
+        });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^at the beginning of your upkeep, exile the top card of your library\. you may play that card this turn\.?$/i.test(line)) {
+      triggers.push({ on: 'upkeep', effects: [{ k: 'impulse', n: 1, until: 'turn' }] });
+      continue;
+    }
+    if (/^as ~ enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'mirror' }] });
+      continue;
+    }
+    if ((m = /^when ~ enters, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater\. you may play those cards until your next end step\. at the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled\.?$/i.exec(line)) || /^whenever ~ attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater\./i.test(line)) {
+      const fx: Effect[] = [{ k: 'impulse', n: 0, until: 'turn', burn: 2, xFrom: { of: 'permanents', filter: { type: 'creature', minPower: 4 } } }];
+      triggers.push({ on: /^when ~ enters/i.test(line) ? 'etb' : 'attacks', effects: fx });
+      continue;
+    }
+    if (/^whenever ~ attacks, ~ deals 4 damage to any target and 3 damage to each of up to two other targets\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', target: 'any', effects: [{ k: 'damage', n: 4 }, { k: 'spread', n: 3, count: 2 }] });
+      continue;
+    }
+    if (/^this saga deals 2 damage to each creature and each opponent\.?$/i.test(line)) {
+      (def.saga ??= []).push({ effects: [{ k: 'sweep', n: 2, opponents: true }] });
+      continue;
+    }
+    if (/^discard any number of cards, then draw that many cards\.?$/i.test(line)) {
+      (def.saga ??= []).push({ effects: [{ k: 'rummageAny' }] });
+      continue;
+    }
+    if (def.saga && /^create a 4\/4 red Dragon creature token with flying\.?$/i.test(line)) {
+      def.saga.push({ effects: [{ k: 'token', n: 1, power: 4, toughness: 4, name: 'Dragon', colors: ['R'], keywords: ['flying'] }] });
+      continue;
+    }
+    if (/^read ahead$/i.test(line)) continue;
+    if (/^as long as two or more nonland permanents entered the battlefield under your control this turn, ~ is a dragon with base power and toughness 4\/4, flying, and "\{R\}: dragons you control get \+1\/\+0 until end of turn\."$/i.test(line)) {
+      def.celebration = { power: 4, toughness: 4, subtype: 'Dragon', keywords: ['flying'] };
+      activated.push({ tap: false, mana: R1, cond: { dragonNow: true }, effects: [{ k: 'pumpAll', power: 1, toughness: 0, filter: { subtype: 'Dragon' } }] });
+      continue;
+    }
+    if (/^myriad$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'myriad' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, you may pay \{5\}\{R\}\{R\}\. if you do, untap all attacking creatures and after this phase, there is an additional combat phase\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', pay: { generic: 5, R: 2 }, effects: [{ k: 'untapAttackers' }, { k: 'extraCombat' }] });
+      continue;
+    }
+    if (/^discover 10\. if the discovered card's mana value is less than 10, create a number of tapped treasure tokens equal to the difference\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'discover', castMv: 10, maxMv: 10, treasureDiff: true }] };
+      continue;
+    }
+    if (/^when ~ enters, exile cards from the top of your library until you exile a nonland card\. you may cast it without paying its mana cost if that spell's mana value is 8 or less\. if you don't, put that card into your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'discover', castMv: 8 }] });
+      continue;
+    }
+    if (/^when a Dragon you control enters, return ~ to its owner's hand\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Dragon' }, effects: [{ k: 'bounceSelf' }] });
+      continue;
+    }
+    if (/^you don't lose unspent red mana as steps and phases end\.?$/i.test(line) || /^you may look at the top card of your library any time\.?$/i.test(line)) {
+      (def.notes ??= []).push(line);
+      continue;
+    }
+    if (/^when ~ dies, you may pay any amount of \{R\}\. when you do, it deals that much damage to any target\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', target: 'any', optional: true, effects: [{ k: 'dieBurn' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, if you attacked with creatures with total power 6 or greater this combat, you may put a Dragon creature card from your hand onto the battlefield tapped and attacking\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', cond: { combatPower: 6 }, effects: [{ k: 'putDragonAttacking' }] });
+      continue;
+    }
+    if (/^dragon spells you cast cost \{1\} less to cast\.?$/i.test(line)) {
+      def.reduce = { filter: { subtype: 'Dragon' }, n: 1 };
+      continue;
+    }
+    if (/^whenever ~ attacks, if you control three or more Dragons, until end of turn, ~ becomes a Dragon with base power and toughness 5\/5 and gains flying\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', cond: { subtypeCount: { name: 'Dragon', n: 3 } }, effects: [{ k: 'selfDragon', power: 5, toughness: 5 }] });
+      continue;
+    }
+    if (/^\{1\}, \{T\}: Add two mana in any combination of colors\. Spend this mana only to cast Dragon spells or activate abilities of Dragons\.?$/i.test(line)) {
+      mana = { colors: [], any: true, amount: 1, only: { subtype: 'Dragon' } };
+      continue;
+    }
+    if (/^\{R\}, \{T\}, Sacrifice ~: Look at the top seven cards of your library\. You may reveal a Dragon card from among them and put it into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: R1, sacrifice: true, effects: [{ k: 'lookTake', n: 7, subtype: 'Dragon' }] });
+      continue;
+    }
+    if (/^as ~ enters, choose Khans or Dragons\.?$/i.test(line)) {
+      def.chooseMode = ['Khans', 'Dragons'];
+      continue;
+    }
+    if (/^• Khans — At the beginning of your upkeep, exile the top card of your library\. Until end of turn, you may play that card\.$/.test(line)) {
+      triggers.push({ on: 'upkeep', cond: { chosen: 'Khans' }, effects: [{ k: 'impulse', n: 1, until: 'turn' }] });
+      continue;
+    }
+    if (/^• Dragons — Whenever a creature you control leaves the battlefield, ~ deals 1 damage to any target\.$/.test(line)) {
+      triggers.push({ on: 'permLeaves', filter: { type: 'creature' }, cond: { chosen: 'Dragons' }, target: 'any', effects: [{ k: 'damage', n: 1 }] });
+      continue;
+    }
+    if (/^when ~ enters, you may behold a Dragon\. if you do, create a Treasure token\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'beholdTreasure' }] });
+      continue;
+    }
+    if (/^whenever a Dragon you control enters, put a \+1\/\+1 counter on ~\. until end of turn, ~ becomes a Dragon in addition to his other types and gains flying\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Dragon' }, effects: [{ k: 'counters', n: 1 }, { k: 'selfDragon' }] });
+      continue;
+    }
+    if (/^dethrone$/i.test(line)) {
+      def.dethrone = true;
+      continue;
+    }
+    if (/^whenever ~ attacks for the first time each turn, if it's attacking the player with the most life or tied for most life, untap all attacking creatures\. after this phase, there is an additional combat phase\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', oncePerTurn: true, cond: { attackMostLife: true }, effects: [{ k: 'untapAttackers' }, { k: 'extraCombat' }] });
+      continue;
+    }
+    if (/^whenever a Dragon you control enters, you may pay \{R\}\. if you do, return ~ from your graveyard to your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', fromGraveyard: true, filter: { subtype: 'Dragon' }, pay: R1, effects: [{ k: 'toHandSelf' }] });
+      continue;
+    }
+    if (/^whenever a Dragon you control becomes the target of a spell or ability an opponent controls, ~ deals 3 damage to that player\.?$/i.test(line)) {
+      def.onDragonTargeted = 3;
+      continue;
+    }
+    if (/^you may cast creature spells with power 4 or greater from the top of your library\. if you cast a creature spell this way, it gains haste until end of turn\.?$/i.test(line)) {
+      def.topCast = { type: 'creature', minPower: 4 };
+      continue;
+    }
+    if (/^as long as you control your commander, ~ gets \+2\/\+2 and has "whenever ~ attacks, it deals 7 damage to target creature defending player controls\."$/i.test(line)) {
+      def.lieutenant = { power: 2, toughness: 2 };
+      triggers.push({ on: 'attacks', cond: { commander: true }, target: 'opponentCreature', effects: [{ k: 'damage', n: 7 }] });
+      continue;
+    }
+    if (/^\{T\}: Add one mana of any color\. Spend this mana only to cast a Dragon creature spell\.?$/i.test(line)) {
+      havenDragons = true;
+      continue;
+    }
+    if (/^\{2\}, \{T\}, Sacrifice ~: Return target Dragon creature card or Ugin planeswalker card from your graveyard to your hand\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 2 }, sacrifice: true, target: 'graveyardDragon', effects: [{ k: 'regrow' }] });
+      continue;
+    }
+    if (/^\{R\}, \{T\}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: R1, cond: { oppDamaged: 7 }, effects: [{ k: 'playHidden' }] });
+      continue;
+    }
+    if (/^as long as ~ is in your graveyard and you control a Mountain, creatures you control have haste\.?$/i.test(line)) {
+      def.gyHaste = true;
+      continue;
+    }
+    if (/^\{T\}: Add \{R\}\. If that mana is spent on a Dragon creature spell, it gains haste until end of turn\.?$/i.test(line)) {
+      mana = { colors: ['R'], amount: 1, hasteDragon: true };
+      continue;
+    }
+    if (/^add \{R\} for each tapped land your opponents control\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'ritual', n: 0, perTappedOppLand: true }] };
+      continue;
+    }
+    if (/^at the beginning of your upkeep, look at the top card of your library\. if it's a creature card of the chosen type, you may reveal it and put it into your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'upkeep', effects: [{ k: 'topToHand', filter: { type: 'creature', chosen: 'type' } }] });
+      continue;
+    }
+    if (/^whenever you cast a noncreature or Dragon spell, ~ deals 1 damage to each opponent\.?$/i.test(line)) {
+      const eff: Effect[] = [{ k: 'lose', n: 1, who: 'eachOpp' }];
+      triggers.push({ on: 'cast', filter: { notType: 'creature' }, effects: eff }, { on: 'cast', filter: { subtype: 'Dragon' }, effects: eff });
+      continue;
+    }
+    if (/^whenever a creature you control with flying enters, it gains haste until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', includeSelf: true, filter: { type: 'creature', keyword: 'flying' }, effects: [{ k: 'subjectBoost', haste: true }] });
+      continue;
+    }
     if (/^each dragon you control enters with an additional \+1\/\+1 counter on it\.?$/i.test(line)) {
       def.enterBonus = { filter: { subtype: 'Dragon' }, n: 1 };
       continue;
@@ -1722,6 +1927,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (!def.basic && !(raw.text ?? '').trim().length) issues.push('land produces no mana');
     else if (!def.basic && !issues.length) issues.push('mana ability');
   }
+  if (mana && havenDragons) mana = { ...mana, anyFor: { subtype: 'Dragon' } };
   if (mana) def.mana = mana;
   if (type === 'artifact' && !mana && (raw.text ?? '').includes('Add ')) {
     // e.g. mana rocks with extra clauses: left flagged by the unmatched line already.

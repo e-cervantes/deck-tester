@@ -13,7 +13,7 @@
     toughness?: number;
     selected?: boolean;
     attacking?: boolean;
-    size?: 'xs' | 'sm' | 'md';
+    size?: 'xs' | 'sm' | 'md' | 'lg';
     showImages?: boolean;
     onclick?: () => void;
   }
@@ -65,6 +65,9 @@
 
 <style>
   .tile { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; text-align: left; padding: 4px; overflow: hidden; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); min-height: 0; transition: transform 0.15s; }
+  .tile.lg { width: 140px; height: 196px; padding: 6px; }
+  .tile.lg .name { font-size: 14px; }
+  .tile.lg .pt { font-size: 15px; }
   .tile.md { width: 56px; height: 78px; }
   .tile.sm { width: 45px; height: 63px; padding: 3px; }
   .tile.xs { width: 34px; height: 47px; padding: 2px; border-width: 1px; border-radius: 5px; }

@@ -115,6 +115,7 @@ export type TargetSpec =
   | 'nontokenCreature'
   | 'graveyardCreatureAny'
   | 'graveyardCreatureOther'
+  | 'graveyardDragon'
   | 'graveyardZombie'
   | 'attackingCreature'
   /** An artifact, an enchantment, or a creature with power 4 or greater (Exorcise). */
@@ -130,7 +131,9 @@ export type TargetSpec =
 
 export type Effect = XScaled &
   (
-  | { k: 'damage'; n: number }
+  | { k: 'damage'; n: number; subjectPower?: boolean }
+  /** "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. */
+  | { k: 'rummage'; n: number }
   | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
   | { k: 'gain'; n: number }
   | { k: 'drain'; n: number }
@@ -166,7 +169,7 @@ export type Effect = XScaled &
   /** Attach the source (an Equipment) to the target creature. */
   | { k: 'attach' }
   /** Damage to every matching creature (and optionally each opponent). */
-  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean }
+  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
@@ -275,7 +278,49 @@ export type Effect = XScaled &
   /** Reveal until a land: it enters tapped, the rest go to the bottom. */
   | { k: 'landDig' }
   /** Put a stun counter on this. */
-  | { k: 'stun' });
+  | { k: 'stun' }
+  /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
+  | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number }
+  /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
+  | { k: 'discover'; castMv: number; maxMv?: number; treasureDiff?: boolean }
+  /** The target creature you control deals damage equal to its power to each other creature and each opponent. */
+  | { k: 'ignite' }
+  /** The owner shuffles the target permanent into their library, then reveals the top card: a permanent goes onto the battlefield. */
+  | { k: 'chaosWarp' }
+  /** Damage to up to `count` opponents other than the target player (lowest life first). */
+  | { k: 'spread'; n: number; count: number }
+  /** Until end of turn this becomes a Dragon (and base power and toughness if given) with flying. */
+  | { k: 'selfDragon'; power?: number; toughness?: number }
+  /** Untap all attacking creatures. */
+  | { k: 'untapAttackers' }
+  /** After this combat there is an additional combat phase. */
+  | { k: 'extraCombat' }
+  /** Put the best Dragon creature card from your hand onto the battlefield tapped and attacking. */
+  | { k: 'putDragonAttacking' }
+  /** For each opponent other than the defender, a token copy attacks that player; exiled at end of combat. */
+  | { k: 'myriad' }
+  /** Destroy the best artifact the damaged opponent controls. */
+  | { k: 'destroyOppArtifact' }
+  /** Damage to each opponent other than the player this trigger is about. */
+  | { k: 'burnOthers'; n: number }
+  /** Pay as much {R} as you can: that much damage to the target. */
+  | { k: 'dieBurn' }
+  /** Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. */
+  | { k: 'lookTake'; n: number; subtype: string }
+  /** If the top card matches the filter, put it into your hand. */
+  | { k: 'topToHand'; filter: CardFilter }
+  /** As this artifact enters it may become a copy of the best creature until end of turn, with haste. */
+  | { k: 'mirror' }
+  /** Untap up to n of your lands (mana that is added and spent at once). */
+  | { k: 'ritual'; n: number; perTappedOppLand?: boolean }
+  /** Return this card from your graveyard to your hand. */
+  | { k: 'toHandSelf' }
+  /** Return this permanent to its owner's hand. */
+  | { k: 'bounceSelf' }
+  /** Create a Treasure if you control a Dragon or hold one in hand (behold). */
+  | { k: 'beholdTreasure' }
+  /** Discard lands you have no use for, then draw that many cards. */
+  | { k: 'rummageAny' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -347,7 +392,9 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string };
+  /** Works while the card is in its owner's graveyard (Spit Flame). */
+  fromGraveyard?: boolean;
   /** Triggers only once each turn. */
   oncePerTurn?: boolean;
   /** cast and combatDamage triggers: whose spell or creature counts (default you). */
@@ -388,7 +435,7 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number };
+  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
@@ -406,6 +453,10 @@ export interface Activated extends Ability {
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
 export interface ManaSource {
   colors: Color[];
+  /** Any colour when paying for a spell that matches (Haven of the Spirit Dragon). */
+  anyFor?: CardFilter;
+  /** A Dragon creature spell paid with this mana gains haste. */
+  hasteDragon?: boolean;
   any?: boolean;
   amount: number;
   /** Sacrificed when tapped for mana (Treasure). */
@@ -522,6 +573,22 @@ export interface CardDef {
   gift?: boolean;
   /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
   enterBonus?: { filter: CardFilter; n: number; perMatching?: boolean };
+  /** You may cast creature spells matching this from the top of your library; they gain haste (Thundermane Dragon). */
+  topCast?: CardFilter;
+  /** While in your graveyard and you control a Mountain, your creatures have haste (Anger). */
+  gyHaste?: boolean;
+  /** A Dragon you control that an opponent's spell or ability targets: that player takes this much damage. */
+  onDragonTargeted?: number;
+  /** +1/+1 counter when attacking the player with the most life. */
+  dethrone?: boolean;
+  /** Becomes this while two or more nonland permanents entered under your control this turn (Goddric). */
+  celebration?: { power: number; toughness: number; subtype: string; keywords: Keyword[] };
+  /** Gets this while you control your commander. */
+  lieutenant?: { power: number; toughness: number };
+  /** The engine picks one of these as it enters (Outpost Siege). */
+  chooseMode?: string[];
+  /** A Saga with read ahead: chapter abilities in order. */
+  saga?: Ability[];
   /** Enters with this many counters. */
   entersWith?: number;
   /** You have hexproof. */
@@ -626,6 +693,16 @@ export interface GameObject {
   trigTurn: number;
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
+  /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
+  impulse: { until: number; burn?: number } | undefined;
+  /** Creature types gained until end of turn. */
+  tmpTypes: string[] | undefined;
+  /** Base power and toughness until end of turn. */
+  tmpBase: [number, number] | undefined;
+  /** A token exiled at the end of combat (Myriad). */
+  exileEnd: boolean;
+  /** Copy effect that ends at end of turn (Cursed Mirror). */
+  mirror: boolean;
   /** Bonuses from attached Auras and Equipment; recomputed after every action. */
   grantP?: number;
   grantT?: number;
@@ -661,6 +738,10 @@ export interface Player {
   identity: Color[];
   /** Combat damage received, keyed by the commander's object id. */
   commanderDamage: Record<number, number>;
+  /** Nonland permanents that entered under this player's control this turn. */
+  etbThisTurn: number;
+  /** Damage and life loss taken this turn. */
+  dmgTaken: number;
 }
 
 export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
@@ -715,6 +796,8 @@ export type Status = 'playing' | 'won' | 'draw';
 export interface GameState {
   /** Until end of turn: combat damage from creatures without this subtype is prevented. */
   fogSubtype: string | null;
+  /** Additional combat phases still to come this turn. */
+  extraCombats: number;
   seed: number;
   rngState: number;
   startingLife: number;
@@ -741,7 +824,7 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static'; kicked?: true; gift?: true; alt?: true }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top'; kicked?: true; gift?: true; alt?: true }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

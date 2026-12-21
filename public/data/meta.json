@@ -2,9 +2,9 @@
  "built": "2026-12-21",
  "source": "MTGJSON deck files (card data) - images are fetched from Scryfall at runtime",
  "cards": 6586,
- "supportedCards": 894,
+ "supportedCards": 943,
  "decks": 221,
  "precons": 206,
  "practice": 15,
- "fullySupportedDecks": 19
+ "fullySupportedDecks": 20
 }
