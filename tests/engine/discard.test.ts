@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legalActions } from '../../src/engine';
+import { explainUnavailable, legalActions } from '../../src/engine';
 import { act, blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 describe('choosing discards', () => {
@@ -30,7 +30,7 @@ describe('choosing discards', () => {
     const toss = give(s, 0, creature('Toss', 1, 1), 'hand');
     const sp = give(s, 0, spell('Rummage', 'sorcery', { generic: 0, R: 1 }, { effects: [{ k: 'rummage', n: 2 }] }), 'hand');
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === sp)));
-    expect(s.discards).toEqual([{ player: 0, n: 1, draw: 2 }]);
+    expect(s.discards).toEqual([{ player: 0, n: 1, draw: 2, optional: true }]);
     expect(s.players[0]!.hand).toEqual([keep, toss]);
     s = act(s, { type: 'Discard', id: toss });
     expect(s.players[0]!.graveyard).toContain(toss);
@@ -66,5 +66,23 @@ describe('choosing the mode of a "choose one" trigger', () => {
     s = resolveAll(s);
     expect(s.players[0]!.life).toBe(43);
     expect(s.players[0]!.hand).toHaveLength(0);
+  });
+});
+
+describe('explaining what a card cannot do right now', () => {
+  it('names the missing mana, summoning sickness, sacrifice fodder and timing', () => {
+    let s = blankGame();
+    const gisa = give(s, 0, creature('Gisa', 3, 4, { activated: [{ tap: true, mana: { generic: 0, B: 1 }, sacCreature: { other: true }, effects: [{ k: 'draw', n: 1 }] }] }), 'battlefield', { ready: false });
+    expect(explainUnavailable(s, 0, gisa)).toEqual([{ kind: 'activate', ability: 0, reason: 'Summoning sick: it came under your control this turn' }]);
+    s.objects[gisa]!.summoningSick = false;
+    expect(explainUnavailable(s, 0, gisa)[0]!.reason).toBe('Needs another creature to sacrifice');
+    give(s, 0, creature('Fodder', 1, 1), 'battlefield');
+    expect(explainUnavailable(s, 0, gisa)[0]!.reason).toBe('Not enough mana: needs B, you have 0 untapped mana sources');
+    giveLands(s, 0, ['B']);
+    expect(explainUnavailable(s, 0, gisa)).toEqual([]); // it can be used now
+    const big = give(s, 0, creature('Big', 5, 5, { cost: { generic: 4, B: 1 } }), 'hand');
+    expect(explainUnavailable(s, 0, big)[0]!.reason).toBe('Not enough mana: needs 4 B, you have 1 untapped mana source');
+    s = act(s, { type: 'PassMain' }); // combat: sorcery-speed things wait
+    expect(explainUnavailable(s, 0, big)[0]!.reason).toBe('Only in your main phase with an empty stack');
   });
 });

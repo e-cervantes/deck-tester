@@ -19,9 +19,20 @@
     count?: number;
     /** A short label such as the player an attacker is going for. */
     note?: string;
+    /** A commander: shows a crown. */
+    commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, damage = 0, power, toughness, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, damage = 0, power, toughness, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  // Power/toughness above or below the printed card shows in green or red.
+  const pt = $derived.by(() => {
+    if (def.type !== 'creature') return '';
+    const p = power ?? def.power;
+    const t = toughness ?? def.toughness;
+    if (p > def.power || t > def.toughness) return p < def.power || t < def.toughness ? 'mixed' : 'up';
+    if (p < def.power || t < def.toughness) return 'down';
+    return '';
+  });
 
   let src = $state<string | null>(null);
   $effect(() => {
@@ -66,10 +77,11 @@
     <span class="type">{def.type}</span>
   {/if}
   {#if def.type === 'creature'}
-    <span class="pt" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
+    <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
   {/if}
   {#if counters > 0}<span class="badge counters">+{counters}</span>{/if}
   {#if count > 1}<span class="badge count">×{count}</span>{/if}
+  {#if commander}<span class="crown" title="Commander" aria-label="Commander">👑</span>{/if}
   {#if note}<span class="note">{note}</span>{/if}
   {#if def.flagged}<span class="badge flag" title={def.flagged}>⚠</span>{/if}
 </button>
@@ -106,4 +118,10 @@
   .tile.stacked { box-shadow: 3px 3px 0 -1px var(--line), 6px 6px 0 -2px var(--line); margin-right: 6px; }
   .note { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; font-size: 8px; font-weight: 700; line-height: 1.2; text-align: center; padding: 1px 2px; color: #fff; background: #b34a38e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .badge.flag { right: 2px; top: 2px; color: var(--warn); }
+  .pt.up:not(.hurt) { color: #7fe08f; }
+  .pt.down:not(.hurt) { color: #ff8a7a; }
+  .pt.mixed:not(.hurt) { color: #ffd479; }
+  .crown { position: absolute; top: 2px; right: 2px; padding: 1px 2px; border-radius: 6px; background: #000b; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 2px #000); pointer-events: none; z-index: 2; }
+  .tile.xs .crown { font-size: 8px; top: 1px; right: 1px; padding: 0 1px; }
+  .tile.lg .crown { font-size: 20px; top: 6px; right: 6px; }
 </style>

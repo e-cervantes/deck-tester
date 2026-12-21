@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileCard } from '../../src/data/compile';
-import { creatureStats, type CardDef } from '../../src/engine';
-import { attack, blankGame, cast, creature, give, giveLands, resolveAll } from '../helpers/scenario';
+import { creatureStats, legalActions, type CardDef } from '../../src/engine';
+import { act, attack, blankGame, cast, creature, give, giveLands, resolveAll } from '../helpers/scenario';
 
 const dragon = (name: string, p = 4, t = 4, extra: Partial<CardDef> = {}): CardDef =>
   creature(name, p, t, { typeLine: 'Creature — Dragon', colors: ['R'], ...extra });
@@ -49,12 +49,18 @@ describe('Dragon payoffs', () => {
     const def = compiled('Bitter Reunion', 'Haste\nWhen ~ enters, you may discard a card. If you do, draw two cards.', 'Enchantment', 0, 0, '{1}{R}');
     expect(def.triggers?.[0]?.effects[0]).toEqual({ k: 'rummage', n: 2 });
     const s = blankGame();
-    give(s, 0, creature('Junk', 1, 1));
+    const junk = give(s, 0, creature('Junk', 1, 1));
     const id = give(s, 0, def);
     giveLands(s, 0, ['R', 'R']);
-    const hand = s.players[0]!.hand.length;
-    const s2 = resolveAll(cast(s, id));
-    expect(s2.players[0]!.hand.length).toBe(hand);
+    const s1 = resolveAll(cast(s, id));
+    // "You may discard": even with one card in hand the player chooses, and may decline.
+    expect(s1.discards).toEqual([{ player: 0, n: 1, draw: 2, optional: true }]);
+    expect(legalActions(s1).at(-1)).toEqual({ type: 'DeclineDiscard' });
+    const kept = act(s1, { type: 'DeclineDiscard' });
+    expect(kept.players[0]!.hand).toEqual([junk]);
+    const s2 = act(s1, { type: 'Discard', id: junk });
+    expect(s2.players[0]!.hand).toHaveLength(2);
+    expect(s2.players[0]!.graveyard).toContain(junk);
   });
   it('Warstorm Surge: a creature entering deals damage equal to its power', () => {
     const def = compiled('Warstorm Surge', 'Whenever a creature you control enters, it deals damage equal to its power to any target.', 'Enchantment', 0, 0, '{5}{R}');

@@ -163,3 +163,11 @@ The browser tests now also run at Samsung Galaxy A55 sizes (384x824 portrait, 82
 - Deck choice moved to a full-screen picker (`src/ui/DeckPicker.svelte`) with two tabs, Precons (the five Foundations Commander decks featured first) and Practice, plus search.
 - Sidebar menu (`src/ui/Sidebar.svelte`, ☰ or a swipe from the left edge): Continue game, Update precons, Share my deck, Download card images, game speed, Share app, About and licences (the full Fan Content Policy notice). Closes on the scrim, ✕, Escape, back or a swipe to the left.
 - The game in progress is saved to localStorage (config and actions, every two seconds and when the page is hidden) and replayed exactly to continue; it is dropped once the game ends or the decks no longer exist.
+
+## Round 13 – why a card can't be played, command zone, life changes
+
+- `explainUnavailable(state, player, cardId)` lists why each play of a card is not offered right now: not your priority, wrong phase or stack not empty, not enough mana (cost against untapped mana sources), tapped, summoning sick, crew or loyalty limits, missing sacrifice fodder, too few cards to discard, a land already played, no legal target. The card sheet shows these reasons instead of "Nothing to do".
+- "You may discard" effects (rummage, Bitter Reunion, Hazoret's Monument style) are optional: `PendingDiscard.optional` adds a `DeclineDiscard` action (offered last, so bots behave as before) and the UI shows a "Don't discard" button.
+- Commanders show a 👑 badge on the battlefield. Each board has a command zone next to the lands showing the commander, its tax and a glow when it can be cast; the commander left the hand fan.
+- Board tiles colour power/toughness green when raised and red when lowered from the printed values.
+- Every life change floats a "-N" / "+N" over the player's avatar or life badge (combat, effects, life loss and gain).
