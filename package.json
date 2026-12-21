@@ -1,0 +1,19 @@
+{
+  "name": "deck-tester",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Offline Commander deck tester with AI opponents (engine, batch simulator, mobile-first web UI)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "sim": "tsx src/sim/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
