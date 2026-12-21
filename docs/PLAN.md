@@ -65,6 +65,54 @@ Engine:
 - Triggered abilities choose their targets by a fixed heuristic; scry keeps or bottoms cards by a simple rule.
 
 Data:
-- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; X costs, `*` power, auras, equipment, vehicles, sagas, planeswalkers, double-faced and split cards are flagged.
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, double-faced and split cards are flagged.
 
-Not verified here: the current Wizards of the Coast Fan Content Policy. Check it before sharing the app widely, and keep the unofficial notice.
+Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.
+
+### Engine features added after the first build
+
+- Single `{X}` in a mana cost: the caster pays X (only the largest affordable X is offered), effects scale with `byX`, permanents can enter with X counters.
+- "Choose one" spells: each mode is a separate Cast action.
+- Auras and Equipment: `attach`/`grants` on the card, recomputed after every action. Auras go to the graveyard when their creature leaves; Equipment stays unattached. Equip is a sorcery-speed activated ability.
+- Planeswalkers: loyalty counters, one loyalty ability per turn, state-based death at 0, damaged by "any target" effects. **Creatures cannot attack planeswalkers yet.**
+- Effect on coverage: only 21 more cards (361 to 382 of 6,586) became fully supported, because the cards that use these features almost all carry other unmatched text. The remaining gap is a long tail of one-off abilities, not these features.
+
+### Foundations Commander decks (round 1)
+
+Target: the five FDC precons (Calling All Angels, Keen Engineering, Reign of Dragons, Tramplesaurus Rex, Wretched Ranks). They share 277 distinct unsupported cards, almost all one-offs.
+
+Added: `CardFilter` (type, subtype, colour, artifact, power, chosen type), type lords and keyword grants through `anthem`/`anthems`, cost reducers and affinity, counted values (`Count`, used for `*/*` creatures, X from the board, devotion), cast, combat-damage and end-step triggers with filters, monarch, investigate and Clues, sweepers, "each opponent sacrifices", can't-block, can't-be-countered, "choose a creature type" (the engine picks the most common type in the deck), more target kinds (artifact, enchantment, permanent...), destroy and exile on any permanent.
+
+Result: fully supported cards 382 to 571 of 6,586; those five decks went from 277 to 208 unsupported distinct cards (26% to 45% of their non-basic cards are implemented). Still unsupported there: Vehicles and Crew, Ward, Living weapon, Hideaway, Gift, "choose two", copy effects, additional costs, alternate costs, and many single-card abilities.
+
+### Foundations Commander decks (round 2): Keen Engineering is 100%
+
+Keen Engineering now has no unsupported card (every non-basic card compiles to real rules). Other four decks: Calling All Angels 44%, Reign of Dragons 34%, Tramplesaurus Rex 38%, Wretched Ranks 49%.
+
+Engine additions: attack tax (Propaganda), must-attack (`mustAttack`), Ward and Improvise, instant-speed windows once attackers are declared and before blocks (Misleading Signpost, Aetherize), extra activation costs (sacrifice or tap N artifacts, pay life, counters, return an artifact, {X}, once each turn, cost reduction), colourless mana bonus, no maximum hand size, flash for artifacts, "you may pay {n}. If you do" triggers, second-draw and one-or-more combat-damage triggers, enters-or-leaves-to-graveyard triggers, equipped-creature attack triggers, set-base-power-and-toughness lords (Graaz), copy of power/toughness/types (Duplicant), and many one-card effects.
+
+Known approximations: Ward is paid when the spell or ability is cast and the target list hides warded permanents the caster cannot pay for. Master Transmuter, Sai and the other "sacrifice or return an artifact" costs pick the cheapest artifact (tokens first). Myr Battlesphere always taps every untapped Myr. Bots only cast Aetherize, and never use Misleading Signpost.
+
+### Foundations Commander decks (round 3): Wretched Ranks is 100%
+
+Wretched Ranks now has no unsupported card. Calling All Angels 44%, Reign of Dragons 34%, Tramplesaurus Rex 38%.
+
+Engine additions: flashback, kicker, gift, casting from the graveyard (Gravecrawler, Zul Ashur), abilities that work from the graveyard (Razorlash Transmogrant), sacrifice-a-creature / discard / tap-N-creatures costs (the sacrificed creature's power becomes X), "attacks you" and "any creature enters" triggers, leaves-to-exile triggers, Kalitas-style death replacement, Ward-pay-life, enters-with-counters, half and summed counts, filtered mass pump and shrink, multi-creature sacrifice, library-third and top-of-library effects.
+
+Known approximations: God-Eternal Bontu only sacrifices lands beyond six and draws that many; Consumed by Greed returns your most expensive creature card instead of letting you target one, and the gift goes to the targeted opponent; sacrifice costs always pick the least valuable creature. Bots never activate the new sacrifice, discard or graveyard abilities (they cast the spells and play the permanents).
+
+### Foundations Commander decks (round 4): Calling All Angels is 100%
+
+Calling All Angels now has no unsupported card. Reign of Dragons 37%, Tramplesaurus Rex 43%. Fully supported cards overall: 839 of 6,586.
+
+Engine additions: life gain as an event (`gainLife`: replacement bonus such as Angel of Vitality, "whenever you gain life", first-time-each-turn), counters-added and is-dealt-damage triggers (damage is detected after state-based actions, so it also covers combat), permanent-leaves-with-counters, creature-attacks, attack-with-two-or-more (yours and other players'), "choose two" modes (`Ability.pick`, every pair is its own Cast mode), enters-with-extra-counters statics (Giada, Metallic Mimic), mana that only pays for matching spells, chosen-colour mana, lands that need five lands, hexproof for players, "can't lose the game", prevent combat damage to a creature, attack tax only while untapped and a block tax, alternative cost by tapping creatures (Sephara), a turn-count cast restriction (Serra Avenger), cost reduction per counter (Herald of War), activation conditions (three same-named lands, a power-4 creature, life above the starting total), remove-a-counter costs, exile-until-leaves (Grasp of Fate), Aura type grants and Aura return-on-death (Angelic Destiny), reanimate-with-counters, proliferate, surveil, Clues with exalted, and optional targets ("up to two").
+
+Known approximations: Angel of the Ruins picks its second target itself (the most expensive other opposing artifact or enchantment); Grasp of Fate exiles each opponent's single best nonland permanent and ignores ward; proliferate only grows your own permanents; Exalted is applied as soon as attackers are declared, not as a trigger; Herald of Eternal Dawn only stops its controller from losing, so a game where nobody can win ends on the turn limit; Metallic Mimic and Heraldic Banner use the engine's automatic choice of type or colour. Bots do not use the new activated abilities (Speaker, Tome, Atlas) beyond the normal draw and token scoring.
+
+### Foundations Commander decks (round 5): Tramplesaurus Rex is 100%
+
+Tramplesaurus Rex now has no unsupported card. Only Reign of Dragons (37%) is left. Fully supported cards overall: 890 of 6,586.
+
+Engine additions: total-power cost reduction (Ghalta), beginning-of-combat triggers (yours or every player's), block triggers, a "choose one" the engine picks on triggers (`pickOne`), stun counters, can't attack or block without a big ally (Rhonas), minimum blocker power, one-blocker-only creatures (Challenger Troll), extra land drops, creatures that tap for mana while summoning sick, mana that grows with a big creature, creatures with counters tapping for {G}, per-turn "fog" for non-Spiders (Arachnogenesis), enters-with-gift on creatures, tokens for the target's controller, split damage, hideaway, reveal-until-a-land, free permanents from hand, Auras that blank a creature (`grants.blank`: loses keywords, triggers, activated and mana abilities, becomes 3/3), "hexproof while untapped", and the greatest mana value among your commanders.
+
+Known approximations: Collective Resistance (escalate) lets you pick only one mode. Hulking Raptor is a mana creature that taps for {G}{G} rather than adding mana at the start of the main phase (attacking with it loses the mana). Rishkar's Expertise, hideaway and Loot put permanents onto the battlefield instead of casting them (no cast triggers; hideaway only hides a permanent card). Ram Through and Monstrous Onslaught use your strongest creature and split the damage themselves instead of asking for targets. Ezuri's Predation makes each Beast fight one creature at once. Elder Gargaroth picks its mode by a simple rule (draw while the hand is small, gain life when low, else a Beast). Kenrith's Transformation does not turn the creature green or give it the Elk type. Unnatural Growth and Surrak's haste are applied as triggers at the start of combat. Bots do not use Scavenger Grounds, Witch's Clinic, Rhonas's pump, Ooze, Loot or Mosswort Bridge.

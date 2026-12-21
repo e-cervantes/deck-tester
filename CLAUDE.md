@@ -17,9 +17,10 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - Card definitions are immutable and shared between state copies. Only mutable fields are copied in `cloneState`.
 - Every new mechanic gets a scenario test, and the fuzz test (`checkInvariants` after every action) must stay green.
 - Unknown cards must fall back to a vanilla body and be flagged, never crash a game.
-- UI is mobile-first (360 px portrait, touch only), installable PWA, works offline. UI holds no rules.
+- UI is mobile-first and landscape (Arena-style table, about 740x360 and up, touch only; portrait shows a rotate prompt in game), installable PWA, works offline. UI holds no rules.
 - Never bundle card images. Players fetch their own from Scryfall with caching and rate limiting.
+- Open a pull request for every set of changes (base `phase-1-core-engine`), not only when asked. PR #1 is merged and later work goes in new PRs. End PR descriptions with the Claude Code attribution lines.
 
 ## Status
 
-All six phases of docs/PLAN.md are built (engine with stack/triggers/commander, data compiler and 206 precons, bots level 0-2, batch simulator, offline PWA). Real precons are only 7-30% implemented (median 17%), so the app also ships fully supported Practice decks. See "Known limitations" in docs/PLAN.md before changing rules behaviour. Not built: level 3 lookahead bots, auras/equipment/planeswalkers/X/modal spells.
+All six phases of docs/PLAN.md are built (engine with stack/triggers/commander, data compiler and 206 precons, bots level 0-2, batch simulator, offline PWA). Real precons are only 12-46% implemented (median 23%; the five Foundations Commander decks are being finished first: Keen Engineering, Wretched Ranks, Calling All Angels and Tramplesaurus Rex are 100%, Reign of Dragons 43% counting non-basic cards; all other precons are locked in the app until those five reach 100%, see FOCUS_DECK_IDS in src/data/library.ts), so the app also ships fully supported Practice decks. See "Known limitations" in docs/PLAN.md before changing rules behaviour. Engine has type lords (CardFilter), cost reducers, counted values, cast and combat-damage triggers, monarch, investigate, single-X spells, choose-one and choose-two modes, life-gain triggers and replacement, stat/keyword Auras and Equipment, planeswalker loyalty abilities (not attackable). Not built: level 3 lookahead bots, sagas, vehicles, transform/adventure/modal double-faced cards, copy and control-change effects.

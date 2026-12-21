@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { compileCard } from '../../src/data/compile';
+import { creatureStats, type CardDef } from '../../src/engine';
+import { attack, blankGame, cast, creature, give, giveLands, resolveAll } from '../helpers/scenario';
+
+const dragon = (name: string, p = 4, t = 4, extra: Partial<CardDef> = {}): CardDef =>
+  creature(name, p, t, { typeLine: 'Creature — Dragon', colors: ['R'], ...extra });
+const compiled = (name: string, text: string, typeLine: string, p = 4, t = 4, cost = '{3}{R}'): CardDef =>
+  compileCard({ name, manaCost: cost, type: typeLine, text, power: String(p), toughness: String(t), colors: ['R'], types: [typeLine.split(' ')[0]], subtypes: ['Dragon'], supertypes: [], keywords: [] } as never).def;
+
+describe('Dragon payoffs', () => {
+  it('Scourge of Valkas compiles and deals damage equal to the Dragon count', () => {
+    const def = compiled('Scourge of Valkas', 'Flying\nWhenever ~ or another Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.', 'Creature — Dragon');
+    expect(def.triggers?.[0]?.on).toBe('creatureEtb');
+    const s = blankGame();
+    give(s, 0, dragon('Other'), 'battlefield');
+    const id = give(s, 0, def);
+    giveLands(s, 0, ['R', 'R', 'R', 'R']);
+    const life = s.players[1]!.life;
+    const s2 = resolveAll(cast(s, id));
+    expect(s2.players.slice(1).some((p) => p.life < life) || s2.players[0]!.life < life).toBe(true);
+  });
+  it('Utvara Hellkite makes a 6/6 flying Dragon when a Dragon attacks', () => {
+    const def = compiled('Utvara Hellkite', 'Flying\nWhenever a Dragon you control attacks, create a 6/6 red Dragon creature token with flying.', 'Creature — Dragon', 6, 6, '{6}{R}{R}');
+    expect(def.triggers?.[0]?.on).toBe('creatureAttacks');
+    const s = blankGame();
+    const id = give(s, 0, def, 'battlefield');
+    const before = s.players[0]!.battlefield.length;
+    const s2 = resolveAll(attack(s, [id], 1));
+    expect(s2.players[0]!.battlefield.length).toBe(before + 1);
+    const tok = s2.players[0]!.battlefield.map((i) => s2.objects[i]!).find((o) => o.def.name === 'Dragon');
+    expect(tok && creatureStats(s2, tok)).toEqual([6, 6]);
+  });
+  it('Dragonstorm Globe gives Dragons an extra counter', () => {
+    const def = compiled('Dragonstorm Globe', 'Each Dragon you control enters with an additional +1/+1 counter on it.', 'Artifact', 0, 0, '{3}');
+    expect(def.enterBonus?.filter.subtype).toBe('Dragon');
+    const s = blankGame();
+    give(s, 0, def, 'battlefield');
+    const id = give(s, 0, dragon('Whelp', 2, 2, { cost: { generic: 1 } }));
+    giveLands(s, 0, ['R']);
+    const s2 = resolveAll(cast(s, id));
+    expect(creatureStats(s2, s2.objects[id]!)).toEqual([3, 3]);
+  });
+  it('Dragonmaster Outcast needs six lands at upkeep', () => {
+    const def = compiled('Dragonmaster Outcast', 'At the beginning of your upkeep, if you control six or more lands, create a 5/5 red Dragon creature token with flying.', 'Creature — Human Shaman', 1, 1, '{R}');
+    expect(def.triggers?.[0]?.cond?.lands).toBe(6);
+  });
+});

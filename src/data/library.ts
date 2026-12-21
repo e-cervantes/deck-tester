@@ -115,3 +115,28 @@ export const BASIC_NAMES: Record<Color, string> = {
   G: 'Forest',
 };
 export { COLORS };
+
+/**
+ * Work is focused on the five Foundations Commander precons. Every other real precon stays locked in the app
+ * until all five are fully supported (every non-basic card implemented).
+ */
+export const FOCUS_DECK_IDS: readonly string[] = [
+  'CallingAllAngels_FDC',
+  'KeenEngineering_FDC',
+  'ReignOfDragons_FDC',
+  'TramplesaurusRex_FDC',
+  'WretchedRanks_FDC',
+];
+
+export function focusComplete(decks: DeckEntry[], lib: CardLibrary): boolean {
+  return FOCUS_DECK_IDS.every((id) => {
+    const d = decks.find((x) => x.id === id);
+    return !!d && deckCoverage(d, lib).fully;
+  });
+}
+
+/** Locked decks are real precons outside the focus set while the focus set is unfinished. */
+export function isLocked(deck: DeckEntry, decks: DeckEntry[], lib: CardLibrary): boolean {
+  if (deck.kind !== 'precon' || FOCUS_DECK_IDS.includes(deck.id)) return false;
+  return !focusComplete(decks, lib);
+}

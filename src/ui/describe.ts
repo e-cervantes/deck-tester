@@ -28,8 +28,67 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'pump': return `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness} until end of turn`;
     case 'counters': return `+${e.n} counter`;
     case 'counter': return 'counter spell';
+    case 'attach': return 'attach to target creature';
     case 'bounce': return 'return to hand';
     case 'reanimate': return 'reanimate';
+    case 'sweep': return `${e.n} damage to each creature`;
+    case 'destroyAll': return 'destroy all matching creatures';
+    case 'sacrifice': return e.who === 'each' ? 'each player sacrifices a creature' : 'each opponent sacrifices a creature';
+    case 'monarch': return 'become the monarch';
+    case 'investigate': return `investigate ${e.n}`;
+    case 'discard': return `discard ${e.n}`;
+    case 'oppDraw': return `each opponent draws ${e.n}`;
+    case 'mill': return `mill ${e.n}`;
+    case 'exileGraveyard': return "exile target player's graveyard";
+    case 'pumpAll': return 'your creatures get a boost until end of turn';
+    case 'bite': return 'your strongest creature deals damage to target';
+    case 'livingWeapon': return 'make a Germ and attach';
+    case 'crew': return 'becomes a creature until end of turn';
+    case 'sacColored': return 'each player sacrifices all coloured permanents';
+    case 'bounceAttackers': return 'return all attacking creatures to hand';
+    case 'destroyAllTypes': return `destroy all ${e.types.join(', ')}`;
+    case 'exileCard': return 'exile target card from a graveyard';
+    case 'exileOppGraveyards': return "exile each opponent's graveyard";
+    case 'thirst': return 'draw three, then discard two unless you discard an artifact';
+    case 'countersAll': return '+1/+1 counter on each matching creature';
+    case 'putArtifact': return 'put an artifact from hand onto the battlefield';
+    case 'digArtifact': return `look at the top ${e.n}, take an artifact`;
+    case 'tapMyr': return 'tap Myr for +X/+0 and X damage';
+    case 'destroyMvDamaged': return 'destroy permanents with mana value X';
+    case 'duplicate': return 'exile target creature and copy its stats';
+    case 'redirect': return 'change who the attacker attacks';
+    case 'tapAttached': return 'tap enchanted creature';
+    case 'exileSelfFromGy': return 'exile this card from your graveyard';
+    case 'allowCast': return 'you may cast the target card this turn';
+    case 'topdeck': return 'put the target card on top of your library';
+    case 'libraryThird': return 'put this third from the top of your library';
+    case 'eachLoot': return 'each player draws a card, then discards a card';
+    case 'returnSelf': return 'return this to the battlefield';
+    case 'regrowBest': return 'if the gift was promised, return a creature card to hand';
+    case 'bontu': return 'sacrifice spare lands and draw that many cards';
+    case 'exileExtra': return `also exile up to ${e.n} more artifacts or enchantments`;
+    case 'holdExile': return 'exile a permanent from each opponent until this leaves';
+    case 'regrowPerm': return e.plainsToField ? 'return a permanent card to hand (to the battlefield for a Plains)' : 'return a permanent card to hand';
+    case 'proliferate': return 'add a counter to each permanent you control that has one';
+    case 'gainToughness': return 'gain life equal to its toughness';
+    case 'gainDamage': return 'gain that much life';
+    case 'surveil': return `surveil ${e.n}`;
+    case 'fogNon': return `prevent combat damage from non-${e.subtype} creatures this turn`;
+    case 'pickOne': return 'choose one of several effects';
+    case 'predation': return 'for each opposing creature, make a 4/4 Beast that fights it';
+    case 'lootDig': return `look at the top ${e.n}, put a creature onto the battlefield`;
+    case 'freeCast': return `put a permanent with mana value ${e.maxMv} or less from hand onto the battlefield`;
+    case 'oozeEat': return 'exile a card from a graveyard (creature: +1/+1 counter and 1 life)';
+    case 'subjectBoost': return 'boost the creature that entered';
+    case 'doubleAll': return 'double the power and toughness of your creatures';
+    case 'doubleCounters': return 'put counters on it equal to its power';
+    case 'divideDamage': return 'deal damage split among opposing creatures';
+    case 'countersUpTo2': return '+1/+1 counter on two creatures';
+    case 'hideaway': return `hideaway ${e.n}`;
+    case 'playHidden': return 'put the hidden card onto the battlefield';
+    case 'exileAllGraveyards': return 'exile all graveyards';
+    case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
+    case 'stun': return 'put a stun counter on this';
   }
 };
 
@@ -40,9 +99,25 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.keywords?.length) out.push(def.keywords.join(', '));
   if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
   if (def.anthem) out.push(`${def.anthem.other ? 'Other creatures' : 'Creatures'} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
-  if (def.spell) out.push(abilityText(def.spell));
+  if (def.xCost) out.push('X is chosen when cast');
+  if (def.ward) out.push(`Ward ${def.ward}`);
+  if (def.improvise) out.push('Improvise');
+  if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
+  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
+  else if (def.spell) out.push(abilityText(def.spell));
+  if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
+  if (def.grants) {
+    const g = def.grants;
+    const bits = [
+      g.power || g.toughness ? `${(g.power ?? 0) >= 0 ? '+' : ''}${g.power ?? 0}/${(g.toughness ?? 0) >= 0 ? '+' : ''}${g.toughness ?? 0}` : '',
+      ...(g.keywords ?? []),
+      g.cantAttack && g.cantBlock ? "can't attack or block" : g.cantAttack ? "can't attack" : g.cantBlock ? "can't block" : '',
+    ].filter(Boolean);
+    out.push(`Attached creature: ${bits.join(', ')}`);
+  }
+  if (def.loyalty !== undefined) out.push(`Loyalty ${def.loyalty}`);
   for (const t of def.triggers ?? []) out.push(`${t.on}: ${abilityText(t)}`);
-  for (const a of def.activated ?? []) out.push(`${a.tap ? 'T' : ''}${a.mana ? ' ' + costText(a.mana) : ''}${a.sacrifice ? ' sac' : ''}: ${abilityText(a)}`);
+  for (const a of def.activated ?? []) out.push(`${a.loyalty !== undefined ? (a.loyalty > 0 ? '+' : '') + a.loyalty + ':' : ''}${a.tap ? 'T' : ''}${a.mana ? ' ' + costText(a.mana) : ''}${a.sacrifice ? ' sac' : ''}: ${abilityText(a)}`);
   return out;
 }
 

@@ -3,6 +3,7 @@
   import {
     creatureStats,
     legalActions,
+    modeOptions,
     replayGame,
     type Action,
     type GameObject,
@@ -104,12 +105,6 @@
   if (replay) seek(session.actions.length);
 
   // ---- describing things ----
-  const stepLabel = $derived(
-    gs.stack.length > 0
-      ? 'stack'
-      : ({ main1: 'main', attackers: 'attack', blockers: 'blocks', main2: 'main 2' } as const)[gs.step],
-  );
-
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
@@ -117,11 +112,16 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        return `Cast${tax}${t}`;
+        const x = a.x !== undefined ? ` X=${a.x}` : '';
+        const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
+        const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
+        return `Cast${x}${tax}${mode}${t}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
-        return `${ab ? abilityText(ab) || 'Activate' : 'Activate'}${t}`;
+        const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
+        const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
+        return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${t}`;
       }
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
@@ -191,124 +191,188 @@
     localStorage.setItem('deck-tester:images', showImages ? 'on' : 'off');
   }
 
-  const focusP = $derived(gs.players[focus] as Player);
-  const board = $derived.by(() => {
-    const all = focusP.battlefield.map(obj);
+  const attackingIds = $derived(new Set((gs.combat?.attackers ?? []).map((a) => a.id)));
+  const sheetCard = $derived(sheet?.kind === 'card' && sheet.id !== undefined ? obj(sheet.id) : null);
+
+  const PHASES = [
+    { k: 'main1', label: 'Main', icon: '◆' },
+    { k: 'attackers', label: 'Attack', icon: '⚔' },
+    { k: 'blockers', label: 'Block', icon: '🛡' },
+    { k: 'main2', label: 'Main 2', icon: '◇' },
+  ] as const;
+  const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
+  const myBoard = $derived.by(() => {
+    const all = me.battlefield.map(obj);
     return {
       creatures: all.filter((o) => o.def.type === 'creature'),
       lands: all.filter((o) => o.def.type === 'land'),
       other: all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'land'),
     };
   });
-  const attackingIds = $derived(new Set((gs.combat?.attackers ?? []).map((a) => a.id)));
-  const sheetCard = $derived(sheet?.kind === 'card' && sheet.id !== undefined ? obj(sheet.id) : null);
+  const oppBoard = $derived.by(() => {
+    const all = (gs.players[focus === HUMAN ? 1 : focus] as Player).battlefield.map(obj);
+    return {
+      creatures: all.filter((o) => o.def.type === 'creature'),
+      lands: all.filter((o) => o.def.type === 'land'),
+      other: all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'land'),
+    };
+  });
+  const oppId = $derived(focus === HUMAN ? 1 : focus);
+  const oppP = $derived(gs.players[oppId] as Player);
+
+  /** Fan layout: rotate each card around a point below the hand, like Arena. */
+  function fan(i: number, n: number, deg = 3.2, drop = 1.6): string {
+    const mid = (n - 1) / 2;
+    const d = i - mid;
+    return `transform: rotate(${(d * deg).toFixed(1)}deg) translateY(${(d * d * drop).toFixed(1)}px);`;
+  }
+
+  /** Switch which opponent's side of the table is shown: tap a seat, or swipe across the opponent's board. */
+  function cycleOpp(dir: 1 | -1) {
+    const ids = oppSeats.map((p) => p.id);
+    const i = ids.indexOf(oppId);
+    focus = ids[(i + dir + ids.length) % ids.length] as number;
+  }
+  let swipeX: number | null = null;
+  const swipeStart = (e: PointerEvent) => (swipeX = e.clientX);
+  function swipeEnd(e: PointerEvent) {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 70) cycleOpp(dx < 0 ? 1 : -1);
+  }
+
+  /** Tapping a card in hand plays a land straight away when that is the only thing it can do. */
+  function tapHand(id: number) {
+    const opts = optionsFor(id);
+    if (opts.length === 1 && opts[0]!.type === 'PlayLand') act(opts[0]!);
+    else tapCard(id);
+  }
 </script>
 
 <div class="game" data-testid="game">
-  <header class="top row">
-    <button class="ghost menu" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>☰</button>
-    <div class="grow ellipsis small">
-      <b>Turn {gs.turn}</b> · {names[gs.active]} · <span class="chip">{stepLabel}</span>
+  <header class="top">
+    <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
+      {#each oppSeats as p (p.id)}
+        <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
+          onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
+          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>{p.life}</span>
+          <span class="seatname ellipsis">{names[p.id]}{#if p.monarch} ♛{/if}</span>
+        </button>
+      {/each}
     </div>
-    <button class="ghost" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
+    <div class="oppcenter" aria-label={`${names[oppId]} hand and life`}>
+      <div class="backs">
+        {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
+      </div>
+      <div class="lifebadge" data-testid="opp-life">{oppP.life}</div>
+    </div>
+    <div class="topright">
+      <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
+      <span class="pile" title="Library">{oppP.library.length}</span>
+      <button class="ghost icon" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
+      <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>⚙</button>
+    </div>
   </header>
 
-  <section class="opps">
-    {#each gs.players as p (p.id)}
-      {#if p.id !== HUMAN}
-        <button class="opp" class:focus={focus === p.id} class:active={gs.active === p.id} class:out={p.eliminated} onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`}>
-          <span class="ellipsis small"><b>{names[p.id]}</b> <span class="dim">{deckNames[p.id]}</span></span>
-          <span class="stats">
-            <b class="life">♥ {p.life}</b>
-            <span class="dim">✋{p.hand.length}</span>
-            <span class="dim">⚔{p.battlefield.filter((id) => obj(id).def.type === 'creature').length}</span>
-          </span>
-          {#if p.eliminated}<span class="chip warn">out</span>{/if}
-        </button>
-      {/if}
-    {/each}
-  </section>
-
-  <section class="boardwrap">
-    <div class="who row small">
-      <button class="chip" class:good={focus === HUMAN} onclick={() => (focus = HUMAN)}>You</button>
-      <span class="grow ellipsis dim">{focus === HUMAN ? 'Your battlefield' : `${names[focus]} · ${deckNames[focus]}`}</span>
-      <button class="chip" onclick={() => (sheet = { kind: 'zone', zone: focus })}>Gy {focusP.graveyard.length} · Ex {focusP.exile.length} · Lib {focusP.library.length}</button>
-    </div>
-    <div class="board" data-testid="board">
-      <div class="lane">
-        {#each board.creatures as o (o.id)}
+  <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+    <div class="half opp-half" aria-label="Opponent battlefield">
+      <div class="lane main">
+        {#each oppBoard.creatures as o (o.id)}
           <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
             power={creatureStats(gs, o)[0]} toughness={creatureStats(gs, o)[1]} attacking={attackingIds.has(o.id)}
-            {showImages} onclick={() => tapCard(o.id)} />
+            size="sm" {showImages} onclick={() => tapCard(o.id)} />
         {/each}
-        {#if board.creatures.length === 0}<span class="dim small">No creatures</span>{/if}
+        {#each oppBoard.other as o (o.id)}<CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} />{/each}
+        {#if oppBoard.creatures.length + oppBoard.other.length === 0}<span class="dim small">No permanents</span>{/if}
       </div>
-      {#if board.other.length}
-        <div class="lane">
-          {#each board.other as o (o.id)}
-            <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />
-          {/each}
-        </div>
-      {/if}
-      <div class="lane lands">
-        {#each board.lands as o (o.id)}
-          <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />
+      <div class="lands">
+        {#each oppBoard.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
+      </div>
+      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>Gy {oppP.graveyard.length}</button>
+    </div>
+
+    <div class="half my-half" aria-label="Your battlefield">
+      <div class="lane main">
+        {#each myBoard.creatures as o (o.id)}
+          <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
+            power={creatureStats(gs, o)[0]} toughness={creatureStats(gs, o)[1]} attacking={attackingIds.has(o.id)}
+            size="md" {showImages} onclick={() => tapCard(o.id)} />
         {/each}
+        {#each myBoard.other as o (o.id)}<CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}
+        {#if myBoard.creatures.length + myBoard.other.length === 0}<span class="dim small">No permanents</span>{/if}
+      </div>
+      <div class="lands">
+        {#each myBoard.lands as o (o.id)}<span class="land"><CardTile def={o.def} tapped={o.tapped} size="xs" {showImages} onclick={() => tapCard(o.id)} /></span>{/each}
       </div>
     </div>
-  </section>
 
-  <section class="stack" data-testid="stack">
     {#if gs.stack.length}
-      {#each [...gs.stack].reverse() as item (item.id)}
-        <div class="item small"><span class="chip">{item.kind}</span> <b>{item.sourceName}</b> <span class="dim">({names[item.controller]})</span>{#if item.target} → {targetLabel(gs, names, item.target)}{/if}</div>
-      {/each}
-    {:else}
-      {#each lastLog as line}<div class="small dim ellipsis">{line}</div>{/each}
+      <aside class="stackbox" data-testid="stack">
+        <div class="small dim">Stack</div>
+        {#each [...gs.stack].reverse() as item (item.id)}
+          <div class="item"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target} → {targetLabel(gs, names, item.target)}{/if}</div>
+        {/each}
+      </aside>
     {/if}
   </section>
 
-  <section class="you">
-    <div class="row small">
-      <b class="life" data-testid="my-life">♥ {me.life}</b>
-      {#each Object.entries(me.commanderDamage) as [id, n]}
-        <span class="chip warn">cmdr dmg {n}/21 from {obj(Number(id)).def.name.split(',')[0]}</span>
-      {/each}
-      <span class="grow"></span>
-      <span class="dim">Lib {me.library.length}</span>
+  <section class="me">
+    <div class="mybadges">
+      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>You{#if me.monarch} ♛{/if}</span>
+      <button class="pile mypile" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
+    {#each Object.entries(me.commanderDamage) as [id, n]}
+      <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
+    {/each}
     <div class="hand" data-testid="hand">
-      {#each me.command as id (id)}
-        <CardTile def={obj(id).def} selected size="md" {showImages} onclick={() => tapCard(id)} />
+      {#each me.command as id, i (id)}
+        <span class="slot cmd" style={fan(i, me.command.length + me.hand.length)}><CardTile def={obj(id).def} selected size="md" {showImages} onclick={() => tapCard(id)} /></span>
       {/each}
-      {#each me.hand as id (id)}
+      {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast') && a.id === id)}
-        <span class="slot" class:can><CardTile def={obj(id).def} {showImages} onclick={() => tapCard(id)} /></span>
+        <span class="slot" class:can style={fan(i + me.command.length, me.command.length + me.hand.length)}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length + me.command.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
+    <div class="lifebadge mine" data-testid="my-life" aria-label="Your life">{me.life}</div>
   </section>
 
-  <footer class="bar">
+  <footer class="actions">
+    <div class="phases" aria-label="Turn phase">
+      <span class="turn">T{gs.turn} · {names[gs.active]}</span>
+      <span class="pips">
+        {#each PHASES as ph}
+          <span class="pip" title={ph.label} class:on={gs.step === ph.k && gs.stack.length === 0} class:mine={gs.active === HUMAN}>{ph.icon}</span>
+        {/each}
+        {#if gs.stack.length}<span class="pip on stackpip" title="Stack">≡</span>{/if}
+      </span>
+    </div>
     {#if replay}
       <input type="range" min="0" max={session.actions.length} value={step} oninput={(e) => seek(Number(e.currentTarget.value))} aria-label="Replay position" />
       <button onclick={onExit}>Close</button>
     {:else if gs.status !== 'playing'}
-      <b class="grow">{winnerText}</b>
+      <b class="result">{winnerText}</b>
       <button onclick={() => shareLink()}>Replay link</button>
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myTurn && primary}
       {#if gs.step === 'attackers' && attackAvailable.length}
-        <button onclick={() => (sheet = { kind: 'attackAll' })}>Attack with all</button>
+        <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
       {/if}
-      <button class="primary grow" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
+      <button class="primary orb" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
     {:else}
-      <button class="primary grow" disabled data-testid="primary">Opponent's move…</button>
+      <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
+    <span class="lastlog dim small">{lastLog[lastLog.length - 1] ?? ''}</span>
   </footer>
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
+
+  <div class="rotate" role="note">
+    <span class="phone">📱</span>
+    <b>Rotate your phone</b>
+    <span class="dim small">Deck Tester plays in landscape.</span>
+  </div>
 </div>
 
 {#if sheet?.kind === 'card' && sheetCard}
@@ -316,7 +380,7 @@
   {@const opts = optionsFor(o.id)}
   <Sheet title={o.def.name} onClose={() => (sheet = null)}>
     <div class="detail">
-      <CardTile def={o.def} tapped={false} {showImages} power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} />
+      <CardTile def={o.def} tapped={false} size="md" {showImages} power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} />
       <div class="grow small">
         <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
         {#each rulesSummary(o.def) as line}<div>{line}</div>{/each}
@@ -360,35 +424,96 @@
 {/if}
 
 <style>
-  .game { height: 100%; width: 100%; overflow: hidden; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
-  .game > * { min-width: 0; }
-  .top { padding: 2px 6px; min-height: 40px; }
-  .menu { min-width: 44px; padding: 0; }
-  .opps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 6px; }
-  .opp { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 8px; min-height: 56px; overflow: hidden; text-align: left; }
-  .opp.focus { border-color: var(--gold); }
-  .opp.active { box-shadow: inset 0 0 0 1px var(--good); }
-  .opp.out { opacity: 0.45; }
-  .stats { display: flex; gap: 8px; align-items: baseline; }
-  .life { color: var(--good); }
-  .boardwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 6px 0; }
-  .who { padding: 2px 0; }
-  .who .chip { min-height: 28px; display: inline-flex; align-items: center; padding: 0 8px; }
-  .board { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
-  .lane { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; }
-  .lane.lands { gap: 4px; opacity: 0.9; }
-  .stack { min-height: 44px; max-height: 76px; overflow: hidden; padding: 4px 10px; background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .stack .item { padding: 1px 0; }
-  .you { padding: 4px 6px 0; }
-  .hand { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px 8px; }
-  .hand .slot { flex: none; border-radius: 10px; }
-  .hand .slot.can { box-shadow: 0 0 0 2px #e8c36a66; }
-  .bar { display: flex; gap: 8px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); align-items: center; }
-  .bar button { min-height: 48px; }
-  .bar input { flex: 1; padding: 0; }
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 90%; }
+  /* Landscape-first table in the style of MTG Arena: the opponent's hand, life and library sit across the top,
+     your hand fans along the bottom with your life at its centre, and the Next button is bottom right. */
+  .game {
+    --edge: max(8px, env(safe-area-inset-left));
+    position: relative; height: 100%; width: 100%; overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 118px;
+    grid-template-rows: 58px minmax(0, 1fr) 104px;
+    grid-template-areas: 'top top' 'field actions' 'me actions';
+    background:
+      radial-gradient(60% 40% at 50% 50%, #ffffff0c, transparent),
+      radial-gradient(130% 100% at 50% 40%, #3a2c4a 0%, #231a33 55%, #120d1c 100%);
+  }
+  .game > * { min-width: 0; min-height: 0; }
+  .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
+
+  .top { grid-area: top; position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
+  .seats { display: flex; gap: 2px; }
+  .seat { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.7; }
+  .seat .avatar { width: 32px; height: 32px; font-size: 13px; border-width: 2px; }
+  .seatname { font-size: 9px; max-width: 46px; color: var(--dim); }
+  .seat.focus { opacity: 1; }
+  .seat.focus .avatar { width: 38px; height: 38px; box-shadow: 0 0 10px #e8c36a99; }
+  .seat.active .avatar { border-style: dashed; }
+  .seat.out { opacity: 0.3; }
+  .avatar { flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 35% 30%, #5b4a7a, #1d1630); border: 3px solid var(--ring, var(--gold)); }
+  .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: visible; }
+  .backs { display: flex; justify-content: center; height: 100%; padding-top: 0; transform: translateY(-10px); }
+  .back { width: 30px; height: 42px; margin-left: -12px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
+  .lifebadge { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 52px; height: 36px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; border-radius: 40% 40% 50% 50%; background: radial-gradient(circle at 50% 30%, #4c4c58, #17171f); border: 2px solid #b9a36a; box-shadow: 0 0 12px #4cc3ff55; z-index: 4; }
+  .topright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+  .oppname { max-width: 100px; }
+  .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
+
+  .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 0 var(--edge); touch-action: pan-y; }
+  .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
+  .my-half { border-top: 1px solid #ffffff12; }
+  .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
+  .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .lane.main::-webkit-scrollbar { display: none; }
+  .lane.wrap { flex-wrap: wrap; overflow: visible; }
+  /* Lands stack up like Arena: a small overlapping pile at the left of each side. */
+  .lands { order: -1; flex: none; width: 120px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
+  .land { margin-right: -6px; margin-bottom: -24px; }
+  .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
+  .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
+  .stackbox .item { padding: 2px 0; border-top: 1px solid #ffffff14; }
+  .stackbox.ghostbox { top: auto; bottom: 2px; transform: translateX(-50%); background: transparent; border: 0; box-shadow: none; pointer-events: none; text-align: center; }
+
+  .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
+  .mybadges { position: absolute; left: var(--edge); bottom: 6px; z-index: 4; display: flex; align-items: flex-end; gap: 6px; }
+  .me-avatar { width: 50px; height: 50px; font-size: 11px; }
+  .mypile { width: 34px; height: 46px; border: 1px solid #0008; padding: 0; min-height: 0; flex-direction: column; line-height: 1.1; }
+  .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }
+  .cmdr { position: absolute; left: calc(var(--edge) + 100px); top: -2px; z-index: 4; }
+  .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
+  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 12px 0 120px; height: 100%; overflow: visible; }
+  .slot { flex: none; margin-left: -14px; margin-bottom: -16px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
+  .slot:first-child { margin-left: 0; }
+  .slot.can { margin-bottom: 0; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
+  .slot:active, .slot:hover { margin-bottom: 0; z-index: 5; }
+  .slot.cmd { box-shadow: 0 0 0 2px #e8c36aaa; }
+
+  .actions { grid-area: actions; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; z-index: 5; }
+  .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .turn { font-size: 10px; color: var(--dim); white-space: nowrap; }
+  .pips { display: flex; gap: 4px; align-items: center; }
+  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #ffffff10; color: var(--dim); }
+  .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
+  .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
+  .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
+  .orb { width: 100%; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
+  .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
+  .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
+  .actions input { width: 100%; padding: 0; }
+  .result { font-size: 14px; text-align: center; }
+  .actions button { min-height: 40px; }
+  .actions .orb { min-height: 46px; }
+  .lastlog { font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
+  .toast { position: absolute; left: 40%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
   .detail { display: flex; gap: 10px; }
   .log div { padding: 2px 0; border-bottom: 1px solid var(--line); }
   .wrap { flex-wrap: wrap; }
   .warn { color: var(--warn); }
+  .rotate { display: none; }
+  @media (orientation: portrait) and (max-width: 760px) {
+    .rotate { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #080c16f5; text-align: center; padding: 24px; }
+    .phone { font-size: 52px; transform: rotate(90deg); }
+  }
+  @media (max-height: 340px) {
+    .game { grid-template-rows: 50px minmax(0, 1fr) 92px; }
+  }
 </style>

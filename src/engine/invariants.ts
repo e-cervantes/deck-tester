@@ -35,21 +35,26 @@ export function checkInvariants(s: GameState): void {
   for (const key in s.objects) {
     const o = s.objects[Number(key)]!;
     const onBf = onBattlefield.has(o.id);
-    if (!onBf && (o.tapped || o.damage > 0 || o.summoningSick || o.counters > 0)) {
+    if (!onBf && (o.tapped || o.damage > 0 || o.summoningSick || o.counters > 0 || o.loyalty > 0 || o.attachedTo !== undefined)) {
       fail(`object ${o.id} has battlefield-only state outside the battlefield`);
     }
+    if (onBf && o.attachedTo !== undefined) {
+      const host = s.objects[o.attachedTo];
+      if (!host || !onBattlefield.has(host.id) || host.def.type !== 'creature') fail(`object ${o.id} attached to a missing creature`);
+    }
+    if (onBf && o.def.type === 'planeswalker' && o.loyalty <= 0) fail(`planeswalker ${o.id} at ${o.loyalty} loyalty`);
     if (o.isToken && !onBf) fail(`token ${o.id} outside the battlefield`);
     if (o.isCommander && o.isToken) fail('commander is a token');
   }
 
   for (const p of s.players) {
     if (!Number.isFinite(p.life)) fail(`P${p.id} life is not finite`);
-    if (p.landsPlayed < 0 || p.landsPlayed > 1) fail(`P${p.id} landsPlayed=${p.landsPlayed}`);
+    if (p.landsPlayed < 0 || p.landsPlayed > 3) fail(`P${p.id} landsPlayed=${p.landsPlayed}`);
     if (p.eliminated) {
       const live =
         p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length;
       if (live > 0) fail(`eliminated P${p.id} still has cards in play zones`);
-    } else if (s.status === 'playing' && p.life <= 0) {
+    } else if (s.status === 'playing' && p.life <= 0 && !p.battlefield.some((id) => s.objects[id]?.def.cantLose)) {
       fail(`P${p.id} has life ${p.life} but was not eliminated`);
     }
     for (const id of p.command) {

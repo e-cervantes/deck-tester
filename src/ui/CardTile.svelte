@@ -13,7 +13,7 @@
     toughness?: number;
     selected?: boolean;
     attacking?: boolean;
-    size?: 'sm' | 'md';
+    size?: 'xs' | 'sm' | 'md';
     showImages?: boolean;
     onclick?: () => void;
   }
@@ -65,10 +65,11 @@
 
 <style>
   .tile { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; text-align: left; padding: 4px; overflow: hidden; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); min-height: 0; transition: transform 0.15s; }
-  .tile.md { width: 62px; height: 86px; }
-  .tile.sm { width: 46px; height: 64px; padding: 3px; }
+  .tile.md { width: 56px; height: 78px; }
+  .tile.sm { width: 45px; height: 63px; padding: 3px; }
+  .tile.xs { width: 34px; height: 47px; padding: 2px; border-width: 1px; border-radius: 5px; }
   .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
-  .tile.tapped { transform: rotate(14deg) scale(0.92); opacity: 0.8; }
+  .tile.tapped { transform: rotate(14deg) scale(0.92); opacity: 0.75; filter: saturate(0.6); }
   .tile.sick:not(.tapped) { opacity: 0.85; }
   .tile.selected { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
   .tile.attacking { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad); }
@@ -78,9 +79,11 @@
   .tile.selected, .tile.attacking { border-width: 2px; }
   .name { font-size: 10px; line-height: 1.1; font-weight: 600; z-index: 1; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .sm .name { font-size: 8px; -webkit-line-clamp: 2; line-clamp: 2; }
+  .xs .name { font-size: 6px; -webkit-line-clamp: 3; line-clamp: 3; }
+  .xs .pt { font-size: 8px; padding: 0 2px; }
   .cost { font-size: 9px; color: var(--gold); z-index: 1; }
   .type { font-size: 8px; color: var(--dim); text-transform: capitalize; z-index: 1; }
-  .sm .cost, .sm .type { display: none; }
+  .sm .cost, .sm .type, .xs .cost, .xs .type { display: none; }
   .pt { position: absolute; right: 2px; bottom: 2px; z-index: 2; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 6px; background: #000c; color: #fff; }
   .pt.hurt { color: var(--bad); }
   .badge { position: absolute; z-index: 2; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 0 4px; background: #000c; }

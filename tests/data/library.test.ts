@@ -48,6 +48,16 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+    const entry = decks.find((x) => x.id === id)!;
+    const b = buildDeck(entry, lib);
+    expect(b.missing).toEqual([]);
+    expect([b.commander, ...b.cards].filter((c) => c.flagged).map((c) => c.name)).toEqual([]);
+    const pod = [b, b, b, b];
+    const r = runGame({ seed: 5, decks: pod.map((x) => x.cards), commanders: pod.map((x) => x.commander) }, [0, 1, 2, 3].map((i) => randomBot(i + 9)), { onStep: checkInvariants, maxTurns: 200 });
+    expect(['won', 'draw', 'timeout', 'stalled']).toContain(r.outcome);
+  }, 30_000);
+
   it('a pod of practice decks plays to a result with invariants intact', () => {
     const practice = decks.filter((x) => x.kind === 'practice').slice(0, 4);
     const built = practice.map((x) => buildDeck(x, lib));

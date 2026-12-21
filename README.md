@@ -9,7 +9,7 @@ You play seat 1 of a four-player Commander pod against three bots, on a phone-si
 All six phases of the plan are built. The honest summary of what that means:
 
 - **Engine**: stack and priority, triggered abilities, keywords, combat, commander tax and commander damage, four-seat turns and elimination. Deterministic from a seed; replays are exact.
-- **Cards**: 6,586 real cards from 206 Commander precons are compiled from their rules text. About 5% of them (361) are *fully* implemented. The rest play as the part we understand (usually a body with keywords) and are flagged. **No real precon is fully supported**; they range from 7% to 30% of their cards (median 17%). The deck list shows the percentage for each.
+- **Cards**: 6,586 real cards from 206 Commander precons are compiled from their rules text. About 13% of them (890) are *fully* implemented. The rest play as the part we understand (usually a body with keywords) and are flagged. **Four real precons are fully supported: Keen Engineering, Wretched Ranks, Calling All Angels and Tramplesaurus Rex** (Foundations Commander). The last Foundations deck, Reign of Dragons, sits at 37% (basic lands not counted), and every other precon is locked in the app until all five are fully implemented. The deck list shows the percentage for each.
 - **Practice decks**: because of that, 15 generated "Practice" decks use only fully supported cards, so you and the bots play with nothing silently ignored. They are not legal Commander decks (they may repeat spells) and some use a stand-in commander.
 - **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware. Level 3 lookahead is not built.
 - **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
@@ -51,4 +51,19 @@ In the app, **Update precon list** fetches any newer precons straight from MTGJS
 
 ## Known simplifications
 
-See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; auras, equipment, planeswalkers, X spells, modal spells and most one-off card text are not implemented; triggered-ability targets are chosen by the engine.
+See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; the engine now handles single-X spells, "choose one" spells, Auras and Equipment that only change stats, keywords or attacking and blocking, and planeswalker loyalty abilities (planeswalkers cannot be attacked in combat yet), but most one-off card text is still not implemented; triggered-ability targets are chosen by the engine.
+
+## License and legal
+
+Code is released under the [MIT license](LICENSE).
+
+Deck Tester is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+How this project follows the policy:
+
+- Free and non-commercial: no ads, no paywall, no accounts, no donations.
+- No card images are bundled or redistributed. Each player's browser fetches images from Scryfall and caches them locally.
+- No Wizards logos or set symbols are used, and the name does not include "Magic" or "MTG".
+- Card data comes from [MTGJSON](https://mtgjson.com), which has its own license. Images and data from Scryfall are subject to Scryfall's terms.
+
+I could not read the live policy text when adding this (the sandbox blocked the page), so the notice follows the standard template. Check the [current policy](https://company.wizards.com/en/legal/fancontentpolicy) before sharing widely.
