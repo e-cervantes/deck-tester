@@ -113,6 +113,10 @@ export function give(
     noBlock: false,
     foretold: undefined,
     phasedUntil: undefined,
+    realOwner: undefined,
+    ctrlHeldBy: undefined,
+    cell: undefined,
+    lore: undefined,
     lostKw: undefined,
     grantMinBlock: undefined,
     grantMana: undefined,
@@ -178,7 +182,7 @@ export function attack(s: GameState, ids: number[], target: number, blocks: [num
   s = resolveAll(s);
   if (s.step === 'blockers') {
     for (const [blocker, attacker] of blocks) s = act(s, { type: 'Block', blocker, attacker });
-    while (s.step === 'blockers' && s.status === 'playing') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.status === 'playing' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
   }
   return s;
 }

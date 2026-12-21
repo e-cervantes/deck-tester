@@ -213,7 +213,7 @@ describe('combat rules', () => {
     s = act(s, { type: 'Attack', id: b, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === web)));
-    while (s.step === 'blockers') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     expect(names(s, 1).filter((n) => n === 'Spider')).toHaveLength(2);
     expect(s.players[1]!.life).toBe(40);
   });

@@ -36,7 +36,9 @@ export type Keyword =
   /** Cannot be the target of spells or abilities, not even its controller's. */
   | 'shroud'
   /** Cannot be blocked while the defending player controls a nonbasic land. */
-  | 'nonbasicLandwalk';
+  | 'nonbasicLandwalk'
+  /** Can't block (until end of turn, from an effect). */
+  | 'cantBlock';
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
@@ -179,7 +181,7 @@ export type Effect = XScaled &
       forTarget?: boolean;
       artifact?: boolean;
     }
-  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[] }
+  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
@@ -246,7 +248,7 @@ export type Effect = XScaled &
   /** Each player draws a card, then discards a card. */
   | { k: 'eachLoot' }
   /** Return the source from the graveyard to the battlefield with counters. */
-  | { k: 'returnSelf'; counters: number }
+  | { k: 'returnSelf'; counters: number; tapped?: boolean }
   /** If the gift was promised, return the best creature card from your graveyard to hand. */
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
@@ -268,7 +270,7 @@ export type Effect = XScaled &
   /** Prevent all combat damage this turn from creatures that are not of this subtype. */
   | { k: 'fogNon'; subtype: string }
   /** The engine picks one of these effect lists ("choose one" on a trigger). */
-  | { k: 'pickOne'; options: Effect[][] }
+  | { k: 'pickOne'; options: Effect[][]; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean }
   /** For each creature your opponents control, make a 4/4 Beast that fights it. */
   | { k: 'predation' }
   /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
@@ -344,7 +346,7 @@ export type Effect = XScaled &
   /** Attach the source (an Equipment) to the creature that set off the trigger. */
   | { k: 'attachToSubject' }
   /** Attach your best Equipment (unattached ones first) to the target creature. */
-  | { k: 'attachBestTo' }
+  | { k: 'attachBestTo'; /** To the source instead of the target. */ self?: boolean }
   /** Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. */
   | { k: 'shuriken' }
   /** Look at the top card: a land goes onto the battlefield tapped. */
@@ -372,7 +374,35 @@ export type Effect = XScaled &
   /** Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. */
   | { k: 'reattachGear'; n: number }
   /** Your nonland permanents phase out until your next turn. */
-  | { k: 'phaseOutAll' });
+  | { k: 'phaseOutAll' }
+  /** Untap all creatures you control. */
+  | { k: 'untapAll' }
+  /** An additional combat phase, only if this is the first combat phase of the turn. */
+  | { k: 'extraCombatIfFirst' }
+  /** A +1/+1 counter on each of up to `count` creatures you control of this subtype. */
+  | { k: 'countersUpTo'; n: number; count: number; subtype: string }
+  /** Scry 1, exile the top card (playable this turn); the target gets +X/+0, X = that card's mana value. */
+  | { k: 'caitSith' }
+  /** n damage to each of up to `count` opposing creatures, the engine's pick. */
+  | { k: 'burnBest'; n: number; count: number }
+  /** Up to `count` opposing creatures can't block this turn, the engine's pick. */
+  | { k: 'noBlockBest'; count: number }
+  /** Discard a card, draw two; damage equal to the discarded card's mana value to each opponent. */
+  | { k: 'kujataFire' }
+  /** The damage just dealt (X) is dealt to each other opponent too, if the source has this much power. */
+  | { k: 'damageOtherOpps'; ifSourcePower: number }
+  /** Gain control of the target for as long as you control the source. */
+  | { k: 'stealHeld' }
+  /** Gain control of all artifacts the target player controls. */
+  | { k: 'stealArtifacts' }
+  /** You win the game (if you control this many artifacts). */
+  | { k: 'winGame'; ifArtifacts?: number }
+  /** Return the target creature card to hand, or to the battlefield if you gained 7 or more life this turn. */
+  | { k: 'aerith' }
+  /** A cell counter on the target; each modified creature you control has base 7/5 until end of turn. */
+  | { k: 'sephiroth' }
+  /** Exile the top card; it is playable until this source exiles another card. */
+  | { k: 'furiousRise' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -445,7 +475,9 @@ export type TriggerOn =
   /** The creature this Equipment is attached to dies. */
   | 'equippedDies'
   /** One or more creatures you control become the target of an activated ability. */
-  | 'ownCreatureTargeted';
+  | 'ownCreatureTargeted'
+  /** An opponent activates an ability of an artifact they control (mana abilities included). */
+  | 'oppActivatesArtifact';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -454,7 +486,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -469,6 +501,8 @@ export interface Trigger extends Ability {
   once?: boolean;
   /** combatDamage: only the creature this Equipment is attached to counts. */
   equippedHost?: boolean;
+  /** X is the life you gained this turn, as it triggers (Aerith). */
+  xLifeGained?: boolean;
 }
 
 export interface Activated extends Ability {
@@ -735,6 +769,14 @@ export interface CardDef {
   silenceOpps?: boolean;
   /** The first activated ability you activate during your turn that targets your creature costs {2} less (Professor Hojo). */
   hojo?: boolean;
+  /** Ninjutsu: return an unblocked attacker you control to hand to put this onto the battlefield attacking. */
+  ninjutsu?: Cost;
+  /** Power equal to a count (toughness is printed). */
+  dynamicPower?: Count;
+  /** Other artifacts you control have ward {n}. */
+  wardOthers?: number;
+  /** A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. */
+  plainSaga?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
   flagged?: string;
   /** Parts of the text that are ignored because they cannot change this engine's games (cycling, changeling...). */
@@ -794,7 +836,7 @@ export interface GameObject {
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
-  impulse: { until: number; burn?: number } | undefined;
+  impulse: { until: number; burn?: number; /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number } | undefined;
   /** Creature types gained until end of turn. */
   tmpTypes: string[] | undefined;
   /** Base power and toughness until end of turn. */
@@ -813,6 +855,14 @@ export interface GameObject {
   foretold?: number;
   /** Phased out until its controller's turn with this number. */
   phasedUntil?: number;
+  /** Controlled by `owner` (which zones follow) but owned by this player: control changes back when it leaves the battlefield. */
+  realOwner?: number;
+  /** Control lasts only while this object stays under the new controller (Yuffie). */
+  ctrlHeldBy?: number;
+  /** Cell counters (Sephiroth): they make the creature modified. */
+  cell?: number;
+  /** Lore counters of a creature Saga (other Sagas use `counters`). */
+  lore?: number;
   /** Keywords removed by an attached Equipment. */
   lostKw?: Keyword[];
   /** Can't be blocked by creatures with less power (from an Equipment). */
@@ -869,6 +919,10 @@ export interface Combat {
   blocked: number[];
   /** Defending players still to declare blockers, in turn order. */
   pendingDefenders: number[];
+  /** The attacking player was already offered ninjutsu after blocks. */
+  ninjaAsked?: boolean;
+  /** Combat damage was dealt; the phase ends once its triggers have resolved. */
+  damageDone?: boolean;
 }
 
 export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } | { t: 'item'; id: number };
@@ -918,6 +972,8 @@ export interface GameState {
   fogSubtype: string | null;
   /** Additional combat phases still to come this turn. */
   extraCombats: number;
+  /** Combat phases begun this turn. */
+  combatsThisTurn: number;
   seed: number;
   rngState: number;
   startingLife: number;
@@ -956,12 +1012,16 @@ export interface PendingDiscard {
   endTurn?: boolean;
   /** "You may discard": the player can decline (and then draws nothing). */
   optional?: boolean;
+  /** Each opponent takes damage equal to the discarded card's mana value (Summon: Kujata). */
+  burnMv?: boolean;
 }
 
 export type Action =
   | { type: 'PlayLand'; id: number }
   /** Pay {2} and exile a card with foretell from your hand face down. */
   | { type: 'Foretell'; id: number }
+  /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
+  | { type: 'Ninjutsu'; id: number; attacker: number }
   | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number }
   | { type: 'PassPriority' }

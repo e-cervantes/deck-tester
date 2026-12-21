@@ -67,7 +67,7 @@ describe('combat', () => {
     s = act(s, { type: 'Attack', id, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(s);
-    while (s.step === 'blockers') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     expect(s.step).toBe('attackers');
     expect(s.combat).not.toBeNull();
     expect(s.objects[id]!.tapped).toBe(false);
@@ -75,7 +75,7 @@ describe('combat', () => {
     s = act(s, { type: 'Attack', id, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(s);
-    while (s.step === 'blockers') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     expect(s.step).toBe('main2');
     expect(s.players[1]!.life).toBe(30);
   });
@@ -90,7 +90,7 @@ describe('combat', () => {
   it('Goldlust Triad: Myriad token copies attack the other opponents and vanish', () => {
     let s = blankGame();
     const id = give(s, 0, real('Goldlust Triad'), 'battlefield');
-    s = attack(s, [id], 1);
+    s = resolveAll(attack(s, [id], 1));
     expect(s.players[2]!.life).toBeLessThan(40);
     expect(s.players[3]!.life).toBeLessThan(40);
     expect(names(s, 0).filter((n) => n === 'Goldlust Triad').length).toBe(1);
@@ -331,7 +331,7 @@ describe('spells and permanents', () => {
     s = act(s, { type: 'Attack', id: t, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(s);
-    while (s.step === 'blockers') s = act(s, { type: 'DoneBlocking' });
+    while (s.step === 'blockers' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     s = resolveAll(s);
     const others = s.players.slice(2).map((p) => 40 - p.life);
     expect(others.every((n) => n === 4) || s.players[0]!.exile.length === 1).toBe(true);

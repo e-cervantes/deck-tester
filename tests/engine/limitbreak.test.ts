@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
 import { creatureStats, enumTargets, legalActions, type CardDef, type GameState } from '../../src/engine';
-import { act, attack, blankGame, creature, find, give, giveLands, resolveAll } from '../helpers/scenario';
+import { act, attack, blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 // Limit Break (FINAL FANTASY VII) cards, compiled from the shipped card data.
 const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
@@ -299,5 +299,235 @@ describe('Limit Break: spells', () => {
     s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === cc)));
     expect(s.players[0]!.graveyard).toContain(cc);
     for (const id of bears) expect(s.objects[id]!.phasedUntil).toBeDefined();
+  });
+});
+
+/** Main phase 1 to the end of the turn: end step triggers resolve. */
+function endTurn(s: GameState): GameState {
+  s = resolveAll(act(s, { type: 'PassMain' }));
+  s = act(s, { type: 'DoneAttacking' });
+  s = act(s, { type: 'PassMain' });
+  return resolveAll(s);
+}
+/** Attack, then resolve the combat damage triggers. */
+const hit = (s: GameState, ids: number[], target: number) => resolveAll(attack(s, ids, target));
+const named = (s: GameState, seat: number, name: string) => s.players[seat]!.battlefield.filter((id) => s.objects[id]!.def.name === name);
+
+describe('Limit Break: creatures and enchantments', () => {
+  it('Tifa has melee; a power-7 hit untaps your creatures and adds a combat after the first', () => {
+    let s = blankGame();
+    const tifa = give(s, 0, card('Tifa, Martial Artist'), 'battlefield');
+    const big = give(s, 0, creature('Big', 7, 7), 'battlefield');
+    s = hit(s, [tifa, big], 1);
+    expect(s.players[1]!.life).toBe(40 - 5 - 7);
+    expect(stats(s, tifa)[0]).toBe(5);
+    expect(s.objects[big]!.tapped).toBe(false);
+    expect(s.step).toBe('attackers');
+    // The second combat does not add a third.
+    s = act(s, { type: 'Attack', id: big, target: 2 });
+    s = resolveAll(act(s, { type: 'DoneAttacking' }));
+    while (s.step === 'blockers' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
+    s = resolveAll(s);
+    expect(s.step).toBe('main2');
+  });
+
+  it('SOLDIER Military Program chooses one, or both while you control a commander; Heidegger pumps per Soldier', () => {
+    let s = blankGame();
+    give(s, 0, card('SOLDIER Military Program'), 'battlefield');
+    const soldier = give(s, 0, creature('Trooper', 2, 2, { typeLine: 'Creature — Human Soldier' }), 'battlefield');
+    s = resolveAll(act(s, { type: 'PassMain' }));
+    const tokens = named(s, 0, 'Soldier').length;
+    const counters = s.objects[soldier]!.counters;
+    expect(tokens + counters).toBe(1);
+
+    let c = blankGame();
+    give(c, 0, card('SOLDIER Military Program'), 'battlefield');
+    const boss = give(c, 0, creature('Boss', 3, 3), 'battlefield');
+    c.objects[boss]!.isCommander = true;
+    const heid = give(c, 0, card('Heidegger, Shinra Executive'), 'battlefield');
+    c = resolveAll(act(c, { type: 'PassMain' }));
+    const made = named(c, 0, 'Soldier');
+    expect(made).toHaveLength(1);
+    expect(c.objects[heid]!.counters + c.objects[made[0]!]!.counters).toBeGreaterThan(0);
+    // Heidegger (a Soldier) and the token: the target got +2/+0 (toughness unchanged).
+    const pumped = c.players[0]!.battlefield.map((id) => c.objects[id]!).filter((o) => o.modPower > 0);
+    expect(pumped).toHaveLength(1);
+    expect(pumped[0]!.modPower).toBeGreaterThanOrEqual(1);
+    expect(pumped[0]!.modToughness).toBe(0);
+  });
+
+  it('Heidegger makes a Soldier for each opponent with more creatures at your end step', () => {
+    let s = blankGame();
+    give(s, 0, card('Heidegger, Shinra Executive'), 'battlefield');
+    for (const seat of [1, 2]) for (let i = 0; i < 2; i++) give(s, seat, creature('Foe', 1, 1), 'battlefield');
+    s = endTurn(s);
+    expect(named(s, 0, 'Soldier')).toHaveLength(2);
+  });
+
+  it('Avalanche of Sector 7 counts opposing artifacts and pings an opponent who uses one', () => {
+    let s = blankGame();
+    const ava = give(s, 0, card('Avalanche of Sector 7'), 'battlefield');
+    give(s, 1, card('Sol Ring'), 'battlefield');
+    give(s, 2, card('Sol Ring'), 'battlefield');
+    s.active = 1;
+    s.decider = 1;
+    const bear = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'hand');
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === bear)));
+    expect(s.players[1]!.life).toBe(39);
+    expect(stats(s, ava)).toEqual([2, 3]);
+  });
+
+  it('Bronze Guardian counts your artifacts and gives the others ward {2}', () => {
+    let s = blankGame();
+    const g = give(s, 0, card('Bronze Guardian'), 'battlefield');
+    const ring = give(s, 0, card('Sol Ring'), 'battlefield');
+    s = settle(s);
+    // It is an artifact itself.
+    expect(stats(s, g)[0]).toBe(2);
+    expect(enumTargets(s, 'artifact', 1).some((t) => t.t === 'object' && t.id === ring)).toBe(false);
+    giveLands(s, 1, ['R', 'R']);
+    expect(enumTargets(s, 'artifact', 1).some((t) => t.t === 'object' && t.id === ring)).toBe(true);
+  });
+
+  it('Yuffie uses ninjutsu, steals an artifact while she stays, and picks up Equipment', () => {
+    let s = blankGame();
+    const scout = give(s, 0, creature('Scout', 1, 1), 'battlefield');
+    const yuffie = give(s, 0, card('Yuffie, Materia Hunter'), 'hand');
+    const hammer = give(s, 0, card('Colossus Hammer'), 'battlefield');
+    const ring = give(s, 1, card('Sol Ring'), 'battlefield');
+    giveLands(s, 0, ['R', 'R']);
+    s = act(s, { type: 'PassMain' });
+    s = resolveAll(act(act(s, { type: 'Attack', id: scout, target: 1 }), { type: 'DoneAttacking' }));
+    while (s.combat!.pendingDefenders[0] !== 0) s = act(s, { type: 'DoneBlocking' });
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Ninjutsu' && x.id === yuffie && x.attacker === scout)));
+    expect(s.players[0]!.hand).toContain(scout);
+    expect(s.players[0]!.battlefield).toContain(ring);
+    expect(s.objects[ring]!.realOwner).toBe(1);
+    expect(s.objects[hammer]!.attachedTo).toBe(yuffie);
+    s = act(s, { type: 'DoneBlocking' });
+    expect(s.players[1]!.life).toBe(40 - 13);
+    // Yuffie leaves: the Sol Ring goes back.
+    s = resolveAll(s);
+    const kill = give(s, 0, spell('Kill', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'destroy' }] }), 'hand');
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === kill && JSON.stringify(x.target) === JSON.stringify({ t: 'object', id: yuffie }))));
+    expect(s.players[1]!.battlefield).toContain(ring);
+  });
+
+  it('Hellkite Tyrant takes the artifacts of the player it hits and wins with twenty artifacts', () => {
+    let s = blankGame();
+    const tyrant = give(s, 0, card('Hellkite Tyrant'), 'battlefield');
+    const rings = [give(s, 1, card('Sol Ring'), 'battlefield'), give(s, 1, card('Sol Ring'), 'battlefield')];
+    s = hit(s, [tyrant], 1);
+    for (const id of rings) expect(s.players[0]!.battlefield).toContain(id);
+
+    let w = blankGame();
+    give(w, 0, card('Hellkite Tyrant'), 'battlefield');
+    for (let i = 0; i < 20; i++) give(w, 0, card('Sol Ring'), 'battlefield');
+    for (let i = 0; i < 4; i++) w = endTurn(w);
+    expect(w.status).toBe('won');
+    expect(w.winner).toBe(0);
+  });
+
+  it('Vincent grows on combat damage and, at power 7, hits every other opponent too', () => {
+    let s = blankGame();
+    const v = give(s, 0, card('Vincent, Vengeful Atoner'), 'battlefield');
+    s.objects[v]!.counters = 4;
+    s = hit(s, [v], 1);
+    expect(s.players[1]!.life).toBe(33);
+    expect(s.players[2]!.life).toBe(33);
+    expect(s.players[3]!.life).toBe(33);
+    expect(s.objects[v]!.counters).toBe(5);
+  });
+
+  it('Summon: Kujata is a creature Saga: lore stays apart from its power, chapter I burns two creatures', () => {
+    let s = blankGame();
+    const a = give(s, 1, creature('A', 3, 3), 'battlefield');
+    const b = give(s, 2, creature('B', 2, 2), 'battlefield');
+    const c = give(s, 3, creature('C', 5, 5), 'battlefield');
+    const k = give(s, 0, card('Summon: Kujata'), 'hand');
+    giveLands(s, 0, ['R', 'R', 'R', 'R', 'R', 'R']);
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === k)));
+    expect(s.objects[k]!.lore).toBe(1);
+    expect(s.objects[k]!.counters).toBe(0);
+    expect(stats(s, k)).toEqual([7, 5]);
+    expect(s.players[1]!.graveyard).toContain(a);
+    expect(s.players[2]!.graveyard).toContain(b);
+    expect(s.players[3]!.battlefield).toContain(c);
+  });
+
+  it('Aerith returns a creature card at your end step: to hand, or to the battlefield after 7 life', () => {
+    const run = (gain: number) => {
+      let s = blankGame();
+      give(s, 0, card('Aerith, Last Ancient'), 'battlefield');
+      const dead = give(s, 0, creature('Dead', 4, 4), 'graveyard');
+      s.players[0]!.lifeGainedThisTurn = gain;
+      s = endTurn(s);
+      return s.players[0]!.battlefield.includes(dead) ? 'battlefield' : s.players[0]!.hand.includes(dead) ? 'hand' : 'graveyard';
+    };
+    expect(run(0)).toBe('graveyard');
+    expect(run(2)).toBe('hand');
+    expect(run(7)).toBe('battlefield');
+  });
+
+  it('Sephiroth gives a cell counter and makes modified creatures 7/5; it returns by sacrificing one', () => {
+    let s = blankGame();
+    const seph = give(s, 0, card('Sephiroth, Fallen Hero'), 'battlefield');
+    const pup = give(s, 0, creature('Pup', 1, 1), 'battlefield');
+    s = hit(s, [seph], 1);
+    const modded = [seph, pup].filter((id) => (s.objects[id]!.cell ?? 0) > 0);
+    expect(modded).toHaveLength(1);
+    expect(stats(s, modded[0]!)).toEqual([7, 5]);
+
+    let g = blankGame();
+    const seph2 = give(g, 0, card('Sephiroth, Fallen Hero'), 'graveyard');
+    const pup2 = give(g, 0, creature('Pup', 1, 1), 'battlefield');
+    g.objects[pup2]!.counters = 1;
+    giveLands(g, 0, ['R', 'R', 'R']);
+    g = resolveAll(act(g, find(g, (x) => x.type === 'Activate' && x.id === seph2)));
+    expect(g.players[0]!.battlefield).toContain(seph2);
+    expect(g.objects[seph2]!.tapped).toBe(true);
+    expect(g.players[0]!.graveyard).toContain(pup2);
+  });
+
+  it('Professional Face-Breaker makes Treasure on combat damage and turns Treasure into impulse draws', () => {
+    let s = blankGame();
+    const fb = give(s, 0, card('Professional Face-Breaker'), 'battlefield');
+    s = hit(s, [fb], 1);
+    expect(named(s, 0, 'Treasure')).toHaveLength(1);
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Activate' && x.id === fb)));
+    expect(named(s, 0, 'Treasure')).toHaveLength(0);
+    expect(s.players[0]!.exile.some((id) => s.objects[id]!.impulse?.until === s.turn)).toBe(true);
+  });
+
+  it('Furious Rise keeps one exiled card playable until it exiles the next', () => {
+    let s = blankGame();
+    give(s, 0, card('Furious Rise'), 'battlefield');
+    give(s, 0, creature('Big', 4, 4), 'battlefield');
+    s = endTurn(s);
+    const first = s.players[0]!.exile.find((id) => s.objects[id]!.impulse);
+    expect(first).toBeDefined();
+    for (let i = 0; i < 3; i++) s = endTurn(s);
+    s = endTurn(s);
+    expect(s.objects[first!]!.impulse).toBeUndefined();
+    expect(s.players[0]!.exile.filter((id) => s.objects[id]!.impulse)).toHaveLength(1);
+  });
+
+  it('Cait Sith exiles the top card for this turn and pumps by its mana value; Elena regrows a historic card', () => {
+    let s = blankGame();
+    const cait = give(s, 0, card('Cait Sith, Fortune Teller'), 'battlefield');
+    const top = give(s, 0, creature('Top', 1, 1, { cost: { generic: 3 } }), 'library');
+    s = resolveAll(act(s, { type: 'PassMain' }));
+    const exiled = s.players[0]!.exile.find((id) => s.objects[id]!.impulse);
+    expect(exiled).toBeDefined();
+    if (exiled === top) expect(stats(s, cait)[0]).toBe(6);
+
+    let e = blankGame();
+    const ring = give(e, 0, card('Sol Ring'), 'graveyard');
+    const elena = give(e, 0, card('Elena, Turk Recruit'), 'hand');
+    giveLands(e, 0, ['W', 'W', 'W', 'W']);
+    e = resolveAll(act(e, find(e, (x) => x.type === 'Cast' && x.id === elena)));
+    expect(e.players[0]!.hand).toContain(ring);
+    e = resolveAll(act(e, find(e, (x) => x.type === 'Cast' && x.id === ring)));
+    expect(e.objects[elena]!.counters).toBe(1);
   });
 });
