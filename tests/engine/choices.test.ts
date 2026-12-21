@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
-import { legalActions, manaAvailable, type Action, type CardDef } from '../../src/engine';
+import { applyAction, legalActions, manaActions, manaAvailable, poolOf, type Action, type CardDef } from '../../src/engine';
 import { act, blankGame, creature, find, give, giveLands, resolveAll, withActivated } from '../helpers/scenario';
 
 // Choices the player makes instead of the engine: crew, trigger targets, the creature that bites.
@@ -9,6 +9,47 @@ const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8
 const card = (name: string): CardDef => lib[name] as CardDef;
 
 describe('player choices', () => {
+  it('Sephara: the caster chooses which four flyers to tap', () => {
+    let s = blankGame();
+    const sep = give(s, 0, card("Sephara, Sky's Blade"), 'hand');
+    const flyers = [5, 4, 3, 2, 1].map((p) => give(s, 0, creature(`Flyer${p}`, p, p, { keywords: ['flying'] }), 'battlefield'));
+    giveLands(s, 0, ['W']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === sep && x.alt === true));
+    expect(s.tapAsks).toHaveLength(1);
+    expect(legalActions(s).map((x) => (x as { id: number }).id).sort()).toEqual([...flyers].sort());
+    // Keep the 1/1 untapped: tap the four biggest.
+    for (const id of flyers.slice(0, 4)) s = act(s, { type: 'TapChoice', id });
+    expect(s.tapAsks).toEqual([]);
+    s = resolveAll(s);
+    expect(s.players[0]!.battlefield).toContain(sep);
+    expect(flyers.map((id) => s.objects[id]!.tapped)).toEqual([true, true, true, true, false]);
+  });
+
+  it('Tapping a land by hand puts its mana in the pool, which pays first and empties when the step ends', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['G', 'G', 'R']);
+    const bear = give(s, 0, { ...creature('Bear', 2, 2), cost: { generic: 1, G: 1 } }, 'hand');
+    const [g1, g2, r] = s.players[0]!.battlefield;
+    // Not offered to bots: manual tapping lives outside legalActions.
+    expect(legalActions(s).some((a) => a.type === ('TapMana' as string))).toBe(false);
+    expect(manaActions(s, 0)).toContainEqual({ type: 'TapMana', id: r, color: 'R' });
+    s = act(s, { type: 'TapMana', id: r!, color: 'R' });
+    expect(s.objects[r!]!.tapped).toBe(true);
+    expect(poolOf(s, s.players[0]!)).toEqual({ R: 1 });
+    expect(manaAvailable(s, 0).total).toBe(2);
+    // The red mana pays the generic part, so one Forest stays untapped.
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === bear));
+    expect(poolOf(s, s.players[0]!)).toEqual({ R: 0 });
+    expect([g1, g2].filter((id) => s.objects[id!]!.tapped)).toHaveLength(1);
+    // Mana left in the pool is gone once the step changes.
+    s = act(s, { type: 'TapMana', id: [g1, g2].find((id) => !s.objects[id!]!.tapped)!, color: 'G' });
+    expect(poolOf(s, s.players[0]!)).toEqual({ R: 0, G: 1 });
+    const later = { ...s, step: 'main2' as const };
+    expect(poolOf(later, later.players[0]!)).toEqual({});
+    // A land that is already tapped cannot be tapped again.
+    expect(() => applyAction(s, { type: 'TapMana', id: r!, color: 'R' })).toThrow(/Illegal/);
+  });
+
   it('Fleshbag Marauder: each player with more than one creature chooses which to sacrifice', () => {
     let s = blankGame();
     const big = give(s, 0, creature('Big', 5, 5), 'battlefield');

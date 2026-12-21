@@ -161,9 +161,9 @@ export function find(s: GameState, pred: (a: Action) => boolean): Action {
 /** Everyone passes priority until the stack is empty (modal triggers and trigger targets take the engine's pick). */
 export function resolveAll(s: GameState): GameState {
   let n = 0;
-  while ((s.stack.length > 0 || s.sacrifices.length > 0) && s.status === 'playing') {
+  while ((s.stack.length > 0 || s.sacrifices.length > 0 || s.tapAsks.length > 0) && s.status === 'playing') {
     // A "choose one" trigger, a target or a sacrifice waiting for its mode: take the engine's own pick (listed first).
-    s = act(s, s.sacrifices.length || s.modeAsks.length || s.targetAsks.length ? (legalActions(s)[0] as Action) : { type: 'PassPriority' });
+    s = act(s, s.tapAsks.length || s.sacrifices.length || s.modeAsks.length || s.targetAsks.length ? (legalActions(s)[0] as Action) : { type: 'PassPriority' });
     if (++n > 200) throw new Error('stack never emptied');
   }
   return s;

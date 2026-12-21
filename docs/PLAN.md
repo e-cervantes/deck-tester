@@ -59,7 +59,7 @@ All six gates were met, with these results and deviations:
 
 Engine:
 - Players only get priority while the stack is non-empty. Nobody gets a window in upkeep, draw, declare-attackers or blockers with an empty stack, so opponents respond to spells and abilities but not to attacks. Upkeep triggers fire after the draw.
-- No mana pool: sources are tapped when a spell is cast and any extra mana is lost.
+- Mana pool only for mana tapped by hand (`TapMana`); otherwise sources are tapped when a spell is cast and any extra mana is lost. Mana abilities that add mana from effects (Mana Geyser) still do not use the pool.
 - Opening hands: up to two free redraws when a hand has fewer than 2 or more than 5 lands (no London mulligan choices).
 - Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No legend rule, protection, ward, layers or replacement effects beyond the commander one.
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
@@ -209,3 +209,11 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 ## Round 18 – sacrifice choice
 
 - "Each player (or each opponent) sacrifices a creature of their choice" (Fleshbag Marauder and others) now asks each player with more creatures than they must sacrifice which ones go (`GameState.sacrifices`, action `SacrificeChoice`). Players with no real choice lose theirs at once. The engine's own pick (least valuable creature) is listed first, so bots behave as before. In the app the action bar says to sacrifice, your creatures are highlighted, and each one's card offers "Sacrifice this creature".
+
+## Round 19 – tap choices, manual mana, stack previews
+
+- Sephara's alternative cost ("tap four untapped creatures you control with flying") lets the caster choose which flyers tap when they have more than four (`GameState.tapAsks`, action `TapChoice`; bots take the engine's pick).
+- Manual mana: tap a land (or any mana source) and choose "Tap for {X}". The mana goes to a pool (`Player.pool`), is spent before other sources, and empties when the step changes. `TapMana` is validated by `manaActions`, not listed by `legalActions`, so bots and simulations never tap mana they do not use. The mana bar shows the pool.
+- The stack shows each item as a mini card with its target; tapping it opens the card with "On the stack · targets X". Permanents targeted by something on the stack are highlighted.
+- The app no longer auto-passes over another player's targeted spell, or anything aimed at you or yours, so you see removal and counterspells before they resolve.
+- A counterspell that resolves lunges at the spell it counters, which flashes red with "Countered" and fades away.

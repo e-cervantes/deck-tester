@@ -16,6 +16,7 @@ import {
   type Keyword,
   type PendingDiscard,
   type PendingSacrifice,
+  type PendingTap,
   type PendingTrigger,
   type Player,
   type StackItem,
@@ -341,6 +342,7 @@ export function cloneState(s: GameState): GameState {
     discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
     modeAsks: s.modeAsks.slice(),
     sacrifices: s.sacrifices.length ? s.sacrifices.map((d) => ({ ...d })) : s.sacrifices,
+    tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -873,6 +875,33 @@ function oppLandColors(s: GameState, playerId: number): Color[] {
   return COLORS.filter((c) => cs.has(c));
 }
 
+const POOL_KEYS = [...COLORS, 'C'] as const;
+const poolId = (playerId: number, key: number, k: number): number => -(1 + playerId * 100000 + key * 10000 + k);
+const fromPoolId = (id: number): { player: number; key: Color | 'C' } => {
+  const n = -id - 1;
+  return { player: Math.floor(n / 100000), key: POOL_KEYS[Math.floor((n % 100000) / 10000)] as Color | 'C' };
+};
+
+/** The mana in a player's pool right now (it empties when the step changes). */
+export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', number>> {
+  return p.pool && p.pool.turn === s.turn && p.pool.step === s.step ? p.pool.mana : {};
+}
+
+/**
+ * Mana sources the deciding player can tap by hand, one action per colour each could make. Kept out of
+ * legalActions so bots and their simulations never tap mana they do not spend.
+ */
+export function manaActions(s: GameState, playerId: number): Action[] {
+  if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  const out: Action[] = [];
+  for (const src of manaSources(s, playerId)) {
+    if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
+    for (const c of src.colors) out.push({ type: 'TapMana', id: src.id, color: c });
+  }
+  return out;
+}
+
 /** Mana sources chosen to pay a cost; `pain` lists painlands that paid for coloured mana. */
 type Payment = number[] & { pain?: number[] };
 
@@ -910,6 +939,13 @@ export function findPayment(
       srcs.unshift({ id, colors: [], amount: 1 });
     }
   }
+  // Mana already in the pool (tapped by hand) is spent first: one pseudo-source per mana, with a negative id.
+  const pool = poolOf(s, player(s, playerId));
+  const fromPool: Source[] = [];
+  for (const [i, c] of POOL_KEYS.entries()) {
+    for (let k = 0; k < (pool[c] ?? 0); k++) fromPool.push({ id: poolId(playerId, i, k), colors: c === 'C' ? [] : [c], amount: 1 });
+  }
+  srcs.unshift(...fromPool);
   const used = new Set<number>();
   const pain: number[] = [];
   for (const c of COLORS) {
@@ -953,6 +989,15 @@ function artifactActivated(s: GameState, o: GameObject): void {
 function tapForMana(s: GameState, ids: Payment): void {
   for (const id of ids.pain ?? []) damagePlayer(s, obj(s, id).owner, 1);
   for (const id of ids) {
+    if (id < 0) {
+      // Mana from the pool.
+      const { player: pid, key } = fromPoolId(id);
+      const q = player(s, pid);
+      const mana = { ...poolOf(s, q) };
+      mana[key] = (mana[key] ?? 1) - 1;
+      q.pool = { mana, turn: s.turn, step: s.step };
+      continue;
+    }
     const o = obj(s, id);
     if (o.def.mana && isArtifact(o.def)) artifactActivated(s, o);
     o.tapped = true;
@@ -1279,6 +1324,7 @@ export function createGame(cfg: GameConfig): GameState {
     discards: [],
     modeAsks: [],
     sacrifices: [],
+    tapAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -2094,7 +2140,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2201,6 +2247,10 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.tapAsks.length) {
+    // The engine's own pick (least valuable creatures) comes first.
+    return tapCandidates(s, p, (s.tapAsks[0] as PendingTap).filter).map((c) => ({ type: 'TapChoice', id: c.id }));
+  }
   if (s.sacrifices.length) {
     // The engine's own pick (least valuable creature) comes first, so bots keep their old behaviour.
     return sacrificeOrder(s, p).map((c) => ({ type: 'SacrificeChoice', id: c.id }));
@@ -2332,7 +2382,9 @@ export function applyAction(
   opts: { validate?: boolean } = {},
 ): GameState {
   if (state.status !== 'playing') throw new Error('Game is over');
-  if (opts.validate !== false && !legalActions(state).some((a) => sameAction(a, action))) {
+  const ok = (): boolean =>
+    action.type === 'TapMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action)) : legalActions(state).some((a) => sameAction(a, action));
+  if (opts.validate !== false && !ok()) {
     throw new Error(`Illegal action: ${JSON.stringify(action)}`);
   }
   const s = cloneState(state);
@@ -2353,15 +2405,21 @@ export function applyAction(
       const o = obj(s, action.id);
       const pay = findPayment(s, p.id, spellCost(s, o, action), undefined, o.def.improvise, o);
       if (!pay) throw new Error('Cannot pay');
-      const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => obj(s, sid).def.mana?.hasteDragon);
-      const ancestry = o.def.type === 'creature' && pay.some((sid) => obj(s, sid).def.mana?.ancestry);
+      const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.hasteDragon);
+      const ancestry = o.def.type === 'creature' && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.ancestry);
       tapForMana(s, pay);
       if (ancestry) {
         const mine = subs(o);
         const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
         if (shared) scry(s, p, 1);
       }
-      if (action.alt && o.def.altCost) for (const c of tapCandidates(s, p, o.def.altCost.tap.filter).slice(0, o.def.altCost.tap.n)) c.tapped = true;
+      if (action.alt && o.def.altCost) {
+        // The caster chooses which creatures to tap when there is a real choice.
+        const { n, filter } = o.def.altCost.tap;
+        const can = tapCandidates(s, p, filter);
+        if (can.length > n) s.tapAsks.push({ player: p.id, n, filter });
+        else for (const c of can.slice(0, n)) c.tapped = true;
+      }
       const zone: ZoneName = action.gy === 'exile' || action.gy === 'foretell' ? 'exile' : action.gy === 'top' ? 'library' : action.gy ? 'graveyard' : p.command.includes(o.id) ? 'command' : 'hand';
       removeFrom(p[zone], o.id);
       o.impulse = undefined;
@@ -2500,6 +2558,25 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'TapChoice': {
+      const d = s.tapAsks[0] as PendingTap;
+      obj(s, action.id).tapped = true;
+      d.n--;
+      if (d.n <= 0 || tapCandidates(s, p, d.filter).length === 0) s.tapAsks.shift();
+      break;
+    }
+    case 'TapMana': {
+      const pay: Payment = [action.id];
+      const src = manaSources(s, p.id).find((x) => x.id === action.id) as Source;
+      if (src.pain && action.color !== 'C') pay.pain = [action.id];
+      const name = obj(s, action.id).def.name;
+      tapForMana(s, pay);
+      const mana = { ...poolOf(s, p) };
+      mana[action.color] = (mana[action.color] ?? 0) + src.amount;
+      p.pool = { mana, turn: s.turn, step: s.step };
+      log(s, `taps ${name} for ${action.color === 'C' ? 'colourless mana' : `{${action.color}}`}`);
       break;
     }
     case 'SacrificeChoice': {
@@ -4418,6 +4495,11 @@ function settle(s: GameState): void {
         finishTurn(s);
         continue;
       }
+    }
+    s.tapAsks = s.tapAsks.filter((d) => !player(s, d.player).eliminated && tapCandidates(s, player(s, d.player), d.filter).length > 0);
+    if (s.tapAsks.length) {
+      s.decider = (s.tapAsks[0] as PendingTap).player;
+      return;
     }
     s.sacrifices = s.sacrifices.filter((d) => !player(s, d.player).eliminated && sacrificeOrder(s, player(s, d.player)).length > 0);
     if (s.sacrifices.length) {
