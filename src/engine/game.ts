@@ -315,6 +315,7 @@ export function cloneState(s: GameState): GameState {
     stack: s.stack.map((i) => ({ ...i, target: i.target && { ...i.target } })),
     pending: s.pending.slice(),
     discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
+    modeAsks: s.modeAsks.slice(),
     combat: s.combat && {
       attackers: s.combat.attackers.map((a) => ({ ...a })),
       blocks: s.combat.blocks.map((b) => ({ ...b })),
@@ -1074,6 +1075,7 @@ export function createGame(cfg: GameConfig): GameState {
     stack: [],
     pending: [],
     discards: [],
+    modeAsks: [],
     combat: null,
     status: 'playing',
     winner: null,
@@ -1316,6 +1318,31 @@ function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; 
   for (let i = 0; i < n && p.hand.length; i++) move(s, p.hand[0] as number, 'hand', 'graveyard');
   for (let i = 0; i < (extra.draw ?? 0); i++) draw(s, p);
   if (extra.endTurn) finishTurn(s);
+}
+
+/** Options of a "choose one" trigger, best first by the engine's own estimate (bots take the first). */
+export function pickOneOrder(s: GameState, me: Player, options: Effect[][]): number[] {
+  const worth = (fx: Effect[]): number => {
+    let v = 0;
+    for (const x of fx) {
+      if (x.k === 'token') v += 3;
+      else if (x.k === 'draw') v += me.hand.length < 4 ? 4 : 2;
+      else if (x.k === 'gain') v += me.life < 20 ? 5 : 1;
+      else if (x.k === 'impulse') v += 4;
+      else if (x.k === 'treasure') v += 3;
+      else if (x.k === 'destroyOppArtifact') v += s.players.some((q) => q.id !== me.id && q.battlefield.some((id) => isArtifact(obj(s, id).def))) ? 5 : 0;
+      else if (x.k === 'burnOthers') v += 4;
+    }
+    return v;
+  };
+  // Ties keep the earlier option, as the old reduce did.
+  return options.map((o, i) => ({ i, v: worth(o) })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.i);
+}
+
+/** The "choose one" effect of a trigger, when it has a real choice. */
+export function pickOneOf(ability: Ability): Extract<Effect, { k: 'pickOne' }> | undefined {
+  const e = ability.effects.find((x): x is Extract<Effect, { k: 'pickOne' }> => x.k === 'pickOne');
+  return e && e.options.length > 1 ? e : undefined;
 }
 
 /** The engine's own pick (bots and the first Discard option): the least useful card. */
@@ -1676,6 +1703,11 @@ export function legalActions(s: GameState): Action[] {
     const first = pickDiscard(s, p);
     return [first, ...p.hand.filter((id) => id !== first)].map((id) => ({ type: 'Discard', id }));
   }
+  if (s.modeAsks.length) {
+    const item = s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem;
+    const e = pickOneOf(item.ability) as Extract<Effect, { k: 'pickOne' }>;
+    return pickOneOrder(s, p, e.options).map((mode) => ({ type: 'ChooseMode', item: item.id, mode }));
+  }
 
   if (s.stack.length > 0) {
     out.push({ type: 'PassPriority' });
@@ -1901,6 +1933,14 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'ChooseMode': {
+      const item = s.stack.find((i) => i.id === action.item) as StackItem;
+      item.mode = action.mode;
+      s.modeAsks.shift();
+      s.decider = s.active; // priority goes back to the active player, as after any trigger
+      log(s, `chooses mode ${action.mode + 1} for ${item.sourceName}`);
       break;
     }
     case 'PassPriority': {
@@ -2642,21 +2682,8 @@ function runAbility(s: GameState, item: StackItem): void {
         s.fogSubtype = e.subtype;
         break;
       case 'pickOne': {
-        const worth = (fx: Effect[]): number => {
-          let v = 0;
-          for (const x of fx) {
-            if (x.k === 'token') v += 3;
-            else if (x.k === 'draw') v += me.hand.length < 4 ? 4 : 2;
-            else if (x.k === 'gain') v += me.life < 20 ? 5 : 1;
-            else if (x.k === 'impulse') v += 4;
-            else if (x.k === 'treasure') v += 3;
-            else if (x.k === 'destroyOppArtifact') v += s.players.some((q) => q.id !== me.id && q.battlefield.some((id) => isArtifact(obj(s, id).def))) ? 5 : 0;
-            else if (x.k === 'burnOthers') v += 4;
-          }
-          return v;
-        };
-        const best = e.options.reduce((a, b) => (worth(b) > worth(a) ? b : a));
-        runAbility(s, { ...item, ability: { effects: best } });
+        const best = item.mode ?? (pickOneOrder(s, me, e.options)[0] as number);
+        runAbility(s, { ...item, ability: { effects: e.options[best] ?? [] } });
         break;
       }
       case 'predation': {
@@ -3442,6 +3469,8 @@ function flushPending(s: GameState): void {
       ...(t.x !== undefined ? { x: t.x } : {}),
       ...(payWard(s, t.controller, target) ? {} : { fizzle: true }),
     });
+    // "Choose one" is chosen as the trigger goes on the stack.
+    if (pickOneOf(t.ability)) s.modeAsks.push((s.stack[s.stack.length - 1] as StackItem).id);
     pushed = true;
   }
   if (pushed) {
@@ -3467,6 +3496,11 @@ function settle(s: GameState): void {
     }
     if (s.discards.length) {
       s.decider = (s.discards[0] as PendingDiscard).player;
+      return;
+    }
+    s.modeAsks = s.modeAsks.filter((id) => s.stack.some((i) => i.id === id));
+    if (s.modeAsks.length) {
+      s.decider = (s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem).controller;
       return;
     }
     if (s.pending.length > 0) {

@@ -15,6 +15,7 @@ export {
   identityOf,
   modeOptions,
   typeChoices,
+  pickOneOf,
   matches,
 } from './game';
 export { checkInvariants } from './invariants';

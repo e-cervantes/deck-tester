@@ -48,3 +48,23 @@ describe('choosing discards', () => {
     expect(s.players[1]!.graveyard).toEqual([only]);
   });
 });
+
+describe('choosing the mode of a "choose one" trigger', () => {
+  it('the controller picks the mode as the trigger goes on the stack', () => {
+    let s = blankGame();
+    const options = [[{ k: 'gain', n: 3 }], [{ k: 'draw', n: 1 }]] as never;
+    const g = give(s, 0, creature('Garg', 6, 6, { triggers: [{ on: 'attacks', effects: [{ k: 'pickOne', options }] }] }), 'battlefield');
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: g, target: 1 });
+    s = act(s, { type: 'DoneAttacking' });
+    expect(s.modeAsks).toHaveLength(1);
+    expect(s.decider).toBe(0);
+    const legal = legalActions(s);
+    expect(legal.map((a) => a.type === 'ChooseMode' && a.mode)).toEqual([1, 0]); // the engine would draw (small hand)
+    s = act(s, { type: 'ChooseMode', item: s.stack[0]!.id, mode: 0 });
+    expect(s.modeAsks).toEqual([]);
+    s = resolveAll(s);
+    expect(s.players[0]!.life).toBe(43);
+    expect(s.players[0]!.hand).toHaveLength(0);
+  });
+});
