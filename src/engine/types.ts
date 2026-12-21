@@ -513,6 +513,8 @@ export interface ManaSource {
   colorIfArtifact?: boolean;
   /** Any colour that a land an opponent controls could produce (Exotic Orchard). */
   oppColors?: boolean;
+  /** Path of Ancestry: scry 1 when this pays for a creature spell that shares a creature type with your commander. */
+  ancestry?: boolean;
   /** Spend this mana only to cast spells that match. */
   only?: CardFilter;
   /** Produces mana of the colour chosen as it entered. */
@@ -541,7 +543,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number } };
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[] };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];

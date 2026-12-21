@@ -147,3 +147,51 @@ describe('Limit Break: Equipment', () => {
     expect(legalActions(t).some((a) => a.type === 'Cast')).toBe(false);
   });
 });
+
+describe('Limit Break: lands', () => {
+  const spell = (name: string, cost: CardDef['cost']): CardDef => ({ id: name, name, type: 'sorcery', cost, power: 0, toughness: 0, spell: { effects: [{ k: 'gain', n: 0 }] } });
+
+  it('painlands deal 1 damage only when they pay for coloured mana', () => {
+    let s = blankGame();
+    give(s, 0, card('Battlefield Forge'), 'battlefield');
+    const red = give(s, 0, spell('Red', { generic: 0, R: 1 }), 'hand');
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === red)));
+    expect(s.players[0]!.life).toBe(39);
+    let t = blankGame();
+    give(t, 0, card('Brushland'), 'battlefield');
+    const grey = give(t, 0, spell('Grey', { generic: 1 }), 'hand');
+    t = resolveAll(act(t, find(t, (a) => a.type === 'Cast' && a.id === grey)));
+    expect(t.players[0]!.life).toBe(40);
+  });
+
+  it('Exotic Orchard makes what opposing lands make; Spire of Industry needs an artifact for colour', () => {
+    let s = blankGame();
+    give(s, 0, card('Exotic Orchard'), 'battlefield');
+    giveLands(s, 1, ['U']);
+    const blue = give(s, 0, spell('Blue', { generic: 0, U: 1 }), 'hand');
+    const green = give(s, 0, spell('Green', { generic: 0, G: 1 }), 'hand');
+    const casts = legalActions(s).filter((a) => a.type === 'Cast').map((a) => (a as { id: number }).id);
+    expect(casts).toContain(blue);
+    expect(casts).not.toContain(green);
+
+    let t = blankGame();
+    give(t, 0, card('Spire of Industry'), 'battlefield');
+    const white = give(t, 0, spell('White', { generic: 0, W: 1 }), 'hand');
+    expect(legalActions(t).some((a) => a.type === 'Cast' && a.id === white)).toBe(false);
+    give(t, 0, card('Skullclamp'), 'battlefield');
+    t = resolveAll(act(t, find(t, (a) => a.type === 'Cast' && a.id === white)));
+    expect(t.players[0]!.life).toBe(39);
+  });
+
+  it('reveal lands enter untapped only with a matching basic in hand', () => {
+    let s = blankGame();
+    const village = give(s, 0, card('Fortified Village'), 'hand');
+    s = act(s, find(s, (a) => a.type === 'PlayLand' && a.id === village));
+    expect(s.objects[village]!.tapped).toBe(true);
+    let t = blankGame();
+    const trail = give(t, 0, card('Game Trail'), 'hand');
+    give(t, 0, lib['Forest'] ?? creature('Forest', 0, 0, { type: 'land', landTypes: ['Forest'] }), 'hand');
+    t = act(t, find(t, (a) => a.type === 'PlayLand' && a.id === trail));
+    expect(t.objects[trail]!.tapped).toBe(false);
+  });
+});

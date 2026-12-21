@@ -1272,6 +1272,41 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
 
+    // Limit Break (FINAL FANTASY VII): lands
+    if (type === 'land' && (m = /^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. ~ deals 1 damage to you\.?$/.exec(line))) {
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, pain: true };
+      continue;
+    }
+    // Filter lands and "{1}, {T}: Add two": a net gain of one mana of either colour.
+    if (type === 'land' && (m = /^\{([WUBRG])\/([WUBRG])\}, \{T\}: Add \{\1\}\{\1\}, \{\1\}\{\2\}, or \{\2\}\{\2\}\.?$/.exec(line))) {
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1 };
+      continue;
+    }
+    if (type === 'land' && (m = /^\{1\}, \{T\}: Add \{([WUBRG])\}\{([WUBRG])\}\.?$/.exec(line)) && m[1] !== m[2]) {
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1 };
+      continue;
+    }
+    if (type === 'land' && /^\{T\}: Add one mana of any color that a land an opponent controls could produce\.?$/i.test(line)) {
+      mana = { colors: [], amount: 1, oppColors: true };
+      continue;
+    }
+    if (type === 'land' && /^\{T\}, Pay 1 life: Add one mana of any color\. Activate only if you control an artifact\.?$/i.test(line)) {
+      mana = { colors: [], any: true, amount: 1, pain: true, colorIfArtifact: true };
+      continue;
+    }
+    if (type === 'land' && /^\{T\}: Add one mana of any color in your commander's color identity\. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1\.?$/i.test(line)) {
+      mana = { colors: [], any: true, amount: 1, ancestry: true };
+      continue;
+    }
+    if (type === 'land' && (m = /^As ~ enters, you may reveal an? ([A-Z][a-z]+) or ([A-Z][a-z]+) card from your hand\. If you don't, ~ enters tapped\.?$/.exec(line))) {
+      def.entersTappedUnless = { revealTypes: [m[1] as string, m[2] as string] };
+      continue;
+    }
+    if (/^\{R\}\{W\}, \{T\}: Target creature gets \+2\/\+0 and gains vigilance and haste until end of turn\.?$/.test(line)) {
+      activated.push({ tap: true, mana: { generic: 0, R: 1, W: 1 }, target: 'creature', effects: [{ k: 'pump', power: 2, toughness: 0, keywords: ['vigilance', 'haste'] }] });
+      continue;
+    }
+
     // Wretched Ranks statics
     if ((m = /^flashback ((?:\{[^}]+\})+)$/i.exec(line))) {
       const c = parseManaCost(m[1] as string);

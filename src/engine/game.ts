@@ -686,6 +686,7 @@ function tappedLandCondition(s: GameState, o: GameObject): boolean {
   if (c.opponents !== undefined && s.players.filter((p) => !p.eliminated && p.id !== o.owner).length >= c.opponents) return true;
   if (c.otherSubtype && others.filter((x) => subtypesOf(x.def).includes(c.otherSubtype!.name)).length >= c.otherSubtype.n) return true;
   if (c.types && lands.some((x) => x.def.landTypes?.some((t) => c.types?.includes(t)))) return true;
+  if (c.revealTypes && player(s, o.owner).hand.some((id) => id !== o.id && obj(s, id).def.landTypes?.some((t) => c.revealTypes?.includes(t)))) return true;
   return false;
 }
 
@@ -2024,6 +2025,11 @@ export function applyAction(
       if (!pay) throw new Error('Cannot pay');
       const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => obj(s, sid).def.mana?.hasteDragon);
       tapForMana(s, pay);
+      if (o.def.type === 'creature' && pay.some((sid) => obj(s, sid).def.mana?.ancestry)) {
+        const mine = subs(o);
+        const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
+        if (shared) scry(s, p, 1);
+      }
       if (action.alt && o.def.altCost) for (const c of tapCandidates(s, p, o.def.altCost.tap.filter).slice(0, o.def.altCost.tap.n)) c.tapped = true;
       const zone: ZoneName = action.gy === 'exile' ? 'exile' : action.gy === 'top' ? 'library' : action.gy ? 'graveyard' : p.command.includes(o.id) ? 'command' : 'hand';
       removeFrom(p[zone], o.id);
