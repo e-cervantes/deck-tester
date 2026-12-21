@@ -111,6 +111,8 @@ export function give(
     grantKw: undefined,
     noAttack: false,
     noBlock: false,
+    foretold: undefined,
+    phasedUntil: undefined,
     lostKw: undefined,
     grantMinBlock: undefined,
     grantMana: undefined,

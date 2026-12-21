@@ -157,7 +157,7 @@ export type Effect = XScaled &
   | { k: 'drain'; n: number }
   | { k: 'draw'; n: number; who?: 'you' | 'target' }
   | { k: 'destroy' }
-  | { k: 'exile'; lifeToController?: boolean }
+  | { k: 'exile'; lifeToController?: boolean; /** Only while you control this many artifacts (metalcraft). */ ifArtifacts?: number }
   | { k: 'wrath' }
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
   | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
@@ -354,10 +354,30 @@ export type Effect = XScaled &
   /** +1/+1 counters on the source, whatever the ability targets. */
   | { k: 'countersSelf'; n: number }
   /** Zack Fair: the sacrificed source's counters (item.x) and Equipment (item.subject) go to the target creature. */
-  | { k: 'zackPass' });
+  | { k: 'zackPass' }
+  /** Destroy the best tapped creature of each opponent. */
+  | { k: 'destroyTappedPerOpp' }
+  /** Destroy each artifact you don't control. */
+  | { k: 'destroyOppArtifacts' }
+  /** Permanents you control gain indestructible until end of turn. */
+  | { k: 'indestructibleAll' }
+  /** Prevent all damage that would be dealt to you this turn. */
+  | { k: 'preventDamageToYou' }
+  /** For each opponent, destroy their best artifact or land. */
+  | { k: 'meteorDestroy' }
+  /** Destroy an artifact, a creature, an enchantment and a land (opponents' first). */
+  | { k: 'decimate' }
+  /** Tap the target permanent. */
+  | { k: 'tapTarget' }
+  /** Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. */
+  | { k: 'reattachGear'; n: number }
+  /** Your nonland permanents phase out until your next turn. */
+  | { k: 'phaseOutAll' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
+  /** Happens only if the spell was cast from exile (foretold). */
+  onlyFromExile?: boolean;
   byX?: number;
   /** Use a counted value as X instead of the chosen X. */
   xFrom?: Count;
@@ -699,6 +719,10 @@ export interface CardDef {
   loyalty?: number;
   /** Land subtypes (Forest, Island, ...) for land-fetching effects. */
   landTypes?: string[];
+  /** Foretell: during your turn pay {2} to exile it face down; cast it on a later turn for this cost. */
+  foretell?: Cost;
+  /** Convoke: your untapped creatures can each pay for {1} or one mana of their colour. */
+  convoke?: boolean;
   /** Equip abilities of your Equipment cost {0} while you control this many artifacts (Puresteel Paladin). */
   equipFree?: { artifacts: number };
   /** Equip abilities that target this cost this much less. */
@@ -785,6 +809,10 @@ export interface GameObject {
   grantKw?: Keyword[];
   noAttack?: boolean;
   noBlock?: boolean;
+  /** Foretold (exiled face down) on this turn. */
+  foretold?: number;
+  /** Phased out until its controller's turn with this number. */
+  phasedUntil?: number;
   /** Keywords removed by an attached Equipment. */
   lostKw?: Keyword[];
   /** Can't be blocked by creatures with less power (from an Equipment). */
@@ -868,6 +896,8 @@ export interface StackItem {
   subject?: number;
   /** The option chosen for a "choose one" trigger (index into its pickOne options). */
   mode?: number;
+  /** The spell was cast from exile (foretold or impulse). */
+  fromExile?: boolean;
 }
 
 export interface PendingTrigger {
@@ -930,7 +960,9 @@ export interface PendingDiscard {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top'; kicked?: true; gift?: true; alt?: true; choose?: string }
+  /** Pay {2} and exile a card with foretell from your hand face down. */
+  | { type: 'Foretell'; id: number }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

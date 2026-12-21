@@ -124,6 +124,15 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'topLandIn': return 'look at the top card: a land goes onto the battlefield tapped';
     case 'damageDefender': return `deal ${e.n} damage to the defending player`;
     case 'countersSelf': return `+${e.n} counter on this`;
+    case 'destroyTappedPerOpp': return "destroy each opponent's best tapped creature";
+    case 'destroyOppArtifacts': return "destroy each artifact you don't control";
+    case 'indestructibleAll': return 'your permanents gain indestructible until end of turn';
+    case 'preventDamageToYou': return 'prevent all damage to you this turn';
+    case 'meteorDestroy': return 'for each opponent, destroy an artifact or land';
+    case 'decimate': return 'destroy an artifact, a creature, an enchantment and a land';
+    case 'tapTarget': return 'tap target';
+    case 'reattachGear': return `return up to ${e.n} Aura and/or Equipment cards attached to it`;
+    case 'phaseOutAll': return 'your nonland permanents phase out';
     case 'zackPass': return "move this creature's counters and Equipment to target creature";
   }
 };

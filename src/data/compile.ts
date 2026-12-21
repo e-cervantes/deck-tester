@@ -1272,6 +1272,88 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
 
+    // Limit Break (FINAL FANTASY VII): spells
+    if (/^tiered$/i.test(line)) {
+      def.spell = { effects: [], modes: [] };
+      continue;
+    }
+    if (def.spell?.modes && (m = /^• (?:[^—]+ — )?((?:\{[^}]+\})+) — (.+)$/.exec(line))) {
+      const extra = parseManaCost(m[1] as string).cost;
+      const body = (m[2] as string).replace(/\.$/, '');
+      const mode: Ability | null =
+        /^destroy target tapped creature$/i.test(body) ? { target: 'tappedCreature', effects: [{ k: 'destroy' }] }
+        : /^destroy any number of target tapped creatures with different controllers$/i.test(body) ? { effects: [{ k: 'destroyTappedPerOpp' }] }
+        : /^destroy all tapped creatures$/i.test(body) ? { effects: [{ k: 'destroyAll', filter: { tapped: true } }] }
+        : parseEffects(body);
+      if (mode) {
+        def.spell.modes.push({ ...mode, ...(extra.generic || COLORS.some((c) => extra[c]) ? { extraCost: extra } : {}) });
+        continue;
+      }
+    }
+    if ((m = /^foretell ((?:\{[^}]+\})+)$/i.exec(line))) {
+      const c = parseManaCost(m[1] as string);
+      if (!c.approx && !c.hasX) {
+        def.foretell = c.cost;
+        continue;
+      }
+    }
+    if (/^destroy target artifact you don't control\.?$/i.test(line)) {
+      def.spell = { effects: [], modes: [{ target: 'opponentArtifact', effects: [{ k: 'destroy' }] }] };
+      continue;
+    }
+    if (def.spell?.modes && (m = /^overload ((?:\{[^}]+\})+)$/i.exec(line)) && /^destroy target artifact you don't control/i.test(raw.text ?? '')) {
+      const c = parseManaCost(m[1] as string).cost;
+      const extra: Cost = { generic: Math.max(0, c.generic - def.cost.generic) };
+      for (const k of COLORS) if ((c[k] ?? 0) > (def.cost[k] ?? 0)) extra[k] = (c[k] ?? 0) - (def.cost[k] ?? 0);
+      def.spell.modes.push({ extraCost: extra, effects: [{ k: 'destroyOppArtifacts' }] });
+      continue;
+    }
+    if (/^permanents you control gain indestructible until end of turn\. if ~ was cast from exile, prevent all damage that would be dealt to you this turn\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'indestructibleAll' }, { k: 'preventDamageToYou', onlyFromExile: true }] };
+      continue;
+    }
+    if ((m = /^~ deals (\d+) damage to each creature\. if ~ was cast from exile, for each opponent, choose an artifact or land that player controls\. destroy the chosen permanents\.?$/i.exec(line))) {
+      def.spell = { effects: [{ k: 'sweep', n: Number(m[1]) }, { k: 'meteorDestroy', onlyFromExile: true }] };
+      continue;
+    }
+    if (/^draw X cards, where X is the greatest power among creatures you controlled as you cast ~\. if ~ was cast from exile, you gain twice X life\.?$/i.test(line)) {
+      def.spell = {
+        effects: [
+          { k: 'draw', n: 0, byX: 1, xFrom: { of: 'greatestPower' } },
+          { k: 'gain', n: 0, byX: 2, xFrom: { of: 'greatestPower' }, onlyFromExile: true },
+        ],
+      };
+      continue;
+    }
+    if (/^destroy target artifact, target creature, target enchantment, and target land\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'decimate' }] };
+      continue;
+    }
+    if (/^tap target creature\.?$/i.test(line) && (type === 'instant' || type === 'sorcery') && !def.spell) {
+      def.spell = { target: 'creature', effects: [{ k: 'tapTarget' }] };
+      continue;
+    }
+    if ((m = /^if you control (three) or more artifacts, exile that creature\.?$/i.exec(line)) && def.spell?.target === 'creature') {
+      def.spell.effects.push({ k: 'exile', ifArtifacts: num(m[1] as string) as number });
+      continue;
+    }
+    if ((m = /^search your library for an? (Forest|Plains|Island|Swamp|Mountain) card, put that card onto the battlefield, then shuffle\.?$/i.exec(line))) {
+      def.spell = { effects: [{ k: 'ramp', n: 1, tapped: false, types: [m[1] as string] }] };
+      continue;
+    }
+    if (/^return target creature card from your graveyard to the battlefield, then return up to two target Aura and\/or Equipment cards from your graveyard to the battlefield attached to that creature\.?/i.test(line)) {
+      def.spell = { target: 'graveyardCreature', effects: [{ k: 'reanimate' }, { k: 'reattachGear', n: 2 }] };
+      continue;
+    }
+    if (/^convoke$/i.test(line)) {
+      def.convoke = true;
+      continue;
+    }
+    if (/^any number of target nonland permanents you control phase out\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'phaseOutAll' }] };
+      continue;
+    }
+
     // Limit Break (FINAL FANTASY VII): lands
     if (type === 'land' && (m = /^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. ~ deals 1 damage to you\.?$/.exec(line))) {
       mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, pain: true };

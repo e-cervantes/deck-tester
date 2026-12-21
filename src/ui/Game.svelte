@@ -122,21 +122,25 @@
   }
   if (replay) seek(session.actions.length);
 
+  const FACE_DOWN = { id: 'face-down', name: 'Foretold card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
+
   // ---- describing things ----
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
       case 'PlayLand': return 'Play as land';
+      case 'Foretell': return `Foretell: pay 2, exile it face down (cast later for ${costText(obj(a.id).def.foretell ?? { generic: 0 })})`;
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x !== undefined ? ` X=${a.x}` : '';
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
-        const mode = modeAb ? `: ${abilityText(modeAb)}` : '';
+        const mode = modeAb ? `: ${abilityText(modeAb)}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
           a.gy === 'exile' ? ' from exile' :
+          a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
           a.gy === 'static' ? ' from your graveyard' :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
@@ -192,7 +196,7 @@
   }
 
   const optionsFor = (id: number) =>
-    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -657,7 +661,7 @@
     <h3 class="small dim">Graveyard</h3>
     <div class="lane wrap">{#each zoneCards(sheet.zone, 'graveyard') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
     <h3 class="small dim">Exile</h3>
-    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
+    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.foretold !== undefined && sheet.zone !== HUMAN ? FACE_DOWN : o.def} size="sm" {showImages} onclick={() => { if (o.foretold === undefined || sheet?.zone === HUMAN) tapCard(o.id); }} />{/each}</div>
   </Sheet>
 {:else if sheet?.kind === 'menu'}
   <Sheet title="Menu" onClose={() => (sheet = null)}>
