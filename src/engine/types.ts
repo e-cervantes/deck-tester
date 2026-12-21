@@ -836,6 +836,8 @@ export interface PendingDiscard {
   draw?: number;
   /** Discarding down to hand size: the turn ends once done. */
   endTurn?: boolean;
+  /** "You may discard": the player can decline (and then draws nothing). */
+  optional?: boolean;
 }
 
 export type Action =
@@ -849,6 +851,7 @@ export type Action =
   | { type: 'Block'; blocker: number; attacker: number }
   | { type: 'DoneBlocking' }
   | { type: 'Discard'; id: number }
+  | { type: 'DeclineDiscard' }
   | { type: 'ChooseMode'; item: number; mode: number };
 
 export interface GameConfig {

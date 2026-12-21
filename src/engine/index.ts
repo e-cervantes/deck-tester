@@ -16,6 +16,7 @@ export {
   modeOptions,
   typeChoices,
   pickOneOf,
+  explainUnavailable,
   matches,
 } from './game';
 export { checkInvariants } from './invariants';
@@ -24,3 +25,4 @@ export type { Bot } from './bot';
 export { runGame, replayGame } from './run';
 export type { RunResult, RunOptions } from './run';
 export { makeTestDeck, makeTestCommander } from './testdeck';
+export type { Unavailable } from './game';

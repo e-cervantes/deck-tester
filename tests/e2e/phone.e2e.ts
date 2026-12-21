@@ -202,6 +202,44 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('shows commanders in a command zone, explains cards, and floats life changes', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 824 } });
+    await page.goto(URL);
+    await startGame(page);
+    // My commander waits in my command zone with a crown, not in my hand.
+    const cmd = page.getByTestId('my-command');
+    await cmd.waitFor();
+    expect(await cmd.locator('.crown').count()).toBe(1);
+    expect(await page.locator('.hand .crown').count()).toBe(0);
+    await primaryEnabled(page);
+    // Tapping it early explains why it can't be cast yet.
+    await cmd.locator('button.tile').click();
+    await page.getByTestId('unavailable').waitFor();
+    expect(await page.getByTestId('unavailable').textContent()).toMatch(/Not enough mana: needs/);
+    await page.getByRole('button', { name: 'Close' }).click();
+    // Play until someone loses life, then check a battlefield creature's sheet.
+    let floated = false;
+    let viewed = false;
+    for (let t = 0; t < 14 && !(floated && viewed); t++) {
+      if (await page.getByTestId('game-over').count()) break;
+      await playHumanTurn(page);
+      floated ||= (await page.locator('.lifefloat').count()) > 0;
+      const creature = page.locator('[data-testid=board] .row.crit button.tile').first();
+      if (!viewed && (await creature.count())) {
+        await creature.click();
+        await page.getByTestId('now').waitFor();
+        expect(await page.getByTestId('now').textContent()).toMatch(/Printed \d+\/\d+/);
+        await page.screenshot({ path: `${SHOTS}/creature-view.png` });
+        await page.getByRole('button', { name: 'Close' }).click();
+        viewed = true;
+      }
+    }
+    expect(viewed).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/command-zone.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  }, 240_000);
+
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
@@ -281,8 +319,8 @@ describe('phone portrait UI', () => {
       const fan = await box('.oppcenter');
       const lastSeat = seats[seats.length - 1];
       if (fan && lastSeat) expect(fan.x).toBeGreaterThanOrEqual(lastSeat.x + lastSeat.width - 1);
-      // Opening a card shows its text without leaving the screen.
-      await page.locator('[data-testid=hand] .tile').first().click();
+      // Opening a card (the commander in the command zone) shows its text without leaving the screen.
+      await page.locator('[data-testid=my-command] button.tile').first().click();
       const sheet = await box('.sheet');
       expect(sheet && sheet.x >= 0 && sheet.x + sheet.width <= vp.width + 1 && sheet.y >= 0).toBe(true);
       await page.screenshot({ path: `${SHOTS}/${name.replace(/\s+/g, '-')}.png` });

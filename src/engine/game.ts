@@ -1310,8 +1310,8 @@ function finishTurn(s: GameState): void {
  * bigger than n) it happens at once; otherwise the player picks with Discard
  * actions before anything else happens.
  */
-function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean } = {}): void {
-  if (n > 0 && p.hand.length > n) {
+function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean } = {}): void {
+  if (n > 0 && (p.hand.length > n || (extra.optional && p.hand.length > 0))) {
     s.discards.push({ player: p.id, n, ...extra });
     return;
   }
@@ -1562,15 +1562,20 @@ function activationCost(s: GameState, p: Player, o: GameObject, a: NonNullable<C
 
 /** Can the non-mana costs of this ability be paid right now? */
 function extrasPayable(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number]): boolean {
-  if (a.once && o.loyaltyUsed) return false;
-  if (a.sacArtifacts && artifactsFor(s, p, o.id, false).length < a.sacArtifacts) return false;
-  if (a.tapArtifacts && artifactsFor(s, p, o.id, true).length < a.tapArtifacts) return false;
-  if (a.payLifeIdentity && p.life <= p.identity.length) return false;
-  if (a.returnArtifact && artifactsFor(s, p, o.id, false).length === 0) return false;
-  if (a.cond?.artifactInHand && !p.hand.some((id) => isArtifact(obj(s, id).def))) return false;
-  if (a.cond?.dragonNow && !subs(o).includes('Dragon')) return false;
-  if (a.cond?.oppDamaged !== undefined && !s.players.some((q) => !q.eliminated && q.id !== p.id && q.dmgTaken >= (a.cond?.oppDamaged as number))) return false;
-  if (a.removeCounter && o.counters <= 0) return false;
+  return extrasProblem(s, p, o, a) === null;
+}
+
+/** Why an activated ability's extra costs or conditions can't be met right now, or null when they can. */
+function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number]): string | null {
+  if (a.once && o.loyaltyUsed) return 'Already used this turn';
+  if (a.sacArtifacts && artifactsFor(s, p, o.id, false).length < a.sacArtifacts) return `Needs ${a.sacArtifacts} other artifact${a.sacArtifacts > 1 ? 's' : ''} to sacrifice`;
+  if (a.tapArtifacts && artifactsFor(s, p, o.id, true).length < a.tapArtifacts) return `Needs ${a.tapArtifacts} untapped artifact${a.tapArtifacts > 1 ? 's' : ''} to tap`;
+  if (a.payLifeIdentity && p.life <= p.identity.length) return 'Not enough life to pay';
+  if (a.returnArtifact && artifactsFor(s, p, o.id, false).length === 0) return 'Needs an artifact to return to your hand';
+  if (a.cond?.artifactInHand && !p.hand.some((id) => isArtifact(obj(s, id).def))) return 'Needs an artifact card in your hand';
+  if (a.cond?.dragonNow && !subs(o).includes('Dragon')) return 'Only while it is a Dragon';
+  if (a.cond?.oppDamaged !== undefined && !s.players.some((q) => !q.eliminated && q.id !== p.id && q.dmgTaken >= (a.cond?.oppDamaged as number))) return `Only after an opponent was dealt ${a.cond.oppDamaged} or more damage this turn`;
+  if (a.removeCounter && o.counters <= 0) return 'Needs a +1/+1 counter on it';
   const c = a.cond;
   if (c?.sameNameLands !== undefined) {
     const names = new Map<string, number>();
@@ -1578,15 +1583,15 @@ function extrasPayable(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
       const d = obj(s, id).def;
       if (d.type === 'land') names.set(d.name, (names.get(d.name) ?? 0) + 1);
     }
-    if (Math.max(0, ...names.values()) < c.sameNameLands) return false;
+    if (Math.max(0, ...names.values()) < c.sameNameLands) return `Needs ${c.sameNameLands} lands with the same name`;
   }
-  if (c?.creaturePower !== undefined && !p.battlefield.some((id) => isCreature(obj(s, id)) && creatureStats(s, obj(s, id))[0] >= (c.creaturePower as number))) return false;
-  if (c?.lifeOver !== undefined && p.life < s.startingLife + c.lifeOver) return false;
-  if (c?.totalPower !== undefined && countOf(s, p.id, { of: 'totalPower' }) < c.totalPower) return false;
-  if (a.sacCreature && sacrificeCandidates(s, p, o, a.sacCreature).length === 0) return false;
-  if (a.discard && p.hand.length < a.discard) return false;
-  if (a.tapFilter && tapCandidates(s, p, a.tapFilter.filter).length < a.tapFilter.n) return false;
-  return true;
+  if (c?.creaturePower !== undefined && !p.battlefield.some((id) => isCreature(obj(s, id)) && creatureStats(s, obj(s, id))[0] >= (c.creaturePower as number))) return `Needs a creature with power ${c.creaturePower} or greater`;
+  if (c?.lifeOver !== undefined && p.life < s.startingLife + c.lifeOver) return `Needs at least ${s.startingLife + c.lifeOver} life`;
+  if (c?.totalPower !== undefined && countOf(s, p.id, { of: 'totalPower' }) < c.totalPower) return `Needs creatures with total power ${c.totalPower} or greater`;
+  if (a.sacCreature && sacrificeCandidates(s, p, o, a.sacCreature).length === 0) return 'Needs another creature to sacrifice';
+  if (a.discard && p.hand.length < a.discard) return `Needs ${a.discard} card${a.discard > 1 ? 's' : ''} in hand to discard`;
+  if (a.tapFilter && tapCandidates(s, p, a.tapFilter.filter).length < a.tapFilter.n) return `Needs ${a.tapFilter.n} untapped ${a.tapFilter.filter.subtype ?? 'creature'}s to tap`;
+  return null;
 }
 
 /** X values worth offering for an {X} ability. */
@@ -1641,6 +1646,86 @@ function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boole
       }
     });
   }
+}
+
+/** One thing a card could do that is not possible right now, and why. */
+export interface Unavailable {
+  kind: 'cast' | 'land' | 'activate';
+  /** Index into `def.activated` for abilities. */
+  ability?: number;
+  reason: string;
+}
+
+const costLabel = (c: Cost): string =>
+  [c.generic ? `${c.generic}` : '', ...COLORS.flatMap((k) => Array<string>(c[k] ?? 0).fill(k))].filter(Boolean).join(' ') || '0';
+
+/** Untapped permanents of yours that can make mana now. */
+function manaSourcesUp(s: GameState, p: Player): number {
+  return p.battlefield.filter((id) => {
+    const o = obj(s, id);
+    return !!o.def.mana && !o.tapped && !(isCreature(o) && o.summoningSick && !hasKeyword(o, 'haste'));
+  }).length;
+}
+
+/**
+ * Why player `pid` can't play this card or use its abilities right now (only the
+ * things that have no legal action). The card sheet shows these instead of a
+ * bare "nothing to do".
+ */
+export function explainUnavailable(s: GameState, pid: number, id: number): Unavailable[] {
+  const p = player(s, pid);
+  const o = s.objects[id];
+  if (!o || s.status !== 'playing') return [];
+  const legal = s.decider === pid ? legalActions(s) : [];
+  const out: Unavailable[] = [];
+  const myPriority = s.decider === pid && !s.discards.length && !s.modeAsks.length;
+  const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
+  const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
+
+  const inHand = p.hand.includes(id) || p.command.includes(id);
+  if (inHand && o.def.type === 'land') {
+    if (legal.some((a) => a.type === 'PlayLand' && a.id === id)) return [];
+    const drops = 1 + p.battlefield.reduce((n, b) => n + (obj(s, b).def.extraLand ?? 0), 0);
+    out.push({ kind: 'land', reason: !sorceryOk ? 'Lands are played in your own main phase with an empty stack' : p.landsPlayed >= drops ? 'You already played a land this turn' : 'Not now' });
+    return out;
+  }
+  if (inHand) {
+    if (legal.some((a) => a.type === 'Cast' && a.id === id)) return [];
+    const d = o.def;
+    const instant = d.type === 'instant' || (d.keywords?.includes('flash') ?? false);
+    let reason: string;
+    if (!myPriority) reason = s.active === pid ? 'Waiting for the other players' : 'Not your turn or priority';
+    else if (!instant && !sorceryOk) reason = 'Only in your main phase with an empty stack';
+    else if (d.extraDiscard && p.hand.filter((h) => h !== id).length < d.extraDiscard) reason = `Needs ${d.extraDiscard} other card${d.extraDiscard > 1 ? 's' : ''} in hand to discard`;
+    else if (d.noCastBefore && p.turns < d.noCastBefore) reason = `Can't be cast before your turn ${d.noCastBefore}`;
+    else if (!findPayment(s, p.id, spellCost(s, o, { x: d.xCost ? 1 : undefined }), undefined, d.improvise, o)) reason = mana(spellCost(s, o, { x: d.xCost ? 1 : undefined }));
+    else reason = 'No legal target';
+    out.push({ kind: 'cast', reason });
+    return out;
+  }
+  if (!p.battlefield.includes(id) && !p.graveyard.includes(id)) return [];
+  const inGy = p.graveyard.includes(id);
+  (o.def.activated ?? []).forEach((a, idx) => {
+    if (!!a.fromGraveyard !== inGy) return;
+    if (legal.some((x) => x.type === 'Activate' && x.id === id && x.ability === idx)) return;
+    let reason: string | null = null;
+    if (o.blank) reason = 'It has lost all abilities';
+    else if (!myPriority) reason = s.active === pid ? 'Waiting for the other players' : 'Not your turn or priority';
+    else if (a.tap && o.tapped) reason = 'It is tapped';
+    else if (a.tap && o.def.type === 'creature' && o.summoningSick && !hasKeyword(o, 'haste')) reason = 'Summoning sick: it came under your control this turn';
+    else if (a.crew !== undefined && o.crewed) reason = 'Already crewed this turn';
+    else if (a.crew !== undefined && !crewers(s, p.id, o.id, a.crew)) reason = `Needs untapped creatures with total power ${a.crew} to crew`;
+    else if ((a.sorcery || a.loyalty !== undefined) && !sorceryOk) reason = 'Only in your main phase with an empty stack';
+    else if (a.loyalty !== undefined && o.loyaltyUsed) reason = 'A loyalty ability was already used this turn';
+    else if (a.loyalty !== undefined && o.loyalty + a.loyalty < 0) reason = 'Not enough loyalty';
+    else reason = extrasProblem(s, p, o, a);
+    if (!reason && (a.mana || a.reduce || a.xCost)) {
+      const c = activationCost(s, p, o, a, a.xCost ? 1 : 0);
+      if (!findPayment(s, p.id, c, id)) reason = mana(c);
+    }
+    out.push({ kind: 'activate', ability: idx, reason: reason ?? 'No legal target' });
+  });
+  return out;
 }
 
 /** Ward: pay the extra mana when targeting; if it cannot be paid the spell or ability does nothing. */
@@ -1701,7 +1786,10 @@ export function legalActions(s: GameState): Action[] {
   if (s.discards.length) {
     // The engine's own pick comes first, so bots that take the first option keep their old behaviour.
     const first = pickDiscard(s, p);
-    return [first, ...p.hand.filter((id) => id !== first)].map((id) => ({ type: 'Discard', id }));
+    const out: Action[] = [first, ...p.hand.filter((id) => id !== first)].map((id) => ({ type: 'Discard', id }));
+    // "You may discard": declining is offered last, so bots keep taking the engine's pick.
+    if ((s.discards[0] as PendingDiscard).optional) out.push({ type: 'DeclineDiscard' });
+    return out;
   }
   if (s.modeAsks.length) {
     const item = s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem;
@@ -1933,6 +2021,11 @@ export function applyAction(
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.endTurn) finishTurn(s);
       }
+      break;
+    }
+    case 'DeclineDiscard': {
+      s.discards.shift();
+      log(s, 'chooses not to discard');
       break;
     }
     case 'ChooseMode': {
@@ -2192,7 +2285,7 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'rummage': {
-        if (me.hand.length) askDiscard(s, me, 1, { draw: e.n });
+        if (me.hand.length) askDiscard(s, me, 1, { draw: e.n, optional: true });
         break;
       }
       case 'attach': {
