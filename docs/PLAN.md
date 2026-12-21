@@ -76,3 +76,11 @@ Fan Content Policy: the standard notice is in the app footer and README. The liv
 - Auras and Equipment: `attach`/`grants` on the card, recomputed after every action. Auras go to the graveyard when their creature leaves; Equipment stays unattached. Equip is a sorcery-speed activated ability.
 - Planeswalkers: loyalty counters, one loyalty ability per turn, state-based death at 0, damaged by "any target" effects. **Creatures cannot attack planeswalkers yet.**
 - Effect on coverage: only 21 more cards (361 to 382 of 6,586) became fully supported, because the cards that use these features almost all carry other unmatched text. The remaining gap is a long tail of one-off abilities, not these features.
+
+### Foundations Commander decks (round 1)
+
+Target: the five FDC precons (Calling All Angels, Keen Engineering, Reign of Dragons, Tramplesaurus Rex, Wretched Ranks). They share 277 distinct unsupported cards, almost all one-offs.
+
+Added: `CardFilter` (type, subtype, colour, artifact, power, chosen type), type lords and keyword grants through `anthem`/`anthems`, cost reducers and affinity, counted values (`Count`, used for `*/*` creatures, X from the board, devotion), cast, combat-damage and end-step triggers with filters, monarch, investigate and Clues, sweepers, "each opponent sacrifices", can't-block, can't-be-countered, "choose a creature type" (the engine picks the most common type in the deck), more target kinds (artifact, enchantment, permanent...), destroy and exile on any permanent.
+
+Result: fully supported cards 382 to 571 of 6,586; those five decks went from 277 to about 205 unsupported distinct cards. Still unsupported there: Vehicles and Crew, Ward, Living weapon, Hideaway, Gift, "choose two", copy effects, additional costs, alternate costs, and many single-card abilities.

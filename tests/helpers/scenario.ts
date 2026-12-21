@@ -104,6 +104,13 @@ export function give(
     castCount: 0,
     loyalty: zone === 'battlefield' ? (def.loyalty ?? 0) : 0,
     loyaltyUsed: false,
+    attachedTo: undefined,
+    grantP: 0,
+    grantT: 0,
+    grantKw: undefined,
+    noAttack: false,
+    noBlock: false,
+    chosen: undefined,
   };
   s.players[seat]![zone].push(id);
   return id;

@@ -31,6 +31,15 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'attach': return 'attach to target creature';
     case 'bounce': return 'return to hand';
     case 'reanimate': return 'reanimate';
+    case 'sweep': return `${e.n} damage to each creature`;
+    case 'destroyAll': return 'destroy all matching creatures';
+    case 'sacrifice': return e.who === 'each' ? 'each player sacrifices a creature' : 'each opponent sacrifices a creature';
+    case 'monarch': return 'become the monarch';
+    case 'investigate': return `investigate ${e.n}`;
+    case 'discard': return `discard ${e.n}`;
+    case 'oppDraw': return `each opponent draws ${e.n}`;
+    case 'mill': return `mill ${e.n}`;
+    case 'exileGraveyard': return "exile target player's graveyard";
   }
 };
 

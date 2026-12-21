@@ -10,7 +10,9 @@ import {
   COLORS,
   type Ability,
   type CardDef,
+  type CardFilter,
   type CardType,
+  type Count,
   type Color,
   type Cost,
   type Effect,
@@ -78,6 +80,9 @@ const NUMBER_WORDS: Record<string, number> = {
   eight: 8,
   nine: 9,
   ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
 };
 
 const num = (w: string): number | null => {
@@ -151,7 +156,66 @@ function targetPhrase(p: string): TargetSpec | null {
       return 'spell';
     case 'target creature card from your graveyard':
       return 'graveyardCreature';
+    case 'target artifact':
+      return 'artifact';
+    case 'target enchantment':
+      return 'enchantment';
+    case 'target artifact or enchantment':
+      return 'artifactOrEnchantment';
+    case 'target creature or enchantment':
+      return 'creatureOrEnchantment';
+    case 'target nonartifact creature':
+      return 'nonartifactCreature';
+    case 'target creature with toughness 4 or greater':
+      return 'bigCreature';
+    case 'target permanent':
+      return 'permanent';
+    case 'target nonland permanent an opponent controls':
+      return 'opponentNonland';
+    case 'target creature spell':
+      return 'creatureSpell';
+    case 'target noncreature spell':
+      return 'noncreatureSpell';
+    case "target player's graveyard":
+      return 'opponent';
   }
+  return null;
+}
+
+const SUBTYPE_WORD = /^[A-Z][a-z]+$/;
+
+/** "Zombies" -> "Zombie" (creature type words in lord lines). */
+const singular = (w: string): string => (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+
+/** Words before "creatures you control": a creature type, "artifact", a colour, "nontoken". */
+function lordFilter(words: string): CardFilter | null {
+  const f: CardFilter = {};
+  let r = words.trim();
+  if (/^nontoken\b/i.test(r)) {
+    f.nontoken = true;
+    r = r.replace(/^nontoken\s*/i, '');
+  }
+  if (!r) return f;
+  const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[r.toLowerCase()];
+  if (color) f.color = color;
+  else if (/^artifact$/i.test(r)) f.artifact = true;
+  else if (SUBTYPE_WORD.test(r)) f.subtype = singular(r);
+  else return null;
+  return f;
+}
+
+/** Counted amounts in "the number of ..." phrases. */
+function countPhrase(t: string): Count | null {
+  let m: RegExpExecArray | null;
+  if (/^artifacts you control$/i.test(t)) return { of: 'permanents', filter: { artifact: true } };
+  if ((m = /^(Forests|Islands|Swamps|Mountains|Plains) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
+  if (/^cards in your hand$/i.test(t)) return { of: 'hand' };
+  if (/^creatures on the battlefield$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' }, scope: 'all' };
+  if (/^creatures you control$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' } };
+  if (/^creatures attacking you$/i.test(t)) return { of: 'attackingYou' };
+  if (/^creature cards in your graveyard$/i.test(t)) return { of: 'graveyard', filter: { type: 'creature' } };
+  if ((m = /^(Zombies|Angels|Dragons|Dinosaurs) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
+  if ((m = /^creature cards in your opponents' graveyards$/i.exec(t))) return { of: 'graveyard', filter: { type: 'creature' }, scope: 'opp' };
   return null;
 }
 
@@ -183,6 +247,44 @@ function parseSentence(raw: string): Parsed | null {
   let m: RegExpExecArray | null;
 
   if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
+  if (/^you become the monarch$/i.test(t)) return { effects: [{ k: 'monarch' }] };
+  if ((m = /^investigate(?: (once|twice|two|three))?$/i.exec(t))) return { effects: [{ k: 'investigate', n: m[1] ? ({ once: 1, twice: 2 } as Record<string, number>)[m[1].toLowerCase()] ?? (num(m[1]) as number) : 1 }] };
+  if ((m = /^lose (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'you' }] };
+  if ((m = /^loses (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'target' }] };
+  if ((m = /^you draw (a|an|one|two|three|four|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'draw', n: num(m[1] as string) as number }] };
+  if ((m = /^you and target opponent each draw (two|three|\d+) cards?$/i.exec(t))) {
+    return { target: 'opponent', effects: [{ k: 'draw', n: num(m[1] as string) as number }, { k: 'draw', n: num(m[1] as string) as number, who: 'target' }] };
+  }
+  if ((m = /^each opponent draws (a|one|two|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'oppDraw', n: num(m[1] as string) as number }] };
+  if ((m = /^mill (a|one|two|three|four|\d+) cards?$/i.exec(t))) return { effects: [{ k: 'mill', n: num(m[1] as string) as number }] };
+  if ((m = /^you may discard a card\. if you do, draw (two|three|a) cards?$/i.exec(t))) return null;
+  if (/^each opponent sacrifices a creature(?: of their choice)?$/i.test(t) || /^each other player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'eachOpp' }] };
+  if (/^each player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'each' }] };
+  if (/^exile target player's graveyard$/i.test(t)) return { target: 'opponent', effects: [{ k: 'exileGraveyard' }] };
+  if ((m = /^(?:~|it) deals (\d+) damage to each (non-([A-Z][a-z]+) )?creature$/.exec(t))) {
+    return { effects: [{ k: 'sweep', n: Number(m[1]), ...(m[3] ? { filter: { notSubtype: m[3] } } : {}) }] };
+  }
+  if ((m = /^(?:~|it) deals X damage to each creature, where X is the number of (.+)$/i.exec(t))) {
+    const c = countPhrase(m[1] as string);
+    if (c) return { effects: [{ k: 'sweep', n: 0, xFrom: c }] };
+    return null;
+  }
+  if ((m = /^destroy all creatures with mana value (\d+) or less$/i.exec(t))) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', maxMv: Number(m[1]) } }] };
+  if ((m = /^(?:~|it) deals X damage to (target creature or planeswalker|target creature) and you gain X life, where X is the number of (Swamps) you control$/i.exec(t))) {
+    const c = countPhrase(`${m[2]} you control`);
+    if (c) return { target: 'creature', effects: [{ k: 'damage', n: 0, xFrom: c }, { k: 'gain', n: 0, xFrom: c }] };
+    return null;
+  }
+  if ((m = /^each opponent loses X life, where X is your devotion to (white|blue|black|red|green)$/i.exec(t))) {
+    const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[m[1]!.toLowerCase()] as Color;
+    return { effects: [{ k: 'drain', n: 0, xFrom: { of: 'devotion', color } }] };
+  }
+  if (/^you gain life equal to the life lost this way$/i.test(t)) return { effects: [] };
+  if ((m = /^you draw X cards and lose X life, where X is the number of (.+)$/i.exec(t))) {
+    const c = countPhrase(m[1] as string);
+    if (c) return { effects: [{ k: 'draw', n: 0, xFrom: c }, { k: 'lose', n: 0, who: 'you', xFrom: c }] };
+    return null;
+  }
   if ((m = /^scry (\d+)$/i.exec(t))) return { effects: [{ k: 'scry', n: Number(m[1]) }] };
   // Draw
   if ((m = /^(?:you )?draw (a|an|one|two|three|four|\d+) cards?$/i.exec(t))) {
@@ -236,6 +338,17 @@ function parseSentence(raw: string): Parsed | null {
   if ((m = /^destroy (target creature(?: an opponent controls| you don't control)?)$/i.exec(t))) {
     const spec = targetPhrase(m[1] as string);
     if (spec) return { target: spec, effects: [{ k: 'destroy' }] };
+  }
+  if ((m = /^destroy (target (?:artifact|enchantment|artifact or enchantment|creature or enchantment|nonartifact creature|creature with toughness 4 or greater|permanent|creature or planeswalker))$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec) return { target: spec, effects: [{ k: 'destroy' }] };
+  }
+  if ((m = /^exile (target (?:artifact|enchantment|artifact or enchantment|nonland permanent an opponent controls))$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec) return { target: spec, effects: [{ k: 'exile' }] };
+  }
+  if ((m = /^counter target (creature|noncreature) spell$/i.exec(t))) {
+    return { target: m[1]!.toLowerCase() === 'creature' ? 'creatureSpell' : 'noncreatureSpell', effects: [{ k: 'counter' }] };
   }
   if (/^destroy all creatures(?:\. they can't be regenerated)?$/i.test(t)) return { effects: [{ k: 'wrath' }] };
   if (/^destroy all creatures\. they can't be regenerated$/i.test(t)) return { effects: [{ k: 'wrath' }] };
@@ -301,26 +414,31 @@ function parseSentence(raw: string): Parsed | null {
   }
   if (
     (m =
-      /^[Cc]reate (a|an|one|two|three|four|five|\d+) (\d+)\/(\d+) (?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+(?:artifact )?([A-Z][A-Za-z' -]*?) creature tokens?(?: with ([a-z, ]+?))?$/.exec(
+      /^[Cc]reate (a|an|one|two|three|four|five|six|eight|thirteen|\d+) (tapped )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+)(artifact )?([A-Z][A-Za-z' -]*?) creature tokens?(?: with ([a-z, ]+?))?$/.exec(
         t,
       ))
   ) {
     const kws: Keyword[] = [];
-    if (m[5]) {
-      for (const part of (m[5] as string).split(/,\s*|\s+and\s+/)) {
+    if (m[8]) {
+      for (const part of (m[8] as string).split(/,\s*|\s+and\s+/)) {
         const k = KEYWORDS[part.trim()];
         if (!k) return null;
         kws.push(k);
       }
     }
+    const colorMap: Record<string, Color> = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    const colors = (m[5] as string).split(/,\s*|\s+and\s+/).map((x) => colorMap[x.trim().toLowerCase()]).filter((x): x is Color => !!x);
     return {
       effects: [
         {
           k: 'token',
           n: num(m[1] as string) as number,
-          power: Number(m[2]),
-          toughness: Number(m[3]),
-          name: m[4] as string,
+          power: Number(m[3]),
+          toughness: Number(m[4]),
+          name: m[7] as string,
+          colors,
+          ...(m[2] ? { tapped: true } : {}),
+          ...(m[6] ? { artifact: true } : {}),
           ...(kws.length ? { keywords: kws } : {}),
         },
       ],
@@ -381,6 +499,65 @@ const TRIGGERS: [RegExp, TriggerOn][] = [
   [/^whenever ~ or another creature dies, ?/i, 'anyDies'],
 ];
 
+interface TriggerHead {
+  trig: Omit<Trigger, 'effects' | 'target'>;
+  rest: string;
+}
+
+/** Richer trigger lines: type filters, cast and combat-damage triggers, conditional upkeeps. */
+function parseTriggerHead(line: string): TriggerHead | null {
+  let m: RegExpExecArray | null;
+  const SUB = '([A-Z][a-z]+)';
+  // Whenever a/another <Type> you control enters
+  if ((m = new RegExp(`^[Ww]henever (an?|another) (nontoken )?${SUB} you control enters(?: the battlefield)?, ?`).exec(line))) {
+    return { trig: { on: 'creatureEtb', filter: { subtype: m[3] as string, ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever (an?|another) (nontoken )?creature you control with power (\d+) or greater enters(?: the battlefield)?, ?/.exec(line))) {
+    return { trig: { on: 'creatureEtb', filter: { minPower: Number(m[3]), ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever another nontoken creature you control enters, ?/.exec(line))) {
+    return { trig: { on: 'creatureEtb', filter: { nontoken: true } }, rest: line.slice(m[0].length) };
+  }
+  // dies
+  if ((m = new RegExp(`^[Ww]henever (~ or )?(an?|another) (nontoken )?${SUB} you control dies, ?`).exec(line))) {
+    return { trig: { on: 'anyDies', yours: true, filter: { subtype: m[4] as string, ...(m[3] ? { nontoken: true } : {}) } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever (~ or )?(?:a|another) nontoken creature you control dies, ?/.exec(line))) {
+    return { trig: { on: 'anyDies', yours: true, filter: { nontoken: true } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = new RegExp(`^[Ww]henever ~ or another ${SUB} dies, ?`).exec(line))) {
+    return { trig: { on: 'anyDies', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
+  }
+  // cast
+  if ((m = /^[Ww]henever you cast (?:a|an) (creature|artifact|noncreature|enchantment) spell, ?/.exec(line))) {
+    const f: CardFilter = m[1] === 'noncreature' ? { notType: 'creature' } : m[1] === 'artifact' ? { artifact: true } : { type: m[1] as CardType };
+    return { trig: { on: 'cast', filter: f }, rest: line.slice(m[0].length) };
+  }
+  if ((m = new RegExp(`^[Ww]henever you cast an? ${SUB} spell, ?`).exec(line))) {
+    return { trig: { on: 'cast', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever you cast a creature spell of the chosen type, ?/.exec(line))) {
+    return { trig: { on: 'cast', filter: { type: 'creature', chosen: 'type' } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever an opponent casts a spell, ?/.exec(line))) return { trig: { on: 'cast', who: 'opp' }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever a player casts a spell, ?/.exec(line))) return { trig: { on: 'cast', who: 'any' }, rest: line.slice(m[0].length) };
+  // combat damage
+  if ((m = /^[Ww]henever ~ deals combat damage to a player, ?/.exec(line))) return { trig: { on: 'combatDamage', self: true }, rest: line.slice(m[0].length) };
+  if ((m = new RegExp(`^[Ww]henever an? ${SUB} you control deals combat damage to a player, ?`).exec(line))) {
+    return { trig: { on: 'combatDamage', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever an artifact creature you control deals combat damage to a player, ?/.exec(line))) {
+    return { trig: { on: 'combatDamage', filter: { artifact: true } }, rest: line.slice(m[0].length) };
+  }
+  // turn structure with an intervening if
+  if ((m = /^[Aa]t the beginning of your upkeep, if you control (a creature with power (\d+) or greater|an artifact), ?/.exec(line))) {
+    return { trig: { on: 'upkeep', cond: m[2] ? { hasCreatureWithPower: Number(m[2]) } : { hasArtifact: true } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Aa]t the beginning of your upkeep, if you're the monarch, ?/.exec(line))) return { trig: { on: 'upkeep', cond: { monarch: true } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Aa]t the beginning of your end step, ?/.exec(line))) return { trig: { on: 'endStep' }, rest: line.slice(m[0].length) };
+  return null;
+}
+
 function normalizeLines(raw: RawCard): string[] {
   const text = raw.text ?? '';
   const shortName = raw.name.split(',')[0] as string;
@@ -393,6 +570,11 @@ function normalizeLines(raw: RawCard): string[] {
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
     line = line.replace(/^[A-Z][A-Za-z']*(?: [A-Za-z']+)? — (?!choose)/, (m) => (/^(Choose|Sagas?)/.test(m) ? m : ''));
+    const both = /^(?:When|Whenever) ~ enters(?: the battlefield)? or attacks, (.+)$/.exec(line);
+    if (both) {
+      lines.push(`When ~ enters, ${both[1]}`, `Whenever ~ attacks, ${both[1]}`);
+      continue;
+    }
     if (line) lines.push(line);
   }
   return lines;
@@ -648,9 +830,135 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
 
-    // Static anthem
-    if ((m = /^(other )?creatures you control get ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
-      def.anthem = { power: Number(m[2]), toughness: Number(m[3]), ...(m[1] ? { other: true } : {}) };
+    // Choose a creature type or colour as it enters
+    if (/^as ~ enters, choose a creature type\.?$/i.test(line)) {
+      def.chooseType = 'type';
+      continue;
+    }
+    if (/^as ~ enters, choose a colou?r\.?$/i.test(line)) {
+      def.chooseType = 'color';
+      continue;
+    }
+    if (/^~ is the chosen type in addition to its other types\.?$/i.test(line)) {
+      (def.notes ??= []).push(line);
+      continue;
+    }
+
+    // Characteristic-defining power and toughness
+    if ((m = /^~'s power and toughness are each equal to the number of (.+?)\.?$/i.exec(line))) {
+      const c = countPhrase(m[1] as string);
+      if (c) {
+        def.dynamicPT = c;
+        continue;
+      }
+    }
+
+    // Cost reduction
+    if ((m = /^affinity for (artifacts|Islands|Swamps|Mountains|Forests|Plains)$/i.exec(line))) {
+      const c = m[1]!.toLowerCase() === 'artifacts' ? countPhrase('artifacts you control') : countPhrase(`${m[1]} you control`);
+      if (c) {
+        def.selfReduce = { count: c, per: 1 };
+        continue;
+      }
+    }
+    if ((m = /^~ costs \{(\d+)\} less to cast for each creature on the battlefield\.?$/i.exec(line))) {
+      def.selfReduce = { count: { of: 'permanents', filter: { type: 'creature' }, scope: 'all' }, per: Number(m[1]) };
+      continue;
+    }
+    if ((m = /^(artifact|creature|[A-Z][a-z]+|(?:white|blue|black|red|green) creature|creature) spells you cast cost \{(\d+)\} less to cast\.?$/i.exec(line))) {
+      const w = (m[1] as string).toLowerCase();
+      const colors: Record<string, Color> = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const first = w.split(' ')[0] as string;
+      const filter: CardFilter | null =
+        w === 'artifact' ? { artifact: true } : w === 'creature' ? { type: 'creature' } : colors[first] ? { type: 'creature', color: colors[first] } : SUBTYPE_WORD.test(m[1] as string) ? { subtype: m[1] as string } : null;
+      if (filter) {
+        def.reduce = { filter, n: Number(m[2]) };
+        continue;
+      }
+    }
+    if ((m = /^creature spells you cast of the chosen type cost \{(\d+)\} less to cast\.?$/i.exec(line))) {
+      def.reduce = { filter: { type: 'creature', chosen: 'type' }, n: Number(m[1]) };
+      continue;
+    }
+
+    if (/^~ can't block\.?$/i.test(line)) {
+      def.cantBlock = true;
+      continue;
+    }
+    if (/^~ can't be countered\.?$/i.test(line)) {
+      def.uncounterable = true;
+      continue;
+    }
+
+    // Static anthems and lords
+    const addAnthem = (a: NonNullable<CardDef['anthem']>) => {
+      if (!def.anthem) def.anthem = a;
+      else (def.anthems ??= []).push(a);
+    };
+    if ((m = /^(other )?creatures you control of the chosen type get ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
+      addAnthem({ power: Number(m[2]), toughness: Number(m[3]), filter: { chosen: 'type' }, ...(m[1] ? { other: true } : {}) });
+      continue;
+    }
+    if ((m = /^(other )?(nontoken )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z, ]+?))?\.?$/i.exec(line))) {
+      const kws = m[5] ? m[5].split(/,\s*|\s+and\s+/).map((x) => KEYWORDS[x.trim().toLowerCase()]) : [];
+      if (!kws.some((k) => !k)) {
+        addAnthem({
+          power: Number(m[3]),
+          toughness: Number(m[4]),
+          ...(m[1] ? { other: true } : {}),
+          ...(m[2] ? { filter: { nontoken: true } } : {}),
+          ...(kws.length ? { keywords: kws as Keyword[] } : {}),
+        });
+        continue;
+      }
+    }
+    if ((m = /^(other )?((?:nontoken )?[A-Za-z]+?)(?: creatures| creature)? you control (?:get ([+-]\d+)\/([+-]\d+)|have ([a-z, ]+?))(?: and have ([a-z, ]+?))?\.?$/i.exec(line)) && !/^creatures$/i.test(m[2] as string)) {
+      const f = lordFilter(singular(m[2] as string).replace(/^Nontoken\b/i, 'nontoken'));
+      const kwText = (m[5] ?? m[6]) as string | undefined;
+      const kws = kwText ? kwText.split(/,\s*|\s+and\s+/).map((x) => KEYWORDS[x.trim().toLowerCase()]) : [];
+      if (f && !kws.some((k) => !k)) {
+        addAnthem({
+          power: m[3] ? Number(m[3]) : 0,
+          toughness: m[4] ? Number(m[4]) : 0,
+          filter: f,
+          ...(m[1] ? { other: true } : {}),
+          ...(kws.length ? { keywords: kws as Keyword[] } : {}),
+        });
+        continue;
+      }
+    }
+    if ((m = /^(other )?([A-Z][a-z]+) creatures get ([+-]\d+)\/([+-]\d+)\.?$/.exec(line))) {
+      addAnthem({ power: Number(m[3]), toughness: Number(m[4]), filter: { subtype: singular(m[2] as string) }, all: true, ...(m[1] ? { other: true } : {}) });
+      continue;
+    }
+    if ((m = /^(white|blue|black|red|green) creatures get ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
+      const f = lordFilter(m[1] as string);
+      if (f) {
+        addAnthem({ power: Number(m[2]), toughness: Number(m[3]), filter: f, all: true });
+        continue;
+      }
+    }
+    if ((m = /^as long as you control your commander, ~ gets ([+-]\d+)\/([+-]\d+) and creatures you control have ([a-z]+)\.?$/i.exec(line)) && KEYWORDS[(m[3] as string).toLowerCase()]) {
+      addAnthem({ power: Number(m[1]), toughness: Number(m[2]), self: true, cond: { commander: true } });
+      addAnthem({ power: 0, toughness: 0, keywords: [KEYWORDS[(m[3] as string).toLowerCase()] as Keyword], cond: { commander: true } });
+      continue;
+    }
+    if ((m = /^as long as you control your commander, ~ gets ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
+      addAnthem({ power: Number(m[1]), toughness: Number(m[2]), self: true, cond: { commander: true } });
+      continue;
+    }
+    if ((m = /^as long as you control your commander, creatures you control have ([a-z]+)\.?$/i.exec(line)) && KEYWORDS[(m[1] as string).toLowerCase()]) {
+      addAnthem({ power: 0, toughness: 0, keywords: [KEYWORDS[(m[1] as string).toLowerCase()] as Keyword], cond: { commander: true } });
+      continue;
+    }
+
+    // Triggered ability with a richer head
+    const head = parseTriggerHead(line);
+    if (head) {
+      const parsed = parseEffects(head.rest);
+      if (parsed) {
+        triggers.push({ ...head.trig, ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+      } else issues.push(line);
       continue;
     }
 
@@ -678,7 +986,7 @@ export function compileCard(raw: RawCard): Compiled {
           continue;
         }
         const parsed = parseEffects(eff);
-        if (parsed && (costs.tap || costs.mana)) {
+        if (parsed && (costs.tap || costs.mana || costs.sac)) {
           activated.push({
             tap: costs.tap,
             ...(costs.mana ? { mana: costs.mana } : {}),
@@ -735,6 +1043,9 @@ export function compileCard(raw: RawCard): Compiled {
   if (activated.length) def.activated = activated;
   if (parsedCost.approx) issues.push('hybrid or phyrexian mana approximated');
 
+  if (def.dynamicPT) {
+    for (let i = issues.length - 1; i >= 0; i--) if (/^(power|toughness) /.test(issues[i] as string)) issues.splice(i, 1);
+  }
   if (issues.length) def.flagged = issues.join(' | ');
   return { def, issues };
 }

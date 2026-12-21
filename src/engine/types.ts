@@ -28,6 +28,38 @@ export type Keyword =
   | 'indestructible'
   | 'menace';
 
+/** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
+export interface CardFilter {
+  type?: CardType;
+  subtype?: string;
+  notSubtype?: string;
+  color?: Color;
+  artifact?: boolean;
+  nontoken?: boolean;
+  token?: boolean;
+  minPower?: number;
+  minToughness?: number;
+  maxMv?: number;
+  /** Only creatures with this keyword (e.g. flying). */
+  keyword?: Keyword;
+  notKeyword?: Keyword;
+  notType?: CardType;
+  /** The creature type or colour chosen as the source entered (Herald's Horn, banners). */
+  chosen?: 'type' | 'color';
+  tapped?: boolean;
+  /** Not an artifact. */
+  nonartifact?: boolean;
+}
+
+/** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
+export interface Count {
+  of: 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou';
+  filter?: CardFilter;
+  /** Whose cards: you (default), opponents, or everyone. */
+  scope?: 'you' | 'opp' | 'all';
+  color?: Color;
+}
+
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
   | 'creature'
@@ -37,7 +69,18 @@ export type TargetSpec =
   | 'player'
   | 'opponent'
   | 'spell'
-  | 'graveyardCreature';
+  | 'graveyardCreature'
+  | 'creatureSpell'
+  | 'noncreatureSpell'
+  | 'artifact'
+  | 'enchantment'
+  | 'artifactOrEnchantment'
+  | 'creatureOrEnchantment'
+  | 'nonartifactCreature'
+  | 'bigCreature'
+  | 'permanent'
+  | 'opponentNonland'
+  | 'opponentSpell';
 
 export type Effect = XScaled &
   (
@@ -62,6 +105,10 @@ export type Effect = XScaled &
       toughness: number;
       name: string;
       keywords?: Keyword[];
+      colors?: Color[];
+      /** Tokens enter tapped. */
+      tapped?: boolean;
+      artifact?: boolean;
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[] }
   | { k: 'counters'; n: number }
@@ -69,11 +116,26 @@ export type Effect = XScaled &
   | { k: 'bounce' }
   | { k: 'reanimate' }
   /** Attach the source (an Equipment) to the target creature. */
-  | { k: 'attach' });
+  | { k: 'attach' }
+  /** Damage to every matching creature (and optionally each opponent). */
+  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean }
+  /** Destroy every matching creature (a filterless wrath is `wrath`). */
+  | { k: 'destroyAll'; filter: CardFilter }
+  /** Target opponent, or each opponent, sacrifices their weakest creature. */
+  | { k: 'sacrifice'; who: 'eachOpp' | 'each' }
+  | { k: 'monarch' }
+  | { k: 'investigate'; n: number }
+  | { k: 'discard'; n: number }
+  /** Each other player draws n cards. */
+  | { k: 'oppDraw'; n: number }
+  | { k: 'mill'; n: number }
+  | { k: 'exileGraveyard' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
   byX?: number;
+  /** Use a counted value as X instead of the chosen X. */
+  xFrom?: Count;
 }
 
 export interface Ability {
@@ -84,6 +146,9 @@ export interface Ability {
 }
 
 export type TriggerOn =
+  | 'cast'
+  | 'combatDamage'
+  | 'endStep'
   | 'etb'
   | 'dies'
   | 'attacks'
@@ -96,6 +161,18 @@ export type TriggerOn =
 
 export interface Trigger extends Ability {
   on: TriggerOn;
+  /** Limits creatureEtb, anyDies, dies and cast triggers to matching cards. */
+  filter?: CardFilter;
+  /** Counts the source itself too ("whenever ~ or another..."). */
+  includeSelf?: boolean;
+  /** Intervening if: checked when the trigger would go on the stack. */
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean};
+  /** cast and combatDamage triggers: whose spell or creature counts (default you). */
+  who?: 'you' | 'opp' | 'any';
+  /** combatDamage: only the source itself dealing damage counts. */
+  self?: boolean;
+  /** anyDies: only your own creatures count. */
+  yours?: boolean;
 }
 
 export interface Activated extends Ability {
@@ -138,11 +215,40 @@ export interface CardDef {
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
-  anthem?: { power: number; toughness: number; other?: boolean };
+  anthem?: {
+    power: number;
+    toughness: number;
+    other?: boolean;
+    /** Which creatures: default every creature you control. */
+    filter?: CardFilter;
+    keywords?: Keyword[];
+    /** Affects every player's matching creatures. */
+    all?: boolean;
+    /** Only while this condition holds. */
+    cond?: { commander?: boolean };
+    /** Affects only the source itself. */
+    self?: boolean;
+  };
+  /** Extra static effects beyond `anthem` (a card with two lord lines). */
+  anthems?: NonNullable<CardDef['anthem']>[];
+  /** As it enters, the controller chooses a creature type or a colour. */
+  chooseType?: 'type' | 'color';
+  /** Cost reduction for spells you cast that match the filter (generic mana only). */
+  reduce?: { filter: CardFilter; n: number };
+  /** This spell costs {n} less for each thing counted. */
+  selfReduce?: { count: Count; per: number };
+  /** Power and toughness equal to a count (characteristic-defining ability). */
+  dynamicPT?: Count;
+  /** Card colours when they differ from the mana cost (tokens). */
+  colors?: Color[];
   /** Aura: what it can enchant (chosen when cast). */
   attach?: TargetSpec;
   /** What an Aura or Equipment gives the creature it is attached to. */
   grants?: { power?: number; toughness?: number; keywords?: Keyword[]; cantAttack?: boolean; cantBlock?: boolean };
+  /** Cannot block. */
+  cantBlock?: boolean;
+  /** Cannot be countered. */
+  uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
   /** Permanent enters with X +1/+1 counters. */
@@ -179,6 +285,8 @@ export interface GameObject {
   isCommander: boolean;
   /** Times this card was cast from the command zone (commander tax). */
   castCount: number;
+  /** The creature type or colour chosen as it entered. */
+  chosen?: string;
   /** Aura or Equipment: the creature it is attached to. */
   attachedTo?: number;
   /** Planeswalker loyalty counters. */
@@ -207,6 +315,7 @@ export interface Player {
   landsPlayed: number;
   /** Set when the player had to draw from an empty library; checked as a state-based action. */
   drewFromEmpty: boolean;
+  monarch: boolean;
   /** Commander colour identity (all five when the player has no commander). */
   identity: Color[];
   /** Combat damage received, keyed by the commander's object id. */

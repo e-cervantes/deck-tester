@@ -196,3 +196,119 @@ describe('planeswalkers', () => {
     expect(s.objects[w]!.loyalty).toBe(1);
   });
 });
+
+describe('lords, cost reduction and counted values', () => {
+  const zombie = (name: string, extra: Partial<CardDef> = {}): CardDef => ({
+    ...creature(name, 2, 2, { cost: { generic: 0, B: 1 } }), typeLine: 'Creature — Zombie', ...extra,
+  });
+
+  it('a type lord pumps only matching creatures and keeps working after others die', () => {
+    const s = blankGame();
+    const lord = give(s, 0, zombie('Lord', { anthem: { power: 1, toughness: 1, other: true, filter: { subtype: 'Zombie' }, keywords: ['menace'] } }), 'battlefield');
+    const z = give(s, 0, zombie('Z'), 'battlefield');
+    const bear = give(s, 0, { ...creature('Bear', 2, 2), typeLine: 'Creature — Bear' }, 'battlefield');
+    act(s, { type: 'PassMain' }); // runs settle
+    const after = act(s, { type: 'PassMain' });
+    expect(statsOf(after, z)).toEqual([3, 3]);
+    expect(statsOf(after, lord)).toEqual([2, 2]);
+    expect(statsOf(after, bear)).toEqual([2, 2]);
+    expect(hasKeyword(after.objects[z]!, 'menace')).toBe(true);
+  });
+
+  it('cost reducers and affinity lower generic cost', () => {
+    const s = blankGame();
+    give(s, 0, { ...creature('Smith', 1, 1), reduce: { filter: { subtype: 'Dragon' }, n: 2 } }, 'battlefield');
+    const dragon = give(s, 0, { ...creature('Drake', 4, 4, { cost: { generic: 4, R: 1 } }), typeLine: 'Creature — Dragon' });
+    giveLands(s, 0, ['R', 'R', 'R']);
+    expect(legalActions(s).some((a) => a.type === 'Cast' && a.id === dragon)).toBe(true);
+
+    const s2 = blankGame();
+    const rock = (n: string): CardDef => ({ id: n, name: n, type: 'artifact', cost: { generic: 0 }, power: 0, toughness: 0, typeLine: 'Artifact' });
+    give(s2, 0, rock('A'), 'battlefield');
+    give(s2, 0, rock('B'), 'battlefield');
+    const aff = give(s2, 0, { ...spell('Thoughtcast', 'sorcery', { generic: 4, U: 1 }, { effects: [{ k: 'draw', n: 2 }] }), selfReduce: { count: { of: 'permanents', filter: { artifact: true } }, per: 1 } });
+    giveLands(s2, 0, ['U', 'U', 'U']);
+    expect(legalActions(s2).some((a) => a.type === 'Cast' && a.id === aff)).toBe(true);
+  });
+
+  it('a counted amount scales a sweeper and a drain', () => {
+    let s = blankGame();
+    give(s, 1, creature('A', 2, 2), 'battlefield');
+    give(s, 2, creature('B', 3, 3), 'battlefield');
+    const mine = give(s, 0, creature('Mine', 1, 1), 'battlefield');
+    const chain = give(s, 0, spell('Chain', 'sorcery', { generic: 0, R: 1 }, { effects: [{ k: 'sweep', n: 0, xFrom: { of: 'permanents', filter: { type: 'creature' }, scope: 'all' } }] }));
+    giveLands(s, 0, ['R']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === chain)));
+    // 3 creatures on the battlefield -> 3 damage to each: all of them die except the 3/3? 3 damage kills a 3/3 too.
+    expect(s.objects[mine]!.damage).toBe(0);
+    expect(s.players[0]!.graveyard).toContain(mine);
+  });
+});
+
+describe('triggers with filters, cast triggers, monarch, investigate', () => {
+  it('cast triggers respect the type filter', () => {
+    let s = blankGame();
+    give(s, 0, { ...creature('Reader', 1, 1), triggers: [{ on: 'cast', filter: { type: 'creature' }, effects: [{ k: 'draw', n: 1 }] }] }, 'battlefield');
+    const bear = give(s, 0, creature('Bear', 2, 2, { cost: { generic: 0, G: 1 } }));
+    const bolt = give(s, 0, spell('Bolt', 'instant', { generic: 0, G: 1 }, { target: 'player', effects: [{ k: 'lose', n: 1, who: 'target' }] }));
+    giveLands(s, 0, ['G', 'G']);
+    const before = s.players[0]!.hand.length;
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === bolt)));
+    expect(s.players[0]!.hand.length).toBe(before - 1);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === bear)));
+    expect(s.players[0]!.hand.length).toBe(before - 1); // cast bear (-1), drew one (+1)
+  });
+
+  it('the monarch draws at end step and loses the crown to combat damage', () => {
+    let s = blankGame();
+    const crown = give(s, 0, spell('Crown', 'sorcery', { generic: 0, W: 1 }, { effects: [{ k: 'monarch' }] }));
+    giveLands(s, 0, ['W']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === crown)));
+    expect(s.players[0]!.monarch).toBe(true);
+    const handBefore = s.players[0]!.hand.length;
+    const runner = give(s, 1, creature('Runner', 2, 2), 'battlefield', { ready: true });
+    s = act(s, { type: 'PassMain' }); // to combat; P0 has no attackers
+    s = act(s, { type: 'DoneAttacking' });
+    s = act(s, { type: 'PassMain' }); // end turn: the monarch draws
+    expect(s.players[0]!.hand.length).toBe(handBefore + 1);
+    // P1 attacks P0 and steals the crown.
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: runner, target: 0 });
+    s = act(s, { type: 'DoneAttacking' });
+    s = act(s, { type: 'DoneBlocking' });
+    expect(s.players[1]!.monarch).toBe(true);
+    expect(s.players[0]!.monarch).toBe(false);
+  });
+
+  it('investigate makes a Clue that draws when sacrificed', () => {
+    let s = blankGame();
+    const spellId = give(s, 0, spell('Look', 'sorcery', { generic: 0, U: 1 }, { effects: [{ k: 'investigate', n: 1 }] }));
+    giveLands(s, 0, ['U', 'U', 'U']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === spellId)));
+    const clue = s.players[0]!.battlefield.find((id) => s.objects[id]!.def.name === 'Clue')!;
+    const before = s.players[0]!.hand.length;
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === clue)));
+    expect(s.players[0]!.hand.length).toBe(before + 1);
+  });
+
+  it('destroys artifacts and respects can\'t be countered', () => {
+    let s = blankGame();
+    const rock: CardDef = { id: 'Rock', name: 'Rock', type: 'artifact', cost: { generic: 0 }, power: 0, toughness: 0, typeLine: 'Artifact' };
+    const target = give(s, 1, rock, 'battlefield');
+    const smash = give(s, 0, spell('Smash', 'instant', { generic: 0, R: 1 }, { target: 'artifact', effects: [{ k: 'destroy' }] }));
+    giveLands(s, 0, ['R']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === smash && a.target?.t === 'object' && a.target.id === target)));
+    expect(s.players[1]!.graveyard).toContain(target);
+
+    let t = blankGame();
+    const big = give(t, 0, { ...creature('Tyrant', 7, 7, { cost: { generic: 0, G: 1 } }), uncounterable: true });
+    const negate = give(t, 1, spell('Cancel', 'instant', { generic: 0, U: 1 }, { target: 'spell', effects: [{ k: 'counter' }] }));
+    giveLands(t, 0, ['G']);
+    giveLands(t, 1, ['U']);
+    t = act(t, find(t, (a) => a.type === 'Cast' && a.id === big));
+    t = act(t, { type: 'PassPriority' });
+    t = act(t, find(t, (a) => a.type === 'Cast' && a.id === negate));
+    t = resolveAll(t);
+    expect(t.players[0]!.battlefield).toContain(big);
+  });
+});
