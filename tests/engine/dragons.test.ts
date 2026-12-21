@@ -41,4 +41,8 @@ describe('Dragon payoffs', () => {
     const s2 = resolveAll(cast(s, id));
     expect(creatureStats(s2, s2.objects[id]!)).toEqual([3, 3]);
   });
+  it('Dragonmaster Outcast needs six lands at upkeep', () => {
+    const def = compiled('Dragonmaster Outcast', 'At the beginning of your upkeep, if you control six or more lands, create a 5/5 red Dragon creature token with flying.', 'Creature — Human Shaman', 1, 1, '{R}');
+    expect(def.triggers?.[0]?.cond?.lands).toBe(6);
+  });
 });

@@ -225,6 +225,7 @@ function condOk(s: GameState, controller: number, c: NonNullable<Trigger['cond']
     const mine = p.battlefield.filter((id) => isCreature(obj(s, id))).length;
     if (!s.players.some((q) => !q.eliminated && q.id !== controller && q.battlefield.filter((id) => isCreature(obj(s, id))).length > mine)) return false;
   }
+  if (c.lands !== undefined && p.battlefield.filter((id) => obj(s, id).def.type === 'land').length < c.lands) return false;
   if (c.gyCreatures !== undefined && p.graveyard.filter((id) => obj(s, id).def.type === 'creature').length < c.gyCreatures) return false;
   if (c.greatestArtifact) {
     let best = -1;
