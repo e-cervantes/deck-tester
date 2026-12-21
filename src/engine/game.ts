@@ -63,7 +63,7 @@ export function creatureStats(s: GameState, o: GameObject): [power: number, toug
   let toughness = o.def.toughness + o.counters + o.modToughness;
   for (const id of player(s, o.owner).battlefield) {
     const a = obj(s, id).def.anthem;
-    if (a) {
+    if (a && !(a.other && id === o.id)) {
       power += a.power;
       toughness += a.toughness;
     }
@@ -224,13 +224,25 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   p[to].push(id);
 
   if (to === 'battlefield') {
-    o.tapped = o.def.entersTapped ?? false;
+    o.tapped = (o.def.entersTapped ?? false) || (!!o.def.entersTappedUnless && !tappedLandCondition(s, o));
     o.summoningSick = true;
     o.damage = 0;
     for (const t of o.def.triggers ?? []) if (t.on === 'etb') queueTrigger(s, o, o.owner, t);
     if (o.def.type === 'land') fireOn(s, o.owner, 'landfall', id);
     if (o.def.type === 'creature') fireOn(s, o.owner, 'creatureEtb', id);
   }
+}
+
+/** True when an 'enters tapped unless ...' land meets its condition (it enters untapped). */
+function tappedLandCondition(s: GameState, o: GameObject): boolean {
+  const c = o.def.entersTappedUnless as NonNullable<CardDef['entersTappedUnless']>;
+  const others = player(s, o.owner).battlefield.filter((id) => id !== o.id).map((id) => obj(s, id));
+  const lands = others.filter((x) => x.def.type === 'land');
+  if (c.otherLands !== undefined && lands.length >= c.otherLands) return true;
+  if (c.basics !== undefined && lands.filter((x) => x.def.basic).length >= c.basics) return true;
+  if (c.opponents !== undefined && s.players.filter((p) => !p.eliminated && p.id !== o.owner).length >= c.opponents) return true;
+  if (c.types && lands.some((x) => x.def.landTypes?.some((t) => c.types?.includes(t)))) return true;
+  return false;
 }
 
 function move(s: GameState, id: number, from: ZoneName, to: ZoneName): void {
@@ -334,6 +346,14 @@ export function findPayment(
   return generic > 0 ? null : [...used];
 }
 
+function tapForMana(s: GameState, ids: number[]): void {
+  for (const id of ids) {
+    const o = obj(s, id);
+    o.tapped = true;
+    if (o.def.mana?.sacrifice) move(s, id, 'battlefield', 'graveyard');
+  }
+}
+
 /** Total cost to cast an object, including commander tax. */
 export function castCost(s: GameState, o: GameObject): Cost {
   const tax = o.isCommander && player(s, o.owner).command.includes(o.id) ? 2 * o.castCount : 0;
@@ -363,13 +383,16 @@ export function enumTargets(s: GameState, spec: TargetSpec, controller: number):
     case 'opponentCreature':
     case 'ownCreature':
       for (const o of battlefieldCreatures(s)) {
+        if (o.owner !== controller && hasKeyword(o, 'hexproof')) continue;
         if (spec === 'opponentCreature' && o.owner === controller) continue;
         if (spec === 'ownCreature' && o.owner !== controller) continue;
         out.push({ t: 'object', id: o.id });
       }
       break;
     case 'any':
-      for (const o of battlefieldCreatures(s)) out.push({ t: 'object', id: o.id });
+      for (const o of battlefieldCreatures(s)) {
+        if (o.owner === controller || !hasKeyword(o, 'hexproof')) out.push({ t: 'object', id: o.id });
+      }
       for (const p of s.players) if (!p.eliminated) out.push({ t: 'player', id: p.id });
       break;
     case 'player':
@@ -697,7 +720,7 @@ export function applyAction(
       const o = obj(s, action.id);
       const pay = findPayment(s, p.id, castCost(s, o));
       if (!pay) throw new Error('Cannot pay');
-      for (const id of pay) obj(s, id).tapped = true;
+      tapForMana(s, pay);
       const zone: ZoneName = p.command.includes(o.id) ? 'command' : 'hand';
       removeFrom(p[zone], o.id);
       if (zone === 'command') o.castCount++;
@@ -724,9 +747,10 @@ export function applyAction(
       if (a.mana) {
         const pay = findPayment(s, p.id, a.mana, o.id);
         if (!pay) throw new Error('Cannot pay');
-        for (const id of pay) obj(s, id).tapped = true;
+        tapForMana(s, pay);
       }
       if (a.tap) o.tapped = true;
+      if (a.sacrifice) move(s, o.id, 'battlefield', 'graveyard');
       s.stack.push({
         id: s.nextItemId++,
         kind: 'ability',
@@ -797,7 +821,16 @@ export function applyAction(
     }
     case 'DoneBlocking': {
       const combat = s.combat as NonNullable<typeof s.combat>;
-      combat.pendingDefenders.shift();
+      const defender = combat.pendingDefenders.shift();
+      // Menace: a single blocker is not a legal block, so it is removed.
+      for (const a of combat.attackers) {
+        if (a.target !== defender || !hasKeyword(obj(s, a.id), 'menace')) continue;
+        const blockers = combat.blocks.filter((b) => b.attacker === a.id);
+        if (blockers.length === 1) {
+          combat.blocks = combat.blocks.filter((b) => b.attacker !== a.id);
+          combat.blocked = combat.blocked.filter((id) => id !== a.id);
+        }
+      }
       break;
     }
   }
@@ -884,7 +917,9 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'destroy': {
-        if (tObj && tObj.def.type === 'creature') move(s, tObj.id, 'battlefield', 'graveyard');
+        if (tObj && tObj.def.type === 'creature' && !hasKeyword(tObj, 'indestructible')) {
+          move(s, tObj.id, 'battlefield', 'graveyard');
+        }
         break;
       }
       case 'exile': {
@@ -898,7 +933,7 @@ function runAbility(s: GameState, item: StackItem): void {
       }
       case 'wrath': {
         // Simultaneous: every dying creature (and every other permanent) sees every death.
-        const dying = battlefieldCreatures(s);
+        const dying = battlefieldCreatures(s).filter((c) => !hasKeyword(c, 'indestructible'));
         for (const d of dying) {
           for (const t of d.def.triggers ?? []) {
             if (t.on === 'dies') queueTrigger(s, d, d.owner, t);
@@ -918,7 +953,30 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'ramp': {
-        rampLands(s, me, e.n, e.tapped);
+        rampLands(s, me, e);
+        break;
+      }
+      case 'treasure': {
+        for (let i = 0; i < e.n; i++) {
+          const def: CardDef = {
+            id: 'token:Treasure',
+            name: 'Treasure',
+            type: 'artifact',
+            cost: { generic: 0 },
+            power: 0,
+            toughness: 0,
+            mana: { colors: [], any: true, amount: 1, sacrifice: true },
+          };
+          place(s, newObject(s, def, me.id, true).id, 'battlefield', 'stack');
+        }
+        break;
+      }
+      case 'scry': {
+        scry(s, me, e.n);
+        break;
+      }
+      case 'regrow': {
+        if (tObj && player(s, tObj.owner).graveyard.includes(tObj.id)) move(s, tObj.id, 'graveyard', 'hand');
         break;
       }
       case 'token': {
@@ -975,9 +1033,36 @@ function runAbility(s: GameState, item: StackItem): void {
   }
 }
 
-function rampLands(s: GameState, p: Player, n: number, tapped: boolean): void {
-  for (let i = 0; i < n; i++) {
-    // Take the basic land of the colour the player has least of.
+/** Keep or bottom each of the top n cards: keep lands while short on them, keep affordable spells. */
+function scry(s: GameState, p: Player, n: number): void {
+  const lands = [...p.hand, ...p.battlefield].filter((id) => obj(s, id).def.type === 'land').length;
+  const looked = p.library.splice(Math.max(0, p.library.length - n), n); // top is the end
+  const keep: number[] = [];
+  const bottom: number[] = [];
+  let landsSeen = lands;
+  for (const id of looked.reverse()) {
+    const d = obj(s, id).def;
+    if (d.type === 'land') {
+      if (landsSeen < 5) {
+        keep.push(id);
+        landsSeen++;
+      } else bottom.push(id);
+    } else {
+      const mv = d.cost.generic + COLORS.reduce((k, c) => k + (d.cost[c] ?? 0), 0);
+      if (mv <= landsSeen + 2) keep.push(id);
+      else bottom.push(id);
+    }
+  }
+  p.library.unshift(...bottom);
+  p.library.push(...keep.reverse());
+}
+
+function rampLands(s: GameState, p: Player, e: Extract<Effect, { k: 'ramp' }>): void {
+  const wanted = e.n + (e.toHand ?? 0);
+  const fits = (o: GameObject) =>
+    e.types ? o.def.type === 'land' && (o.def.landTypes?.some((t) => e.types?.includes(t)) ?? false) : !!o.def.basic;
+  for (let i = 0; i < wanted; i++) {
+    // Take the land of the colour the player has least of.
     const have: Record<string, number> = {};
     for (const id of p.battlefield) {
       const m = obj(s, id).def.mana;
@@ -987,7 +1072,7 @@ function rampLands(s: GameState, p: Player, n: number, tapped: boolean): void {
     let bestScore = Infinity;
     for (let k = p.library.length - 1; k >= 0; k--) {
       const o = obj(s, p.library[k] as number);
-      if (!o.def.basic) continue;
+      if (!fits(o)) continue;
       const score = (have[o.def.mana?.colors[0] ?? 'C'] ?? 0) + (o.def.mana?.colors.length ? 0 : 5);
       if (score < bestScore) {
         bestScore = score;
@@ -996,11 +1081,15 @@ function rampLands(s: GameState, p: Player, n: number, tapped: boolean): void {
     }
     if (best < 0) break;
     const [id] = p.library.splice(best, 1) as [number];
-    p.battlefield.push(id);
-    const o = obj(s, id);
-    o.tapped = tapped;
-    o.summoningSick = true;
-    fireOn(s, p.id, 'landfall', id);
+    if (i < e.n) {
+      p.battlefield.push(id);
+      const o = obj(s, id);
+      o.tapped = e.tapped || (o.def.entersTapped ?? false);
+      o.summoningSick = true;
+      fireOn(s, p.id, 'landfall', id);
+    } else {
+      p.hand.push(id);
+    }
   }
   shuffleInPlace(p.library, () => rand(s));
 }
@@ -1122,7 +1211,7 @@ function sba(s: GameState): void {
         const o = obj(s, id);
         if (o.def.type !== 'creature') continue;
         const t = creatureStats(s, o)[1];
-        if (t <= 0 || o.damage >= t || (o.deathtouched && o.damage > 0)) {
+        if (t <= 0 || (!hasKeyword(o, 'indestructible') && (o.damage >= t || (o.deathtouched && o.damage > 0)))) {
           move(s, id, 'battlefield', 'graveyard');
           changed = true;
         }

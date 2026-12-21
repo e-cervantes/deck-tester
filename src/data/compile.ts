@@ -1,0 +1,597 @@
+/**
+ * Turns real card data (MTGJSON card objects) into engine `CardDef`s.
+ *
+ * Oracle text is compiled with a small set of strict patterns. Any line that
+ * does not match exactly is recorded in `issues`; the card then plays as the
+ * part we understood (usually a vanilla body with keywords) and is flagged, so
+ * a deck's coverage badge is honest and nothing ever crashes.
+ */
+import {
+  COLORS,
+  type Ability,
+  type CardDef,
+  type CardType,
+  type Color,
+  type Cost,
+  type Effect,
+  type Keyword,
+  type ManaSource,
+  type TargetSpec,
+  type Trigger,
+  type TriggerOn,
+} from '../engine/types';
+
+/** The subset of an MTGJSON card object that we read. */
+export interface RawCard {
+  name: string;
+  manaCost?: string;
+  type: string;
+  types?: string[];
+  subtypes?: string[];
+  supertypes?: string[];
+  text?: string;
+  power?: string;
+  toughness?: string;
+  keywords?: string[];
+  colorIdentity?: string[];
+  layout?: string;
+  identifiers?: { scryfallId?: string; scryfallOracleId?: string };
+}
+
+export interface Compiled {
+  def: CardDef;
+  /** Lines (or facts) that are not implemented. Empty means fully supported. */
+  issues: string[];
+}
+
+const KEYWORDS: Record<string, Keyword> = {
+  flying: 'flying',
+  reach: 'reach',
+  haste: 'haste',
+  vigilance: 'vigilance',
+  trample: 'trample',
+  deathtouch: 'deathtouch',
+  lifelink: 'lifelink',
+  'first strike': 'firstStrike',
+  'double strike': 'doubleStrike',
+  defender: 'defender',
+  flash: 'flash',
+  hexproof: 'hexproof',
+  indestructible: 'indestructible',
+  menace: 'menace',
+};
+
+/** Keywords that do nothing in a game of this engine, so ignoring them is accurate. */
+const HARMLESS = new Set(['partner', 'friends forever', "doctor's companion"]);
+
+const NUMBER_WORDS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+
+const num = (w: string): number | null => {
+  const k = w.toLowerCase();
+  if (k in NUMBER_WORDS) return NUMBER_WORDS[k] as number;
+  return /^\d+$/.test(k) ? Number(k) : null;
+};
+
+const BASIC_LAND_COLOR: Record<string, Color> = {
+  Plains: 'W',
+  Island: 'U',
+  Swamp: 'B',
+  Mountain: 'R',
+  Forest: 'G',
+};
+
+// ---------------------------------------------------------------------------
+// Mana costs
+// ---------------------------------------------------------------------------
+
+export function parseManaCost(raw: string | undefined): { cost: Cost; approx: boolean; hasX: boolean } {
+  const cost: Cost = { generic: 0 };
+  let approx = false;
+  let hasX = false;
+  for (const m of (raw ?? '').matchAll(/\{([^}]+)\}/g)) {
+    const sym = m[1] as string;
+    if (/^\d+$/.test(sym)) cost.generic += Number(sym);
+    else if (sym === 'X' || sym === 'Y' || sym === 'Z') hasX = true;
+    else if (sym === 'C') cost.generic += 1;
+    else if ((COLORS as readonly string[]).includes(sym)) {
+      const c = sym as Color;
+      cost[c] = (cost[c] ?? 0) + 1;
+    } else {
+      // Hybrid ({W/U}, {2/W}) and Phyrexian ({G/P}) are approximated by their first colour.
+      approx = true;
+      const first = sym.split('/').find((p) => (COLORS as readonly string[]).includes(p)) as Color | undefined;
+      if (first) cost[first] = (cost[first] ?? 0) + 1;
+      else cost.generic += Number(sym.split('/')[0]) || 1;
+    }
+  }
+  return { cost, approx, hasX };
+}
+
+// ---------------------------------------------------------------------------
+// Targets and effects
+// ---------------------------------------------------------------------------
+
+function targetPhrase(p: string): TargetSpec | null {
+  switch (p.toLowerCase().trim()) {
+    case 'any target':
+      return 'any';
+    case 'target creature':
+    case 'target creature or planeswalker':
+      return 'creature';
+    case 'target creature an opponent controls':
+    case "target creature you don't control":
+    case 'target creature or planeswalker an opponent controls':
+      return 'opponentCreature';
+    case 'target creature you control':
+      return 'ownCreature';
+    case 'target player':
+    case 'target player or planeswalker':
+      return 'player';
+    case 'target opponent':
+      return 'opponent';
+    case 'target spell':
+      return 'spell';
+    case 'target creature card from your graveyard':
+      return 'graveyardCreature';
+  }
+  return null;
+}
+
+interface Parsed {
+  target?: TargetSpec;
+  effects: Effect[];
+  /** This sentence modifies the previous effect of this kind instead of adding one. */
+  merge?: 'exile';
+}
+
+const KEYWORD_GRANT = /^(?: and gains? ([a-z ]+?))?$/;
+
+function grantedKeywords(tail: string): Keyword[] | null {
+  const m = KEYWORD_GRANT.exec(tail);
+  if (!m) return null;
+  if (!m[1]) return [];
+  const out: Keyword[] = [];
+  for (const part of m[1].split(/,\s*|\s+and\s+/)) {
+    const k = KEYWORDS[part.trim()];
+    if (!k) return null;
+    out.push(k);
+  }
+  return out;
+}
+
+/** Parse one sentence (no trailing period) into a target spec and effects, or null. */
+function parseSentence(raw: string): Parsed | null {
+  const t = raw.trim().replace(/\.$/, '');
+  let m: RegExpExecArray | null;
+
+  if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
+  if ((m = /^scry (\d+)$/i.exec(t))) return { effects: [{ k: 'scry', n: Number(m[1]) }] };
+  // Draw
+  if ((m = /^(?:you )?draw (a|an|one|two|three|four|\d+) cards?$/i.exec(t))) {
+    return { effects: [{ k: 'draw', n: num(m[1] as string) as number }] };
+  }
+  if ((m = /^target player draws (a|one|two|three|\d+) cards?$/i.exec(t))) {
+    return { target: 'player', effects: [{ k: 'draw', n: num(m[1] as string) as number, who: 'target' }] };
+  }
+  // Life
+  if ((m = /^you gain (\d+) life$/i.exec(t))) return { effects: [{ k: 'gain', n: Number(m[1]) }] };
+  if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/i.exec(t)) && m[1] === m[2]) {
+    return { effects: [{ k: 'drain', n: Number(m[1]) }] };
+  }
+  if ((m = /^each opponent loses (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'eachOpp' }] };
+  if ((m = /^you lose (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'you' }] };
+  if ((m = /^that player loses (\d+) life$/i.exec(t))) return { effects: [{ k: 'lose', n: Number(m[1]), who: 'target' }] };
+  if ((m = /^(target (?:opponent|player)) loses (\d+) life$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec) return { target: spec, effects: [{ k: 'lose', n: Number(m[2]), who: 'target' }] };
+  }
+  // Damage
+  if ((m = /^(?:~|it) deals (\d+) damage to each opponent$/i.exec(t))) {
+    return { effects: [{ k: 'lose', n: Number(m[1]), who: 'eachOpp' }] };
+  }
+  if ((m = /^(?:~|it) deals (\d+) damage to (.+)$/i.exec(t))) {
+    const spec = targetPhrase(m[2] as string);
+    if (spec && spec !== 'spell') return { target: spec, effects: [{ k: 'damage', n: Number(m[1]) }] };
+    return null;
+  }
+  // Removal
+  if ((m = /^destroy (target creature(?: an opponent controls| you don't control)?)$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec) return { target: spec, effects: [{ k: 'destroy' }] };
+  }
+  if (/^destroy all creatures(?:\. they can't be regenerated)?$/i.test(t)) return { effects: [{ k: 'wrath' }] };
+  if (/^destroy all creatures\. they can't be regenerated$/i.test(t)) return { effects: [{ k: 'wrath' }] };
+  if ((m = /^exile (target creature(?: an opponent controls| you don't control)?)$/i.exec(t))) {
+    const spec = targetPhrase(m[1] as string);
+    if (spec) return { target: spec, effects: [{ k: 'exile' }] };
+  }
+  if (/^its controller gains life equal to its power$/i.test(t)) return { effects: [{ k: 'exile', lifeToController: true }], merge: 'exile' };
+  if (/^counter target spell$/i.test(t)) return { target: 'spell', effects: [{ k: 'counter' }] };
+  if (/^return target creature to its owner's hand$/i.test(t)) return { target: 'creature', effects: [{ k: 'bounce' }] };
+  if (/^return target creature an opponent controls to its owner's hand$/i.test(t)) {
+    return { target: 'opponentCreature', effects: [{ k: 'bounce' }] };
+  }
+  if (/^return target creature card from your graveyard to the battlefield$/i.test(t)) {
+    return { target: 'graveyardCreature', effects: [{ k: 'reanimate' }] };
+  }
+  if (/^return target creature card from your graveyard to your hand$/i.test(t)) {
+    return { target: 'graveyardCreature', effects: [{ k: 'regrow' }] };
+  }
+  // Pump and counters
+  if ((m = /^(~|target creature(?: you control)?) gets ([+-]\d+)\/([+-]\d+) until end of turn(.*)$/i.exec(t))) {
+    const kws = grantedKeywords((m[4] as string).toLowerCase());
+    if (kws) {
+      const eff: Effect = { k: 'pump', power: Number(m[2]), toughness: Number(m[3]), ...(kws.length ? { keywords: kws } : {}) };
+      return m[1] === '~' ? { effects: [eff] } : { target: targetPhrase(m[1] as string) as TargetSpec, effects: [eff] };
+    }
+  }
+  if ((m = /^(~|target creature(?: you control)?) gains? ([a-z ]+?) until end of turn$/i.exec(t))) {
+    const kws = grantedKeywords(` and gains ${m[2]}`.toLowerCase());
+    if (kws?.length) {
+      const eff: Effect = { k: 'pump', power: 0, toughness: 0, keywords: kws };
+      return m[1] === '~' ? { effects: [eff] } : { target: targetPhrase(m[1] as string) as TargetSpec, effects: [eff] };
+    }
+  }
+  if ((m = /^put (a|an|one|two|three|\d+) \+1\/\+1 counters? on (~|target creature(?: you control)?)$/i.exec(t))) {
+    const eff: Effect = { k: 'counters', n: num(m[1] as string) as number };
+    return m[2] === '~' ? { effects: [eff] } : { target: targetPhrase(m[2] as string) as TargetSpec, effects: [eff] };
+  }
+  // Land search
+  if (
+    (m =
+      /^search your library for (a|an|one|up to one|up to two|two|up to three|three) basic land cards?(?:, reveal (?:it|that card|them|those cards))?,? ?(?:then )?(?:put (?:it|that card|them|those cards) onto the battlefield tapped|put (?:one|one of them) onto the battlefield tapped and the other into your hand),? (?:then )?shuffle$/i.exec(
+        t,
+      ))
+  ) {
+    const word = (m[1] as string).replace('up to ', '');
+    const n = num(word) as number;
+    const split = /the other into your hand/i.test(t);
+    return { effects: [{ k: 'ramp', n: split ? 1 : n, tapped: true, ...(split ? { toHand: 1 } : {}) }] };
+  }
+  if (
+    (m =
+      /^search your library for (a|up to one|up to two|two) ((?:plains|island|swamp|mountain|forest)(?:(?:,| or| and) (?:plains|island|swamp|mountain|forest))*) cards?(?:, reveal (?:it|them))?, put (?:it|them) onto the battlefield tapped,? (?:then )?shuffle$/i.exec(
+        t,
+      ))
+  ) {
+    const types = (m[2] as string).split(/,\s*|\s+or\s+|\s+and\s+/).map((x) => x.trim()).filter(Boolean).map((x) => x[0]!.toUpperCase() + x.slice(1));
+    return { effects: [{ k: 'ramp', n: num((m[1] as string).replace('up to ', '')) as number, tapped: true, types }] };
+  }
+  // Tokens
+  if ((m = /^create (a|an|one|two|three|four|five|\d+) treasure tokens?$/i.exec(t))) {
+    return { effects: [{ k: 'treasure', n: num(m[1] as string) as number }] };
+  }
+  if (
+    (m =
+      /^[Cc]reate (a|an|one|two|three|four|five|\d+) (\d+)\/(\d+) (?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+(?:artifact )?([A-Z][A-Za-z' -]*?) creature tokens?(?: with ([a-z, ]+?))?$/.exec(
+        t,
+      ))
+  ) {
+    const kws: Keyword[] = [];
+    if (m[5]) {
+      for (const part of (m[5] as string).split(/,\s*|\s+and\s+/)) {
+        const k = KEYWORDS[part.trim()];
+        if (!k) return null;
+        kws.push(k);
+      }
+    }
+    return {
+      effects: [
+        {
+          k: 'token',
+          n: num(m[1] as string) as number,
+          power: Number(m[2]),
+          toughness: Number(m[3]),
+          name: m[4] as string,
+          ...(kws.length ? { keywords: kws } : {}),
+        },
+      ],
+    };
+  }
+  return null;
+}
+
+/** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
+function parseEffects(text: string): Parsed | null {
+  const sentences = text
+    .split(/(?<=\.)\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (sentences.length === 0) return null;
+  const out: Parsed = { effects: [] };
+  for (const sentence of sentences) {
+    // "Draw a card and you gain 1 life" -> two sentences.
+    const parts = [sentence];
+    let p = parseSentence(sentence);
+    if (!p && / and /i.test(sentence)) {
+      parts.length = 0;
+      parts.push(...sentence.split(/ and /i));
+      const subs = parts.map(parseSentence);
+      if (subs.some((x) => !x)) return null;
+      p = { effects: subs.flatMap((x) => (x as Parsed).effects), target: subs.find((x) => x?.target)?.target };
+    }
+    if (!p) return null;
+    if (p.target) {
+      if (out.target && out.target !== p.target) return null;
+      out.target = p.target;
+    }
+    if (p.merge) {
+      const prev = out.effects[out.effects.length - 1];
+      if (!prev || prev.k !== p.merge) return null;
+      out.effects[out.effects.length - 1] = { ...prev, lifeToController: true } as Effect;
+    } else out.effects.push(...p.effects);
+  }
+  return out.effects.length ? out : null;
+}
+
+// ---------------------------------------------------------------------------
+// Whole cards
+// ---------------------------------------------------------------------------
+
+const TRIGGERS: [RegExp, TriggerOn][] = [
+  [/^when(?:ever)? ~ enters(?: the battlefield)?(?: under your control)?, ?/i, 'etb'],
+  [/^when ~ dies, ?/i, 'dies'],
+  [/^whenever ~ attacks, ?/i, 'attacks'],
+  [/^at the beginning of your upkeep, ?/i, 'upkeep'],
+  [/^whenever a land you control enters(?: the battlefield)?, ?/i, 'landfall'],
+  [/^whenever a land enters(?: the battlefield)? under your control, ?/i, 'landfall'],
+  [/^whenever another creature enters(?: the battlefield)? under your control, ?/i, 'creatureEtb'],
+  [/^whenever another creature you control enters(?: the battlefield)?, ?/i, 'creatureEtb'],
+  [/^whenever you draw a card, ?/i, 'youDraw'],
+  [/^whenever an opponent draws a card, ?/i, 'oppDraw'],
+  [/^whenever (?:a|another) creature dies, ?/i, 'anyDies'],
+  [/^whenever ~ or another creature dies, ?/i, 'anyDies'],
+];
+
+function normalizeLines(raw: RawCard): string[] {
+  const text = raw.text ?? '';
+  const shortName = raw.name.split(',')[0] as string;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const names = [raw.name, shortName].filter((x, i, a) => x && a.indexOf(x) === i);
+  const lines: string[] = [];
+  for (let line of text.split('\n')) {
+    line = line.replace(/\s*\([^)]*\)/g, '').trim();
+    for (const n of names) line = line.replace(new RegExp(esc(n), 'g'), '~');
+    line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
+    // Ability words ("Landfall — ") are only labels.
+    line = line.replace(/^[A-Z][A-Za-z']*(?: [A-Za-z']+)? — (?!choose)/, (m) => (/^(Choose|Sagas?)/.test(m) ? m : ''));
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
+function manaFromEffect(effectText: string): ManaSource | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^Add ((?:\{[WUBRGC]\})+)\.?$/.exec(effectText))) {
+    const syms = (m[1] as string).match(/\{([WUBRGC])\}/g) as string[];
+    const kinds = new Set(syms.map((x) => x[1]));
+    if (kinds.size !== 1) return null;
+    const k = [...kinds][0] as string;
+    return { colors: k === 'C' ? [] : [k as Color], amount: syms.length };
+  }
+  if ((m = /^Add \{([WUBRG])\} or \{([WUBRG])\}\.?$/.exec(effectText))) {
+    return { colors: [m[1] as Color, m[2] as Color], amount: 1 };
+  }
+  if ((m = /^Add \{([WUBRG])\}, \{([WUBRG])\}, or \{([WUBRG])\}\.?$/.exec(effectText))) {
+    return { colors: [m[1] as Color, m[2] as Color, m[3] as Color], amount: 1 };
+  }
+  if (/^Add one mana of any color\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1 };
+  if (/^Add one mana of any color in your commander's color identity\.?$/i.test(effectText)) {
+    return { colors: [], any: true, amount: 1 };
+  }
+  return null;
+}
+
+function costTokens(cost: string): { tap: boolean; sac: boolean; mana: Cost | null } | null {
+  const parts = cost.split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+  let tap = false;
+  let sac = false;
+  const symbols: string[] = [];
+  for (const p of parts) {
+    if (p === 'Sacrifice ~') {
+      sac = true;
+      continue;
+    }
+    const syms = p.match(/^(?:\{[^}]+\})+$/) ? p.match(/\{[^}]+\}/g) : null;
+    if (!syms) return null;
+    for (const s of syms) {
+      if (s === '{T}') tap = true;
+      else symbols.push(s);
+    }
+  }
+  const { cost: mana, approx, hasX } = parseManaCost(symbols.join(''));
+  if (approx || hasX) return null;
+  const empty = mana.generic === 0 && COLORS.every((c) => !mana[c]);
+  return { tap, sac, mana: empty ? null : mana };
+}
+
+export function compileCard(raw: RawCard): Compiled {
+  const issues: string[] = [];
+  const types = raw.types ?? [];
+  const subtypes = raw.subtypes ?? [];
+  const supertypes = raw.supertypes ?? [];
+  let type: CardType;
+  if (types.includes('Land')) type = 'land';
+  else if (types.includes('Creature')) type = 'creature';
+  else if (types.includes('Instant')) type = 'instant';
+  else if (types.includes('Sorcery')) type = 'sorcery';
+  else if (types.includes('Artifact')) type = 'artifact';
+  else {
+    type = 'enchantment';
+    if (!types.includes('Enchantment')) issues.push(`card type ${types.join(' ') || raw.type}`);
+  }
+  if (types.includes('Planeswalker') || types.includes('Battle')) issues.push(`card type ${raw.type}`);
+  if (raw.layout && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
+    issues.push(`layout ${raw.layout}`);
+  }
+  if (subtypes.some((s) => ['Equipment', 'Aura', 'Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))) {
+    issues.push(`subtype ${subtypes.find((s) => ['Equipment', 'Aura', 'Vehicle', 'Saga', 'Class', 'Case', 'Room'].includes(s))}`);
+  }
+
+  const parsedCost = parseManaCost(raw.manaCost);
+  if (parsedCost.hasX) issues.push('X in mana cost');
+  const def: CardDef = {
+    id: raw.identifiers?.scryfallOracleId ?? raw.name,
+    name: raw.name,
+    type,
+    cost: parsedCost.cost,
+    power: 0,
+    toughness: 0,
+    typeLine: raw.type,
+    text: raw.text,
+  };
+  if (raw.identifiers?.scryfallId) (def as CardDef & { scryfallId?: string }).scryfallId = raw.identifiers.scryfallId;
+  if (supertypes.includes('Legendary')) def.legendary = true;
+  if (supertypes.includes('Basic')) def.basic = true;
+  if (raw.colorIdentity) def.identity = raw.colorIdentity.filter((c): c is Color => (COLORS as readonly string[]).includes(c));
+  if (type === 'land') {
+    const lt = subtypes.filter((s) => s in BASIC_LAND_COLOR);
+    if (lt.length) def.landTypes = lt;
+  }
+  if (type === 'creature') {
+    for (const [field, key] of [[raw.power, 'power'], [raw.toughness, 'toughness']] as const) {
+      const n = Number(field);
+      if (Number.isFinite(n) && field !== undefined && field !== '') def[key] = n;
+      else issues.push(`${key} ${field}`);
+    }
+  }
+
+  const keywords = new Set<Keyword>();
+  const triggers: Trigger[] = [];
+  const activated: NonNullable<CardDef['activated']> = [];
+  let mana: ManaSource | undefined;
+
+  for (const line of normalizeLines(raw)) {
+    let m: RegExpExecArray | null;
+
+    // Keyword line
+    const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
+    if (tokens.every((x) => x in KEYWORDS || HARMLESS.has(x))) {
+      for (const x of tokens) if (x in KEYWORDS) keywords.add(KEYWORDS[x] as Keyword);
+      continue;
+    }
+
+    if (/^~ enters tapped\.?$/i.test(line)) {
+      def.entersTapped = true;
+      continue;
+    }
+    if ((m = /^~ enters tapped unless you control (two|three) or more (other lands|basic lands)\.?$/i.exec(line))) {
+      const n = num(m[1] as string) as number;
+      def.entersTappedUnless = m[2] === 'other lands' ? { otherLands: n } : { basics: n };
+      continue;
+    }
+    if (/^~ enters tapped unless you have two or more opponents\.?$/i.test(line)) {
+      def.entersTappedUnless = { opponents: 2 };
+      continue;
+    }
+    if ((m = /^~ enters tapped unless you control an? ([A-Z][a-z]+)(?: or an? ([A-Z][a-z]+))?\.?$/.exec(line)) && m[1]! in BASIC_LAND_COLOR) {
+      def.entersTappedUnless = { types: [m[1] as string, ...(m[2] ? [m[2]] : [])] };
+      continue;
+    }
+    // Text that cannot change a game here is noted, not flagged.
+    if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
+      (def.notes ??= []).push(line);
+      continue;
+    }
+
+    // Static anthem
+    if ((m = /^(other )?creatures you control get ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
+      def.anthem = { power: Number(m[2]), toughness: Number(m[3]), ...(m[1] ? { other: true } : {}) };
+      continue;
+    }
+
+    // Triggered ability
+    const trig = TRIGGERS.find(([re]) => re.test(line));
+    if (trig) {
+      const body = line.replace(trig[0], '');
+      const parsed = parseEffects(body);
+      if (parsed) {
+        triggers.push({ on: trig[1], ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        continue;
+      }
+      issues.push(line);
+      continue;
+    }
+
+    // Activated ability: "<costs>: <effect>"
+    if ((m = /^((?:\{[^}]+\}|Sacrifice ~)(?:,\s*(?:\{[^}]+\}|Sacrifice ~))*): (.+)$/.exec(line))) {
+      const costs = costTokens(m[1] as string);
+      const eff = m[2] as string;
+      if (costs) {
+        const asMana = manaFromEffect(eff);
+        if (asMana && costs.tap && !costs.mana) {
+          mana = costs.sac ? { ...asMana, sacrifice: true } : asMana;
+          continue;
+        }
+        const parsed = parseEffects(eff);
+        if (parsed && (costs.tap || costs.mana)) {
+          activated.push({
+            tap: costs.tap,
+            ...(costs.mana ? { mana: costs.mana } : {}),
+            ...(costs.sac ? { sacrifice: true } : {}),
+            ...(parsed.target ? { target: parsed.target } : {}),
+            effects: parsed.effects,
+          });
+          continue;
+        }
+      }
+      issues.push(line);
+      continue;
+    }
+
+    // Spell text
+    if (type === 'instant' || type === 'sorcery') {
+      const parsed = parseEffects(line);
+      if (parsed) {
+        const prev = def.spell;
+        if (prev && parsed.target && prev.target && prev.target !== parsed.target) {
+          issues.push(line);
+          continue;
+        }
+        def.spell = {
+          ...((prev?.target ?? parsed.target) ? { target: (prev?.target ?? parsed.target) as TargetSpec } : {}),
+          effects: [...(prev?.effects ?? []), ...parsed.effects],
+        } as Ability;
+        continue;
+      }
+    }
+
+    issues.push(line);
+  }
+
+  // Lands tap for the colours of their basic land types (their reminder text was stripped).
+  if (type === 'land' && !mana && def.landTypes?.length) {
+    mana = { colors: def.landTypes.map((t) => BASIC_LAND_COLOR[t] as Color), amount: 1 };
+  }
+  if (type === 'land' && !mana && !activated.length) {
+    // Fall back to the card's colour identity so the land is at least useful; flagged below.
+    const fallback = (def.identity ?? []).filter((c) => c);
+    mana = { colors: fallback, amount: 1 };
+    if (!def.basic && !(raw.text ?? '').trim().length) issues.push('land produces no mana');
+    else if (!def.basic && !issues.length) issues.push('mana ability');
+  }
+  if (mana) def.mana = mana;
+  if (type === 'artifact' && !mana && (raw.text ?? '').includes('Add ')) {
+    // e.g. mana rocks with extra clauses: left flagged by the unmatched line already.
+  }
+  if (keywords.size) def.keywords = [...keywords];
+  if (triggers.length) def.triggers = triggers;
+  if (activated.length) def.activated = activated;
+  if (parsedCost.approx) issues.push('hybrid or phyrexian mana approximated');
+
+  if (issues.length) def.flagged = issues.join(' | ');
+  return { def, issues };
+}

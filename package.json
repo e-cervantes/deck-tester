@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "sim": "tsx src/sim/run.ts"
+    "sim": "tsx src/sim/run.ts",
+    "data:fetch": "NODE_USE_ENV_PROXY=1 tsx scripts/fetch-data.ts",
+    "data:build": "tsx scripts/build-data.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

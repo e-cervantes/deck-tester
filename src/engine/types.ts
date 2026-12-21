@@ -23,7 +23,10 @@ export type Keyword =
   | 'firstStrike'
   | 'doubleStrike'
   | 'defender'
-  | 'flash';
+  | 'flash'
+  | 'hexproof'
+  | 'indestructible'
+  | 'menace';
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
@@ -45,7 +48,12 @@ export type Effect =
   | { k: 'destroy' }
   | { k: 'exile'; lifeToController?: boolean }
   | { k: 'wrath' }
-  | { k: 'ramp'; n: number; tapped: boolean }
+  /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
+  | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
+  | { k: 'treasure'; n: number }
+  | { k: 'regrow' }
+  /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
+  | { k: 'scry'; n: number }
   | {
       k: 'token';
       n: number;
@@ -83,6 +91,8 @@ export interface Trigger extends Ability {
 export interface Activated extends Ability {
   tap: boolean;
   mana?: Cost;
+  /** Sacrifice the source as a cost. */
+  sacrifice?: boolean;
 }
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
@@ -90,6 +100,8 @@ export interface ManaSource {
   colors: Color[];
   any?: boolean;
   amount: number;
+  /** Sacrificed when tapped for mana (Treasure). */
+  sacrifice?: boolean;
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -107,14 +119,21 @@ export interface CardDef {
   identity?: Color[];
   mana?: ManaSource;
   entersTapped?: boolean;
+  /** Enters tapped unless this condition holds when it enters. */
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[] };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
-  anthem?: { power: number; toughness: number };
+  anthem?: { power: number; toughness: number; other?: boolean };
+  /** Land subtypes (Forest, Island, ...) for land-fetching effects. */
+  landTypes?: string[];
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
   flagged?: string;
+  /** Parts of the text that are ignored because they cannot change this engine's games (cycling, changeling...). */
+  notes?: string[];
   typeLine?: string;
   text?: string;
+  scryfallId?: string;
 }
 
 /** One physical card (or token) in a game. Zones hold object ids, never the objects themselves. */
