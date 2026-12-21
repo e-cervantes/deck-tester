@@ -40,7 +40,7 @@ async function waitForServer() {
 
 async function newContext(opts: { mockImages?: string[] } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
-    viewport: { width: 740, height: 360 },
+    viewport: { width: 390, height: 780 },
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,

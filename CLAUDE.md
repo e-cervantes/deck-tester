@@ -17,7 +17,7 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - Card definitions are immutable and shared between state copies. Only mutable fields are copied in `cloneState`.
 - Every new mechanic gets a scenario test, and the fuzz test (`checkInvariants` after every action) must stay green.
 - Unknown cards must fall back to a vanilla body and be flagged, never crash a game.
-- UI is mobile-first and landscape (Arena-style table, about 740x360 and up, touch only; portrait shows a rotate prompt in game), installable PWA, works offline. UI holds no rules.
+- UI is mobile-first and portrait (Arena-style table in a phone-width column, touch only; the side-action landscape table applies only to short landscape screens, 740x360 and up), installable PWA, works offline. UI holds no rules.
 - Never bundle card images. Players fetch their own from Scryfall with caching and rate limiting.
 - Open a pull request for every set of changes (base `phase-1-core-engine`), not only when asked. PR #1 is merged and later work goes in new PRs. End PR descriptions with the Claude Code attribution lines.
 - Before every commit, scan the staged changes for secrets (API keys, tokens, passwords, private keys, `.env` files) and for personal details such as the user's email. Do not commit if anything is found.

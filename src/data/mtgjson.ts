@@ -13,8 +13,8 @@ export interface RawDeck {
 
 /**
  * Convert an MTGJSON deck into a deck entry, compiling any card not yet in `lib`
- * (new cards are added to `lib` and returned in `added`). Rules text is dropped:
- * images come from Scryfall, and the engine only needs the compiled data.
+ * (new cards are added to `lib` and returned in `added`). Rules text is kept for the card detail sheet;
+ * images come from Scryfall.
  */
 export function convertDeck(id: string, d: RawDeck, lib: CardLibrary): { entry: DeckEntry; added: Record<string, CardDef> } | null {
   if (!d.commander?.length) return null;
@@ -22,7 +22,6 @@ export function convertDeck(id: string, d: RawDeck, lib: CardLibrary): { entry: 
   for (const raw of [...d.commander, ...d.mainBoard]) {
     if (lib[raw.name] || added[raw.name]) continue;
     const { def } = compileCard(raw);
-    delete def.text;
     added[raw.name] = def;
   }
   const counts = new Map<string, number>();

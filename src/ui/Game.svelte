@@ -368,11 +368,6 @@
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 
-  <div class="rotate" role="note">
-    <span class="phone">📱</span>
-    <b>Rotate your phone</b>
-    <span class="dim small">Deck Tester plays in landscape.</span>
-  </div>
 </div>
 
 {#if sheet?.kind === 'card' && sheetCard}
@@ -380,10 +375,14 @@
   {@const opts = optionsFor(o.id)}
   <Sheet title={o.def.name} onClose={() => (sheet = null)}>
     <div class="detail">
-      <CardTile def={o.def} tapped={false} size="md" {showImages} power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} />
-      <div class="grow small">
+      <CardTile def={o.def} tapped={false} size="lg" {showImages} power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} />
+      <div class="grow rules">
         <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
-        {#each rulesSummary(o.def) as line}<div>{line}</div>{/each}
+        {#if o.def.text}
+          {#each o.def.text.split('\n') as line}<p>{line}</p>{/each}
+        {:else}
+          {#each rulesSummary(o.def) as line}<p>{line}</p>{/each}
+        {/if}
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
@@ -424,15 +423,15 @@
 {/if}
 
 <style>
-  /* Landscape-first table in the style of MTG Arena: the opponent's hand, life and library sit across the top,
+  /* Portrait-first table in the style of MTG Arena: the opponent's hand, life and library sit across the top,
      your hand fans along the bottom with your life at its centre, and the Next button is bottom right. */
   .game {
     --edge: max(8px, env(safe-area-inset-left));
     position: relative; height: 100%; width: 100%; overflow: hidden;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 118px;
-    grid-template-rows: 58px minmax(0, 1fr) 104px;
-    grid-template-areas: 'top top' 'field actions' 'me actions';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 72px minmax(0, 1fr) 58px 124px;
+    grid-template-areas: 'top' 'field' 'actions' 'me';
     background:
       radial-gradient(60% 40% at 50% 50%, #ffffff0c, transparent),
       radial-gradient(130% 100% at 50% 40%, #3a2c4a 0%, #231a33 55%, #120d1c 100%);
@@ -440,7 +439,7 @@
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
-  .top { grid-area: top; position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
+  .top { grid-area: top; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
   .seats { display: flex; gap: 2px; }
   .seat { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.7; }
   .seat .avatar { width: 32px; height: 32px; font-size: 13px; border-width: 2px; }
@@ -455,7 +454,7 @@
   .back { width: 30px; height: 42px; margin-left: -12px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
   .lifebadge { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 52px; height: 36px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; border-radius: 40% 40% 50% 50%; background: radial-gradient(circle at 50% 30%, #4c4c58, #17171f); border: 2px solid #b9a36a; box-shadow: 0 0 12px #4cc3ff55; z-index: 4; }
   .topright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
-  .oppname { max-width: 100px; }
+  .oppname { max-width: 72px; }
   .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
 
   .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 0 var(--edge); touch-action: pan-y; }
@@ -466,7 +465,7 @@
   .lane.main::-webkit-scrollbar { display: none; }
   .lane.wrap { flex-wrap: wrap; overflow: visible; }
   /* Lands stack up like Arena: a small overlapping pile at the left of each side. */
-  .lands { order: -1; flex: none; width: 120px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
+  .lands { order: -1; flex: none; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
   .land { margin-right: -6px; margin-bottom: -24px; }
   .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
@@ -480,14 +479,14 @@
   .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }
   .cmdr { position: absolute; left: calc(var(--edge) + 100px); top: -2px; z-index: 4; }
   .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
-  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 12px 0 120px; height: 100%; overflow: visible; }
-  .slot { flex: none; margin-left: -14px; margin-bottom: -16px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
+  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 8px 0 96px; height: 100%; overflow: visible; }
+  .slot { flex: none; margin-left: -22px; margin-bottom: 14px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
   .slot:first-child { margin-left: 0; }
-  .slot.can { margin-bottom: 0; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
-  .slot:active, .slot:hover { margin-bottom: 0; z-index: 5; }
+  .slot.can { margin-bottom: 22px; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
+  .slot:active, .slot:hover { margin-bottom: 22px; z-index: 5; }
   .slot.cmd { box-shadow: 0 0 0 2px #e8c36aaa; }
 
-  .actions { grid-area: actions; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; z-index: 5; }
+  .actions { grid-area: actions; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 4px max(10px, env(safe-area-inset-right)) 4px var(--edge); z-index: 5; }
   .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .turn { font-size: 10px; color: var(--dim); white-space: nowrap; }
   .pips { display: flex; gap: 4px; align-items: center; }
@@ -495,25 +494,44 @@
   .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
   .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
   .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
-  .orb { width: 100%; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
+  .orb { width: 128px; flex: none; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
   .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
   .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
   .actions input { width: 100%; padding: 0; }
   .result { font-size: 14px; text-align: center; }
   .actions button { min-height: 40px; }
   .actions .orb { min-height: 46px; }
-  .lastlog { font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
-  .toast { position: absolute; left: 40%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
-  .detail { display: flex; gap: 10px; }
+  .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
+  .detail { display: flex; gap: 12px; align-items: flex-start; }
+  .rules { font-size: 14px; line-height: 1.4; }
+  .rules p { margin: 6px 0 0; }
   .log div { padding: 2px 0; border-bottom: 1px solid var(--line); }
   .wrap { flex-wrap: wrap; }
   .warn { color: var(--warn); }
-  .rotate { display: none; }
-  @media (orientation: portrait) and (max-width: 760px) {
-    .rotate { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #080c16f5; text-align: center; padding: 24px; }
-    .phone { font-size: 52px; transform: rotate(90deg); }
+  /* Landscape (tablets, desktops, phones turned sideways): the Arena-style table with the action column on the right. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .game {
+      grid-template-columns: minmax(0, 1fr) 118px;
+      grid-template-rows: 58px minmax(0, 1fr) 104px;
+      grid-template-areas: 'top top' 'field actions' 'me actions';
+    }
+    .top { grid-template-columns: 150px minmax(0, 1fr) 190px; }
+    .oppname { max-width: 100px; }
+    .lands { width: 120px; }
+    .hand { padding: 0 12px 0 120px; }
+    .slot { margin-left: -14px; margin-bottom: -16px; }
+    .slot.can, .slot:active, .slot:hover { margin-bottom: 0; }
+    .actions { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; }
+    .orb { width: 100%; }
+    .lastlog { display: block; }
+    .toast { left: 40%; }
   }
-  @media (max-height: 340px) {
+  @media (orientation: landscape) and (max-height: 340px) {
     .game { grid-template-rows: 50px minmax(0, 1fr) 92px; }
+  }
+  /* Wide, tall windows (desktop browsers) keep the phone layout in a centred column. */
+  @media (min-width: 640px) and (min-height: 521px) {
+    .game { max-width: 520px; margin: 0 auto; box-shadow: 0 0 40px #000a; }
   }
 </style>
