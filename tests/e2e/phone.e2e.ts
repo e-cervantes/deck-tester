@@ -110,22 +110,22 @@ afterAll(async () => {
   server?.kill();
 });
 
-describe('phone landscape UI', () => {
+describe('phone portrait UI', () => {
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
     await page.getByText('Start game').waitFor();
     // The five Foundations Commander decks are the focus: playable, with honest coverage badges.
     expect(await page.locator('.deck:not(.locked)').count()).toBe(5);
-    // Four of the five are fully implemented (good chips); Reign of Dragons still shows a coverage warning.
-    expect(await page.locator('.deck .chip.warn').count()).toBe(1);
-    expect(await page.locator('.deck .chip.good').count()).toBe(4);
+    // All five are fully implemented (good chips), so nothing is locked.
+    expect(await page.locator('.deck .chip.warn').count()).toBe(0);
+    expect(await page.locator('.deck .chip.good').count()).toBe(5);
     await page.getByRole('button', { name: 'Practice' }).click();
     expect(await page.locator('.deck .chip.good').count()).toBeGreaterThan(0);
-    // Every other precon is locked until the five are complete.
+    // With the five complete, every other precon is unlocked.
     await page.getByRole('button', { name: /Precons/ }).click();
-    expect(await page.locator('.deck.locked').count()).toBeGreaterThan(100);
-    expect(await page.locator('.deck:not(.locked)').count()).toBe(0);
+    expect(await page.locator('.deck.locked').count()).toBe(0);
+    expect(await page.locator('.deck:not(.locked)').count()).toBeGreaterThan(100);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SHOTS}/setup.png` });
