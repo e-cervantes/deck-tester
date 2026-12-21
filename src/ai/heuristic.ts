@@ -1,0 +1,431 @@
+/**
+ * Heuristic bots.
+ *
+ * Level 1: plays lands, ramps, casts the best spell it can, attacks when safe
+ *          or favourable, blocks sensibly, counters big spells.
+ * Level 2: level 1 plus threat-aware targeting: picks removal and attack
+ *          targets by how dangerous each opponent is (board power, commander
+ *          damage, life) and keeps blockers back against the strongest board.
+ *
+ * Bots only read public information: their own hand, every battlefield,
+ * graveyard, exile and command zone, the stack, and life totals. They never
+ * read an opponent's hand or any library order (tests scramble those and
+ * check that decisions do not change).
+ */
+import {
+  COLORS,
+  creatureStats,
+  creatureValue,
+  hasKeyword,
+  type Action,
+  type CardDef,
+  type GameObject,
+  type GameState,
+  type Player,
+  type Target,
+} from '../engine';
+import type { Bot } from '../engine/bot';
+
+export type BotLevel = 1 | 2;
+
+const mv = (d: CardDef) => d.cost.generic + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0);
+const obj = (s: GameState, id: number): GameObject => s.objects[id] as GameObject;
+const isCreature = (o: GameObject) => o.def.type === 'creature';
+
+const creaturesOf = (s: GameState, seat: number) =>
+  (s.players[seat] as Player).battlefield.map((id) => obj(s, id)).filter(isCreature);
+
+const power = (s: GameState, o: GameObject) => Math.max(0, creatureStats(s, o)[0]);
+const toughness = (s: GameState, o: GameObject) => creatureStats(s, o)[1] - o.damage;
+
+function boardValue(s: GameState, seat: number): number {
+  return creaturesOf(s, seat).reduce((n, o) => n + creatureValue(s, o), 0);
+}
+
+/** How dangerous a player is to me (level 2 uses this for targeting). */
+function threat(s: GameState, me: number, seat: number): number {
+  const p = s.players[seat] as Player;
+  if (p.eliminated || seat === me) return -Infinity;
+  const board = creaturesOf(s, seat);
+  const dmg = board.reduce((n, o) => n + power(s, o), 0);
+  let v = dmg * 2 + boardValue(s, seat) * 0.5 + p.battlefield.length * 0.3;
+  // A commander that has hit me before is a bigger problem.
+  const mine = s.players[me] as Player;
+  for (const id of board.filter((o) => o.isCommander).map((o) => o.id)) v += (mine.commanderDamage[id] ?? 0) * 1.5;
+  return v;
+}
+
+function lowestLifeOpponent(s: GameState, me: number): Player | null {
+  let best: Player | null = null;
+  for (const p of s.players) {
+    if (p.eliminated || p.id === me) continue;
+    if (!best || p.life < best.life) best = p;
+  }
+  return best;
+}
+
+type Kind =
+  | 'mana'
+  | 'ramp'
+  | 'creature'
+  | 'removal'
+  | 'burn'
+  | 'draw'
+  | 'wrath'
+  | 'counter'
+  | 'pump'
+  | 'token'
+  | 'permanent'
+  | 'other';
+
+function kindOf(d: CardDef): Kind {
+  const eff = d.spell?.effects ?? [];
+  const has = (k: string) => eff.some((e) => e.k === k);
+  if (d.type === 'instant' || d.type === 'sorcery') {
+    if (has('wrath')) return 'wrath';
+    if (has('counter')) return 'counter';
+    if (has('destroy') || has('exile') || has('bounce')) return 'removal';
+    if (has('damage')) return 'burn';
+    if (has('ramp') || has('treasure')) return 'ramp';
+    if (has('draw') || has('scry')) return 'draw';
+    if (has('token')) return 'token';
+    if (has('pump') || has('counters')) return 'pump';
+    return 'other';
+  }
+  if (d.mana && d.type !== 'land') return 'mana';
+  if (d.type === 'creature') return 'creature';
+  return 'permanent';
+}
+
+function lethalAgainst(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef): boolean {
+  if (a.target?.t !== 'player') return false;
+  const dmg = d.spell?.effects.find((e) => e.k === 'damage');
+  return !!dmg && dmg.k === 'damage' && dmg.n >= (s.players[a.target.id] as Player).life;
+}
+
+export function makeHeuristicBot(level: BotLevel = 1): Bot {
+  return (s, actions) => {
+    const me = s.decider;
+    if (s.stack.length > 0) return respond(s, actions, me, level);
+    switch (s.step) {
+      case 'main1':
+      case 'main2':
+        return mainPhase(s, actions, me, level);
+      case 'attackers':
+        return declareAttackers(s, actions, me, level);
+      case 'blockers':
+        return declareBlockers(s, actions, me);
+    }
+    return actions[0] as Action;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Priority responses
+// ---------------------------------------------------------------------------
+
+function respond(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
+  const pass = actions.find((a) => a.type === 'PassPriority') as Action;
+  const top = s.stack[s.stack.length - 1];
+  if (!top || top.controller === me || top.kind !== 'spell') return pass;
+  const spell = obj(s, top.objectId as number);
+  const big = mv(spell.def) >= 3 || spell.isCommander || kindOf(spell.def) === 'wrath' || kindOf(spell.def) === 'removal';
+  if (!big) return pass;
+  const counter = actions.find(
+    (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && kindOf(obj(s, a.id).def) === 'counter',
+  );
+  // Level 2 saves counterspells for spells that target me or are creatures worth countering.
+  if (counter && (level === 1 || spell.def.type !== 'creature' || creatureValue(s, spell) >= 6)) return counter;
+  return pass;
+}
+
+// ---------------------------------------------------------------------------
+// Main phase
+// ---------------------------------------------------------------------------
+
+function mainPhase(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
+  const p = s.players[me] as Player;
+
+  const lands = actions.filter((a): a is Extract<Action, { type: 'PlayLand' }> => a.type === 'PlayLand');
+  if (lands.length) return bestLand(s, p, lands);
+
+  let best: Action | null = null;
+  let bestScore = 0;
+  for (const a of actions) {
+    const score = a.type === 'Cast' ? scoreCast(s, a, me, level) : a.type === 'Activate' ? scoreActivate(s, a, me, level) : 0;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best ?? (actions.find((a) => a.type === 'PassMain') as Action);
+}
+
+function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayLand' }>[]): Action {
+  const needs: Record<string, number> = {};
+  for (const id of p.hand) {
+    const d = obj(s, id).def;
+    for (const c of COLORS) needs[c] = (needs[c] ?? 0) + (d.cost[c] ?? 0);
+  }
+  const have: Record<string, number> = {};
+  for (const id of p.battlefield) {
+    const m = obj(s, id).def.mana;
+    if (m) for (const c of m.any ? p.identity : m.colors) have[c] = (have[c] ?? 0) + 1;
+  }
+  const castable = p.hand.some((id) => obj(s, id).def.type !== 'land' && mv(obj(s, id).def) <= p.battlefield.length + 1);
+  let best = lands[0] as Action;
+  let bestScore = -Infinity;
+  for (const a of lands) {
+    const d = obj(s, a.id).def;
+    let score = 0;
+    for (const c of d.mana?.any ? p.identity : (d.mana?.colors ?? [])) {
+      score += Math.max(0, (needs[c] ?? 0) - (have[c] ?? 0)) * 2 + ((have[c] ?? 0) === 0 ? 3 : 0);
+    }
+    if (d.entersTapped || d.entersTappedUnless) score -= castable ? 4 : 0.5;
+    if (d.activated?.length) score -= 1;
+    if (d.basic) score += 0.1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best;
+}
+
+function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: number, level: BotLevel): number {
+  const o = obj(s, a.id);
+  const d = o.def;
+  const p = s.players[me] as Player;
+  const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
+  const kind = kindOf(d);
+  const myBoard = creaturesOf(s, me);
+  const cost = mv(d);
+
+  switch (kind) {
+    case 'mana':
+      return lands <= 5 ? 12 - cost : 3;
+    case 'ramp':
+      return lands <= 6 ? 11 - cost * 0.5 : 2;
+    case 'creature': {
+      let sc = 5 + cost * 0.8 + (d.power + d.toughness) * 0.5 + (d.keywords?.length ?? 0);
+      if (o.isCommander) sc += 4;
+      if (d.triggers?.some((t) => t.on === 'etb')) sc += 1.5;
+      return sc;
+    }
+    case 'draw':
+      return 5.5 + (p.hand.length < 4 ? 3 : 0) - (cost > lands ? 3 : 0);
+    case 'token':
+      return 5 + cost * 0.3;
+    case 'permanent':
+      if (d.anthem) return myBoard.length >= 2 ? 6 + myBoard.length : -1;
+      return 3 + cost * 0.5;
+    case 'wrath': {
+      let others = 0;
+      for (const q of s.players) if (q.id !== me && !q.eliminated) others += boardValue(s, q.id);
+      const diff = others - boardValue(s, me) * 1.3;
+      return diff > 6 ? 6 + diff / 3 : -1;
+    }
+    case 'removal':
+    case 'burn': {
+      const t = a.target;
+      if (!t) return -1;
+      if (lethalAgainst(s, a, d)) return 100;
+      if (t.t === 'object') {
+        const target = obj(s, t.id);
+        if (target.owner === me) return -1;
+        const dmg = d.spell?.effects.find((e) => e.k === 'damage');
+        if (dmg && dmg.k === 'damage' && dmg.n < toughness(s, target)) return -1; // would not kill
+        let val = creatureValue(s, target);
+        if (level === 2) val += threat(s, me, target.owner) * 0.15;
+        // Bounce is weaker than killing.
+        if (d.spell?.effects.some((e) => e.k === 'bounce')) val *= 0.5;
+        return val >= 7 ? 4 + val * 0.7 : -1;
+      }
+      if (t.t === 'player' && kind === 'burn') {
+        const target = s.players[t.id] as Player;
+        if (target.id === me) return -1;
+        // Burn to the face when nothing else is worth it, aimed at the weakest opponent.
+        const low = lowestLifeOpponent(s, me);
+        return low && target.id === low.id && target.life <= 18 ? 3 : -1;
+      }
+      return -1;
+    }
+    case 'pump': {
+      // Pump spells are only useful in combat; counters on a creature are fine any time.
+      const t = a.target;
+      const counters = d.spell?.effects.some((e) => e.k === 'counters');
+      if (counters && t?.t === 'object' && obj(s, t.id).owner === me) return 4 + creatureValue(s, obj(s, t.id)) * 0.2;
+      return -1;
+    }
+    case 'counter':
+      return -1;
+    default: {
+      // Flagged or unimplemented spells are not worth the mana.
+      return d.spell ? 2 : -1;
+    }
+  }
+}
+
+function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, me: number, level: BotLevel): number {
+  const o = obj(s, a.id);
+  const ab = (o.def.activated as NonNullable<CardDef['activated']>)[a.ability] as NonNullable<CardDef['activated']>[number];
+  const p = s.players[me] as Player;
+  const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
+  const eff = ab.effects;
+  if (eff.some((e) => e.k === 'ramp')) return 10;
+  if (eff.some((e) => e.k === 'draw')) return lands >= 6 || o.def.mana ? (ab.sacrifice && o.def.mana && lands < 6 ? -1 : 3) : 3.5;
+  if (eff.some((e) => e.k === 'damage')) {
+    const t = a.target;
+    if (!t) return -1;
+    if (t.t === 'player') {
+      if (t.id === me) return -1;
+      const low = lowestLifeOpponent(s, me);
+      return low && low.id === t.id ? 2.5 : -1;
+    }
+    const target = obj(s, t.id);
+    if (target.owner === me) return -1;
+    const dmg = eff.find((e) => e.k === 'damage');
+    if (dmg && dmg.k === 'damage' && dmg.n >= toughness(s, target)) return 3 + creatureValue(s, target) * 0.3 + (level === 2 ? 1 : 0);
+    return -1;
+  }
+  if (eff.some((e) => e.k === 'counters')) return 3;
+  return -1;
+}
+
+// ---------------------------------------------------------------------------
+// Combat
+// ---------------------------------------------------------------------------
+
+function canBeBlockedBy(s: GameState, atk: GameObject, blocker: GameObject): boolean {
+  if (blocker.tapped) return false;
+  if (hasKeyword(atk, 'flying') && !hasKeyword(blocker, 'flying') && !hasKeyword(blocker, 'reach')) return false;
+  return true;
+}
+
+/** Would `blocker` kill `atk` in combat, and would it survive? */
+function duel(s: GameState, atk: GameObject, blocker: GameObject): { kills: boolean; survives: boolean } {
+  const ap = power(s, atk);
+  const bp = power(s, blocker);
+  const at = toughness(s, atk);
+  const bt = toughness(s, blocker);
+  const aFirst = hasKeyword(atk, 'firstStrike') || hasKeyword(atk, 'doubleStrike');
+  const bFirst = hasKeyword(blocker, 'firstStrike') || hasKeyword(blocker, 'doubleStrike');
+  const bKills = bp > 0 && (bp >= at || hasKeyword(blocker, 'deathtouch'));
+  const aKills = ap > 0 && (ap >= bt || hasKeyword(atk, 'deathtouch'));
+  let kills = bKills;
+  let survives = !aKills;
+  if (aFirst && !bFirst && aKills) kills = false; // attacker strikes first and kills the blocker
+  if (bFirst && !aFirst && bKills) survives = true; // blocker strikes first and kills the attacker
+  return { kills, survives };
+}
+
+function declareAttackers(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
+  const done = actions.find((a) => a.type === 'DoneAttacking') as Action;
+  const attacks = actions.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack');
+  if (attacks.length === 0) return done;
+
+  const declared = new Set((s.combat?.attackers ?? []).map((a) => a.id));
+  const p = s.players[me] as Player;
+
+  // Choose the target first, then attackers that are safe or favourable against it.
+  const attackerIds = [...new Set(attacks.map((a) => a.id))];
+  const attackers = attackerIds.map((id) => obj(s, id));
+  const totalPower = attackers.reduce((n, o) => n + power(s, o), 0) + [...declared].reduce((n, id) => n + power(s, obj(s, id)), 0);
+
+  const target = chooseAttackTarget(s, me, level, totalPower);
+  if (target === null) return done;
+  const defender = s.players[target] as Player;
+  const blockers = creaturesOf(s, target).filter((b) => !b.tapped);
+
+  // Level 2 keeps blockers home against the strongest other board when life is low.
+  let homeGuard = 0;
+  if (level === 2) {
+    const incoming = s.players
+      .filter((q) => !q.eliminated && q.id !== me)
+      .reduce((m, q) => Math.max(m, creaturesOf(s, q.id).reduce((n, o) => n + power(s, o), 0)), 0);
+    if (incoming >= p.life * 0.5) homeGuard = 1;
+  }
+  const remaining = attackers.filter((o) => !declared.has(o.id)).sort((a, b) => power(s, b) - power(s, a));
+  const mayAttack = remaining.filter((atk, i) => {
+    if (power(s, atk) <= 0) return false;
+    if (homeGuard && remaining.length - i <= homeGuard && !hasKeyword(atk, 'vigilance') && defender.life > totalPower) return false;
+    const can = blockers.filter((b) => canBeBlockedBy(s, atk, b));
+    if (can.length === 0) return true;
+    // All-in when the defender would be dead or nearly so.
+    if (totalPower >= defender.life) return true;
+    // Safe if no blocker kills it, or any kill is a trade that costs the defender more.
+    return can.every((b) => {
+      const r = duel(s, atk, b);
+      return !r.kills || (!r.survives && creatureValue(s, atk) <= creatureValue(s, b));
+    });
+  });
+  const next = mayAttack[0];
+  if (!next) return done;
+  return attacks.find((a) => a.id === next.id && a.target === target) ?? done;
+}
+
+function chooseAttackTarget(s: GameState, me: number, level: BotLevel, totalPower: number): number | null {
+  const opponents = s.players.filter((q) => !q.eliminated && q.id !== me);
+  if (opponents.length === 0) return null;
+  let best = opponents[0] as Player;
+  let bestScore = -Infinity;
+  for (const q of opponents) {
+    let score = -q.life * 0.5;
+    if (totalPower >= q.life) score += 100;
+    if (level === 2) {
+      const open = creaturesOf(s, q.id).filter((b) => !b.tapped).length;
+      score += threat(s, me, q.id) * 0.4 - open * 2;
+      // Commander damage is cumulative: keep pressure on a player who has taken some.
+      for (const id of (s.players[me] as Player).battlefield) {
+        const o = obj(s, id);
+        if (o.isCommander) score += (q.commanderDamage[o.id] ?? 0) * 0.8;
+      }
+    } else {
+      score -= creaturesOf(s, q.id).filter((b) => !b.tapped).length * 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = q;
+    }
+  }
+  return best.id;
+}
+
+function declareBlockers(s: GameState, actions: Action[], me: number): Action {
+  const done = actions.find((a) => a.type === 'DoneBlocking') as Action;
+  const blocks = actions.filter((a): a is Extract<Action, { type: 'Block' }> => a.type === 'Block');
+  const combat = s.combat;
+  if (!combat || blocks.length === 0) return done;
+  const p = s.players[me] as Player;
+
+  const alreadyBlocked = new Set(combat.blocks.map((b) => b.attacker));
+  const attackers = combat.attackers.filter((a) => a.target === me).map((a) => obj(s, a.id));
+  const unblockedDamage = attackers.filter((a) => !alreadyBlocked.has(a.id)).reduce((n, a) => n + power(s, a), 0);
+  const cmdDanger = (a: GameObject) => a.isCommander && (p.commanderDamage[a.id] ?? 0) + power(s, a) >= 21;
+  const lethal = unblockedDamage >= p.life;
+
+  let best: Action | null = null;
+  let bestScore = 0;
+  for (const b of blocks) {
+    if (alreadyBlocked.has(b.attacker)) continue;
+    const atk = obj(s, b.attacker);
+    const blocker = obj(s, b.blocker);
+    const r = duel(s, atk, blocker);
+    let score = 0;
+    if (r.kills && r.survives) score = 10 + creatureValue(s, atk);
+    else if (r.kills) {
+      // Trade when the attacker is worth at least as much.
+      const diff = creatureValue(s, atk) - creatureValue(s, blocker);
+      if (diff >= -1) score = 4 + diff;
+    } else if (r.survives) score = 2; // safe block that stops damage
+    if ((lethal || cmdDanger(atk)) && score <= 0) score = 1 + power(s, atk) - creatureValue(s, blocker) * 0.1; // chump
+    if (p.life - unblockedDamage <= 8 && score <= 0) score = 0.5 + power(s, atk) * 0.1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = b;
+    }
+  }
+  return best ?? done;
+}
+
+export type { Target };
