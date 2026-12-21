@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CardDef } from '../engine';
   import { costText } from './describe';
-  import { images } from './images';
+  import { images, tokenKey } from './images';
 
   interface Props {
     def: CardDef;
@@ -26,7 +26,11 @@
   let src = $state<string | null>(null);
   $effect(() => {
     src = null;
-    const id = def.scryfallId ?? (def.id.startsWith('token:') ? def.id : undefined);
+    const id =
+      def.scryfallId ??
+      (def.id.startsWith('token:')
+        ? tokenKey({ name: def.name, creature: def.type === 'creature', power: def.power, toughness: def.toughness, colors: def.colors })
+        : undefined);
     if (!showImages || !id) return;
     let live = true;
     images.get(id, 'small').then((u) => live && (src = u));

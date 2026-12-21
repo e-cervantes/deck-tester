@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardLibrary, DeckEntry } from '../../src/data/library';
 import { replayGame } from '../../src/engine';
-import { ImageCache } from '../../src/ui/images';
+import { ImageCache, imageUrl, pickToken, tokenKey, tokenSearchUrl } from '../../src/ui/images';
 import { Session, configFor } from '../../src/ui/session';
 import { encodeDeck, encodeGame, parseFragment, type SharedGame } from '../../src/ui/share';
 import { updatePrecons } from '../../src/ui/update';
@@ -32,21 +32,44 @@ describe('ImageCache', () => {
     for (let i = 1; i < f.calls.length; i++) expect(f.calls[i]! - f.calls[i - 1]!).toBeGreaterThanOrEqual(100);
   });
 
-  it('retries rate limits, gives up on 404s, and finds tokens by name', async () => {
+  it('retries rate limits and gives up on 404s', async () => {
     const urls: string[] = [];
     let n = 0;
     const fetchImpl = (async (u: string) => {
       urls.push(u);
-      if (u.includes('named')) return new Response('', { status: ++n < 3 ? 429 : 200 });
+      if (u.includes('ok')) return new Response('', { status: ++n < 3 ? 429 : 200 });
       return new Response('', { status: 404 });
     }) as unknown as typeof fetch;
     const cache = new ImageCache({ fetchImpl, sleep: async () => {}, makeUrl: () => 'blob:x' });
-    expect(await cache.get('token:Phyrexian Beast')).toBe('blob:x');
-    expect(urls[0]).toContain('named?exact=Phyrexian%20Beast');
+    expect(await cache.get('ok')).toBe('blob:x');
     expect(urls).toHaveLength(3);
     expect(await cache.get('gone')).toBeNull();
     expect(await cache.get('gone')).toBeNull();
     expect(urls.filter((u) => u.includes('gone'))).toHaveLength(1);
+  });
+
+  it('finds token art by search, never the other face of a double-faced token', async () => {
+    const data = [
+      { id: 'dfc', name: 'Dinosaur // Treasure', layout: 'double_faced_token', card_faces: [{ name: 'Dinosaur', type_line: 'Token Creature — Dinosaur', power: '1', toughness: '1', colors: ['R'] }, { name: 'Treasure', type_line: 'Token Artifact — Treasure', colors: [] }] },
+      { id: 'zb', name: 'Zombie', layout: 'token', type_line: 'Token Creature — Zombie', power: '2', toughness: '2', colors: ['B'] },
+      { id: 'zb-big', name: 'Zombie', layout: 'token', type_line: 'Token Creature — Zombie', power: '5', toughness: '5', colors: ['B'] },
+      { id: 'tr', name: 'Treasure', layout: 'token', type_line: 'Token Artifact — Treasure', colors: [] },
+    ];
+    expect(pickToken(data, { name: 'Treasure', creature: false })).toBe('tr');
+    expect(pickToken(data.slice(0, 1), { name: 'Treasure', creature: false })).toBe('dfc#back');
+    expect(pickToken(data, { name: 'Zombie', creature: true, power: 5, toughness: 5, colors: ['B'] })).toBe('zb-big');
+    expect(pickToken(data, { name: 'Angel', creature: true, power: 4, toughness: 4 })).toBeNull();
+    expect(imageUrl('dfc#back', 'small')).toContain('/cards/dfc?format=image&version=small&face=back');
+
+    const urls: string[] = [];
+    const fetchImpl = (async (u: string) => {
+      urls.push(u);
+      return u.includes('/search') ? Response.json({ data }) : new Response('img');
+    }) as unknown as typeof fetch;
+    const cache = new ImageCache({ fetchImpl, sleep: async () => {}, makeUrl: () => 'blob:x' });
+    expect(await cache.get(tokenKey({ name: 'Treasure', creature: false }))).toBe('blob:x');
+    expect(urls[0]).toBe(tokenSearchUrl('Treasure'));
+    expect(urls[1]).toContain('/cards/tr?format=image');
   });
 
   it('does not refetch the same image, and returns null when offline without caching the failure', async () => {

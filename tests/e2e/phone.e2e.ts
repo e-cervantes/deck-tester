@@ -59,15 +59,27 @@ async function newContext(opts: { mockImages?: string[]; viewport?: { width: num
   return { ctx, page, errors };
 }
 
-const primaryEnabled = (page: Page) =>
-  page.waitForFunction(
-    () => {
-      const b = document.querySelector<HTMLButtonElement>('[data-testid=primary]');
-      return !!b && !b.disabled;
-    },
-    undefined,
-    { timeout: 60_000 },
-  );
+/** Wait until the primary button is enabled, choosing any discards I am asked for on the way. */
+async function primaryEnabled(page: Page) {
+  for (;;) {
+    await page.waitForFunction(
+      () => {
+        const b = document.querySelector<HTMLButtonElement>('[data-testid=primary]');
+        return (!!b && !b.disabled) || !!document.querySelector('[data-testid=discard-prompt]');
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+    if (!(await page.getByTestId('discard-prompt').count())) return;
+    await discardOne(page);
+  }
+}
+
+/** Answer a discard prompt by tapping a card in hand and choosing "Discard this card". */
+async function discardOne(page: Page) {
+  await page.locator('.hand .slot.can button.tile').first().click();
+  await page.getByRole('button', { name: 'Discard this card' }).click();
+}
 
 const turnNumber = async (page: Page) => Number(((await page.locator('.turn').first().textContent()) ?? '').match(/T(\d+)/)?.[1]);
 
@@ -111,6 +123,43 @@ afterAll(async () => {
 });
 
 describe('phone portrait UI', () => {
+  it('lets me choose what to discard when my hand is too big', async () => {
+    const { ctx, page, errors } = await newContext({ mockImages: [] });
+    await page.goto(URL);
+    await startGame(page);
+    let asked = false;
+    for (let i = 0; i < 400 && !asked; i++) {
+      await page.waitForFunction(
+        () => {
+          const b = document.querySelector<HTMLButtonElement>('[data-testid=primary]');
+          return (!!b && !b.disabled) || !!document.querySelector('[data-testid=discard-prompt]') || !!document.querySelector('[data-testid=game-over]');
+        },
+        undefined,
+        { timeout: 60_000 },
+      );
+      if (await page.getByTestId('game-over').count()) break;
+      if (await page.getByTestId('discard-prompt').count()) {
+        asked = true;
+        expect(await page.getByTestId('discard-prompt').textContent()).toMatch(/hand size/);
+        const gy = async () => Number(((await page.locator('.mypile small').textContent()) ?? '').match(/\d+/)?.[0]);
+        const before = await gy();
+        await page.screenshot({ path: `${SHOTS}/discard-prompt.png` });
+        const name = await page.locator('.hand .slot.can button.tile').first().getAttribute('data-name');
+        await discardOne(page);
+        await primaryEnabled(page);
+        expect(await gy()).toBeGreaterThan(before);
+        await page.getByRole('button', { name: /graveyard/ }).click();
+        expect(await page.locator(`.sheet [data-name="${name}"]`).count()).toBeGreaterThan(0);
+        break;
+      }
+      // Never play anything, so the hand grows past seven.
+      await page.getByTestId('primary').click();
+    }
+    expect(asked).toBe(true);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  }, 180_000);
+
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);

@@ -15,14 +15,66 @@ export interface ImageCacheOptions {
   makeUrl?: (blob: Blob) => string;
 }
 
+/** `id` is a Scryfall card id, with `#back` for the back face of a double-faced token. */
+export const imageUrl = (id: string, version: ImageVersion) => {
+  const [card, face] = id.split('#');
+  return `https://api.scryfall.com/cards/${card}?format=image&version=${version}${face === 'back' ? '&face=back' : ''}`;
+};
+
+/** What the game knows about a token: enough to find matching art on Scryfall. */
+export interface TokenLook {
+  name: string;
+  creature: boolean;
+  power?: number;
+  toughness?: number;
+  colors?: string[];
+}
+
+/** Stable key for a token's look (`token:` + JSON), as passed to `ImageCache.get`. */
+export const tokenKey = (t: TokenLook) =>
+  `token:${JSON.stringify([t.name, t.creature, t.creature ? `${t.power}/${t.toughness}` : '', [...(t.colors ?? [])].sort().join('')])}`;
+
+export const tokenSearchUrl = (name: string) =>
+  `https://api.scryfall.com/cards/search?q=${encodeURIComponent(`!"${name}" t:token`)}&unique=prints&order=released&dir=desc`;
+
+interface ScryCard {
+  id: string;
+  name: string;
+  layout: string;
+  type_line?: string;
+  power?: string;
+  toughness?: string;
+  colors?: string[];
+  card_faces?: { name: string; type_line?: string; power?: string; toughness?: string; colors?: string[] }[];
+}
+
 /**
- * `id` is a Scryfall card id, or `token:<Name>` for a token, which Scryfall
- * finds by exact name.
+ * Pick the printing that looks most like the game's token: the right name on
+ * the face shown, the right kind (creature or not), then power/toughness and
+ * colours. Scryfall's exact-name lookup is not used because it returns
+ * double-faced tokens showing another token on the front (a "Treasure"
+ * lookup can show a Dinosaur).
  */
-export const imageUrl = (id: string, version: ImageVersion) =>
-  id.startsWith('token:')
-    ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(id.slice(6))}&format=image&version=${version}`
-    : `https://api.scryfall.com/cards/${id}?format=image&version=${version}`;
+export function pickToken(cards: ScryCard[], look: TokenLook): string | null {
+  let best: string | null = null;
+  let bestScore = -1;
+  for (const c of cards) {
+    const faces = c.card_faces && c.layout === 'double_faced_token' ? c.card_faces : [c];
+    faces.forEach((f, i) => {
+      if (f.name !== look.name) return;
+      const isCreature = /Creature/.test(f.type_line ?? '');
+      let score = isCreature === look.creature ? 8 : 0;
+      if (look.creature && f.power === String(look.power) && f.toughness === String(look.toughness)) score += 4;
+      if ([...(f.colors ?? [])].sort().join('') === [...(look.colors ?? [])].sort().join('')) score += 2;
+      if (faces.length === 1) score += 1; // a plain token over one face of a double-faced one
+      if (score > bestScore) {
+        bestScore = score;
+        best = i === 1 ? `${c.id}#back` : c.id;
+      }
+    });
+  }
+  return best;
+}
 
 export class ImageCache {
   private opts: Required<ImageCacheOptions>;
@@ -47,6 +99,9 @@ export class ImageCache {
 
   /** Object URL for the image, or null when it is not cached and cannot be fetched. */
   get(id: string, version: ImageVersion = 'small', opts: { network?: boolean } = {}): Promise<string | null> {
+    if (id.startsWith('token:')) {
+      return this.resolveToken(id, opts.network ?? true).then((card) => (card ? this.get(card, version, opts) : null));
+    }
     const key = `${version}/${id}`;
     if (this.missing.has(key)) return Promise.resolve(null);
     let p = this.memory.get(key);
@@ -64,15 +119,41 @@ export class ImageCache {
     return !!(cache && (await cache.match(imageUrl(id, version))));
   }
 
+  private tokens = new Map<string, Promise<string | null>>();
+
+  /** Scryfall id (maybe with `#back`) of the best-matching token printing. */
+  private resolveToken(key: string, network: boolean): Promise<string | null> {
+    let p = this.tokens.get(key);
+    if (!p) {
+      p = (async () => {
+        const [name, creature, pt, colors] = JSON.parse(key.slice(6)) as [string, boolean, string, string];
+        const [power, toughness] = pt.split('/').map(Number);
+        const res = await this.fetchCached(tokenSearchUrl(name), network, `search/${name}`);
+        if (!res) return null;
+        const body = (await res.json()) as { data?: ScryCard[] };
+        return pickToken(body.data ?? [], { name, creature, power, toughness, colors: colors ? colors.split('') : [] });
+      })().catch(() => null);
+      this.tokens.set(key, p);
+      p.then((v) => v === null && this.tokens.delete(key));
+    }
+    return p;
+  }
+
   private async cache(): Promise<Cache | null> {
     return typeof caches === 'undefined' ? null : caches.open(this.opts.cacheName);
   }
 
   private async load(id: string, version: ImageVersion, network: boolean, key = ''): Promise<string | null> {
-    const url = imageUrl(id, version);
+    const res = await this.fetchCached(imageUrl(id, version), network, key);
+    return res ? this.opts.makeUrl(await res.blob()) : null;
+  }
+
+  /** A response from Cache Storage, or from the network (throttled, retried, then cached). */
+  private async fetchCached(url: string, network: boolean, key: string): Promise<Response | null> {
+    if (this.missing.has(key)) return null;
     const cache = await this.cache();
     const hit = await cache?.match(url);
-    if (hit) return this.opts.makeUrl(await hit.blob());
+    if (hit) return hit;
     if (!network) return null;
     // Requests are serialised and spaced out.
     const run = this.chain.then(async () => {
@@ -87,7 +168,7 @@ export class ImageCache {
           const res = await this.opts.fetchImpl(url, { mode: 'cors' });
           if (res.ok) {
             await cache?.put(url, res.clone());
-            return this.opts.makeUrl(await res.blob());
+            return res;
           }
           if (res.status === 404) {
             this.missing.add(key);

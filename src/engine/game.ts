@@ -13,6 +13,7 @@ import {
   type GameObject,
   type GameState,
   type Keyword,
+  type PendingDiscard,
   type PendingTrigger,
   type Player,
   type StackItem,
@@ -313,6 +314,7 @@ export function cloneState(s: GameState): GameState {
     objects,
     stack: s.stack.map((i) => ({ ...i, target: i.target && { ...i.target } })),
     pending: s.pending.slice(),
+    discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
     combat: s.combat && {
       attackers: s.combat.attackers.map((a) => ({ ...a })),
       blocks: s.combat.blocks.map((b) => ({ ...b })),
@@ -1071,6 +1073,7 @@ export function createGame(cfg: GameConfig): GameState {
     nextItemId: 1,
     stack: [],
     pending: [],
+    discards: [],
     combat: null,
     status: 'playing',
     winner: null,
@@ -1283,16 +1286,39 @@ function endTurn(s: GameState): void {
   for (const q of s.players) q.damagedBy = [];
   s.fogSubtype = null;
   const noMaxHand = p.battlefield.some((id) => obj(s, id).def.noMaxHand);
-  while (!noMaxHand && p.hand.length > MAX_HAND) {
-    // Discard the most expensive card when holding plenty of lands, otherwise the last land or card.
-    const id = pickDiscard(s, p);
-    move(s, id, 'hand', 'graveyard');
+  if (!noMaxHand && p.hand.length > MAX_HAND) {
+    if (p.eliminated) while (p.hand.length > MAX_HAND) move(s, pickDiscard(s, p), 'hand', 'graveyard');
+    else {
+      // The player chooses what to discard; the turn ends once they have.
+      askDiscard(s, p, p.hand.length - MAX_HAND, { endTurn: true });
+      return;
+    }
   }
+  finishTurn(s);
+}
+
+function finishTurn(s: GameState): void {
   s.active = nextAlive(s, s.active);
   s.turn++;
   beginTurn(s, false);
 }
 
+/**
+ * Player `p` discards `n` cards of their choice. With no real choice (hand no
+ * bigger than n) it happens at once; otherwise the player picks with Discard
+ * actions before anything else happens.
+ */
+function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean } = {}): void {
+  if (n > 0 && p.hand.length > n) {
+    s.discards.push({ player: p.id, n, ...extra });
+    return;
+  }
+  for (let i = 0; i < n && p.hand.length; i++) move(s, p.hand[0] as number, 'hand', 'graveyard');
+  for (let i = 0; i < (extra.draw ?? 0); i++) draw(s, p);
+  if (extra.endTurn) finishTurn(s);
+}
+
+/** The engine's own pick (bots and the first Discard option): the least useful card. */
 function pickDiscard(s: GameState, p: Player): number {
   const lands = p.hand.filter((id) => obj(s, id).def.type === 'land');
   if (lands.length > 3) return lands[lands.length - 1] as number;
@@ -1645,6 +1671,12 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.discards.length) {
+    // The engine's own pick comes first, so bots that take the first option keep their old behaviour.
+    const first = pickDiscard(s, p);
+    return [first, ...p.hand.filter((id) => id !== first)].map((id) => ({ type: 'Discard', id }));
+  }
+
   if (s.stack.length > 0) {
     out.push({ type: 'PassPriority' });
     addSpells(s, p, out, false);
@@ -1771,7 +1803,7 @@ export function applyAction(
         const opp = s.players.filter((q) => !q.eliminated && q.id !== p.id).sort((a, b) => a.hand.length - b.hand.length || a.id - b.id)[0];
         if (opp) draw(s, opp);
       }
-      for (let i = 0; i < (o.def.extraDiscard ?? 0); i++) move(s, pickDiscard(s, p), 'hand', 'graveyard');
+      if (o.def.extraDiscard) askDiscard(s, p, o.def.extraDiscard);
       s.stack.push({
         id: s.nextItemId++,
         kind: 'spell',
@@ -1826,7 +1858,7 @@ export function applyAction(
         sacPower = Math.max(0, creatureStats(s, victim)[0]);
         move(s, victim.id, 'battlefield', 'graveyard');
       }
-      if (a.discard) for (let i = 0; i < a.discard; i++) move(s, pickDiscard(s, p), 'hand', 'graveyard');
+      if (a.discard) askDiscard(s, p, a.discard);
       if (a.tapFilter) for (const c of tapCandidates(s, p, a.tapFilter.filter).slice(0, a.tapFilter.n)) c.tapped = true;
       if (a.addCounter) o.counters++;
       if (a.removeCounter) o.counters--;
@@ -1857,6 +1889,18 @@ export function applyAction(
       s.passes = 0;
       s.decider = p.id;
       log(s, `activates ${o.def.name}`);
+      break;
+    }
+    case 'Discard': {
+      const d = s.discards[0] as PendingDiscard;
+      move(s, action.id, 'hand', 'graveyard');
+      log(s, `discards ${obj(s, action.id).def.name}`);
+      d.n--;
+      if (d.n <= 0 || p.hand.length === 0) {
+        s.discards.shift();
+        for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
+        if (d.endTurn) finishTurn(s);
+      }
       break;
     }
     case 'PassPriority': {
@@ -2108,10 +2152,7 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'rummage': {
-        if (me.hand.length) {
-          move(s, pickDiscard(s, me), 'hand', 'graveyard');
-          for (let i = 0; i < e.n; i++) draw(s, me);
-        }
+        if (me.hand.length) askDiscard(s, me, 1, { draw: e.n });
         break;
       }
       case 'attach': {
@@ -2260,7 +2301,7 @@ function runAbility(s: GameState, item: StackItem): void {
       }
       case 'discard': {
         const who = e.who === 'target' && tPlayer ? tPlayer : me;
-        for (let i = 0; i < e.n && who.hand.length; i++) move(s, pickDiscard(s, who), 'hand', 'graveyard');
+        askDiscard(s, who, Math.min(e.n, who.hand.length));
         break;
       }
       case 'oppDraw': {
@@ -2423,7 +2464,7 @@ function runAbility(s: GameState, item: StackItem): void {
         for (const q of s.players) {
           if (q.eliminated) continue;
           draw(s, q);
-          if (q.hand.length) move(s, pickDiscard(s, q), 'hand', 'graveyard');
+          if (q.hand.length) askDiscard(s, q, 1);
         }
         break;
       }
@@ -3177,8 +3218,8 @@ function eliminate(s: GameState, p: Player): void {
     return false;
   });
   s.pending = s.pending.filter((t) => t.controller !== p.id);
+  if (!p.eliminated) log(s, `P${p.id} is eliminated`);
   p.eliminated = true;
-  log(s, `P${p.id} is eliminated`);
 }
 
 /** Re-derive what attached Auras and Equipment give to their creatures. */
@@ -3334,7 +3375,14 @@ function sba(s: GameState): void {
       }
     }
     for (const p of s.players) {
-      if (p.eliminated) continue;
+      if (p.eliminated) {
+        // A card returned to a player who has already lost (a delayed "return it" effect): it leaves the game too.
+        if (p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length > 0) {
+          eliminate(s, p);
+          changed = true;
+        }
+        continue;
+      }
       const cmdLethal = Object.values(p.commanderDamage).some((d) => d >= COMMANDER_LETHAL);
       if (p.battlefield.some((id) => obj(s, id).def.cantLose)) {
         p.drewFromEmpty = false;
@@ -3407,6 +3455,20 @@ function settle(s: GameState): void {
   for (let i = 0; i < 200; i++) {
     sba(s);
     if (s.status !== 'playing') return;
+    // A player still has to choose discards: nothing else moves until they do.
+    const lost = s.discards.filter((d) => player(s, d.player).eliminated);
+    if (lost.length) {
+      s.discards = s.discards.filter((d) => !lost.includes(d));
+      // A player who lost while discarding to hand size: their turn still ends.
+      if (lost.some((d) => d.endTurn)) {
+        finishTurn(s);
+        continue;
+      }
+    }
+    if (s.discards.length) {
+      s.decider = (s.discards[0] as PendingDiscard).player;
+      return;
+    }
     if (s.pending.length > 0) {
       flushPending(s);
       continue;

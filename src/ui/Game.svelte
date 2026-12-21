@@ -45,6 +45,8 @@
   const me = $derived(gs.players[HUMAN] as Player);
   const legal = $derived<Action[]>(!replay && gs.status === 'playing' && gs.decider === HUMAN ? legalActions(gs) : []);
   const myTurn = $derived(gs.decider === HUMAN && gs.status === 'playing');
+  /** Cards I still have to choose to discard (hand size, rummage, discard effects). */
+  const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean }) : null);
 
   function refresh() {
     gs = session.state;
@@ -134,6 +136,7 @@
         return `${loy}${equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
       }
       case 'Attack': return `Attack ${names[a.target]}`;
+      case 'Discard': return 'Discard this card';
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
       default: return a.type;
     }
@@ -173,7 +176,7 @@
   }
 
   const optionsFor = (id: number) =>
-    legal.filter((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    legal.filter((a) => (a.type === 'Discard' && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -435,7 +438,7 @@
         <span class="slot cmd" style={fan(i, me.command.length + me.hand.length)}><CardTile def={obj(id).def} selected size="md" {showImages} onclick={() => tapCard(id)} /></span>
       {/each}
       {#each me.hand as id, i (id)}
-        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast') && a.id === id)}
+        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard') && a.id === id)}
         <span class="slot" class:can style={fan(i + me.command.length, me.command.length + me.hand.length)}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length + me.command.length === 0}<span class="dim small">Empty hand</span>{/if}
@@ -460,6 +463,8 @@
       <b class="result">{winnerText}</b>
       <button onclick={() => shareLink()}>Replay link</button>
       <button class="primary" onclick={onExit}>New game</button>
+    {:else if myDiscard}
+      <b class="result discardask" data-testid="discard-prompt">Choose {myDiscard.n} card{myDiscard.n > 1 ? 's' : ''} to discard{myDiscard.endTurn ? ' (hand size)' : ''}: tap a card in your hand</b>
     {:else if myTurn && primary}
       {#if gs.step === 'attackers' && attackAvailable.length}
         <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
@@ -632,6 +637,7 @@
   .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
   .actions input { width: 100%; padding: 0; }
   .result { font-size: 14px; text-align: center; }
+  .discardask { grid-column: 2 / -1; font-size: 13px; color: var(--gold, #e6c15e); }
   .actions button { min-height: 40px; }
   .actions .orb { min-height: 46px; }
   .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }

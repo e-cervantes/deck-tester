@@ -814,12 +814,24 @@ export interface GameState {
   nextItemId: number;
   stack: StackItem[];
   pending: PendingTrigger[];
+  /** Cards a player must choose to discard, oldest first. Nothing else happens until they are chosen. */
+  discards: PendingDiscard[];
   combat: Combat | null;
   status: Status;
   winner: number | null;
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export interface PendingDiscard {
+  player: number;
+  /** Cards still to discard. */
+  n: number;
+  /** Draw this many cards once done (rummage: "discard a card, then draw"). */
+  draw?: number;
+  /** Discarding down to hand size: the turn ends once done. */
+  endTurn?: boolean;
 }
 
 export type Action =
@@ -831,7 +843,8 @@ export type Action =
   | { type: 'Attack'; id: number; target: number }
   | { type: 'DoneAttacking' }
   | { type: 'Block'; blocker: number; attacker: number }
-  | { type: 'DoneBlocking' };
+  | { type: 'DoneBlocking' }
+  | { type: 'Discard'; id: number };
 
 export interface GameConfig {
   seed: number;
