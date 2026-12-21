@@ -183,9 +183,33 @@ function targetPhrase(p: string): TargetSpec | null {
 }
 
 const SUBTYPE_WORD = /^[A-Z][a-z]+$/;
+/** Capitalised words that can stand where a creature type does but are not one. */
+const NOT_A_SUBTYPE = new Set([
+  'Attacking', 'Blocking', 'Tapped', 'Untapped', 'Commander', 'Legendary', 'Historic', 'Snow', 'Basic',
+  'Artifact', 'Enchantment', 'Creature', 'Land', 'Planeswalker', 'Instant', 'Sorcery', 'Battle', 'Token',
+  'Nontoken', 'Nonartifact', 'Noncreature', 'Nonland', 'Nonlegendary', 'Modified', 'Enchanted', 'Equipped',
+  'White', 'Blue', 'Black', 'Red', 'Green', 'Colorless', 'Multicolored', 'Monocolored', 'Other', 'Each', 'All',
+]);
 
 /** "Zombies" -> "Zombie" (creature type words in lord lines). */
-const singular = (w: string): string => (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+const IRREGULAR: Record<string, string> = {
+  Zombies: 'Zombie',
+  Faeries: 'Faerie',
+  Elves: 'Elf',
+  Dwarves: 'Dwarf',
+  Wolves: 'Wolf',
+  Werewolves: 'Werewolf',
+  Sphinxes: 'Sphinx',
+  Foxes: 'Fox',
+  Mice: 'Mouse',
+  Octopuses: 'Octopus',
+  Heroes: 'Hero',
+  Pegasuses: 'Pegasus',
+  Pegasi: 'Pegasus',
+  Oxen: 'Ox',
+};
+const singular = (w: string): string =>
+  IRREGULAR[w] ?? (w.endsWith('us') ? w : w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 
 /** Words before "creatures you control": a creature type, "artifact", a colour, "nontoken". */
 function lordFilter(words: string): CardFilter | null {
@@ -199,6 +223,9 @@ function lordFilter(words: string): CardFilter | null {
   const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[r.toLowerCase()];
   if (color) f.color = color;
   else if (/^artifact$/i.test(r)) f.artifact = true;
+  else if (/^colorless$/i.test(r)) f.colorless = true;
+  else if (/^commander$/i.test(r)) f.commander = true;
+  else if (NOT_A_SUBTYPE.has(r)) return null;
   else if (SUBTYPE_WORD.test(r)) f.subtype = singular(r);
   else return null;
   return f;
@@ -1774,8 +1801,11 @@ export function compileCard(raw: RawCard): Compiled {
       }
     }
     if ((m = /^([Oo]ther )?([A-Z][a-z]+) creatures get ([+-]\d+)\/([+-]\d+)\.?$/.exec(line))) {
-      addAnthem({ power: Number(m[3]), toughness: Number(m[4]), filter: { subtype: singular(m[2] as string) }, all: true, ...(m[1] ? { other: true } : {}) });
-      continue;
+      const f = lordFilter(m[2] as string);
+      if (f) {
+        addAnthem({ power: Number(m[3]), toughness: Number(m[4]), filter: f, all: true, ...(m[1] ? { other: true } : {}) });
+        continue;
+      }
     }
     if ((m = /^(white|blue|black|red|green) creatures get ([+-]\d+)\/([+-]\d+)\.?$/i.exec(line))) {
       const f = lordFilter(m[1] as string);
@@ -1942,6 +1972,19 @@ export function compileCard(raw: RawCard): Compiled {
   if (def.dynamicPT) {
     for (let i = issues.length - 1; i >= 0; i--) if (/^(power|toughness) /.test(issues[i] as string)) issues.splice(i, 1);
   }
+  // A word read as a creature type that is really a colour, card type or state ("Attacking creatures",
+  // "Commander creatures", "Black creatures") would silently match nothing: flag the card instead.
+  const misread = new Set<string>();
+  const walk = (o: unknown): void => {
+    if (Array.isArray(o)) o.forEach(walk);
+    else if (o && typeof o === 'object')
+      for (const [k, v] of Object.entries(o)) {
+        if ((k === 'subtype' || k === 'notSubtype') && typeof v === 'string' && NOT_A_SUBTYPE.has(v)) misread.add(v);
+        else walk(v);
+      }
+  };
+  walk({ ...def, flagged: undefined });
+  for (const w of misread) issues.push(`"${w}" is not a creature type here`);
   if (issues.length) def.flagged = issues.join(' | ');
   return { def, issues };
 }

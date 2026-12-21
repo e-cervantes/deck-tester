@@ -66,6 +66,8 @@ describe('compileCard', () => {
   it('compiles tokens, treasure, ramp and sacrifice fetch abilities', () => {
     const tok = compileCard(raw({ name: 'Raise the Alarm', type: 'Instant', types: ['Instant'], manaCost: '{1}{W}', text: 'Create two 1/1 white Soldier creature tokens.' }));
     expect(tok.def.spell?.effects).toEqual([{ k: 'token', n: 2, power: 1, toughness: 1, name: 'Soldier', colors: ['W'] }]);
+    const lord = compileCard(raw({ name: 'Lord of the Accursed', type: 'Creature — Zombie', types: ['Creature'], manaCost: '{2}{B}', power: '2', toughness: '3', text: 'Other Zombies you control get +1/+1.' }));
+    expect(lord.def.anthem?.filter).toEqual({ subtype: 'Zombie' });
     const thopter = compileCard(raw({ name: 'Thopter Call', type: 'Sorcery', types: ['Sorcery'], manaCost: '{2}', text: 'Create a 1/1 colorless Thopter artifact creature token with flying.' }));
     expect(thopter.def.spell?.effects).toEqual([{ k: 'token', n: 1, power: 1, toughness: 1, name: 'Thopter', colors: [], artifact: true, keywords: ['flying'] }]);
     const tre = compileCard(raw({ name: 'Pirate', type: 'Instant', types: ['Instant'], manaCost: '{1}', text: 'Create a Treasure token.' }));
