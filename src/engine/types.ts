@@ -1008,6 +1008,8 @@ export interface GameState {
   sacrifices: PendingSacrifice[];
   /** Alternative costs that tap creatures (Sephara): the caster still has to choose which ones, oldest first. */
   tapAsks: PendingTap[];
+  /** "For each opponent, exile up to one target nonland permanent" (Grasp of Fate): one choice per opponent, oldest first. */
+  holdAsks: PendingHold[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
   /**
@@ -1023,6 +1025,15 @@ export interface GameState {
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export interface PendingHold {
+  /** The player choosing (the controller of the source). */
+  player: number;
+  /** The opponent whose permanent is exiled. */
+  from: number;
+  /** The permanent that holds the exiled card until it leaves the battlefield. */
+  source: number;
 }
 
 export interface PendingTap {
@@ -1081,6 +1092,8 @@ export type Action =
   | { type: 'SacrificeChoice'; id: number }
   /** Choose a creature to tap for a cost (Sephara's "tap four untapped creatures with flying"). */
   | { type: 'TapChoice'; id: number }
+  /** Choose the permanent a Grasp of Fate exiles from one opponent; without `id`, exile nothing ("up to one"). */
+  | { type: 'HoldChoice'; id?: number }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
   | { type: 'TapMana'; id: number; color: Color | 'C' }
   | { type: 'DeclineDiscard' }

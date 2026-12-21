@@ -9,6 +9,32 @@ const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8
 const card = (name: string): CardDef => lib[name] as CardDef;
 
 describe('player choices', () => {
+  it('Grasp of Fate: its controller picks one nonland permanent of each opponent, or none', () => {
+    let s = blankGame();
+    const bear = give(s, 1, creature('Bear', 2, 2), 'battlefield');
+    const stone = give(s, 1, card('Mind Stone'), 'battlefield');
+    give(s, 2, card('Forest'), 'battlefield');
+    const ring = give(s, 3, card('Sol Ring'), 'battlefield');
+    const grasp = give(s, 0, card('Grasp of Fate'), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === grasp));
+    while (!s.holdAsks.length) s = act(s, { type: 'PassPriority' });
+    // Seat 2 has only a land, so it is not asked about.
+    expect(s.holdAsks.map((h) => h.from)).toEqual([1, 3]);
+    expect(s.decider).toBe(0);
+    expect(legalActions(s)).toHaveLength(3);
+    expect(legalActions(s)).toContainEqual({ type: 'HoldChoice', id: stone });
+    expect(legalActions(s).at(-1)).toEqual({ type: 'HoldChoice' });
+    s = act(s, { type: 'HoldChoice', id: stone });
+    expect(s.players[1]!.exile).toContain(stone);
+    expect(s.objects[stone]!.heldBy).toBe(grasp);
+    expect(s.players[1]!.battlefield).toContain(bear);
+    // "Up to one": nothing of seat 3's.
+    s = act(s, { type: 'HoldChoice' });
+    expect(s.players[3]!.battlefield).toContain(ring);
+    expect(s.holdAsks).toEqual([]);
+  });
+
   it('Sephara: the caster chooses which four flyers to tap', () => {
     let s = blankGame();
     const sep = give(s, 0, card("Sephara, Sky's Blade"), 'hand');
