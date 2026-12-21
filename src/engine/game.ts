@@ -138,6 +138,9 @@ export function matches(s: GameState, o: GameObject, f?: CardFilter, src?: GameO
   if (f.equipped && !attachmentsOf(s, o).some((a) => isEquipment(a.def))) return false;
   if (f.modified && !(o.counters > 0 || o.stun > 0 || (o.cell ?? 0) > 0 || attachmentsOf(s, o).some((a) => a.owner === o.owner))) return false;
   if (f.token && !o.isToken) return false;
+  if (f.counters === 'plus' && !(o.counters > 0)) return false;
+  if (f.counters === 'any' && !hasAnyCounter(o)) return false;
+  if (f.counters === 'none' && hasAnyCounter(o)) return false;
   if (f.keyword && !hasKeyword(o, f.keyword)) return false;
   if (f.notKeyword && hasKeyword(o, f.notKeyword)) return false;
   if (f.tapped !== undefined && o.tapped !== f.tapped) return false;
@@ -148,6 +151,11 @@ export function matches(s: GameState, o: GameObject, f?: CardFilter, src?: GameO
     if (f.minToughness !== undefined && t < f.minToughness) return false;
   }
   return true;
+}
+
+/** Whether a permanent has any kind of counter on it. */
+export function hasAnyCounter(o: GameObject): boolean {
+  return o.counters > 0 || o.stun > 0 || o.loyalty > 0 || (o.cell ?? 0) > 0 || (o.lore ?? 0) > 0;
 }
 
 function manaValue(c: Cost): number {
@@ -235,6 +243,7 @@ function countBase(s: GameState, controller: number, c: Count): number {
 function condOk(s: GameState, controller: number, c: NonNullable<Trigger['cond']>, src?: GameObject): boolean {
   const p = player(s, controller);
   if (c.totalPower !== undefined && countOf(s, controller, { of: 'totalPower' }) < c.totalPower) return false;
+  if (c.putCounter && p.counterTurn !== s.turn) return false;
   if (c.noOtherSubtype && p.battlefield.some((id) => id !== src?.id && subs(obj(s, id)).includes(c.noOtherSubtype as string))) return false;
   if (c.greatestPower) {
     const power = (id: number) => creatureStats(s, obj(s, id))[0];
@@ -402,10 +411,15 @@ function gainLife(s: GameState, id: number, n: number): void {
   fireOn(s, id, 'youGainLife');
 }
 
-function addCounters(s: GameState, o: GameObject, n: number): void {
+/** Put n +1/+1 counters on a permanent. `by` is the player putting them (the permanent's controller by default). */
+function addCounters(s: GameState, o: GameObject, n: number, by: number = o.owner): void {
   if (n <= 0) return;
+  const field = player(s, o.owner).battlefield;
+  // Hardened Scales: one more for each such permanent the creature's controller has.
+  if (isCreature(o)) for (const id of field) if (id !== o.id && obj(s, id).def.extraCounter) n++;
   o.counters += n;
-  if (player(s, o.owner).battlefield.includes(o.id)) {
+  if (isCreature(o)) player(s, by).counterTurn = s.turn;
+  if (field.includes(o.id)) {
     for (const t of o.def.triggers ?? []) if (t.on === 'countersAdded') queueTrigger(s, o, o.owner, t);
   }
 }
@@ -1615,6 +1629,17 @@ function endTurn(s: GameState): void {
   const p = player(s, s.active);
   if (p.monarch) draw(s, p);
   fireOn(s, p.id, 'endStep');
+  for (const q of s.players) {
+    if (q.eliminated || q.id === p.id) continue;
+    for (const id of q.battlefield) {
+      const src = obj(s, id);
+      for (const t of src.def.triggers ?? []) {
+        if (t.on !== 'endStep' || t.who !== 'any') continue;
+        if (t.cond && !condOk(s, q.id, t.cond, src)) continue;
+        queueTrigger(s, src, q.id, t);
+      }
+    }
+  }
   let burn = 0;
   for (const id of p.exile) {
     const x = obj(s, id);
@@ -2548,6 +2573,7 @@ export function applyAction(
         const options = sacrificeCandidates(s, p, o, a.sacCreature);
         const victim = (action.sac !== undefined ? options.find((c) => c.id === action.sac) : undefined) ?? (options[0] as GameObject);
         sacPower = Math.max(0, creatureStats(s, victim)[0]);
+        fireOn(s, p.id, 'youSacrifice', undefined, undefined, victim);
         move(s, victim.id, 'battlefield', 'graveyard');
       }
       if (a.discard) askDiscard(s, p, a.discard);
@@ -2559,14 +2585,22 @@ export function applyAction(
         const pick = artifactsFor(s, p, o.id, false)[0] as number;
         move(s, pick, 'battlefield', 'hand');
       }
-      if (a.sacArtifacts) for (const id of artifactsFor(s, p, o.id, false).slice(0, a.sacArtifacts)) move(s, id, 'battlefield', 'graveyard');
+      if (a.sacArtifacts) {
+        for (const id of artifactsFor(s, p, o.id, false).slice(0, a.sacArtifacts)) {
+          fireOn(s, p.id, 'youSacrifice', undefined, undefined, obj(s, id));
+          move(s, id, 'battlefield', 'graveyard');
+        }
+      }
       if (a.loyalty !== undefined) {
         o.loyalty += a.loyalty;
         o.loyaltyUsed = true;
       }
       const passCounters = o.counters;
       const passGear = attachmentsOf(s, o).find((g) => isEquipment(g.def) && g.owner === p.id)?.id;
-      if (a.sacrifice) move(s, o.id, 'battlefield', 'graveyard');
+      if (a.sacrifice) {
+        fireOn(s, p.id, 'youSacrifice', undefined, undefined, o);
+        move(s, o.id, 'battlefield', 'graveyard');
+      }
       const item: StackItem = {
         id: s.nextItemId++,
         kind: 'ability',
@@ -2738,6 +2772,7 @@ export function applyAction(
           lone.modToughness += clues * sources;
         }
       }
+      if (combat.attackers.length >= 1) fireOn(s, s.active, 'youAttack');
       if (combat.attackers.length >= 2) {
         const attacker = s.active;
         fireOn(s, attacker, 'youAttack2');
@@ -3593,7 +3628,8 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'ramp': {
-        rampLands(s, me, e, item.sourceName);
+        if (e.forTarget && !tObj) break;
+        rampLands(s, e.forTarget && tObj ? player(s, tObj.owner) : me, e, item.sourceName);
         break;
       }
       case 'treasure': {

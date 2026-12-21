@@ -234,3 +234,9 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 
 - Every "search your library for a land" effect (`ramp`: Evolving Wilds, Cultivate, Rampant Growth and others) now lets the player choose each land by name, or find nothing (`GameState.searchAsks`, `SearchChoice`). Lands go to the battlefield first, then to the hand (Cultivate), and the library is shuffled when the search ends. Bots take the engine's pick (the colour they have least of), as before. Triggers from lands already found (landfall) go on the stack before the next choice.
 - The land column is now two buttons, "Basic ×N" and "Nonbasic ×N" (with how many are used), above the command zone, so lands never spill under it. Each opens a land view: every land with its tapped state, the Auras on it, and "Tap W"-style buttons that tap it for mana (your lands only); a land opens its card with the stack strip.
+
+## Round 23 – Counter Blitz, batch 1: counter foundations
+
+- Card filters can ask for counters (`CardFilter.counters`: `any`, `plus` for +1/+1 counters, or `none`; stun, loyalty, cell and lore counters count as "any"). `addCounters` now applies Hardened Scales (`CardDef.extraCounter`, your creatures only) and records the turn a player put a counter on a creature (`Player.counterTurn`, the `putCounter` trigger condition).
+- New trigger kinds: `youAttack` (you attack with one or more creatures) and `youSacrifice` (a permanent you sacrifice as a cost, filtered by subtype: Clues). End step triggers can say `who: 'any'` (each end step). Path to Exile's search is made by the exiled creature's controller (`ramp.forTarget`).
+- 14 of Counter Blitz's 59 unsupported cards now work: Chocobo Knights, Lord Jyscal Guado, Sphere Grid, Damning Verdict, Inexorable Tide, Hardened Scales, Tireless Tracker, Grateful Apparition, Path to Exile, Duskshell Crawler, Farseek, Inspiring Call, Three Visits and Bred for the Hunt (24 more cards across all decks).
