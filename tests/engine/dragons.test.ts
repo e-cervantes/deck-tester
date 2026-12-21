@@ -73,4 +73,11 @@ describe('Dragon payoffs', () => {
     const lath = compiled('Lathliss', '{1}{R}: Dragons you control get +1/+0 until end of turn.', 'Creature — Dragon', 6, 6, '{4}{R}{R}');
     expect(lath.activated?.[0]?.effects[0]).toMatchObject({ k: 'pumpAll', power: 1, filter: { subtype: 'Dragon' } });
   });
+  it("Dragon's Hoard collects counters and Magmaquake hits non-fliers and planeswalkers", () => {
+    const hoard = compiled("Dragon's Hoard", 'Whenever a Dragon you control enters, put a gold counter on ~.\n{T}: Add one mana of any color.\n{T}, Remove a gold counter from ~: Draw a card.', 'Artifact', 0, 0, '{3}');
+    expect(hoard.triggers?.[0]?.effects[0]).toEqual({ k: 'counters', n: 1 });
+    expect(hoard.activated?.some((a) => a.removeCounter)).toBe(true);
+    const mq = compiled('Magmaquake', 'Magmaquake deals X damage to each creature without flying and each planeswalker.'.replace('Magmaquake', '~'), 'Instant', 0, 0, '{X}{R}{R}');
+    expect(mq.spell?.effects[0]).toMatchObject({ k: 'sweep', walkers: true, filter: { notKeyword: 'flying' } });
+  });
 });

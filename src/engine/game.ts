@@ -1998,6 +1998,7 @@ function runAbility(s: GameState, item: StackItem): void {
       case 'sweep': {
         for (const c of battlefieldCreatures(s)) if (matches(s, c, e.filter)) c.damage += e.n;
         if (e.opponents) for (const q of s.players) if (q.id !== me.id) loseLife(s, q.id, e.n);
+        if (e.walkers) for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.type === 'planeswalker') obj(s, id).loyalty -= e.n;
         break;
       }
       case 'destroyAll': {

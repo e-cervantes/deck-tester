@@ -332,6 +332,8 @@ function parseSentence(raw: string): Parsed | null {
   if (/^destroy all artifacts, creatures, and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'creature', 'enchantment'] }] };
   if (/^counter target creature or planeswalker spell$/i.test(t)) return { target: 'creatureOrPlaneswalkerSpell', effects: [{ k: 'counter' }] };
   if (/^put a \+1\/\+1 counter on each artifact creature you control$/i.test(t)) return { effects: [{ k: 'countersAll', filter: { type: 'creature', artifact: true } }] };
+  if (/^put a (?:gold|page) counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^~ deals X damage to each creature without flying and each planeswalker$/i.test(t)) return { effects: [{ k: 'sweep', n: 0, byX: 1, walkers: true, filter: { notKeyword: 'flying' } }] };
   if (/^put a \+1\/\+1 counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
   if (/^(?:it|~) can't be blocked this turn$/i.test(t)) return { effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
   if (/^target creature can't be blocked this turn$/i.test(t)) return { target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
@@ -905,7 +907,7 @@ function costTokens(cost: string): CostInfo | null {
       sac = true;
       continue;
     }
-    if (/^Remove a page counter from ~$/.test(p)) {
+    if (/^Remove a (?:page|gold) counter from ~$/.test(p)) {
       extras.removeCounter = true;
       continue;
     }

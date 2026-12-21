@@ -168,7 +168,7 @@ export type Effect = XScaled &
   /** Attach the source (an Equipment) to the target creature. */
   | { k: 'attach' }
   /** Damage to every matching creature (and optionally each opponent). */
-  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean }
+  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
