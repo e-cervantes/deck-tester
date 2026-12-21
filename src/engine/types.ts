@@ -778,6 +778,8 @@ export interface StackItem {
   fizzle?: boolean;
   /** The object that set off a trigger (a creature that entered). */
   subject?: number;
+  /** The option chosen for a "choose one" trigger (index into its pickOne options). */
+  mode?: number;
 }
 
 export interface PendingTrigger {
@@ -816,6 +818,8 @@ export interface GameState {
   pending: PendingTrigger[];
   /** Cards a player must choose to discard, oldest first. Nothing else happens until they are chosen. */
   discards: PendingDiscard[];
+  /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
+  modeAsks: number[];
   combat: Combat | null;
   status: Status;
   winner: number | null;
@@ -844,7 +848,8 @@ export type Action =
   | { type: 'DoneAttacking' }
   | { type: 'Block'; blocker: number; attacker: number }
   | { type: 'DoneBlocking' }
-  | { type: 'Discard'; id: number };
+  | { type: 'Discard'; id: number }
+  | { type: 'ChooseMode'; item: number; mode: number };
 
 export interface GameConfig {
   seed: number;

@@ -4,6 +4,7 @@
     creatureStats,
     legalActions,
     modeOptions,
+    pickOneOf,
     replayGame,
     type Action,
     type GameObject,
@@ -13,6 +14,7 @@
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
   import { abilityText, costText, rulesSummary, targetLabel } from './describe';
+  import { objectStatus } from './status';
   import { HUMAN, type Session } from './session';
   import Sheet from './Sheet.svelte';
   import { encodeGame, linkFor } from './share';
@@ -46,6 +48,19 @@
   const legal = $derived<Action[]>(!replay && gs.status === 'playing' && gs.decider === HUMAN ? legalActions(gs) : []);
   const myTurn = $derived(gs.decider === HUMAN && gs.status === 'playing');
   /** Cards I still have to choose to discard (hand size, rummage, discard effects). */
+  /** A "choose one" trigger of mine waiting for its mode. */
+  const myModeAsk = $derived.by(() => {
+    if (!myTurn || !gs.modeAsks.length) return null;
+    const item = gs.stack.find((i) => i.id === gs.modeAsks[0]);
+    const e = item && pickOneOf(item.ability);
+    if (!item || !e) return null;
+    // Label the options with the card's own bullet lines when they line up.
+    const src = gs.objects[item.source];
+    const bullets = (src?.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, ''));
+    const labels = e.options.map((fx, i) => (bullets.length === e.options.length ? bullets[i] : abilityText({ effects: fx })) as string);
+    return { item, labels, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
+  });
+  let modeHidden = $state<number | null>(null);
   const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean }) : null);
 
   function refresh() {
@@ -250,11 +265,26 @@
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
   type Stack = { o: GameObject; n: number };
+  /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
+  const attachments = $derived.by(() => {
+    const onField = new Set(gs.players.flatMap((p) => p.battlefield));
+    const m = new Map<number, GameObject[]>();
+    for (const p of gs.players) {
+      for (const id of p.battlefield) {
+        const o = obj(id);
+        if (o.attachedTo === undefined || !onField.has(o.attachedTo)) continue;
+        m.set(o.attachedTo, [...(m.get(o.attachedTo) ?? []), o]);
+      }
+    }
+    return m;
+  });
+  const isAttached = (o: GameObject) => o.attachedTo !== undefined && attachments.get(o.attachedTo)?.includes(o) === true;
+
   function stacksOf(list: GameObject[]): Stack[] {
     const out: Stack[] = [];
     const seen = new Map<string, Stack>();
     for (const o of list) {
-      if (!o.isToken) {
+      if (!o.isToken || attachments.has(o.id)) {
         out.push({ o, n: 1 });
         continue;
       }
@@ -272,7 +302,8 @@
     return out;
   }
   const boardOf = (p: Player) => {
-    const all = p.battlefield.map(obj);
+    // Auras and Equipment are drawn tucked under the permanent they are attached to.
+    const all = p.battlefield.map(obj).filter((o) => !isAttached(o));
     return {
       crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
@@ -355,10 +386,18 @@
 {#snippet tiles(list: Stack[], size: 'xs' | 'sm' | 'md')}
   {#each list as st (st.o.id)}
     {@const o = st.o}
-    <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
-      power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
-      attacking={attackingIds.has(o.id)} count={st.n} note={combatNote(o)}
-      {size} {showImages} onclick={() => tapCard(o.id)} />
+    {@const att = attachments.get(o.id) ?? []}
+    <span class="host" style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
+      {#each att as a, i (a.id)}
+        <span class="attached" style:--i={i} aria-label={`${a.def.name}, attached to ${o.def.name}`}>
+          <CardTile def={a.def} tapped={false} size={size} {showImages} onclick={() => tapCard(a.id)} />
+        </span>
+      {/each}
+      <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
+        power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
+        attacking={attackingIds.has(o.id)} count={st.n} note={combatNote(o)}
+        {size} {showImages} onclick={() => tapCard(o.id)} />
+    </span>
   {/each}
 {/snippet}
 
@@ -463,6 +502,9 @@
       <b class="result">{winnerText}</b>
       <button onclick={() => shareLink()}>Replay link</button>
       <button class="primary" onclick={onExit}>New game</button>
+    {:else if myModeAsk}
+      <b class="result discardask">{myModeAsk.item.sourceName}: choose one</b>
+      <button class="primary orb" onclick={() => (modeHidden = null)} data-testid="primary-mode">Choose</button>
     {:else if myDiscard}
       <b class="result discardask" data-testid="discard-prompt">Choose {myDiscard.n} card{myDiscard.n > 1 ? 's' : ''} to discard{myDiscard.endTurn ? ' (hand size)' : ''}: tap a card in your hand</b>
     {:else if myTurn && primary}
@@ -492,12 +534,21 @@
 
 </div>
 
-{#if sheet?.kind === 'card' && sheetCard}
+{#if myModeAsk && modeHidden !== myModeAsk.item.id}
+  <Sheet title={`${myModeAsk.item.sourceName} — choose one`} onClose={() => (modeHidden = myModeAsk.item.id)}>
+    <div data-testid="mode-choice" class="modes">
+      {#each myModeAsk.actions as a (a.mode)}
+        <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
+      {/each}
+    </div>
+  </Sheet>
+{:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
   {@const opts = optionsFor(o.id)}
   <Sheet title={o.def.name} onClose={() => (sheet = null)}>
     <div class="detail">
-      <CardTile def={o.def} tapped={false} size="lg" {showImages} power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} />
+      <CardTile def={o.def} tapped={false} size="lg" {showImages} counters={o.counters} damage={o.damage}
+        power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined} />
       <div class="grow rules">
         <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
         {#if o.def.text}
@@ -508,6 +559,19 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
+    {#if gs.players.some((p) => p.battlefield.includes(o.id))}
+      {@const att = attachments.get(o.id) ?? []}
+      {@const st = objectStatus(gs, o, att)}
+      {@const host = o.attachedTo !== undefined ? gs.objects[o.attachedTo] : undefined}
+      <div class="now" data-testid="now">
+        <div class="nowhead">On the battlefield{#if st.stats}<b class="nowstats">{st.stats}</b>{/if}</div>
+        {#each st.parts as line}<div class="small">{line}</div>{/each}
+        {#if st.keywords.length}<div class="small">Keywords: {st.keywords.join(', ')}{#if st.gained.length} <span class="gain">(gained: {st.gained.join(', ')})</span>{/if}</div>{/if}
+        {#if st.flags.length}<div class="small dim">{st.flags.join(' · ')}</div>{/if}
+        {#if host}<button class="ghost small linkish" onclick={() => tapCard(host.id)}>Attached to {host.def.name} ›</button>{/if}
+        {#each att as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>{a.def.type === 'enchantment' ? 'Enchanted by' : 'Equipped with'} {a.def.name} ›</button>{/each}
+      </div>
+    {/if}
     {@const g = groupTargets(opts)}
     {#each g.plain as a}
       <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
@@ -594,6 +658,11 @@
   .row { display: flex; gap: 5px; align-items: center; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
   .row.crit { flex: 1.25; }
+  /* Attached Auras and Equipment peek out above their permanent, Arena style. */
+  .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
+  .host > :global(.tile) { position: relative; z-index: 1; }
+  .attached { position: absolute; left: calc(4px + var(--i) * 3px); top: calc(var(--i) * 9px); z-index: 0; opacity: 0.95; }
+  .attached :global(.tile) { filter: brightness(0.85); }
   /* The opponent's half mirrors ours: their creatures sit next to the middle of the table. */
   .opp-half .rows { flex-direction: column-reverse; }
   .opp-half .row.support { border-top: 0; padding-top: 0; border-bottom: 1px dashed #ffffff14; padding-bottom: 2px; }
@@ -642,6 +711,13 @@
   .actions .orb { min-height: 46px; }
   .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
   .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
+  .now { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; border: 1px solid var(--line); }
+  .nowhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dim, #9aa6bd); }
+  .nowstats { font-size: 18px; color: var(--text, #fff); letter-spacing: 0; }
+  .gain { color: #7fd48a; }
+  .linkish { text-align: left; padding: 4px 0; }
+  .modes { display: flex; flex-direction: column; gap: 8px; }
+  .modes .primary { text-align: left; white-space: normal; line-height: 1.3; padding: 10px 12px; }
   .grouphead { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim, #9aa6bd); }
   .overscrim { position: fixed; inset: 0; background: #000b; z-index: 30; }
   .over { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 20px; text-align: center; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; }

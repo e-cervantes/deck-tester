@@ -1,0 +1,96 @@
+import { creatureStats, hasKeyword, type GameObject, type GameState, type Keyword } from '../engine';
+
+const KEYWORDS: [Keyword, string][] = [
+  ['flying', 'Flying'],
+  ['reach', 'Reach'],
+  ['haste', 'Haste'],
+  ['vigilance', 'Vigilance'],
+  ['trample', 'Trample'],
+  ['deathtouch', 'Deathtouch'],
+  ['lifelink', 'Lifelink'],
+  ['firstStrike', 'First strike'],
+  ['doubleStrike', 'Double strike'],
+  ['defender', 'Defender'],
+  ['hexproof', 'Hexproof'],
+  ['indestructible', 'Indestructible'],
+  ['menace', 'Menace'],
+  ['mustAttack', 'Attacks each combat'],
+  ['noWalls', "Can't be blocked by Walls"],
+  ['unblockable', "Can't be blocked"],
+];
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const pt = (p: number, t: number) => `${signed(p)}/${signed(t)}`;
+
+export interface ObjectStatus {
+  /** Current power/toughness ("24/19"), with toughness after damage. */
+  stats?: string;
+  /** Where the difference from the printed card comes from. */
+  parts: string[];
+  /** Keywords it has right now, printed or gained. */
+  keywords: string[];
+  /** Keywords it has now but not printed. */
+  gained: string[];
+  /** Tapped, summoning sick, stunned... */
+  flags: string[];
+}
+
+/** What a permanent is like right now, beyond its printed text: the "creature view" of the card sheet. */
+export function objectStatus(s: GameState, o: GameObject, attached: GameObject[] = []): ObjectStatus {
+  const parts: string[] = [];
+  const flags: string[] = [];
+  let stats: string | undefined;
+  if (o.def.type === 'creature') {
+    const [p, t] = creatureStats(s, o);
+    const [bp, bt] = o.tmpBase ?? [o.def.power, o.def.toughness];
+    stats = `${p}/${t - o.damage}`;
+    if (o.tmpBase) parts.push(`Base ${bp}/${bt} until end of turn`);
+    else parts.push(`Printed ${bp}/${bt}`);
+    if (o.counters) parts.push(`${pt(o.counters, o.counters)} from ${o.counters} +1/+1 counter${o.counters > 1 ? 's' : ''}`);
+    // Each attached Aura or Equipment's own bonus; anything left over comes from lords, anthems and counts.
+    let knownP = 0;
+    let knownT = 0;
+    for (const a of attached) {
+      const g = a.def.grants;
+      if (!g) {
+        parts.push(`${a.def.name}: attached`);
+        continue;
+      }
+      const bits: string[] = [];
+      if (g.power || g.toughness) {
+        bits.push(pt(g.power ?? 0, g.toughness ?? 0));
+        knownP += g.power ?? 0;
+        knownT += g.toughness ?? 0;
+      }
+      if (g.perCount) bits.push(`${pt(g.perCount.power, g.perCount.toughness)} for each counted permanent`);
+      if (g.keywords?.length) bits.push(g.keywords.map((k) => KEYWORDS.find(([x]) => x === k)?.[1] ?? k).join(', '));
+      if (g.cantAttack) bits.push("can't attack");
+      if (g.cantBlock) bits.push("can't block");
+      parts.push(`${a.def.name}: ${bits.join(', ') || 'attached'}`);
+    }
+    if (o.modPower || o.modToughness) parts.push(`${pt(o.modPower, o.modToughness)} until end of turn`);
+    const restP = p - bp - o.counters - knownP - o.modPower;
+    const restT = t - bt - o.counters - knownT - o.modToughness;
+    if (restP || restT) parts.push(`${pt(restP, restT)} from other effects (lords, anthems, counts)`);
+    if (o.damage) parts.push(`${o.damage} damage marked`);
+  }
+  if (o.def.type === 'planeswalker') stats = `Loyalty ${o.loyalty}`;
+  const printed = new Set(o.def.keywords ?? []);
+  const keywords: string[] = [];
+  const gained: string[] = [];
+  for (const [k, label] of KEYWORDS) {
+    if (!hasKeyword(o, k)) continue;
+    keywords.push(label);
+    if (!printed.has(k)) gained.push(label);
+  }
+  if (o.tapped) flags.push('Tapped');
+  if (o.summoningSick && o.def.type === 'creature' && !hasKeyword(o, 'haste')) flags.push('Summoning sick');
+  if (o.stun) flags.push(`${o.stun} stun counter${o.stun > 1 ? 's' : ''}`);
+  if (o.blank) flags.push('Has lost all abilities');
+  if (o.noAttack) flags.push("Can't attack");
+  if (o.noBlock) flags.push("Can't block");
+  if (o.chosen) flags.push(`Chosen: ${o.chosen}`);
+  const types = [...(o.grantTypes ?? []), ...(o.tmpTypes ?? [])];
+  if (types.length) flags.push(`Also a ${types.join(' ')}`);
+  return { stats, parts, keywords, gained, flags };
+}
