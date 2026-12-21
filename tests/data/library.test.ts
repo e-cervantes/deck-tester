@@ -48,8 +48,8 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it('Keen Engineering has no unsupported cards, and the deck plays a game', () => {
-    const entry = decks.find((x) => x.id === 'KeenEngineering_FDC')!;
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+    const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);
     expect([b.commander, ...b.cards].filter((c) => c.flagged).map((c) => c.name)).toEqual([]);

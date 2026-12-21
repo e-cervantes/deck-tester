@@ -92,3 +92,11 @@ Keen Engineering now has no unsupported card (every non-basic card compiles to r
 Engine additions: attack tax (Propaganda), must-attack (`mustAttack`), Ward and Improvise, instant-speed windows once attackers are declared and before blocks (Misleading Signpost, Aetherize), extra activation costs (sacrifice or tap N artifacts, pay life, counters, return an artifact, {X}, once each turn, cost reduction), colourless mana bonus, no maximum hand size, flash for artifacts, "you may pay {n}. If you do" triggers, second-draw and one-or-more combat-damage triggers, enters-or-leaves-to-graveyard triggers, equipped-creature attack triggers, set-base-power-and-toughness lords (Graaz), copy of power/toughness/types (Duplicant), and many one-card effects.
 
 Known approximations: Ward is paid when the spell or ability is cast and the target list hides warded permanents the caster cannot pay for. Master Transmuter, Sai and the other "sacrifice or return an artifact" costs pick the cheapest artifact (tokens first). Myr Battlesphere always taps every untapped Myr. Bots only cast Aetherize, and never use Misleading Signpost.
+
+### Foundations Commander decks (round 3): Wretched Ranks is 100%
+
+Wretched Ranks now has no unsupported card. Calling All Angels 44%, Reign of Dragons 34%, Tramplesaurus Rex 38%.
+
+Engine additions: flashback, kicker, gift, casting from the graveyard (Gravecrawler, Zul Ashur), abilities that work from the graveyard (Razorlash Transmogrant), sacrifice-a-creature / discard / tap-N-creatures costs (the sacrificed creature's power becomes X), "attacks you" and "any creature enters" triggers, leaves-to-exile triggers, Kalitas-style death replacement, Ward-pay-life, enters-with-counters, half and summed counts, filtered mass pump and shrink, multi-creature sacrifice, library-third and top-of-library effects.
+
+Known approximations: God-Eternal Bontu only sacrifices lands beyond six and draws that many; Consumed by Greed returns your most expensive creature card instead of letting you target one, and the gift goes to the targeted opponent; sacrifice costs always pick the least valuable creature. Bots never activate the new sacrifice, discard or graveyard abilities (they cast the spells and play the permanents).

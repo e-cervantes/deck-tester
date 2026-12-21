@@ -215,7 +215,7 @@ function countPhrase(t: string): Count | null {
   if (/^creatures attacking you$/i.test(t)) return { of: 'attackingYou' };
   if (/^creature cards in your graveyard$/i.test(t)) return { of: 'graveyard', filter: { type: 'creature' } };
   if ((m = /^(Zombies|Angels|Dragons|Dinosaurs) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
-  if ((m = /^creature cards in your opponents' graveyards$/i.exec(t))) return { of: 'graveyard', filter: { type: 'creature' }, scope: 'opp' };
+  if ((m = /^creature cards? in your opponents' graveyards$/i.exec(t))) return { of: 'graveyard', filter: { type: 'creature' }, scope: 'opp' };
   return null;
 }
 
@@ -249,6 +249,31 @@ function parseSentence(raw: string): Parsed | null {
   if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
   if (/^you become the monarch$/i.test(t)) return { effects: [{ k: 'monarch' }] };
   if (/^tap enchanted creature$/i.test(t)) return { effects: [{ k: 'tapAttached' }] };
+  if (/^you create /i.test(t)) return parseSentence(t.slice(4));
+  if ((m = /^(create X .+?),? where X is the sacrificed creature's power$/i.exec(t))) return parseSentence((m[1] as string).replace(/^C/, 'c'));
+  if ((m = /^create X (\d+)\/(\d+) black Zombie creature tokens, where X is half the number of Zombies you control, rounded down$/i.exec(t))) {
+    return { effects: [{ k: 'token', n: 0, xFrom: { of: 'permanents', filter: { subtype: 'Zombie' }, half: true }, power: Number(m[1]), toughness: Number(m[2]), name: 'Zombie', colors: ['B'] }] };
+  }
+  if (/^exile target creature card from a graveyard$/i.test(t)) return { target: 'graveyardCreatureAny', effects: [{ k: 'exileCard' }] };
+  if (/^you may put her into her owner's library third from the top$/i.test(t)) return { effects: [{ k: 'libraryThird' }] };
+  if (/^sacrifice any number of other permanents, then draw that many cards$/i.test(t)) return { effects: [{ k: 'bontu' }] };
+  if ((m = /^(?:you may )?put (a|one|two|three|\d+) \+1\/\+1 counters? on ~$/i.exec(t))) return { effects: [{ k: 'counters', n: num(m[1] as string) as number }] };
+  if (/^that player discards a card$/i.test(t)) return { effects: [{ k: 'discard', n: 1, who: 'target' }] };
+  if (/^return target Zombie card from your graveyard to your hand$/i.test(t)) return { target: 'graveyardZombie', effects: [{ k: 'regrow' }] };
+  if (/^~ deals 1 damage to you$/i.test(t)) return { effects: [{ k: 'lose', n: 1, who: 'you' }] };
+  if (/^all creatures get -1\/-1 until end of turn for each Swamp you control$/i.test(t)) {
+    return { effects: [{ k: 'pumpAll', all: true, power: 0, toughness: 0, byX: -1, xFrom: { of: 'permanents', filter: { subtype: 'Swamp' } } }] };
+  }
+  if ((m = /^each player sacrifices (two|three|four|five|six|\d+) creatures of their choice$/i.exec(t))) return { effects: [{ k: 'sacrifice', who: 'each', n: num(m[1] as string) as number }] };
+  if (/^you may return target creature card from your graveyard to your hand$/i.test(t)) return { target: 'graveyardCreature', effects: [{ k: 'regrow' }] };
+  if (/^you may cast target Zombie creature card from your graveyard this turn$/i.test(t)) return { target: 'graveyardZombie', effects: [{ k: 'allowCast' }] };
+  if (/^draw a card, then you lose life equal to the number of cards in your hand$/i.test(t)) {
+    return { effects: [{ k: 'draw', n: 1 }, { k: 'lose', n: 0, who: 'you', xFrom: { of: 'hand' } }] };
+  }
+  if (/^each player draws a card, then discards a card$/i.test(t)) return { effects: [{ k: 'eachLoot' }] };
+  if (/^all Zombies gain menace until end of turn$/i.test(t)) return { effects: [{ k: 'pumpAll', all: true, power: 0, toughness: 0, keywords: ['menace'], filter: { subtype: 'Zombie' } }] };
+  if (/^all non-Zombie creatures get -1\/-1 until end of turn$/i.test(t)) return { effects: [{ k: 'pumpAll', all: true, power: -1, toughness: -1, filter: { notSubtype: 'Zombie' } }] };
+  if (/^that creature's controller loses 1 life$/i.test(t)) return { effects: [{ k: 'lose', n: 1, who: 'target' }] };
   if (/^each player sacrifices all permanents they control that are one or more colors$/i.test(t)) return { effects: [{ k: 'sacColored' }] };
   if (/^return all attacking creatures to their owner's hand$/i.test(t)) return { effects: [{ k: 'bounceAttackers' }] };
   if (/^destroy all artifacts, creatures, and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'creature', 'enchantment'] }] };
@@ -483,6 +508,15 @@ function parseEffects(text: string): Parsed | null {
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
     return { effects: [{ k: 'digArtifact', n: num(w[1] as string) as number }] };
   }
+  if (/^return target creature card from your graveyard to your hand\. if it's a zombie card, draw a card\.?$/i.test(text.trim())) {
+    return { target: 'graveyardCreature', effects: [{ k: 'regrow', drawIf: 'Zombie' }] };
+  }
+  if (/^target opponent sacrifices a creature with the greatest power among creatures they control\. if the gift was promised, return target creature card from your graveyard to your hand\.?$/i.test(text.trim())) {
+    return { target: 'opponent', effects: [{ k: 'sacrifice', who: 'target', greatest: true }, { k: 'regrowBest' }] };
+  }
+  if (/^each other player sacrifices a creature of their choice\. you create a 2\/2 black Zombie creature token for each creature sacrificed this way\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'sacrifice', who: 'eachOpp', zombies: true }] };
+  }
   if (/^draw three cards\. then discard two cards unless you discard an artifact card\.?$/i.test(text.trim())) return { effects: [{ k: 'thirst' }] };
   if (/^you may tap X untapped Myr you control\. if you do, ~ gets \+X\/\+0 until end of turn and deals X damage to the player or planeswalker it's attacking\.?$/i.test(text.trim())) return { effects: [{ k: 'tapMyr' }] };
   const sentences = text
@@ -524,6 +558,7 @@ const TRIGGERS: [RegExp, TriggerOn][] = [
   [/^when(?:ever)? ~ enters(?: the battlefield)?(?: under your control)?, ?/i, 'etb'],
   [/^when ~ dies, ?/i, 'dies'],
   [/^when ~ is put into a graveyard from the battlefield, ?/i, 'leavesToGy'],
+  [/^when ~ is put into exile from the battlefield, ?/i, 'leavesToExile'],
   [/^whenever ~ attacks, ?/i, 'attacks'],
   [/^at the beginning of your upkeep, ?/i, 'upkeep'],
   [/^whenever a land you control enters(?: the battlefield)?, ?/i, 'landfall'],
@@ -598,6 +633,18 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Aa]t the beginning of your upkeep, if you control the artifact with the greatest mana value or tied for the greatest mana value, ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: { greatestArtifact: true } }, rest: line.slice(m[0].length) };
   }
+  if ((m = /^[Ww]henever ~ or another black creature you control enters, ?/.exec(line))) {
+    return { trig: { on: 'creatureEtb', filter: { color: 'B' }, includeSelf: true }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever ~ or another Zombie enters, ?/.exec(line))) {
+    return { trig: { on: 'anyEtb', filter: { subtype: 'Zombie' }, includeSelf: true }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever a creature attacks you or a planeswalker you control, ?/.exec(line))) {
+    return { trig: { on: 'attackedYou' }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Aa]t the beginning of your upkeep, if you have four or more creature cards in your graveyard, ?/.exec(line))) {
+    return { trig: { on: 'upkeep', cond: { gyCreatures: 4 } }, rest: line.slice(m[0].length) };
+  }
   // turn structure with an intervening if
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (a creature with power (\d+) or greater|an artifact), ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: m[2] ? { hasCreatureWithPower: Number(m[2]) } : { hasArtifact: true } }, rest: line.slice(m[0].length) };
@@ -608,7 +655,10 @@ function parseTriggerHead(line: string): TriggerHead | null {
 }
 
 /** "You may pay {1}. If you do, draw a card." -> the cost and the effect text. */
-function splitPay(body: string): { pay?: Cost; body: string } {
+function splitPay(raw: string): { pay?: Cost; body: string; kicked?: boolean } {
+  const kc = /^if (?:he|she|it) was kicked, (.+)$/i.exec(raw.trim());
+  if (kc) return { ...splitPay(kc[1] as string), kicked: true };
+  const body = raw;
   const m = /^you may pay ((?:\{[^}]+\})+)\. if you do, (.+)$/i.exec(body.trim());
   if (!m) return { body };
   const c = parseManaCost(m[1] as string);
@@ -631,6 +681,11 @@ function normalizeLines(raw: RawCard): string[] {
     const leaves = /^(?:When|Whenever) ~ enters(?: the battlefield)? or is put into a graveyard from the battlefield, (.+)$/.exec(line);
     if (leaves) {
       lines.push(`When ~ enters, ${leaves[1]}`, `When ~ is put into a graveyard from the battlefield, ${leaves[1]}`);
+      continue;
+    }
+    const dx = /^When ~ dies or is put into exile from the battlefield, (.+)$/.exec(line);
+    if (dx) {
+      lines.push(`When ~ dies, ${dx[1]}`, `When ~ is put into exile from the battlefield, ${dx[1]}`);
       continue;
     }
     const both = /^(?:When|Whenever) ~ enters(?: the battlefield)? or attacks, (.+)$/.exec(line);
@@ -669,10 +724,10 @@ interface CostInfo {
   tap: boolean;
   sac: boolean;
   mana: Cost | null;
-  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact'>>;
+  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact' | 'sacCreature' | 'discard' | 'tapFilter'>>;
 }
 
-const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
 function costTokens(cost: string): CostInfo | null {
   const parts = cost.split(/,\s*/).map((x) => x.trim()).filter(Boolean);
@@ -692,6 +747,22 @@ function costTokens(cost: string): CostInfo | null {
     }
     if ((m = /^Tap (an?|two|three) untapped artifacts? you control$/.exec(p))) {
       extras.tapArtifacts = COUNT_WORDS[m[1] as string] as number;
+      continue;
+    }
+    if ((m = /^Sacrifice (a|another) (black )?creature$/.exec(p))) {
+      extras.sacCreature = { other: m[1] === 'another', ...(m[2] ? { filter: { color: 'B' as Color } } : {}) };
+      continue;
+    }
+    if (/^Sacrifice another Vampire or Zombie$/.test(p)) {
+      extras.sacCreature = { other: true, filter: { subtypeAny: ['Vampire', 'Zombie'] } };
+      continue;
+    }
+    if ((m = /^Discard (a|two) cards?$/.exec(p))) {
+      extras.discard = COUNT_WORDS[m[1] as string] as number;
+      continue;
+    }
+    if ((m = /^Tap (a|two|three|four) untapped ([A-Z][a-z]+)s you control$/.exec(p))) {
+      extras.tapFilter = { n: COUNT_WORDS[m[1] as string] as number, filter: { type: 'creature', subtype: singular(m[2] as string) } };
       continue;
     }
     if (/^Pay life equal to the number of colors in your commanders' color identity$/.test(p)) {
@@ -860,6 +931,81 @@ export function compileCard(raw: RawCard): Compiled {
     // Text that cannot change a game here is noted, not flagged.
     if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
       (def.notes ??= []).push(line);
+      continue;
+    }
+
+    // Wretched Ranks statics
+    if ((m = /^flashback ((?:\{[^}]+\})+)$/i.exec(line))) {
+      const c = parseManaCost(m[1] as string);
+      if (!c.approx && !c.hasX) {
+        def.flashback = c.cost;
+        continue;
+      }
+    }
+    if ((m = /^kicker ((?:\{[^}]+\})+)$/i.exec(line))) {
+      const c = parseManaCost(m[1] as string);
+      if (!c.approx && !c.hasX) {
+        def.kicker = c.cost;
+        continue;
+      }
+    }
+    if (/^gift a card$/i.test(line)) {
+      def.gift = true;
+      continue;
+    }
+    if (/^you may cast ~ from your graveyard as long as you control a Zombie\.?$/i.test(line)) {
+      def.castFromGy = { controls: { subtype: 'Zombie' } };
+      continue;
+    }
+    if (/^ward—pay 2 life\.?$/i.test(line)) {
+      def.wardLife = 2;
+      continue;
+    }
+    if (/^skeletons you control and other zombies you control get \+1\/\+1 and have deathtouch\.?$/i.test(line)) {
+      (def.anthems ??= []).push({ power: 1, toughness: 1, filter: { subtype: 'Skeleton' }, keywords: ['deathtouch'] });
+      (def.anthems ??= []).push({ power: 1, toughness: 1, other: true, filter: { subtype: 'Zombie' }, keywords: ['deathtouch'] });
+      continue;
+    }
+    if (/^~ enters with a \+1\/\+1 counter on it for each Zombie card in your graveyard\.?$/i.test(line)) {
+      def.entersCounters = { of: 'graveyard', filter: { subtype: 'Zombie' } };
+      continue;
+    }
+    if (/^if a nontoken creature an opponent controls would die, instead exile that card and create a 2\/2 black Zombie creature token\.?$/i.test(line)) {
+      def.exileOppDying = true;
+      continue;
+    }
+    if (/^when ~ enters, sacrifice any number of other permanents, then draw that many cards\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'bontu' }] });
+      continue;
+    }
+    if (/^when ~ dies, you may exile it\. when you do, return target creature card from your graveyard to your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', target: 'graveyardCreatureOther', effects: [{ k: 'exileSelfFromGy' }, { k: 'regrow' }] });
+      continue;
+    }
+    if (/^~'s power and toughness are each equal to the number of Zombies on the battlefield plus the number of Zombie cards in all graveyards\.?$/i.test(line)) {
+      def.dynamicPT = { of: 'permanents', filter: { subtype: 'Zombie' }, scope: 'all', plus: { of: 'graveyard', filter: { subtype: 'Zombie' }, scope: 'all' } };
+      continue;
+    }
+    if ((m = /^~ gets \+1\/\+1 for each (.+?)\.?$/i.exec(line)) && countPhrase(m[1] as string)) {
+      def.dynamicPT = countPhrase(m[1] as string) as Count;
+      continue;
+    }
+    if (/^~ enters tapped unless you control three or more other Swamps\.?$/i.test(line)) {
+      def.entersTappedUnless = { otherSubtype: { name: 'Swamp', n: 3 } };
+      continue;
+    }
+    if (/^when ~ enters untapped, you may put target creature card from your graveyard on top of your library\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', cond: { untapped: true }, target: 'graveyardCreature', effects: [{ k: 'topdeck' }] });
+      continue;
+    }
+    if (/^\{4\}\{B\}\{B\}: return ~ from your graveyard to the battlefield with a \+1\/\+1 counter on it\. this ability costs \{4\} less to activate if an opponent controls four or more nonbasic lands\.?$/i.test(line)) {
+      activated.push({
+        tap: false,
+        mana: { generic: 4, B: 2 },
+        fromGraveyard: true,
+        reduceFlat: { count: { of: 'permanents', filter: { nonbasic: true }, scope: 'opp' }, atLeast: 4, n: 4 },
+        effects: [{ k: 'returnSelf', counters: 1 }],
+      });
       continue;
     }
 
@@ -1109,7 +1255,7 @@ export function compileCard(raw: RawCard): Compiled {
         continue;
       }
     }
-    if ((m = /^(other )?([A-Z][a-z]+) creatures get ([+-]\d+)\/([+-]\d+)\.?$/.exec(line))) {
+    if ((m = /^([Oo]ther )?([A-Z][a-z]+) creatures get ([+-]\d+)\/([+-]\d+)\.?$/.exec(line))) {
       addAnthem({ power: Number(m[3]), toughness: Number(m[4]), filter: { subtype: singular(m[2] as string) }, all: true, ...(m[1] ? { other: true } : {}) });
       continue;
     }
@@ -1140,7 +1286,7 @@ export function compileCard(raw: RawCard): Compiled {
       const sp = splitPay(head.rest);
       const parsed = parseEffects(sp.body);
       if (parsed) {
-        triggers.push({ ...head.trig, ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        triggers.push({ ...head.trig, ...(sp.kicked ? { cond: { ...head.trig.cond, kicked: true } } : {}), ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
       } else issues.push(line);
       continue;
     }
@@ -1152,7 +1298,7 @@ export function compileCard(raw: RawCard): Compiled {
       const sp = splitPay(body);
       const parsed = parseEffects(sp.body);
       if (parsed) {
-        triggers.push({ on: trig[1], ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
+        triggers.push({ on: trig[1], ...(sp.kicked ? { cond: { kicked: true } } : {}), ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), effects: parsed.effects });
         continue;
       }
       issues.push(line);

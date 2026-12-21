@@ -60,6 +60,10 @@ export interface CardFilter {
   colorless?: boolean;
   /** Has at least one colour. */
   colored?: boolean;
+  /** A land that is not basic. */
+  nonbasic?: boolean;
+  /** Has any of these subtypes. */
+  subtypeAny?: string[];
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
@@ -69,6 +73,10 @@ export interface Count {
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
   color?: Color;
+  /** Round half the count down. */
+  half?: boolean;
+  /** Add another count. */
+  plus?: Count;
 }
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
@@ -99,6 +107,9 @@ export type TargetSpec =
   /** Any card in any graveyard. */
   | 'graveyardCard'
   | 'nontokenCreature'
+  | 'graveyardCreatureAny'
+  | 'graveyardCreatureOther'
+  | 'graveyardZombie'
   | 'attackingCreature';
 
 export type Effect = XScaled &
@@ -114,7 +125,7 @@ export type Effect = XScaled &
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
   | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
   | { k: 'treasure'; n: number }
-  | { k: 'regrow' }
+  | { k: 'regrow'; drawIf?: string }
   /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
   | { k: 'scry'; n: number }
   | {
@@ -141,16 +152,16 @@ export type Effect = XScaled &
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
-  | { k: 'sacrifice'; who: 'eachOpp' | 'each' }
+  | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; zombies?: boolean; greatest?: boolean }
   | { k: 'monarch' }
   | { k: 'investigate'; n: number }
-  | { k: 'discard'; n: number }
+  | { k: 'discard'; n: number; who?: 'target' }
   /** Each other player draws n cards. */
   | { k: 'oppDraw'; n: number }
   | { k: 'mill'; n: number }
   | { k: 'exileGraveyard' }
   /** Your creatures get +power/+toughness and keywords until end of turn. */
-  | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[] }
+  | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean }
   /** Your strongest creature deals damage equal to its power to the target. */
   | { k: 'bite' }
   /** Create a 0/0 Germ and attach the source (living weapon). */
@@ -184,7 +195,23 @@ export type Effect = XScaled &
   /** The target attacking creature attacks a different player. */
   | { k: 'redirect' }
   /** Tap the creature this Aura enchants. */
-  | { k: 'tapAttached' });
+  | { k: 'tapAttached' }
+  /** Exile the source from the graveyard (Undead Butler's "you may exile it"). */
+  | { k: 'exileSelfFromGy' }
+  /** The target card in your graveyard may be cast this turn. */
+  | { k: 'allowCast' }
+  /** Put the target creature card from your graveyard on top of your library. */
+  | { k: 'topdeck' }
+  /** Put the source (from the graveyard or exile) third from the top of its owner's library. */
+  | { k: 'libraryThird' }
+  /** Each player draws a card, then discards a card. */
+  | { k: 'eachLoot' }
+  /** Return the source from the graveyard to the battlefield with counters. */
+  | { k: 'returnSelf'; counters: number }
+  /** If the gift was promised, return the best creature card from your graveyard to hand. */
+  | { k: 'regrowBest' }
+  /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
+  | { k: 'bontu' });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -217,6 +244,11 @@ export type TriggerOn =
   | 'oppDraw'
   /** This permanent is put into a graveyard from the battlefield (any type). */
   | 'leavesToGy'
+  | 'leavesToExile'
+  /** A creature attacks you. */
+  | 'attackedYou'
+  /** Any creature enters, whoever controls it. */
+  | 'anyEtb'
   /** Any permanent (matching the filter) enters under your control. */
   | 'permanentEtb'
   /** The creature this Equipment is attached to attacks. */
@@ -229,7 +261,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; kicked?: boolean; untapped?: boolean };
   /** cast and combatDamage triggers: whose spell or creature counts (default you). */
   who?: 'you' | 'opp' | 'any';
   /** combatDamage: only the source itself dealing damage counts. */
@@ -269,6 +301,16 @@ export interface Activated extends Ability {
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
   cond?: { artifactInHand?: boolean };
+  /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
+  sacCreature?: { filter?: CardFilter; other: boolean };
+  /** Cost: discard this many cards. */
+  discard?: number;
+  /** Cost: tap this many untapped creatures that match (summoning sickness does not matter). */
+  tapFilter?: { n: number; filter: CardFilter };
+  /** Works only from the graveyard. */
+  fromGraveyard?: boolean;
+  /** Generic cost reduced by n when the count reaches `atLeast`. */
+  reduceFlat?: { count: Count; atLeast: number; n: number };
 }
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
@@ -296,7 +338,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[] };
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number } };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
@@ -360,6 +402,20 @@ export interface CardDef {
   improvise?: boolean;
   /** Ward {n}: opposing spells and abilities that target this need n extra generic mana. */
   ward?: number;
+  /** Kicker cost: an optional extra cost when casting. */
+  kicker?: Cost;
+  /** Flashback cost: may be cast from the graveyard, then exiled. */
+  flashback?: Cost;
+  /** May be cast from the graveyard while you control a permanent matching this. */
+  castFromGy?: { controls: CardFilter };
+  /** Ward—Pay N life. */
+  wardLife?: number;
+  /** Enters with a +1/+1 counter for each thing counted. */
+  entersCounters?: Count;
+  /** Nontoken creatures an opponent controls are exiled instead of dying, and you get a 2/2 Zombie. */
+  exileOppDying?: boolean;
+  /** Gift a card: you may promise it when casting. */
+  gift?: boolean;
   /** Exiled (and its controller gains life) once it has this many counters. */
   counterExile?: { at: number; gain: number };
   /** Cannot be countered. */
@@ -410,6 +466,10 @@ export interface GameObject {
   crewed: boolean;
   /** A loyalty ability was already used this turn. */
   loyaltyUsed: boolean;
+  /** Was kicked as it was cast. */
+  kicked: boolean;
+  /** May be cast from the graveyard this turn. */
+  gyCastable: boolean;
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Bonuses from attached Auras and Equipment; recomputed after every action. */
@@ -471,6 +531,10 @@ export interface StackItem {
   target: Target | null;
   /** The value chosen for X when the spell was cast. */
   x?: number;
+  /** Cast with flashback: exiled afterwards. */
+  flashback?: boolean;
+  /** The gift was promised. */
+  gift?: boolean;
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
 }
@@ -512,7 +576,7 @@ export interface GameState {
 
 export type Action =
   | { type: 'PlayLand'; id: number }
-  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number }
+  | { type: 'Cast'; id: number; target?: Target; x?: number; mode?: number; gy?: 'flashback' | 'static'; kicked?: true; gift?: true }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

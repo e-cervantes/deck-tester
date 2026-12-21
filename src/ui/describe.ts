@@ -58,6 +58,14 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'duplicate': return 'exile target creature and copy its stats';
     case 'redirect': return 'change who the attacker attacks';
     case 'tapAttached': return 'tap enchanted creature';
+    case 'exileSelfFromGy': return 'exile this card from your graveyard';
+    case 'allowCast': return 'you may cast the target card this turn';
+    case 'topdeck': return 'put the target card on top of your library';
+    case 'libraryThird': return 'put this third from the top of your library';
+    case 'eachLoot': return 'each player draws a card, then discards a card';
+    case 'returnSelf': return 'return this to the battlefield';
+    case 'regrowBest': return 'if the gift was promised, return a creature card to hand';
+    case 'bontu': return 'sacrifice spare lands and draw that many cards';
   }
 };
 
