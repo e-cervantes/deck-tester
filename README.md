@@ -1,21 +1,54 @@
 # deck-tester
 
-Offline Commander deck tester with AI opponents. Unofficial fan project, not affiliated with Wizards of the Coast.
+Offline Commander deck tester with AI opponents. Unofficial fan project, free and non-commercial, not affiliated with or endorsed by Wizards of the Coast.
+
+You play seat 1 of a four-player Commander pod against three bots, on a phone-sized screen, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md).
 
 ## Status
 
-Phase 1 of 6: core engine with four seats, lands and vanilla creatures, combat, elimination, random bots, and a headless simulator. See [docs/PLAN.md](docs/PLAN.md).
+All six phases of the plan are built. The honest summary of what that means:
+
+- **Engine**: stack and priority, triggered abilities, keywords, combat, commander tax and commander damage, four-seat turns and elimination. Deterministic from a seed; replays are exact.
+- **Cards**: 6,586 real cards from 206 Commander precons are compiled from their rules text. About 5% of them (361) are *fully* implemented. The rest play as the part we understand (usually a body with keywords) and are flagged. **No real precon is fully supported**; they range from 7% to 30% of their cards (median 17%). The deck list shows the percentage for each.
+- **Practice decks**: because of that, 15 generated "Practice" decks use only fully supported cards, so you and the bots play with nothing silently ignored. They are not legal Commander decks (they may repeat spells) and some use a stand-in commander.
+- **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware. Level 3 lookahead is not built.
+- **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
 
 ## Try it
 
 ```bash
 npm install
-npm test            # unit, scenario and fuzz tests
-npm run sim -- 200  # 200 headless four-player games with random bots
+npm test               # unit, scenario, data and fuzz tests
+npm run typecheck      # tsc (engine, data, sim, tests) ; npm run check also checks .svelte files
+npm run dev            # the web app
+npm run build && npm run preview   # production build with the service worker
+npm run test:e2e       # phone-profile browser tests (needs the build and a local Playwright)
+npm run sim -- 1000 7  # 1,000 four-deck games, win rates with 95% intervals
+npm run sim -- 600 3 --bots 0,1,2,2 --decks practice-W,practice-UB,practice-BR,practice-RG
+npm run sim -- --list  # deck ids
 ```
+
+## Card data
+
+Card data comes from [MTGJSON](https://mtgjson.com) deck files, which embed each card's rules text, so the large Scryfall bulk file is not needed. Images come from [Scryfall](https://scryfall.com) at runtime and are never bundled.
+
+```bash
+npm run data:fetch   # downloads the Commander precons into data/cache/ (not committed)
+npm run data:build   # compiles cards, writes public/data/*.json (committed, precached by the PWA)
+```
+
+In the app, **Update precon list** fetches any newer precons straight from MTGJSON and keeps them in the browser, and **Download images** saves the images for the chosen decks for offline use (requests are spaced about 110 ms apart).
 
 ## Layout
 
 - `src/engine/` pure rules engine (state in, new state out)
-- `src/sim/` headless batch simulator
-- `tests/` Vitest tests, including fuzzing with invariant checks and exact replay
+- `src/data/` oracle-text compiler, MTGJSON conversion, deck coverage and legality, practice deck generator
+- `src/ai/` bots
+- `src/sim/` headless batch simulator (worker threads)
+- `src/ui/` Svelte app, service worker config is in `vite.config.ts`
+- `scripts/` data fetch and build
+- `tests/` Vitest (unit, scenario, fuzz, data, UI modules) and Playwright e2e
+
+## Known simplifications
+
+See "Known limitations" in [docs/PLAN.md](docs/PLAN.md). In short: no priority windows with an empty stack, so opponents can only respond to spells and abilities; auras, equipment, planeswalkers, X spells, modal spells and most one-off card text are not implemented; triggered-ability targets are chosen by the engine.

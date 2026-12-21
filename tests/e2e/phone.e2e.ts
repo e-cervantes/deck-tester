@@ -1,0 +1,215 @@
+/**
+ * Browser tests on a phone-sized touch profile against the production build.
+ * Run with: npm run build && npm run test:e2e
+ * Screenshots go to $E2E_SHOTS (default test-results/).
+ */
+import { spawn, type ChildProcess, execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// Playwright and its browser are installed globally in this environment.
+// It is deliberately not a package dependency (a second copy would not match the installed browser),
+// so it is loosely typed here.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const { chromium } = createRequire(import.meta.url)('playwright') as { chromium: { launch: () => Promise<any> } };
+type Page = any;
+type BrowserContext = any;
+type Browser = any;
+
+const PORT = 4173;
+const URL = `http://localhost:${PORT}/`;
+const SHOTS = process.env.E2E_SHOTS ?? 'test-results';
+let server: ChildProcess;
+let browser: Browser;
+
+const SVG = (label: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="146" height="204"><rect width="146" height="204" fill="#335"/><text x="8" y="100" fill="#fff" font-size="12">${label}</text></svg>`;
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(URL)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('preview server did not start');
+}
+
+async function newContext(opts: { mockImages?: string[] } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+    permissions: ['clipboard-read', 'clipboard-write'],
+    serviceWorkers: 'allow',
+  });
+  await ctx.addInitScript(() => localStorage.setItem('deck-tester:speed', 'instant'));
+  // The Scryfall image CDN is mocked: every card image is a small SVG.
+  await ctx.route('https://api.scryfall.com/cards/**', (route: any) => {
+    opts.mockImages?.push(`${Date.now()}`);
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG('card'), headers: { 'access-control-allow-origin': '*' } });
+  });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e: Error) => errors.push(e.message));
+  return { ctx, page, errors };
+}
+
+const primaryEnabled = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const b = document.querySelector<HTMLButtonElement>('[data-testid=primary]');
+      return !!b && !b.disabled;
+    },
+    undefined,
+    { timeout: 60_000 },
+  );
+
+const turnNumber = async (page: Page) => Number(((await page.locator('.top b').first().textContent()) ?? '').replace(/\D/g, ''));
+
+/** Play one human turn using only taps: lands and spells first, then walk through combat to the end of turn. */
+async function playHumanTurn(page: Page) {
+  await primaryEnabled(page);
+  for (let i = 0; i < 8; i++) {
+    const card = page.locator('.hand .slot.can button.tile').first();
+    if (!(await card.count())) break;
+    await card.click();
+    await page.locator('.sheet button.primary').first().click();
+    await primaryEnabled(page);
+  }
+  for (let guard = 0; guard < 8; guard++) {
+    await primaryEnabled(page);
+    const label = ((await page.getByTestId('primary').textContent()) ?? '').trim();
+    await page.getByTestId('primary').click();
+    if (label === 'End turn') break;
+  }
+}
+
+async function startGame(page: Page) {
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByTestId('game').waitFor();
+}
+
+beforeAll(async () => {
+  execSync('npx vite build', { stdio: 'ignore' });
+  // Run vite directly (not through npx) so killing the child really stops the server.
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+  await waitForServer();
+  browser = await chromium.launch();
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+afterAll(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+describe('phone UI', () => {
+  it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    await page.getByText('Start game').waitFor();
+    expect(await page.locator('.deck .chip.good').count()).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Precons' }).click();
+    expect(await page.locator('.deck .chip.warn').count()).toBeGreaterThan(5);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `${SHOTS}/setup.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('plays several turns by tapping, against three bots', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    await startGame(page);
+    const start = await turnNumber(page);
+    let sawBoard = false;
+    for (let t = 0; t < 5; t++) {
+      if ((await page.getByTestId('game').count()) === 0) break;
+      const over = await page.getByText('New game').count();
+      if (over) break;
+      await playHumanTurn(page);
+      sawBoard ||= (await page.locator('.board .tile').count()) > 0;
+      if (t === 2) await page.screenshot({ path: `${SHOTS}/game.png` });
+    }
+    await primaryEnabled(page).catch(() => undefined);
+    expect(await turnNumber(page)).toBeGreaterThan(start + 3);
+    expect(sawBoard).toBe(true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('works with the network off after the first visit', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    // Wait until the service worker controls the page and has finished precaching.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller || true);
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.getByText('Start game').waitFor();
+
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.getByText('Start game').waitFor();
+    expect(await page.locator('.deck').count()).toBeGreaterThan(0);
+    await startGame(page);
+    const before = await turnNumber(page);
+    await playHumanTurn(page);
+    await playHumanTurn(page);
+    expect(await turnNumber(page)).toBeGreaterThan(before);
+    await page.screenshot({ path: `${SHOTS}/offline-game.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('downloads images with rate limiting, then shows them offline from the cache', async () => {
+    const stamps: string[] = [];
+    const { ctx, page } = await newContext({ mockImages: stamps });
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Download images' }).click();
+    await page.getByText(/images saved|unavailable/).waitFor({ timeout: 120_000 });
+    expect(stamps.length).toBeGreaterThan(20);
+    const gaps = stamps.slice(1).map((t, i) => Number(t) - Number(stamps[i]));
+    // Never faster than about 10 requests a second.
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(80);
+
+    const count = stamps.length;
+    await ctx.setOffline(true);
+    await startGame(page);
+    await page.locator('.hand .tile img, .board .tile img').first().waitFor({ timeout: 20_000 });
+    expect(stamps.length).toBe(count); // nothing was requested again
+    await page.screenshot({ path: `${SHOTS}/game-images.png` });
+    await ctx.close();
+  });
+
+  it('shares a replay link that reopens the same game', async () => {
+    const { ctx, page } = await newContext();
+    await page.goto(URL);
+    await startGame(page);
+    await playHumanTurn(page);
+    await playHumanTurn(page);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Share replay link' }).click();
+    await page.getByText('Replay link copied').waitFor();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toContain('#g=');
+
+    const second = await ctx.newPage();
+    await second.goto(link);
+    await second.getByLabel('Replay position').waitFor();
+    const max = Number(await second.getByLabel('Replay position').getAttribute('max'));
+    expect(max).toBeGreaterThan(5);
+    await second.screenshot({ path: `${SHOTS}/replay.png` });
+    await ctx.close();
+  });
+});

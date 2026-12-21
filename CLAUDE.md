@@ -4,9 +4,11 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 
 ## Commands
 
-- `npm test` runs Vitest (unit, scenario and fuzz tests)
-- `npm run typecheck` runs `tsc --noEmit`
-- `npm run sim -- 200 1` runs 200 headless games from base seed 1
+- `npm test` runs Vitest (unit, scenario, data, UI-module and fuzz tests)
+- `npm run typecheck` runs `tsc --noEmit`; `npm run check` also checks `.svelte` files
+- `npm run sim -- 200 1` runs 200 headless games from base seed 1 (`--decks`, `--bots`, `--list`)
+- `npm run data:fetch` then `npm run data:build` regenerate `public/data/` from MTGJSON
+- `npm run build` builds the PWA; `npm run test:e2e` runs the phone-profile browser tests against the build
 
 ## Rules for working here
 
@@ -20,4 +22,4 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 
 ## Status
 
-Phase 1 (core engine) in progress: state, seeded RNG, zones, 4-seat turns, lands and vanilla creatures, combat, elimination, random bot, fuzz and replay tests. Next: phase 2 (stack and triggers).
+All six phases of docs/PLAN.md are built (engine with stack/triggers/commander, data compiler and 206 precons, bots level 0-2, batch simulator, offline PWA). Real precons are only 7-30% implemented (median 17%), so the app also ships fully supported Practice decks. See "Known limitations" in docs/PLAN.md before changing rules behaviour. Not built: level 3 lookahead bots, auras/equipment/planeswalkers/X/modal spells.

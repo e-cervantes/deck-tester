@@ -4,51 +4,22 @@
  * Writes public/data/cards.json, decks.json and meta.json.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { compileCard, type RawCard } from '../src/data/compile';
 import { deckCoverage, validateDeck, type CardLibrary, type DeckEntry } from '../src/data/library';
+import { convertDeck, type RawDeck } from '../src/data/mtgjson';
 import { generatePracticeDecks } from '../src/data/practice';
-import { COLORS, type Color } from '../src/engine/types';
 
 const IN = 'data/cache/decks';
 const OUT = 'public/data';
 
-interface RawDeck {
-  name: string;
-  code: string;
-  releaseDate: string;
-  commander: RawCard[];
-  mainBoard: (RawCard & { count: number })[];
-}
-
 const lib: CardLibrary = {};
 const decks: DeckEntry[] = [];
 
-const register = (raw: RawCard) => {
-  if (lib[raw.name]) return;
-  const { def } = compileCard(raw);
-  // Rules text is not shipped (images come from Scryfall); keep what the UI and tests need.
-  delete def.text;
-  lib[raw.name] = def;
-};
-
 for (const file of readdirSync(IN).sort()) {
-  const d = (JSON.parse(readFileSync(`${IN}/${file}`, 'utf8')) as { data: RawDeck }).data;
-  if (!d.commander?.length) continue;
-  for (const c of [...d.commander, ...d.mainBoard]) register(c);
-  const counts = new Map<string, number>();
-  for (const c of d.mainBoard) counts.set(c.name, (counts.get(c.name) ?? 0) + c.count);
-  const identity = new Set<Color>();
-  for (const c of d.commander) for (const x of c.colorIdentity ?? []) identity.add(x as Color);
-  decks.push({
-    id: file.replace(/\.json$/, ''),
-    name: d.name,
-    code: d.code,
-    releaseDate: d.releaseDate,
-    kind: 'precon',
-    commanders: d.commander.map((c) => c.name),
-    cards: [...counts.entries()],
-    identity: COLORS.filter((c) => identity.has(c)),
-  });
+  const raw = (JSON.parse(readFileSync(`${IN}/${file}`, 'utf8')) as { data: RawDeck }).data;
+  const converted = convertDeck(file.replace(/\.json$/, ''), raw, lib);
+  if (!converted) continue;
+  Object.assign(lib, converted.added);
+  decks.push(converted.entry);
 }
 
 const practice = generatePracticeDecks(lib);

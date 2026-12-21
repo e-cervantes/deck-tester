@@ -1,0 +1,88 @@
+/**
+ * Card images are never bundled. They are fetched from Scryfall on demand,
+ * stored in the browser's Cache Storage, and requested no faster than
+ * `intervalMs` apart (Scryfall asks clients to stay under 10 requests/second).
+ */
+export type ImageVersion = 'small' | 'normal';
+
+export interface ImageCacheOptions {
+  fetchImpl?: typeof fetch;
+  cacheName?: string;
+  /** Minimum gap between network requests. */
+  intervalMs?: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  makeUrl?: (blob: Blob) => string;
+}
+
+export const imageUrl = (id: string, version: ImageVersion) =>
+  `https://api.scryfall.com/cards/${id}?format=image&version=${version}`;
+
+export class ImageCache {
+  private opts: Required<ImageCacheOptions>;
+  private memory = new Map<string, Promise<string | null>>();
+  private last = 0;
+  private chain: Promise<unknown> = Promise.resolve();
+  /** Network requests started (for tests and the settings screen). */
+  requests = 0;
+
+  constructor(opts: ImageCacheOptions = {}) {
+    this.opts = {
+      fetchImpl: opts.fetchImpl ?? ((...a) => fetch(...a)),
+      cacheName: opts.cacheName ?? 'card-images-v1',
+      intervalMs: opts.intervalMs ?? 110,
+      now: opts.now ?? (() => Date.now()),
+      sleep: opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
+      makeUrl: opts.makeUrl ?? ((b) => URL.createObjectURL(b)),
+    };
+  }
+
+  /** Object URL for the image, or null when it is not cached and cannot be fetched. */
+  get(id: string, version: ImageVersion = 'small', opts: { network?: boolean } = {}): Promise<string | null> {
+    const key = `${version}/${id}`;
+    let p = this.memory.get(key);
+    if (!p) {
+      p = this.load(id, version, opts.network ?? true);
+      this.memory.set(key, p);
+      // Do not remember failures: a later call may succeed once the network is back.
+      p.then((v) => v === null && this.memory.delete(key));
+    }
+    return p;
+  }
+
+  async has(id: string, version: ImageVersion = 'small'): Promise<boolean> {
+    const cache = await this.cache();
+    return !!(cache && (await cache.match(imageUrl(id, version))));
+  }
+
+  private async cache(): Promise<Cache | null> {
+    return typeof caches === 'undefined' ? null : caches.open(this.opts.cacheName);
+  }
+
+  private async load(id: string, version: ImageVersion, network: boolean): Promise<string | null> {
+    const url = imageUrl(id, version);
+    const cache = await this.cache();
+    const hit = await cache?.match(url);
+    if (hit) return this.opts.makeUrl(await hit.blob());
+    if (!network) return null;
+    // Requests are serialised and spaced out.
+    const run = this.chain.then(async () => {
+      const wait = this.last + this.opts.intervalMs - this.opts.now();
+      if (wait > 0) await this.opts.sleep(wait);
+      this.last = this.opts.now();
+      this.requests++;
+      try {
+        const res = await this.opts.fetchImpl(url, { mode: 'cors' });
+        if (!res.ok) return null;
+        await cache?.put(url, res.clone());
+        return this.opts.makeUrl(await res.blob());
+      } catch {
+        return null; // offline: the UI shows a text tile instead
+      }
+    });
+    this.chain = run.catch(() => null);
+    return run;
+  }
+}
+
+export const images = new ImageCache();

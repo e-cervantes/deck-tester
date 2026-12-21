@@ -1,0 +1,144 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import type { CardLibrary, DeckEntry } from '../../src/data/library';
+import { replayGame } from '../../src/engine';
+import { ImageCache } from '../../src/ui/images';
+import { Session, configFor } from '../../src/ui/session';
+import { encodeDeck, encodeGame, parseFragment, type SharedGame } from '../../src/ui/share';
+import { updatePrecons } from '../../src/ui/update';
+
+describe('ImageCache', () => {
+  const makeFetch = () => {
+    const calls: number[] = [];
+    let t = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls.push(t);
+      return new Response('img', { status: 200 });
+    }) as unknown as typeof fetch;
+    return { calls, fetchImpl, clock: () => t, advance: (ms: number) => (t += ms) };
+  };
+
+  it('spaces network requests at least intervalMs apart', async () => {
+    const f = makeFetch();
+    const cache = new ImageCache({
+      fetchImpl: f.fetchImpl,
+      intervalMs: 100,
+      now: f.clock,
+      sleep: async (ms) => void f.advance(ms),
+      makeUrl: () => 'blob:x',
+    });
+    await Promise.all(['a', 'b', 'c', 'd'].map((id) => cache.get(id)));
+    expect(f.calls).toHaveLength(4);
+    for (let i = 1; i < f.calls.length; i++) expect(f.calls[i]! - f.calls[i - 1]!).toBeGreaterThanOrEqual(100);
+  });
+
+  it('does not refetch the same image, and returns null when offline without caching the failure', async () => {
+    const f = makeFetch();
+    const cache = new ImageCache({ fetchImpl: f.fetchImpl, now: f.clock, sleep: async () => {}, makeUrl: () => 'blob:x' });
+    await cache.get('a');
+    await cache.get('a');
+    expect(f.calls).toHaveLength(1);
+
+    const offline = new ImageCache({
+      fetchImpl: (async () => {
+        throw new TypeError('offline');
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect(await offline.get('x')).toBeNull();
+    expect(await offline.get('x')).toBeNull(); // retried, not stuck on the failure
+    expect(await offline.get('y', 'small', { network: false })).toBeNull();
+  });
+});
+
+describe('share links', () => {
+  const game: SharedGame = {
+    v: 1,
+    seed: 123,
+    decks: ['a', 'b', 'c', 'd'],
+    level: 2,
+    actions: Array.from({ length: 300 }, (_, i) => (i % 3 ? { type: 'PassMain' } : { type: 'PlayLand', id: i })),
+    note: 'bug',
+  };
+
+  it('round-trips a game and compresses it', async () => {
+    const frag = await encodeGame(game);
+    expect(frag.startsWith('g=')).toBe(true);
+    expect(frag.length).toBeLessThan(JSON.stringify(game).length / 3);
+    const back = await parseFragment(`#${frag}`);
+    expect(back).toEqual({ kind: 'game', game });
+  });
+
+  it('round-trips a deck and rejects corrupt or foreign fragments', async () => {
+    const deck: DeckEntry = { id: 'custom-1', name: 'Mine', code: 'USR', releaseDate: '2026-01-01', kind: 'practice', commanders: ['X'], cards: [['Forest', 99]], identity: ['G'] };
+    const back = await parseFragment(`#${await encodeDeck(deck)}`);
+    expect(back).toEqual({ kind: 'deck', deck });
+    expect(await parseFragment('#g=!!!notbase64')).toBeNull();
+    expect(await parseFragment('#section')).toBeNull();
+    expect(await parseFragment('')).toBeNull();
+  });
+});
+
+const have = existsSync('public/data/decks.json');
+(have ? describe : describe.skip)('Session', () => {
+  const lib: CardLibrary = have ? JSON.parse(readFileSync('public/data/cards.json', 'utf8')) : {};
+  const decks: DeckEntry[] = have ? JSON.parse(readFileSync('public/data/decks.json', 'utf8')) : [];
+  const ids = decks.filter((d) => d.kind === 'practice').slice(0, 4).map((d) => d.id);
+  const game: SharedGame = { v: 1, seed: 9, decks: ids, level: 2, actions: [] };
+
+  it('lets bots play until the human must decide, and the recorded actions replay exactly', () => {
+    const s = new Session(game, configFor(game, lib, decks));
+    for (let guard = 0; guard < 4000 && s.state.status === 'playing'; guard++) {
+      if (s.botStep()) continue;
+      const auto = s.autoAction();
+      // A trivial human decision is made for them; otherwise play the first non-pass option, else pass.
+      const legal = s.legal();
+      const pick =
+        auto ??
+        legal.find((a) => a.type === 'PlayLand' || a.type === 'Cast') ??
+        legal.find((a) => a.type === 'PassPriority' || a.type === 'PassMain' || a.type === 'DoneAttacking' || a.type === 'DoneBlocking')!;
+      s.apply(pick);
+      if (s.actions.length > 400) break;
+    }
+    expect(s.actions.length).toBeGreaterThan(50);
+    const resumed = Session.resume(s.toShared(), lib, decks);
+    expect(JSON.stringify(resumed.state)).toBe(JSON.stringify(replayGame(s.cfg, s.actions)));
+    expect(JSON.stringify(resumed.state)).toBe(JSON.stringify(s.state));
+  }, 60_000);
+
+  it('throws a clear error for an unknown deck id', () => {
+    expect(() => configFor({ seed: 1, decks: ['nope', 'nope', 'nope', 'nope'] }, lib, decks)).toThrow(/not available/);
+  });
+});
+
+describe('updatePrecons', () => {
+  it('downloads only decks that are not already known and compiles their cards', async () => {
+    const raw = (name: string) => ({
+      data: {
+        name,
+        code: 'TST',
+        releaseDate: '2027-01-01',
+        commander: [{ name: 'Boss', type: 'Legendary Creature — Elf', types: ['Creature'], supertypes: ['Legendary'], manaCost: '{G}', power: '2', toughness: '2', colorIdentity: ['G'], text: '' }],
+        mainBoard: [
+          { name: 'Forest', count: 98, type: 'Basic Land — Forest', types: ['Land'], supertypes: ['Basic'], subtypes: ['Forest'], text: '({T}: Add {G}.)' },
+          { name: 'Bolt', count: 1, type: 'Instant', types: ['Instant'], manaCost: '{R}', text: 'Bolt deals 3 damage to any target.' },
+        ],
+      },
+    });
+    const fetched: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      fetched.push(url);
+      if (url.endsWith('DeckList.json')) {
+        return new Response(JSON.stringify({ data: [{ fileName: 'Known_TST', type: 'Commander Deck' }, { fileName: 'New_TST', type: 'Commander Deck' }, { fileName: 'Other_TST', type: 'Theme Deck' }] }));
+      }
+      return new Response(JSON.stringify(raw('New Deck')));
+    }) as unknown as typeof fetch;
+    const lib = { cards: {}, decks: [{ id: 'Known_TST' } as DeckEntry], meta: { built: '', cards: 0, supportedCards: 0, decks: 1 } };
+    const progress: string[] = [];
+    const { added } = await updatePrecons(lib, (d, t) => progress.push(`${d}/${t}`), fetchImpl);
+    expect(added.map((d) => d.id)).toEqual(['New_TST']);
+    expect(fetched.some((u) => u.includes('Known_TST'))).toBe(false);
+    expect(fetched.some((u) => u.includes('Other_TST'))).toBe(false);
+    expect(progress.at(-1)).toBe('1/1');
+  });
+});
