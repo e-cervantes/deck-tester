@@ -889,6 +889,11 @@ export interface Player {
   /** Set when the player had to draw from an empty library; checked as a state-based action. */
   drewFromEmpty: boolean;
   monarch: boolean;
+  /**
+   * Mana the player tapped for by hand (TapMana), spent before any other source. It empties when the
+   * step changes: it only counts while `turn` and `step` match the game's.
+   */
+  pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step };
   /** Cards drawn this turn. */
   drawsThisTurn: number;
   /** Times this player gained life this turn. */
@@ -1001,6 +1006,8 @@ export interface GameState {
   discards: PendingDiscard[];
   /** Players who still have to choose creatures to sacrifice ("each player sacrifices a creature of their choice"), oldest first. */
   sacrifices: PendingSacrifice[];
+  /** Alternative costs that tap creatures (Sephara): the caster still has to choose which ones, oldest first. */
+  tapAsks: PendingTap[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
   modeAsks: number[];
   /**
@@ -1016,6 +1023,13 @@ export interface GameState {
   /** When false, no log lines are kept (faster batch simulation). */
   logging: boolean;
   log: string[];
+}
+
+export interface PendingTap {
+  player: number;
+  /** Creatures still to tap. */
+  n: number;
+  filter: CardFilter;
 }
 
 export interface PendingSacrifice {
@@ -1065,6 +1079,10 @@ export type Action =
   | { type: 'Discard'; id: number }
   /** Choose a creature to sacrifice for a pending "sacrifices a creature of their choice". */
   | { type: 'SacrificeChoice'; id: number }
+  /** Choose a creature to tap for a cost (Sephara's "tap four untapped creatures with flying"). */
+  | { type: 'TapChoice'; id: number }
+  /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
+  | { type: 'TapMana'; id: number; color: Color | 'C' }
   | { type: 'DeclineDiscard' }
   | { type: 'ChooseMode'; item: number; mode: number };
 

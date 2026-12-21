@@ -80,7 +80,13 @@ export class Session {
     if (s.status !== 'playing' || s.decider !== HUMAN) return null;
     const legal = this.legal();
     const only = (types: Action['type'][]) => legal.every((a) => types.includes(a.type));
-    if (s.stack.length > 0 && only(['PassPriority'])) return legal[0] as Action;
+    // Someone else's spell that targets (removal, a counterspell), or anything aimed at you or yours,
+    // waits for you to look at it before you pass.
+    const top = s.stack[s.stack.length - 1];
+    const t = top?.target;
+    const mineHit = !!t && (t.t === 'player' ? t.id === HUMAN : t.t === 'object' ? !!s.players[HUMAN]?.battlefield.includes(t.id) : s.stack.find((i) => i.id === t.id)?.controller === HUMAN);
+    const showIt = !!top && top.controller !== HUMAN && ((top.kind === 'spell' && !!t) || mineHit);
+    if (s.stack.length > 0 && only(['PassPriority']) && !showIt) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'blockers' && only(['DoneBlocking'])) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'attackers' && only(['DoneAttacking'])) return legal[0] as Action;
     return null;

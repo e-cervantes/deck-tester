@@ -5,6 +5,8 @@ export {
   legalActions,
   applyAction,
   findPayment,
+  manaActions,
+  poolOf,
   sameAction,
   cloneState,
   hasKeyword,

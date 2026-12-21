@@ -8,6 +8,8 @@
     explainUnavailable,
     hasKeyword,
     manaAvailable,
+    manaActions,
+    poolOf,
     replayGame,
     type Action,
     type GameObject,
@@ -66,6 +68,12 @@
   });
   let modeHidden = $state<number | null>(null);
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
+  /** Creatures I must choose to tap for a cost (Sephara). */
+  const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
+  /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
+  const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
+  /** Objects targeted by something on the stack: highlighted on the battlefield. */
+  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => (i.target?.t === 'object' ? [i.target.id] : []))));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
   function mulliganTap(id: number) {
     if (myMulligan && myMulligan.putBack > 0) act({ type: 'PutBack', id });
@@ -81,17 +89,19 @@
   let targetHidden = $state<number | null>(null);
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
   const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
-  const sacrificeIds = $derived(new Set(mySacrifice ? legal.flatMap((a) => (a.type === 'SacrificeChoice' ? [a.id] : [])) : []));
+  const sacrificeIds = $derived(new Set(mySacrifice || myTapAsk ? legal.flatMap((a) => (a.type === 'SacrificeChoice' || a.type === 'TapChoice' ? [a.id] : [])) : []));
   const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number }) : null);
 
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
   async function refresh() {
     const next = session.state;
     const lunges = combatLunges(gs, next);
-    if (lunges.length) {
+    const counter = counteredSpell(gs, next);
+    if (lunges.length || counter) {
       animating = true;
       try {
         for (const l of lunges) await lunge(l.from, l.to);
+        if (counter) await counterAnim(counter.from, counter.to);
       } finally {
         animating = false;
       }
@@ -117,6 +127,34 @@
       if (from && to) out.push({ from, to });
     }
     return out;
+  }
+  /** A counterspell on top of the stack resolved and took its target spell with it: the stack rows to animate. */
+  function counteredSpell(prev: GameState, next: GameState): { from: HTMLElement; to: HTMLElement } | null {
+    const top = prev.stack[prev.stack.length - 1];
+    const t = top?.target;
+    if (replay || !top || t?.t !== 'item' || LUNGE_MS[speed] === 0) return null;
+    if (next.stack.some((i) => i.id === top.id || i.id === t.id) || !prev.stack.some((i) => i.id === t.id)) return null;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+    const from = document.querySelector<HTMLElement>(`[data-item="${top.id}"]`);
+    const to = document.querySelector<HTMLElement>(`[data-item="${t.id}"]`);
+    return from && to ? { from, to } : null;
+  }
+  /** The counterspell strikes its target, which flashes red, shrinks and fades away. */
+  async function counterAnim(from: HTMLElement, to: HTMLElement) {
+    await lunge(from, to);
+    to.classList.add('countered');
+    try {
+      await to.animate(
+        [
+          { transform: 'none', opacity: 1, background: 'transparent' },
+          { transform: 'scale(1.05)', opacity: 1, background: '#c0392b88', offset: 0.3 },
+          { transform: 'scale(0.6) rotate(-6deg)', opacity: 0, background: '#c0392b00' },
+        ],
+        { duration: LUNGE_MS[speed] * 1.4, easing: 'ease-in', fill: 'forwards' },
+      ).finished;
+    } catch {
+      /* cancelled when the view is torn down */
+    }
   }
   async function lunge(from: HTMLElement, to: HTMLElement) {
     const a = from.getBoundingClientRect();
@@ -230,6 +268,8 @@
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
       case 'SacrificeChoice': return 'Sacrifice this creature';
+      case 'TapChoice': return 'Tap this creature';
+      case 'TapMana': return `Tap for ${a.color === 'C' ? 'colourless mana' : `{${a.color}}`}`;
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
       default: return a.type;
     }
@@ -269,7 +309,7 @@
   }
 
   const optionsFor = (id: number) =>
-    legal.filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice') && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    [...legal, ...manual].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana') && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -450,6 +490,7 @@
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
       lands: landStacks(all.filter((o) => o.def.type === 'land')),
       mana: manaAvailable(gs, p.id),
+      pool: poolOf(gs, p),
       seat: p.id,
       command: p.command.map(obj),
     };
@@ -537,7 +578,7 @@
       {/each}
       <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} damage={o.damage}
         power={o.def.type === 'creature' ? creatureStats(gs, o)[0] : undefined} toughness={o.def.type === 'creature' ? creatureStats(gs, o)[1] : undefined}
-        attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
+        attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => tapCard(o.id, st.ids)} />
     </span>
   {/each}
@@ -557,6 +598,11 @@
     <div class="manabar" aria-label="Untapped mana" data-testid={mine ? 'my-mana' : 'opp-mana'}>
       <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
       {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
+      {#if MANA_ORDER.some((c) => b.pool[c])}
+        <span class="pool" data-testid={mine ? 'my-pool' : undefined} title="Mana in your pool (spent first, empties when the step ends)">Pool
+          {#each MANA_ORDER as c}{#if b.pool[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`}>{c}{b.pool[c]}</span>{/if}{/each}
+        </span>
+      {/if}
     </div>
     <div class="lands">
       {#each b.lands as st (st.key)}
@@ -628,7 +674,11 @@
       <aside class="stackbox" data-testid="stack">
         <div class="small dim">Stack</div>
         {#each [...gs.stack].reverse() as item (item.id)}
-          <div class="item"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target} → {targetLabel(gs, names, item.target)}{/if}</div>
+          {@const src = gs.objects[item.objectId ?? item.source]}
+          <button class="item" data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
+            {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
+            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}</span>
+          </button>
         {/each}
       </aside>
     {/if}
@@ -673,6 +723,8 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if myTapAsk}
+      <b class="result discardask" data-testid="tap-prompt">Tap {myTapAsk.n} more creature{myTapAsk.n > 1 ? 's' : ''} for the cost: tap one of yours</b>
     {:else if mySacrifice}
       <b class="result discardask" data-testid="sacrifice-prompt">Sacrifice {mySacrifice.n > 1 ? `${mySacrifice.n} creatures` : 'a creature'}: tap one of yours</b>
     {:else if myTargetAsk}
@@ -798,6 +850,17 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
+    {#each gs.stack.filter((i) => (i.objectId ?? i.source) === o.id) as item (item.id)}
+      {@const tgt = item.target}
+      <div class="now" data-testid="on-stack">
+        <div class="nowhead">On the stack · {names[item.controller]}</div>
+        {#if tgt?.t === 'object' && gs.objects[tgt.id]}<button class="ghost small linkish" onclick={() => tapCard(tgt.id)}>Targets {targetLabel(gs, names, tgt)} ›</button>
+        {:else if tgt?.t === 'item'}
+          {@const hit = gs.stack.find((i) => i.id === tgt.id)}
+          <button class="ghost small linkish" onclick={() => hit && tapCard(hit.objectId ?? hit.source)}>Targets the spell {targetLabel(gs, names, tgt)} ›</button>
+        {:else if tgt}<div class="small">Targets {targetLabel(gs, names, tgt)}</div>{/if}
+      </div>
+    {/each}
     {#if gs.players.some((p) => p.battlefield.includes(o.id))}
       {@const att = attachments.get(o.id) ?? []}
       {@const st = objectStatus(gs, o, att)}
@@ -943,7 +1006,13 @@
   .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
   .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
-  .stackbox .item { padding: 2px 0; border-top: 1px solid #ffffff14; }
+  .stackbox { pointer-events: auto; overflow-y: auto; }
+  .stackbox .item { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 0; padding: 3px 0; border: 0; border-top: 1px solid #ffffff14; border-radius: 0; background: transparent; text-align: left; font-size: 12px; color: inherit; }
+  .stackbox .stacktile { flex: none; pointer-events: none; }
+  .stackbox .tgt { color: #ffb36b; }
+  .stackbox :global(.countered) { position: relative; }
+  .stackbox :global(.countered)::after { content: 'Countered'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); padding: 1px 6px; border: 2px solid #ff6b5b; border-radius: 4px; color: #ff6b5b; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
+  .pool { display: inline-flex; gap: 2px; align-items: center; padding: 0 3px; border-radius: 6px; background: #ffffff1a; }
   .stackbox.ghostbox { top: auto; bottom: 2px; transform: translateX(-50%); background: transparent; border: 0; box-shadow: none; pointer-events: none; text-align: center; }
 
   .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
