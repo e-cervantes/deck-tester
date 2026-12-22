@@ -13,7 +13,7 @@ Goal: a Commander-only deck tester that runs offline in a mobile-first web page 
 ## Data
 
 - Card data: MTGJSON deck files. Each deck file embeds full card data (rules text, costs, types, Scryfall ids), so the 25 MB Scryfall bulk file turned out not to be needed
-- Precon lists: 206 Commander decks listed by MTGJSON in December 2026. The 20 Collector's Edition variants have the same cards as their regular decks, so `data:build` leaves them out and 186 precons ship
+- Precon lists: 206 Commander decks listed by MTGJSON in December 2026. The 20 Collector's Edition variants and the 8 Commander Anthology reprints (CMA, CM2) have the same cards as other decks, so `data:build` leaves them out and 178 precons ship
 - Images: fetched on first use from Scryfall, cached, never bundled. `small` for tiles, `normal` for zoom
 - In-app buttons: "Update precon list" (MTGJSON allows browser requests) and "Download images" (for the four chosen decks, with progress; stored in Cache Storage rather than IndexedDB)
 
@@ -361,7 +361,11 @@ Tidus, Yuna, Kimahri, Sin and Altered Ego finish the Counter Blitz precon. It ha
   - `sinDrain` removes all counters from the chosen permanents (`what: 'drain'`); the engine picks opponents' permanents and your own permanents that carry only stun counters. Approximation: this happens as an enter trigger, not as a replacement effect.
   - When it dies its counters go to your creature and `tuckSelf` shuffles it into the library. With no target, the whole trigger is removed, as the rules say.
 
-## Round 36 – Collector's Editions left out
+## Round 36 – Duplicate precons left out
 
-The 20 Collector's Edition precons have exactly the same commanders and cards as their regular decks; only the printings differ. `scripts/build-data.ts` drops a Collector's Edition whose cards match a regular deck, so the deck list shows 186 precons instead of 206. A library test checks that no shipped precon repeats another's cards.
+`scripts/build-data.ts` lists each set of commanders and cards once, so the deck list shows 178 precons instead of 206.
+- Collector's Editions (20): exactly the same cards as their regular decks; only the printings differ.
+- Commander Anthology reprints (8: CMA in 2017, CM2 in 2018): reprints of older decks.
+- The regular deck is kept over its Collector's Edition, and the first release over a reprint.
+- A library test checks that no shipped precon repeats another's cards.
 

@@ -59,8 +59,13 @@ d('shipped data', () => {
     expect(bad).toEqual([]);
   });
 
-  it("ships no Collector's Edition that repeats a regular deck's cards", () => {
+  it("ships each precon's cards once: no Collector's Editions or anthology reprints", () => {
     expect(decks.filter((d) => /CollectorSEdition/.test(d.id))).toEqual([]);
+    const keys = decks.filter((d) => d.kind === 'precon').map((d) => JSON.stringify([d.commanders, [...d.cards].sort((x, y) => x[0].localeCompare(y[0]))]));
+    expect(new Set(keys).size).toBe(keys.length);
+    // The original printing stays.
+    expect(decks.map((d) => d.id)).toEqual(expect.arrayContaining(['BreedLethality_C16', 'EvasiveManeuvers_C13']));
+    expect(decks.map((d) => d.id)).not.toContain('BreedLethality_CM2');
   });
 
   it('an unknown card falls back to a flagged vanilla body', () => {

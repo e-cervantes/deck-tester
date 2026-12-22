@@ -3,8 +3,8 @@
  "source": "MTGJSON deck files (card data) - images are fetched from Scryfall at runtime",
  "cards": 6586,
  "supportedCards": 1131,
- "decks": 201,
- "precons": 186,
+ "decks": 193,
+ "precons": 178,
  "practice": 15,
  "fullySupportedDecks": 22
 }
