@@ -89,6 +89,8 @@ export interface CardFilter {
   historic?: boolean;
   /** Has any counter ('any'), a +1/+1 counter ('plus'), or no counters at all ('none'). */
   counters?: 'any' | 'plus' | 'none';
+  /** Entered the battlefield this turn. */
+  enteredThisTurn?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
@@ -103,6 +105,9 @@ export interface Count {
   /** Add another count. */
   plus?: Count;
 }
+
+/** Kinds of counters a permanent can have. */
+export type CounterKind = 'plus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore';
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
@@ -154,7 +159,19 @@ export type TargetSpec =
   | 'ownGraveyardCard'
   | 'tappedCreature'
   /** An artifact you don't control. */
-  | 'opponentArtifact';
+  | 'opponentArtifact'
+  /** A creature attacking you. */
+  | 'creatureAttackingYou'
+  /** A creature you control other than the source. */
+  | 'otherOwnCreature'
+  /** A creature the player the source attacks controls, with power less than the source's power plus one (Auron). */
+  | 'defenderCreatureWeaker'
+  /** An artifact, an enchantment or a tapped creature an opponent controls (Summon: Yojimbo). */
+  | 'oppArtEnchTapped'
+  /** A creature with power 4 or greater. */
+  | 'powerCreature'
+  /** A spell, a nonland permanent, or a card in a graveyard (Endless Detour). */
+  | 'detour';
 
 export type Effect = XScaled &
   (
@@ -269,7 +286,7 @@ export type Effect = XScaled &
   /** Exile the target until the source leaves the battlefield (Summon: Ixion). */
   | { k: 'exileHeld' }
   /** "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). */
-  | { k: 'supportUpTo'; count: number; own?: boolean; other?: boolean }
+  | { k: 'supportUpTo'; count: number; own?: boolean; other?: boolean; /** Count is the X paid for the source (Blitzball Stadium). */ countX?: boolean }
   /** A shield counter on each of up to N target creatures (Protection Magic). */
   | { k: 'shieldUpTo'; count: number }
   /** Search for a Plains card: onto the battlefield tapped if an opponent controls more lands, else into your hand (Scholar of New Horizons). */
@@ -316,6 +333,78 @@ export type Effect = XScaled &
   | { k: 'landDig' }
   /** Put a stun counter on this. */
   | { k: 'stun' }
+  /** A stun counter on the target (Lulu). */
+  | { k: 'stunTarget' }
+  /** Shelinda: a counter on the entering creature if its power is less than the source's, else on the source. */
+  | { k: 'shelinda' }
+  /** A +1/+1 counter on each other creature you control. */
+  | { k: 'countersOthers' }
+  /** +1/+1 counters equal to the source's power on the target (Maester Seymour). */
+  | { k: 'countersByPower' }
+  /** Monstrosity X, X = counters among creatures you control (once: the source becomes monstrous). */
+  | { k: 'monstrosityCounters' }
+  /** Proliferate once for each nontoken creature you control that entered this turn (Tromell). */
+  | { k: 'proliferateEntered' }
+  /** The subject (or the source) explores. */
+  | { k: 'explore' }
+  /** Move +1/+1 counters from the source onto other creatures, one each, chosen by its controller (Forgotten Ancient). */
+  | { k: 'moveCountersOut' }
+  /** Adapt n: n +1/+1 counters if the source has none. */
+  | { k: 'adapt'; n: number }
+  /** A +1/+1 counter on the target commander, or a loyalty counter if it is a planeswalker (Forge of Heroes). */
+  | { k: 'commanderCounter' }
+  /** The counter removed for this ability's cost goes on the target (Nesting Grounds, Rikku). */
+  | { k: 'addMovedCounter' }
+  /** The subject can't be blocked this turn (Rikku). */
+  | { k: 'unblockableSubject' }
+  /** When the target dies this turn, it returns to its owner's hand (Together Forever). */
+  | { k: 'markReturn' }
+  /** The dead subject returns to the battlefield with a flying counter (Luminous Broodmoth). */
+  | { k: 'broodmoth' }
+  /** Damage to the target this turn is prevented and becomes +1/+1 counters (Gatta and Luzzu). */
+  | { k: 'damageToCounters' }
+  /** Destroy up to one artifact the target player controls, chosen by the controller (Wakka). */
+  | { k: 'destroyUpToArtifact' }
+  /** Exile the target until the source leaves, if its power is still less than the source's (Auron). */
+  | { k: 'exileHeldWeaker' }
+  /** Exile the target creature card from a graveyard and make a 1/1 flying Spirit, with a counter if its mana value is 4 or more. */
+  | { k: 'sending' }
+  /** Until end of turn the target can't be blocked and draws a card per kind of counter on it when it deals combat damage to a player. */
+  | { k: 'goForGoal' }
+  /** Until your next turn, creatures can't attack you unless their controller pays {2} each (Summon: Yojimbo). */
+  | { k: 'yojimboTax' }
+  /** A Treasure for each opponent who controls a creature with power 4 or greater. */
+  | { k: 'yojimboTreasure' }
+  /** Each opponent returns a creature with the greatest mana value among theirs to its owner's hand. */
+  | { k: 'bounceGreatestMv' }
+  /** Summon: Magus Sisters: one of three modes at random (three counters, shield and 3 life, or fight). */
+  | { k: 'magusRandom' }
+  /** Sacrifice a creature (chosen); if you do, draw, then put a creature card and/or a land card from your hand onto the battlefield. */
+  | { k: 'pilgrimage' }
+  /** Return up to n permanent cards from your graveyard to your hand (chosen). */
+  | { k: 'regrowPermUpTo'; n: number }
+  /** Reveal until a creature card: it goes to hand, the rest to the bottom; then X +1/+1 counters on a creature you control. */
+  | { k: 'whistle' }
+  /** A +1/+1 counter on each creature the target player controls. */
+  | { k: 'countersPlayer' }
+  /** The target's owner puts it on the top or bottom of their library. */
+  | { k: 'detour' }
+  /** Play the hideaway card if you control a creature with this much power. */
+  | { k: 'playHiddenIfPower'; n: number }
+  /** Each player keeps one creature (with a vow counter) and sacrifices the rest. */
+  | { k: 'vow' }
+  /** X +1/+1 counters (X from the trigger) on the target. */
+  | { k: 'countersX' }
+  /** Move every counter from the permanent chosen for the cost onto the target (Resourceful Defense). */
+  | { k: 'moveAllCounters' }
+  /** You may move a counter from a creature you control onto another creature you control, both chosen (Tidus). */
+  | { k: 'moveOwnCounter' }
+  /** Tap the target; then you may have the source become a copy of it, keeping its name, vigilance and this ability (Kimahri). */
+  | { k: 'kimahri' }
+  /** Remove all counters from any number of chosen artifacts, creatures and enchantments; twice that many +1/+1 counters on the source (Sin). */
+  | { k: 'sinDrain' }
+  /** Shuffle the source card from its owner's graveyard into their library. */
+  | { k: 'tuckSelf' }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
   | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
@@ -504,7 +593,11 @@ export type TriggerOn =
   /** You sacrifice a permanent (matching the filter). */
   | 'youSacrifice'
   /** You put one or more counters on a creature you don't control (Generous Patron). */
-  | 'youCounterOpp';
+  | 'youCounterOpp'
+  /** You put one or more counters on a creature (the subject; Rikku). */
+  | 'youCounterCreature'
+  /** An opponent attacks you with one or more creatures (once per combat; Lulu). */
+  | 'oppAttacksYou';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -513,7 +606,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean; /** permLeaves: only when it goes to a graveyard. */ toGraveyard?: boolean };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -570,7 +663,7 @@ export interface Activated extends Ability {
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
-  removeCounterFrom?: 'nonland' | 'any';
+  removeCounterFrom?: 'nonland' | 'any' | 'oppCreature' | 'ownAll';
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
   sacCreature?: { filter?: CardFilter; other: boolean };
   /** Cost: discard this many cards. */
@@ -594,6 +687,8 @@ export interface ManaSource {
   hasteDragon?: boolean;
   any?: boolean;
   amount: number;
+  /** Yuna: the next creature spell you cast this turn enters with two more +1/+1 counters. */
+  grandSummon?: boolean;
   /** Sacrificed when tapped for mana (Treasure). */
   sacrifice?: boolean;
   /** Deals 1 damage to its controller when it pays for coloured mana (painlands; Spire of Industry). */
@@ -616,6 +711,10 @@ export interface ManaSource {
   bonusIf?: { power: number; amount: number };
   /** One mana for each +1/+1 counter on the source (Gyre Sage). */
   perCounter?: boolean;
+  /** Any type of mana a land you control could produce (Incubation Druid). */
+  ownLandColors?: boolean;
+  /** Three mana instead of one while the source has a +1/+1 counter (Incubation Druid). */
+  tripleIfCounter?: boolean;
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -783,6 +882,8 @@ export interface CardDef {
   /** Exiled (and its controller gains life) once it has this many counters. */
   counterExile?: { at: number; gain: number };
   /** Cannot be countered. */
+  /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
+  enterAsCopy?: boolean;
   uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
@@ -870,6 +971,28 @@ export interface GameObject {
   heldBy: number | undefined;
   /** Exiled for good by this permanent (Duplicant's imprint): shown under it while it stays on the battlefield. */
   imprintedOn?: number;
+  /** The turn a counter was last put on it. */
+  counteredTurn?: number;
+  /** The turn it entered the battlefield. */
+  enteredTurn?: number;
+  /** Monstrosity was used. */
+  monstrous?: boolean;
+  /** Keyword counters (flying counter: Luminous Broodmoth). */
+  counterKeywords?: Keyword[];
+  /** Returns to its owner's hand if it dies this turn (Together Forever). */
+  returnTurn?: number;
+  /** Damage dealt to it this turn becomes +1/+1 counters (Gatta and Luzzu). */
+  dmgToCounters?: number;
+  /** X paid when it was cast (Blitzball Stadium's support X). */
+  xPaid?: number;
+  /** Draws per kind of counter when it deals combat damage to a player this turn (Blitzball Stadium). */
+  goalTurn?: number;
+  /** Vow counter: can't attack this player (Promise of Loyalty). */
+  vowFor?: number;
+  /** Extra +1/+1 counters it enters with (Yuna's Grand Summon), set as it is cast. */
+  bonusCounters?: number;
+  /** Waiting for its controller to choose what it enters as a copy of: state-based actions leave it alone. */
+  copyPending?: boolean;
   /** Creature types granted by Auras. */
   grantTypes: string[] | undefined;
   /** Damage already reported to "is dealt damage" triggers. */
@@ -920,6 +1043,10 @@ export interface Player {
   id: number;
   /** The last turn this player put a counter on a creature. */
   counterTurn?: number;
+  /** Creatures attacking this player cost {2} each until this turn number (Summon: Yojimbo). */
+  yojimboUntil?: number;
+  /** Yuna's Grand Summon: the next creature spell this player casts this turn enters with 2n more +1/+1 counters. */
+  grandSummon?: { turn: number; n: number };
   life: number;
   /** Top of the library is the END of the array. */
   library: number[];
@@ -983,6 +1110,8 @@ export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } |
 
 export interface StackItem {
   id: number;
+  /** The kind of counter removed for the cost, put on the target by `addMovedCounter`. */
+  moved?: CounterKind;
   kind: 'spell' | 'trigger' | 'ability';
   /** Object that created the item (the card itself for spells). */
   source: number;
@@ -1104,7 +1233,17 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain';
+  /** 'copy': keep the source's name, add vigilance and the source's own copy trigger (Kimahri). */
+  keepName?: boolean;
+  /** The candidates are cards in this zone of the asking player (not permanents). */
+  zone?: 'hand' | 'graveyard';
+  /** 'shield': also gain this much life. */
+  gain?: number;
+  /** 'keep': the player whose spell made the vow (Promise of Loyalty). */
+  caster?: number;
+  /** 'move': the permanent the counters come from (Forgotten Ancient). */
+  source?: number;
   /** The engine's own pick (bots take these, then stop). Absent: every candidate is fine. */
   best?: number[];
   /** The creatures that may be chosen, the engine's pick first. */

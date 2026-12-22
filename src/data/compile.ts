@@ -294,6 +294,7 @@ function parseSentence(raw: string): Parsed | null {
   if (/^you gain that much life$/i.test(t)) return { effects: [{ k: 'gainDamage' }] };
   if ((m = /^surveil (\d+)$/i.exec(t))) return { effects: [{ k: 'surveil', n: Number(m[1]) }] };
   if (/^proliferate$/i.test(t)) return { effects: [{ k: 'proliferate' }] };
+  if ((m = /^adapt (\d+)$/i.exec(t))) return { effects: [{ k: 'adapt', n: Number(m[1]) }] };
   if (/^put a (?:\+1\/\+1|page) counter on (?:~|it)$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
   if (/^this ability triggers only once each turn$/i.test(t)) return { effects: [] };
   if ((m = /^draw a card for each (.+)$/i.exec(t)) && countPhrase(m[1] as string)) return { effects: [{ k: 'draw', n: 0, xFrom: countPhrase(m[1] as string) as Count }] };
@@ -619,6 +620,10 @@ function parseEffects(text: string): Parsed | null {
   if (/^each other player sacrifices a creature of their choice\. you create a 2\/2 black Zombie creature token for each creature sacrificed this way\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'sacrifice', who: 'eachOpp', zombies: true }] };
   }
+  if (/^(?:continue the pilgrimage — )?sacrifice a creature\. if you do, draw a card, then you may put a creature card and\/or a land card from your hand onto the battlefield\.?$/i.test(text.trim())) return { effects: [{ k: 'pilgrimage' }] };
+  if (/^(?:find another way — )?return one or two target permanent cards from your graveyard to your hand\.?$/i.test(text.trim())) return { effects: [{ k: 'regrowPermUpTo', n: 2 }] };
+  if (/^destroy target creature with power 4 or greater\.?$/i.test(text.trim())) return { target: 'powerCreature', effects: [{ k: 'destroy' }] };
+  if (/^put a \+1\/\+1 counter on each creature target player controls\.?$/i.test(text.trim())) return { target: 'player', effects: [{ k: 'countersPlayer' }] };
   if ((w = /^you may discard a card\. if you do, draw (a|two|three) cards?\.?$/i.exec(text.trim()))) return { effects: [{ k: 'rummage', n: num(w[1] as string) as number }] };
   if (/^target creature you control deals damage equal to its power to each other creature and each opponent\.?$/i.test(text.trim())) return { target: 'ownCreature', effects: [{ k: 'ignite' }] };
   if (/^the owner of target permanent shuffles it into their library, then reveals the top card of their library\. if it's a permanent card, they put it onto the battlefield\.?$/i.test(text.trim())) return { target: 'permanent', effects: [{ k: 'chaosWarp' }] };
@@ -897,6 +902,7 @@ function manaFromEffect(effectText: string): ManaSource | null {
     return { colors: [m[1] as Color, m[2] as Color, m[3] as Color], amount: 1 };
   }
   if (/^Add one mana of any color\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1 };
+  if (/^Add one mana of any color\. When you next cast a creature spell this turn, that creature enters with two additional \+1\/\+1 counters on it\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1, grandSummon: true };
   if (/^Add one mana of any color\. If you control a creature with power 4 or greater, add two mana of any one color instead\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1, bonusIf: { power: 4, amount: 2 } };
   if (/^Add one mana of the chosen colou?r\.?$/i.test(effectText)) return { colors: [], amount: 1, chosen: true };
   if (/^Add one mana of any color in your commander's color identity\.?$/i.test(effectText)) {
@@ -1382,8 +1388,200 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     // Counter Blitz, batch 2
-    if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line)) && type === 'creature') {
-      triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, other: true }] });
+    if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
+      // Support on a creature puts counters on other creatures only.
+      triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Counter Blitz, batch 5
+    if (/^at the beginning of combat on your turn, you may move a counter from target creature you control onto a second target creature you control\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', effects: [{ k: 'moveOwnCounter' }] });
+      continue;
+    }
+    if (/^whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate\. do this only once each turn\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', once: true, oncePerTurn: true, filter: { counters: 'any' }, effects: [{ k: 'draw', n: 1 }, { k: 'proliferate' }] });
+      continue;
+    }
+    if (/^whenever another permanent you control is put into a graveyard from the battlefield, if it had one or more counters on it, you may put that number of \+1\/\+1 counters on target creature\.?$/i.test(line)) {
+      triggers.push({ on: 'permLeaves', cond: { hadCounters: true, toGraveyard: true }, target: 'creature', mayTarget: true, effects: [{ k: 'countersX' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, put a \+1\/\+1 counter on ~ and tap target creature an opponent controls\. then you may have ~ become a copy of that creature, except its name is ~ and it has vigilance and this ability\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'opponentCreature', effects: [{ k: 'countersSelf', n: 1 }, { k: 'kimahri' }] });
+      continue;
+    }
+    if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with X \+1\/\+1 counters on it, where X is twice the number of counters removed this way\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'sinDrain' }] });
+      continue;
+    }
+    if (/^when ~ dies, put its counters on target creature you control, then shuffle ~ into its owner's library\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', lastKnown: 'counters', target: 'ownCreature', effects: [{ k: 'countersX' }, { k: 'tuckSelf' }] });
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of any creature on the battlefield, except it enters with X additional \+1\/\+1 counters on it\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.xCounters = true;
+      continue;
+    }
+    // Counter Blitz, batch 4
+    if (/^whenever ~ attacks, put a \+1\/\+1 counter on it\. when you do, exile target creature defending player controls with power less than ~'s power until ~ leaves the battlefield\.?$/i.test(line)) {
+      // Same-controller triggers resolve last-in first-out: the counter goes on before the exile resolves.
+      triggers.push({ on: 'attacks', target: 'defenderCreatureWeaker', effects: [{ k: 'exileHeldWeaker' }] });
+      triggers.push({ on: 'attacks', effects: [{ k: 'countersSelf', n: 1 }] });
+      continue;
+    }
+    if (/^at the beginning of your end step, you may exile target creature card from a graveyard\. if you do, create a 1\/1 white Spirit creature token with flying\. put a \+1\/\+1 counter on it if the exiled card's mana value is 4 or greater\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', target: 'graveyardCreatureAny', mayTarget: true, effects: [{ k: 'sending' }] });
+      continue;
+    }
+    if (/^when ~ enters, support X\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: 0, countX: true, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    if (/^(?:go for the goal! — )?\{3\}, \{T\}: until end of turn, target creature gains "whenever ~ deals combat damage to a player, draw a card for each kind of counter on it" and it can't be blocked this turn\.?$/i.test(line)) {
+      activated.push({ mana: { generic: 3 }, tap: true, target: 'creature', effects: [{ k: 'goForGoal' }] });
+      continue;
+    }
+    if (creatureSaga && /^exile target artifact, enchantment, or tapped creature an opponent controls\.?$/i.test(line)) {
+      (def.saga ??= []).push({ target: 'oppArtEnchTapped', effects: [{ k: 'exile' }] });
+      continue;
+    }
+    if (creatureSaga && /^II, III — until your next turn, creatures can't attack you unless their controller pays \{2\} for each of those creatures\.?$/i.test(line)) {
+      const ch = { effects: [{ k: 'yojimboTax' as const }] };
+      (def.saga ??= []).push(ch, ch);
+      continue;
+    }
+    if (creatureSaga && /^create X Treasure tokens, where X is the number of opponents who control a creature with power 4 or greater\.?$/i.test(line)) {
+      (def.saga ??= []).push({ effects: [{ k: 'yojimboTreasure' }] });
+      continue;
+    }
+    if (creatureSaga && /^(?:sonic wings — )?each opponent chooses a creature with the greatest mana value among creatures they control\. return those creatures to their owners' hands\.?$/i.test(line)) {
+      (def.saga ??= []).push({ effects: [{ k: 'bounceGreatestMv' }] });
+      continue;
+    }
+    if (creatureSaga && /^II, III, IV — tap up to one target creature and put a stun counter on it\.?$/i.test(line)) {
+      const ch = { target: 'creature' as const, mayTarget: true, effects: [{ k: 'stunTarget' as const }] };
+      (def.saga ??= []).push(ch, ch, ch);
+      continue;
+    }
+    if (creatureSaga && /^I, II, III — choose one at random —$/i.test(line)) {
+      const bullets: string[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*/, ''));
+      if (bullets.length === 3 && /three \+1\/\+1 counters/i.test(bullets[0] as string) && /shield counter/i.test(bullets[1] as string) && /fights up to one/i.test(bullets[2] as string)) {
+        const ch = { effects: [{ k: 'magusRandom' as const }] };
+        (def.saga ??= []).push(ch, ch, ch);
+      } else issues.push(line);
+      continue;
+    }
+    if ((m = /^at the beginning of combat on your turn, put a \+1\/\+1 counter on target creature you control\. then if you control a creature with power (\d+) or greater, you may play the exiled card without paying its mana cost\.?$/i.exec(line))) {
+      triggers.push({ on: 'combatStart', target: 'ownCreature', effects: [{ k: 'counters', n: 1 }, { k: 'playHiddenIfPower', n: Number(m[1]) }] });
+      continue;
+    }
+    if (/^each player puts a vow counter on a creature they control and sacrifices the rest\. each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'vow' }] };
+      continue;
+    }
+    if (/^whenever a permanent you control leaves the battlefield, if it had counters on it, put those counters on target permanent you control\.?$/i.test(line)) {
+      triggers.push({ on: 'permLeaves', cond: { hadCounters: true }, target: 'ownPermanent', effects: [{ k: 'countersX' }] });
+      continue;
+    }
+    if (/^\{4\}\{W\}: move any number of counters from target permanent you control onto a second target permanent you control\.?$/i.test(line)) {
+      activated.push({ mana: { generic: 4, W: 1 }, tap: false, removeCounterFrom: 'ownAll', target: 'ownPermanent', effects: [{ k: 'moveAllCounters' }] });
+      continue;
+    }
+    if (/^the owner of target spell, nonland permanent, or card in a graveyard puts it on their choice of the top or bottom of their library\.?$/i.test(line)) {
+      def.spell = { target: 'detour', effects: [{ k: 'detour' }] };
+      continue;
+    }
+    if (/^reveal cards from the top of your library until you reveal a creature card\. put that card into your hand and the rest on the bottom of your library in a random order\. when you reveal a creature card this way, put X \+1\/\+1 counters on target creature you control, where X is the mana value of that card\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'whistle' }] };
+      continue;
+    }
+    // Counter Blitz, batch 3
+    if (/^whenever an opponent attacks you, choose target creature attacking you\. put a stun counter on that creature\.?$/i.test(line)) {
+      triggers.push({ on: 'oppAttacksYou', target: 'creatureAttackingYou', effects: [{ k: 'stunTarget' }] });
+      continue;
+    }
+    if (/^whenever you put one or more counters on a creature, until end of turn, that creature can't be blocked by creatures your opponents control\.?$/i.test(line)) {
+      triggers.push({ on: 'youCounterCreature', effects: [{ k: 'unblockableSubject' }] });
+      continue;
+    }
+    if (/^\{1\}, \{T\}: Move a counter from target creature an opponent controls onto target creature you control\. Activate only as a sorcery\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 1 }, sorcery: true, removeCounterFrom: 'oppCreature', target: 'ownCreature', effects: [{ k: 'addMovedCounter' }] });
+      continue;
+    }
+    if (/^\{1\}, \{T\}: Move a counter from target permanent you control onto a second target permanent\. Activate only as a sorcery\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 1 }, sorcery: true, removeCounterFrom: 'any', target: 'permanent', effects: [{ k: 'addMovedCounter' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, put a number of \+1\/\+1 counters equal to ~'s power on another target creature you control\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'otherOwnCreature', effects: [{ k: 'countersByPower' }] });
+      continue;
+    }
+    if (/^\{3\}\{G\}\{G\}: Monstrosity X, where X is the number of counters among creatures you control\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 3, G: 2 }, effects: [{ k: 'monstrosityCounters' }] });
+      continue;
+    }
+    if (/^each other nontoken creature you control enters with an additional \+1\/\+1 counter on it\.?$/i.test(line)) {
+      def.enterBonus = { filter: { type: 'creature', nontoken: true }, n: 1 };
+      continue;
+    }
+    if (/^\{1\}, \{T\}: Proliferate X times, where X is the number of nontoken creatures you control that entered this turn\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 1 }, effects: [{ k: 'proliferateEntered' }] });
+      continue;
+    }
+    if (/^whenever another creature you control enters, put a \+1\/\+1 counter on that creature if its power is less than ~'s power\. otherwise, put a \+1\/\+1 counter on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', effects: [{ k: 'shelinda' }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, destroy up to one target artifact that player controls and put a \+1\/\+1 counter on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'destroyUpToArtifact' }, { k: 'countersSelf', n: 1 }] });
+      continue;
+    }
+    if (/^at the beginning of your end step, if a counter was put on ~ this turn, put a \+1\/\+1 counter on each other creature you control\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', cond: { selfCountered: true }, effects: [{ k: 'countersOthers' }] });
+      continue;
+    }
+    if (/^whenever a creature you control enters, it explores\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', effects: [{ k: 'explore' }] });
+      continue;
+    }
+    if (/^at the beginning of your upkeep, you may move any number of \+1\/\+1 counters from ~ onto other creatures\.?$/i.test(line)) {
+      triggers.push({ on: 'upkeep', effects: [{ k: 'moveCountersOut' }] });
+      continue;
+    }
+    if (/^\{T\}: Add one mana of any type that a land you control could produce\. If ~ has a \+1\/\+1 counter on it, add three mana of that type instead\.?$/i.test(line)) {
+      mana = { colors: [], amount: 1, ownLandColors: true, tripleIfCounter: true };
+      continue;
+    }
+    if (/^multikicker \{2\}$/i.test(line)) {
+      // Multikicker {2} works as {X}{X}: X is the number of times it was kicked.
+      def.xCost = true;
+      def.xTimes = 2;
+      continue;
+    }
+    if (/^~ enters with a charge counter on it for each time it was kicked\.?$/i.test(line) && def.xTimes === 2) {
+      def.xCounters = true;
+      continue;
+    }
+    if (/^\{T\}: Add \{C\} for each charge counter on ~\.?$/.test(line)) {
+      mana = { colors: [], amount: 0, perCounter: true };
+      continue;
+    }
+    if (/^\{T\}: Choose target commander that entered this turn\. Put a \+1\/\+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker\.?$/i.test(line)) {
+      activated.push({ tap: true, target: 'commanderCreature', targetFilter: { enteredThisTurn: true }, effects: [{ k: 'commanderCounter' }] });
+      continue;
+    }
+    if (/^\{1\}: Choose target creature with a counter on it\. When that creature dies this turn, return that card to its owner's hand\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 1 }, target: 'creature', targetFilter: { counters: 'any' }, effects: [{ k: 'markReturn' }] });
+      continue;
+    }
+    if (/^whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it\.?$/i.test(line)) {
+      triggers.push({ on: 'anyDies', yours: true, filter: { type: 'creature', notKeyword: 'flying' }, effects: [{ k: 'broodmoth' }] });
+      continue;
+    }
+    if (/^when ~ enters, choose target creature you control\. If damage would be dealt to that creature this turn, prevent that damage and put that many \+1\/\+1 counters on it\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'ownCreature', effects: [{ k: 'damageToCounters' }] });
       continue;
     }
     if (/^whenever you put one or more counters on a creature you don't control, draw a card\.?$/i.test(line)) {
@@ -2474,7 +2672,7 @@ export function compileCard(raw: RawCard): Compiled {
   }
   if (creatureSaga && def.saga) def.plainSaga = true;
   // "Exile ... until ~ leaves the battlefield": the card returns what it holds when it leaves.
-  if (JSON.stringify([def.triggers, def.saga, def.spell, activated]).includes('"exileHeld"')) def.holdsExile = true;
+  if (JSON.stringify([def.triggers, def.saga, def.spell, activated]).includes('"exileHeld')) def.holdsExile = true;
   // A word read as a creature type that is really a colour, card type or state ("Attacking creatures",
   // "Commander creatures", "Black creatures") would silently match nothing: flag the card instead.
   const misread = new Set<string>();

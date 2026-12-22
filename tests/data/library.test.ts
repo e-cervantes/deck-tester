@@ -59,6 +59,15 @@ d('shipped data', () => {
     expect(bad).toEqual([]);
   });
 
+  it("ships each precon's cards once: no Collector's Editions or anthology reprints", () => {
+    expect(decks.filter((d) => /CollectorSEdition/.test(d.id))).toEqual([]);
+    const keys = decks.filter((d) => d.kind === 'precon').map((d) => JSON.stringify([d.commanders, [...d.cards].sort((x, y) => x[0].localeCompare(y[0]))]));
+    expect(new Set(keys).size).toBe(keys.length);
+    // The original printing stays.
+    expect(decks.map((d) => d.id)).toEqual(expect.arrayContaining(['BreedLethality_C16', 'EvasiveManeuvers_C13']));
+    expect(decks.map((d) => d.id)).not.toContain('BreedLethality_CM2');
+  });
+
   it('an unknown card falls back to a flagged vanilla body', () => {
     const entry: DeckEntry = { ...decks[0]!, cards: [['Not A Real Card', 99]], commanders: ['Also Fake'] };
     const built = buildDeck(entry, lib);
@@ -68,7 +77,7 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
     const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);

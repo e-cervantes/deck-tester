@@ -22,6 +22,20 @@ for (const file of readdirSync(IN).sort()) {
   decks.push(converted.entry);
 }
 
+// Decks with the same commanders and cards are listed once: Collector's Editions (only the printings differ)
+// and Commander Anthology reprints. The regular deck is kept over a Collector's Edition, then the first release.
+const cardsKey = (d: DeckEntry) => JSON.stringify([d.commanders, [...d.cards].sort((a, b) => a[0].localeCompare(b[0]))]);
+const collector = (d: DeckEntry) => /CollectorSEdition/.test(d.id);
+const kept = new Map<string, DeckEntry>();
+const dropped: DeckEntry[] = [];
+for (const d of [...decks].sort((a, b) => Number(collector(a)) - Number(collector(b)) || a.releaseDate.localeCompare(b.releaseDate) || a.id.localeCompare(b.id))) {
+  const key = cardsKey(d);
+  if (kept.has(key)) dropped.push(d);
+  else kept.set(key, d);
+}
+for (const d of dropped) decks.splice(decks.indexOf(d), 1);
+if (dropped.length) console.log(`${dropped.length} duplicate decks left out: ${dropped.map((d) => d.id).join(', ')}`);
+
 const practice = generatePracticeDecks(lib);
 const all = [...practice, ...decks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name))];
 

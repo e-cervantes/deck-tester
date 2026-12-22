@@ -13,7 +13,7 @@ Goal: a Commander-only deck tester that runs offline in a mobile-first web page 
 ## Data
 
 - Card data: MTGJSON deck files. Each deck file embeds full card data (rules text, costs, types, Scryfall ids), so the 25 MB Scryfall bulk file turned out not to be needed
-- Precon lists: 206 Commander decks listed by MTGJSON in December 2026; Collector's Edition variants are listed separately
+- Precon lists: 206 Commander decks listed by MTGJSON in December 2026. The 20 Collector's Edition variants and the 8 Commander Anthology reprints (CMA, CM2) have the same cards as other decks, so `data:build` leaves them out and 178 precons ship
 - Images: fetched on first use from Scryfall, cached, never bundled. `small` for tiles, `normal` for zoom
 - In-app buttons: "Update precon list" (MTGJSON allows browser requests) and "Download images" (for the four chosen decks, with progress; stored in Cache Storage rather than IndexedDB)
 
@@ -305,3 +305,67 @@ Eleven more Counter Blitz cards (32 of the deck's 93 cards are still flagged), p
   - The exiled card gets `imprintedOn` and is shown under Duplicant like a held card. When Duplicant leaves, the card stays in its owner's exile.
   - "You may": triggers with `mayTarget` always ask, and `DeclineTarget` chooses no target ("Choose no target" in the target sheet). The engine declines rather than exile one of its own creatures.
 - **Land plays** show in the stack box for a moment ("Land played", display only: lands don't use the stack and can't be responded to).
+
+## Round 33 – Counter Blitz batch 3
+
+Fifteen more Counter Blitz cards: Lulu, Rikku, Shelinda, Wakka, Maester Seymour, Tromell, Path of Discovery, Forgotten Ancient, Incubation Druid, Everflowing Chalice, Forge of Heroes, Nesting Grounds, Together Forever, Luminous Broodmoth, Gatta and Luzzu.
+
+- New triggers: `oppAttacksYou` (once per combat; Lulu stuns a chosen attacker via target `creatureAttackingYou`), `youCounterCreature` (Rikku: that creature can't be blocked this turn). End step `cond.selfCountered` (a counter was put on the source this turn: `GameObject.counteredTurn`).
+- Moving counters: `takeCounter` / `giveCounter` know the counter kinds (`CounterKind`). Nesting Grounds and Rikku's Steal remove the counter as the ability is activated (`Activate.from`, `removeCounterFrom: 'any' | 'oppCreature'`) and `addMovedCounter` puts the same kind on the target: a +1/+1 counter first when it goes to your own permanent, a stun counter first when it goes to an opponent's. Approximation: the counter is removed even if the target becomes illegal.
+- Explore (`explore`: a land on top goes to hand; otherwise a +1/+1 counter, then the player keeps the card on top or puts it in the graveyard), monstrosity counting counters (`monstrosityCounters`, `GameObject.monstrous`), adapt, Shelinda, Maester Seymour (`countersByPower`, target `otherOwnCreature`), Tromell (`enterBonus` on nontoken creatures; `proliferateEntered` uses `GameObject.enteredTurn`).
+- Forgotten Ancient moves its counters at upkeep through the up-to sheet (`what: 'move'`, one counter per chosen creature; the engine keeps them). Wakka chooses the artifact to destroy the same way (`what: 'destroy'`).
+- Mana: `ownLandColors` and `tripleIfCounter` (Incubation Druid); Everflowing Chalice's multikicker {2} works as {X}{X} with X charge counters (`xTimes: 2`, `xCounters`) and taps for {C} per counter.
+- Forge of Heroes: `CardFilter.enteredThisTurn` on a commander target.
+- Together Forever (`markReturn`: it returns to its owner's hand if it dies this turn), Luminous Broodmoth (`broodmoth`: back with a flying counter, `GameObject.counterKeywords`), Gatta and Luzzu (`damageToCounters`: damage this turn becomes +1/+1 counters; like shield counters, checked after the damage is marked, so lifelink and damage triggers still happen).
+- The fuzz test's time limit is now 90 s (it takes about 30 s on a slow machine).
+
+## Round 34 – Counter Blitz batch 4
+
+Thirteen more Counter Blitz cards: Auron, Summoner's Sending, Blitzball Stadium, Summon: Yojimbo, Summon: Valefor, Summon: Magus Sisters, Yuna's Decision, Yuna's Whistle, Collective Effort, Endless Detour, Fight Rigging, Promise of Loyalty, Resourceful Defense.
+
+- Auron: two attack triggers. The counter resolves first, then `exileHeldWeaker` (target `defenderCreatureWeaker`) exiles the creature until Auron leaves, if its power is still less than Auron's.
+- Summoner's Sending (`sending`), Blitzball Stadium:
+  - support X uses the X paid (`GameObject.xPaid`, `supportUpTo.countX`);
+  - `goForGoal`: unblockable, and draws per kind of counter on combat damage to a player, `GameObject.goalTurn`.
+- Creature Sagas:
+  - Yojimbo: target `oppArtEnchTapped`; `yojimboTax` (`Player.yojimboUntil`: {2} per attacker until your next turn, added in `attackTaxOn`); `yojimboTreasure`.
+  - Valefor: `bounceGreatestMv`. Each opponent's choice among tied creatures is made by the engine; it returns their least valuable one.
+  - Magus Sisters: `magusRandom`. The mode comes from the seeded RNG; the player chooses the creature through the up-to sheet, with `what: 'fight'` for the fight and `gain` for Defense!.
+- Up-to sheet kinds:
+  - `sacrifice`: Yuna's Decision. It draws, then offers a creature card and a land card from the hand (`what: 'toBattlefield'`, `zone: 'hand'`).
+  - `toHand`: return up to two permanent cards from the graveyard (`zone: 'graveyard'`).
+  - `keep`: Promise of Loyalty. Each player, starting with the caster, keeps one creature; it gets `GameObject.vowFor` and can't attack that player.
+- Yuna's Whistle (`whistle`), Collective Effort:
+  - modes `powerCreature` and `countersPlayer`;
+  - escalate still plays as "choose one", like other "one or more" spells with targets.
+- Endless Detour: target `detour`, which can be a spell, a nonland permanent or a card in a graveyard. The owner then chooses top or bottom through a one-card scry.
+- Fight Rigging: `playHiddenIfPower`. An instant or sorcery hidden card stays exiled.
+- Resourceful Defense:
+  - the leaves trigger carries the count of +1/+1 counters as X (`countersX`);
+  - `{4}{W}` moves every counter of the permanent chosen at activation (`removeCounterFrom: 'ownAll'`, `moveAllCounters`).
+
+## Round 35 – Counter Blitz batch 5: the deck is 100%
+
+Tidus, Yuna, Kimahri, Sin and Altered Ego finish the Counter Blitz precon. It has no unsupported cards and is in the library test's 100% list.
+
+- Tidus:
+  - at combat the player may move a counter between two of their creatures (up-to `what: 'moveFrom'`, then `'move'`, which now moves any counter kind);
+  - Cheer: `combatDamage` with `once`, `oncePerTurn` and `filter.counters`.
+- Yuna:
+  - Grand Summon: mana with `grandSummon` sets `Player.grandSummon`; the next creature spell cast that turn gets `GameObject.bonusCounters`;
+  - a `permLeaves` trigger with `cond.toGraveyard`; `countersX` now counts every counter kind on the permanent that left.
+- Copies: `becomeCopy` replaces `def` and keeps `baseDef`, which is restored when the permanent leaves.
+  - Kimahri keeps its name, gains vigilance and keeps its own copy trigger. The copy is offered through the up-to sheet (`what: 'copy'`, `keepName`).
+  - Altered Ego (`enterAsCopy`) asks as it resolves. `GameObject.copyPending` keeps state-based actions off it until the player chooses. A copied creature's enter triggers then happen, and a copied creature Saga starts at chapter I.
+- Sin:
+  - `sinDrain` removes all counters from the chosen permanents (`what: 'drain'`); the engine picks opponents' permanents and your own permanents that carry only stun counters. Approximation: this happens as an enter trigger, not as a replacement effect.
+  - When it dies its counters go to your creature and `tuckSelf` shuffles it into the library. With no target, the whole trigger is removed, as the rules say.
+
+## Round 36 – Duplicate precons left out
+
+`scripts/build-data.ts` lists each set of commanders and cards once, so the deck list shows 178 precons instead of 206.
+- Collector's Editions (20): exactly the same cards as their regular decks; only the printings differ.
+- Commander Anthology reprints (8: CMA in 2017, CM2 in 2018): reprints of older decks.
+- The regular deck is kept over its Collector's Edition, and the first release over a reprint.
+- A library test checks that no shipped precon repeats another's cards.
+
