@@ -386,3 +386,33 @@ How it plays:
 - Nothing is animated at instant speed, in replays or with reduced motion.
 - A time limit clears any leftover ghosts, so an effect can never hold the game up.
 
+
+## Round 38 – Draconic Destruction at 100%
+
+Atarka, World Render's Starter Commander deck: its 27 flagged cards now compile, so every non-basic card in it is implemented.
+- Attack and damage triggers:
+  - Atarka gives an attacking Dragon double strike (`subjectKeyword`).
+  - Flameblast Dragon asks its controller for X: an up-to choice with `what: 'payX'`, `UpToChoice.x`. The engine suggests just enough X to kill a creature, or everything at a player; the card sheet has an X stepper and "Don't pay".
+  - Mordant Dragon deals its combat damage again to up to one creature the damaged player controls, chosen (`damageUpToX`).
+  - Dream Pillager exiles that many cards, which can be cast this turn (`impulse` with `byTrigger`, `spellsOnly`).
+  - Dragon Mage and Runehorn Hellkite (from the graveyard, exiling itself: `Activated.exileSelf`) wheel everyone (`wheel`).
+  - Savage Ventmaw's mana lasts the whole turn (`Player.pool.allTurn`).
+- Choices for other players: Demanding Dragon's target opponent picks a creature to sacrifice or takes 5 damage (`what: 'punish'`). Loaming Shaman picks the cards a player shuffles back from their graveyard (`what: 'shuffleIn'`, `zoneOf`).
+- Fights:
+  - Foe-Razer Regent and Frontier Siege (Dragons) fight a target (`fightTarget`).
+  - Primal Might pumps by X, then fights up to one creature, chosen (`fightUpTo`).
+  - Fights go through one `fight()` helper. Foe-Razer Regent (`fightBonus`) gives each fighter two counters at the next end step (`endCounters`).
+- Becoming a creature: Sarkhan, the Dragonspeaker's +1 and Atarka Monument (`animate`, `GameObject.animated`, cleared at end of turn; `isCreature` honours it and the board shows its power and toughness). Sarkhan's −6 gives an emblem (`Player.emblems`): two more cards each draw step, discard your hand at your end step.
+- Boast: "Boast — " abilities are marked `Activated.boast` and work only if the creature attacked this turn, once a turn. Dragonkin Berserker makes them {1} cheaper per Dragon (`boastDiscount`).
+  - The attackers are recorded on the player (`Player.attacked`), not on each creature. Setting a new field on many objects mid-game gave them different shapes and made `cloneState` about four times slower.
+- Others:
+  - Akoum Hellkite (more damage for a Mountain);
+  - Thundermaw Hellkite (pings and taps opponents' fliers);
+  - Verix Bladewing (legendary Karox token);
+  - Hoard-Smelter Dragon (`smelt`);
+  - Frontier Siege (Khans): {G}{G} at the start of each main phase, new trigger `mainStart`;
+  - Hunter's Prowess and Hunter's Insight: combat damage draws that many (`drawDmgTurn`);
+  - Clan Defiance (targets `flyingCreature` and `nonflyingCreature`);
+  - Harbinger of the Hunt (`sweep` with `other`);
+  - Provoke the Trolls, Unleash Fury (`doublePower`), Drumhunter;
+  - Talisman of Impulse and the other nine Talismans.

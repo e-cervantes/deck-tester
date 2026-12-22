@@ -1,4 +1,4 @@
-import { creatureStats, hasKeyword, type GameObject, type GameState, type Keyword } from '../engine';
+import { attackedThisTurn, creatureStats, hasKeyword, type GameObject, type GameState, type Keyword } from '../engine';
 
 const KEYWORDS: [Keyword, string][] = [
   ['flying', 'Flying'],
@@ -84,6 +84,10 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
     if (!printed.has(k)) gained.push(label);
   }
   if (o.tapped) flags.push('Tapped');
+  if (o.animated) flags.push('A creature until end of turn');
+  if (o.drawDmgTurn === s.turn) flags.push('Combat damage to a player draws that many cards this turn');
+  if (o.endCounters) flags.push(`Gets ${o.endCounters} +1/+1 counters at the next end step`);
+  if (attackedThisTurn(s, o) && o.def.activated?.some((a) => a.boast)) flags.push('Attacked this turn: boast is ready');
   if (o.summoningSick && o.def.type === 'creature' && !hasKeyword(o, 'haste')) flags.push('Summoning sick');
   if (o.stun) flags.push(`${o.stun} stun counter${o.stun > 1 ? 's' : ''}`);
   if (o.shield) flags.push(`${o.shield} shield counter${o.shield > 1 ? 's' : ''} (prevents the next damage or destroy)`);
