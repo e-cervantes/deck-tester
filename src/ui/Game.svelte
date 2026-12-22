@@ -976,7 +976,7 @@
         {@const c = obj(a.id)}
         {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
         <div class="holdrow">
-          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { pickHidden = pickKey(myPickAsk); tapCard(c.id); }} />
+          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
           <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
         </div>
       {/each}
@@ -993,7 +993,7 @@
         {#if a.id !== undefined}
           {@const c = obj(a.id)}
           <div class="holdrow">
-            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { holdHidden = holdKey(myHoldAsk); tapCard(c.id); }} />
+            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (holdHidden = holdKey(myHoldAsk)), () => (holdHidden = null))} />
             <button class="primary grow" onclick={() => act(a)}>Exile {c.def.name}</button>
           </div>
         {/if}
