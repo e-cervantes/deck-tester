@@ -523,6 +523,7 @@ function queueTrigger(
   preTarget?: Target,
   subject?: number,
   x?: number,
+  spell?: number,
 ): void {
   if (source.blank) return;
   if (t.oncePerTurn) {
@@ -538,6 +539,7 @@ function queueTrigger(
   if (preTarget) pending.preTarget = preTarget;
   if (subject !== undefined) pending.subject = subject;
   if (x !== undefined) pending.x = x;
+  if (spell !== undefined) pending.spell = spell;
   s.pending.push(pending);
 }
 
@@ -596,6 +598,10 @@ function zombieToken(s: GameState, owner: number, tapped = false): void {
 }
 
 function queueDies(s: GameState, dying: GameObject): void {
+  if (!dying.isToken && dying.def.type === 'creature') {
+    const dp = player(s, dying.owner);
+    dp.deaths = { turn: s.turn, n: dp.deaths?.turn === s.turn ? dp.deaths.n + 1 : 1 };
+  }
   if (deathReplacer(s, dying)) return;
   for (const t of dying.def.triggers ?? []) {
     // "~ or another X dies" triggers see their own death, as do plain "~ dies" triggers.
@@ -684,6 +690,8 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     if (o.animated) o.animated = undefined;
     if (o.endCounters) o.endCounters = undefined;
     if (o.drawDmgTurn !== undefined) o.drawDmgTurn = undefined;
+    if (o.goaded) o.goaded = undefined;
+    if (o.exerted) o.exerted = undefined;
     o.goalTurn = undefined;
     o.vowFor = undefined;
     o.grantP = o.grantT = 0;
@@ -859,6 +867,7 @@ function tappedLandCondition(s: GameState, o: GameObject): boolean {
   if (c.otherSubtype && others.filter((x) => subtypesOf(x.def).includes(c.otherSubtype!.name)).length >= c.otherSubtype.n) return true;
   if (c.types && lands.some((x) => x.def.landTypes?.some((t) => c.types?.includes(t)))) return true;
   if (c.revealTypes && player(s, o.owner).hand.some((id) => id !== o.id && obj(s, id).def.landTypes?.some((t) => c.revealTypes?.includes(t)))) return true;
+  if (c.revealSubtype && player(s, o.owner).hand.some((id) => id !== o.id && subtypesOf(obj(s, id).def).includes(c.revealSubtype as string))) return true;
   return false;
 }
 
@@ -1006,6 +1015,20 @@ export function manaAvailable(s: GameState, playerId: number): { total: number; 
     for (const c of src.colors) colors[c] = (colors[c] ?? 0) + src.amount;
   }
   return { total, colors, byId };
+}
+
+/** The engine's pick for the next share of divided damage: kill the most valuable creature it can, else hit the weakest opponent, else pile it on. */
+function divideBest(s: GameState, a: PendingUpTo, left: number[], rest: number): Extract<Action, { type: 'UpToChoice' }> {
+  const assigned = (id: number) => a.chosen.filter((x) => x === id).length;
+  // Never the chooser's own creatures or the chooser, unless nothing else is left.
+  const objs = left.filter((id) => id >= 0).map((id) => obj(s, id)).filter((o) => o.owner !== a.player);
+  const need = (o: GameObject) => Math.max(1, (o.def.type === 'planeswalker' && !o.animated ? o.loyalty : creatureStats(s, o)[1] - o.damage) - assigned(o.id));
+  const kills = objs.filter((o) => need(o) <= rest).sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id);
+  if (kills[0]) return { type: 'UpToChoice', id: kills[0].id, x: need(kills[0]) };
+  const players = left.filter((id) => id < 0 && -id - 1 !== a.player).sort((x, y) => player(s, -x - 1).life - player(s, -y - 1).life || y - x);
+  if (players[0] !== undefined) return { type: 'UpToChoice', id: players[0], x: rest };
+  const top = objs.sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id)[0];
+  return { type: 'UpToChoice', id: top ? top.id : (left[0] as number), x: rest };
 }
 
 /** Did this creature attack this turn (boast)? */
@@ -1277,6 +1300,8 @@ export function castCost(s: GameState, o: GameObject, x = 0): Cost {
   }
   const sr = o.def.selfReduce;
   if (sr) reduce += sr.per * countOf(s, o.owner, sr.count);
+  const rs = o.def.reduceIfSubtype;
+  if (rs && player(s, o.owner).battlefield.some((id) => subs(obj(s, id)).includes(rs.subtype))) reduce += rs.n;
   const generic = Math.max(0, o.def.cost.generic + tax + x * (o.def.xTimes ?? 1) - reduce);
   return generic === o.def.cost.generic ? o.def.cost : { ...o.def.cost, generic };
 }
@@ -1309,6 +1334,12 @@ function shielded(o: GameObject, controller: number): boolean {
   return hasKeyword(o, 'shroud') || (o.owner !== controller && hasKeyword(o, 'hexproof'));
 }
 
+/** Protection from a colour the source has. */
+function protectedFrom(o: GameObject, src: GameObject | undefined): boolean {
+  const pr = o.def.protection;
+  return !!pr && !!src && (src.def.colors ?? []).some((c) => pr.includes(c));
+}
+
 /** Auras and Equipment attached to this object. */
 function attachmentsOf(s: GameState, o: GameObject): GameObject[] {
   const out: GameObject[] = [];
@@ -1339,9 +1370,10 @@ function wardOk(s: GameState, o: GameObject, controller: number): boolean {
 }
 
 export function enumTargets(s: GameState, spec: TargetSpec, controller: number, source?: number, checkWard = true, filter?: CardFilter): Target[] {
-  const out = rawTargets(s, spec, controller, source, checkWard);
-  if (!filter) return out;
+  let out = rawTargets(s, spec, controller, source, checkWard);
   const src = source !== undefined ? s.objects[source] : undefined;
+  if (src?.def.colors?.length) out = out.filter((t) => t.t !== 'object' || !protectedFrom(obj(s, t.id), src));
+  if (!filter) return out;
   return out.filter((t) => t.t !== 'object' || matches(s, obj(s, t.id), filter, src));
 }
 
@@ -1774,7 +1806,8 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
   }
   for (const id of p.battlefield) {
     const o = obj(s, id);
-    if (o.stun > 0 && o.tapped) o.stun--;
+    if (o.exerted) o.exerted = undefined;
+    else if (o.stun > 0 && o.tapped) o.stun--;
     else if (!frozen.has(id)) o.tapped = false;
     o.summoningSick = false;
     o.loyaltyUsed = false;
@@ -1927,6 +1960,12 @@ function endTurn(s: GameState): void {
     log(s, `discards ${n} card${n === 1 ? '' : 's'} (Sarkhan's emblem)`);
   }
   fireOn(s, p.id, 'endStep');
+  // Gadrak: count this turn's deaths now (end step triggers resolve after the turn number moves on).
+  if (s.pending.some((pt) => pt.ability.effects.some((e) => e.k === 'treasurePerDeath'))) {
+    let n = 0;
+    for (const q of s.players) if (q.deaths?.turn === s.turn) n += q.deaths.n;
+    for (const pt of s.pending) if (pt.x === undefined && pt.ability.effects.some((e) => e.k === 'treasurePerDeath')) pt.x = n;
+  }
   for (const q of s.players) {
     if (q.eliminated || q.id === p.id) continue;
     for (const id of q.battlefield) {
@@ -2381,6 +2420,7 @@ function extrasPayable(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
 function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number]): string | null {
   if (a.once && o.loyaltyUsed) return 'Already used this turn';
   if (a.boast && !attackedThisTurn(s, o)) return 'Boast: only if it attacked this turn';
+  if (a.cond?.selfCounter && o.counters <= 0) return 'Only while it has a +1/+1 counter on it';
   if (a.sacArtifacts && artifactsFor(s, p, o.id, false).length < a.sacArtifacts) return `Needs ${a.sacArtifacts} other artifact${a.sacArtifacts > 1 ? 's' : ''} to sacrifice`;
   if (a.tapArtifacts && artifactsFor(s, p, o.id, true).length < a.tapArtifacts) return `Needs ${a.tapArtifacts} untapped artifact${a.tapArtifacts > 1 ? 's' : ''} to tap`;
   if (a.payLifeIdentity && p.life <= p.identity.length) return 'Not enough life to pay';
@@ -2620,6 +2660,15 @@ export function legalActions(s: GameState): Action[] {
       const best = xs.filter((x) => x.type === 'UpToChoice' && x.x === a.xBest);
       return a.xBest ? [...best, ...xs.filter((x) => !best.includes(x)), { type: 'UpToChoice' }] : [{ type: 'UpToChoice' }, ...xs];
     }
+    if (a.what === 'divide') {
+      const left = upToLeft(s, a);
+      if (!left.length) return [{ type: 'UpToChoice' }];
+      const rest = a.n - a.chosen.length;
+      const best = divideBest(s, a, left, rest);
+      const out: Action[] = [best];
+      for (const id of left) for (let x = 1; x <= rest; x++) if (!(id === best.id && x === best.x)) out.push({ type: 'UpToChoice', id, x });
+      return out;
+    }
     const left = upToLeft(s, a);
     const all = left.map((id): Action => ({ type: 'UpToChoice', id }));
     // The engine's pick first; once those are taken, stopping comes before the rest.
@@ -2740,12 +2789,16 @@ export function legalActions(s: GameState): Action[] {
         if (o.summoningSick && !hasKeyword(o, 'haste')) continue;
         if (o.phasedUntil !== undefined) continue;
         if (hasKeyword(o, 'defender') || o.noAttack || !bigAllyOk(s, p, o)) continue;
+        if (o.def.attackNeedsArtifacts !== undefined && p.battlefield.filter((x) => isArtifact(obj(s, x).def)).length < o.def.attackNeedsArtifacts) continue;
+        const goad = o.goaded && s.turn < o.goaded.until ? o.goaded : undefined;
+        // A goaded creature attacks a player other than its goader if it can.
+        const goadSkip = goad && targets.some((t) => t.id !== goad.by && o.vowFor !== t.id) ? goad.by : -1;
         for (const t of targets) {
-          if (o.vowFor === t.id) continue;
+          if (o.vowFor === t.id || t.id === goadSkip) continue;
           const tax = attackTaxOn(s, t.id);
           if (tax > 0 && !findPayment(s, p.id, { generic: tax })) continue;
           out.push({ type: 'Attack', id, target: t.id });
-          if (hasKeyword(o, 'mustAttack')) forced = true;
+          if (hasKeyword(o, 'mustAttack') || goad) forced = true;
         }
       }
       // Instant-speed plays are possible once attackers are declared (Misleading Signpost needs this).
@@ -2787,6 +2840,7 @@ export function legalActions(s: GameState): Action[] {
           if (hasKeyword(atk, 'nonbasicLandwalk') && p.battlefield.some((x) => obj(s, x).def.type === 'land' && !obj(s, x).def.basic)) continue;
           if (hasKeyword(atk, 'islandwalk') && p.battlefield.some((x) => isIsland(obj(s, x).def))) continue;
           if (hasKeyword(atk, 'noWalls') && subtypesOf(o.def).includes('Wall')) continue;
+          if (protectedFrom(atk, o)) continue;
           out.push({ type: 'Block', blocker: id, attacker: a.id });
         }
       }
@@ -2909,7 +2963,8 @@ export function applyAction(
             if (who === 'you' ? q.id !== p.id : who === 'opp' ? q.id === p.id : false) continue;
             if (t.filter && !matches(s, o, t.filter, src)) continue;
             if (t.cond && !condOk(s, q.id, t.cond)) continue;
-            queueTrigger(s, src, q.id, t);
+            const mv = manaValue(o.def.cost) + (o.def.xCost ? (action.x ?? 0) : 0);
+            queueTrigger(s, src, q.id, t.spellMvCap ? { ...t, targetFilter: { ...t.targetFilter, maxMv: mv } } : t, undefined, undefined, undefined, o.id);
           }
         }
       }
@@ -3095,6 +3150,25 @@ export function applyAction(
             }
           }
         } else log(s, `pays nothing for ${a.sourceName}`);
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'divide') {
+        if (action.id !== undefined) a.chosen = [...a.chosen, ...Array.from({ length: Math.max(1, action.x ?? 1) }, () => action.id as number)];
+        if (action.id !== undefined && upToLeft(s, a).length > 0) break;
+        s.upToAsks.shift();
+        const per = new Map<number, number>();
+        for (const id of a.chosen) per.set(id, (per.get(id) ?? 0) + 1);
+        for (const [id, n] of per) {
+          if (id < 0) damagePlayer(s, -id - 1, n);
+          else {
+            const o = s.objects[id];
+            if (!o || !onBattlefield(s, o)) continue;
+            if (o.def.type === 'planeswalker' && !o.animated) o.loyalty -= n;
+            else o.damage += n;
+          }
+        }
+        log(s, `divides ${a.chosen.length} damage (${a.sourceName})`);
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
@@ -3450,6 +3524,16 @@ export function applyAction(
           if (target && !s.players.some((q) => !q.eliminated && q.life > target.life)) addCounters(s, o, 1);
         }
         for (const t of o.def.triggers ?? []) if (t.on === 'attacks' && (!t.cond || condOk(s, o.owner, t.cond, o))) queueTrigger(s, o, o.owner, t);
+        // Vengeful Ancestor (anyone's): a goaded creature that attacks deals 1 damage to its controller.
+        if (o.goaded && s.turn < o.goaded.until) {
+          for (const q of s.players) {
+            if (q.eliminated) continue;
+            for (const sid of q.battlefield) {
+              const src = obj(s, sid);
+              for (const t of src.def.triggers ?? []) if (t.on === 'goadedAttacks') queueTrigger(s, src, q.id, t, { t: 'player', id: o.owner }, o.id);
+            }
+          }
+        }
         for (const sid of player(s, o.owner).battlefield) {
           const src = obj(s, sid);
           for (const t of src.def.triggers ?? []) {
@@ -4407,6 +4491,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
             keywords: e.keywords,
             colors: e.colors ?? [],
             ...(e.legendary ? { legendary: true } : {}),
+            ...(e.subtypes ? { typeLine: `Token Creature — ${e.subtypes.join(' ')}` } : {}),
+            ...(e.triggers ? { triggers: e.triggers } : {}),
+            ...(e.activated ? { activated: e.activated } : {}),
           };
           const t = newObject(s, def, e.forTarget && tObj ? tObj.owner : me.id, true);
           place(s, t.id, 'battlefield', 'stack');
@@ -4773,6 +4860,85 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (tObj && onBattlefield(s, tObj)) addCounters(s, tObj, item.x ?? 0, me.id);
         break;
       }
+      case 'eshki': {
+        const src = selfOnField(s, item);
+        if (src) addCounters(s, src, 1, me.id);
+        const spell = item.spell !== undefined ? s.objects[item.spell] : undefined;
+        const pw = spell && spell.def.type === 'creature' ? spell.def.power : 0;
+        if (pw >= 4) draw(s, me);
+        if (pw >= 6 && src && onBattlefield(s, src)) {
+          const dn = Math.max(0, creatureStats(s, src)[0]);
+          for (const q of s.players) if (!q.eliminated && q.id !== me.id) damagePlayer(s, q.id, dn);
+        }
+        break;
+      }
+      case 'avalanche': {
+        const big = battlefieldCreatures(s).filter((c) => c.owner === me.id && creatureStats(s, c)[0] >= 4).length;
+        for (let k = 0; k < big; k++) draw(s, me);
+        const xv = me.hand.length;
+        for (const c of battlefieldCreatures(s)) {
+          if (c.owner !== me.id) continue;
+          c.modPower += xv;
+          c.modToughness += xv;
+        }
+        break;
+      }
+      case 'putFromHand': {
+        const cap = item.x ?? 0;
+        const cards = me.hand.filter((id) => { const d = obj(s, id).def; return d.type !== 'instant' && d.type !== 'sorcery' && manaValue(d.cost) <= cap; }).sort((a, b) => manaValue(obj(s, b).def.cost) - manaValue(obj(s, a).def.cost) || a - b);
+        if (!cards.length) break;
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'toBattlefield', zone: 'hand', best: [cards[0] as number], candidates: cards, max: 1, n: 1, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'steal':
+        if (tObj && onBattlefield(s, tObj) && tObj.owner !== me.id) gainControl(s, tObj, me.id);
+        break;
+      case 'treasurePerDeath': {
+        let n = item.x ?? 0;
+        if (item.x === undefined) for (const q of s.players) if (q.deaths?.turn === s.turn) n += q.deaths.n;
+        for (let k = 0; k < n; k++) makeTreasure(s, me, false);
+        break;
+      }
+      case 'exertSelf': {
+        const src = selfOnField(s, item);
+        if (src) src.exerted = true;
+        break;
+      }
+      case 'selfKeyword': {
+        const src = selfOnField(s, item);
+        if (src) src.tempKeywords = [...src.tempKeywords, e.keyword];
+        break;
+      }
+      case 'divide': {
+        const src = s.objects[item.source];
+        const cands: number[] = [];
+        for (const c of battlefieldCreatures(s)) {
+          if ((!e.any && c.owner === me.id) || shielded(c, me.id) || protectedFrom(c, src) || wardOf(s, c) > 0 || c.def.wardLife) continue;
+          cands.push(c.id);
+        }
+        if (e.walkers) for (const q of s.players) for (const id of q.battlefield) { const w = obj(s, id); if (!q.eliminated && w.def.type === 'planeswalker' && !w.animated && (e.any || q.id !== me.id)) cands.push(id); }
+        if (e.players) for (const q of s.players) if (!q.eliminated && (e.any || q.id !== me.id)) cands.push(-(q.id + 1));
+        if (!cands.length) break;
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: e.n, maxTargets: e.max, n: e.n, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'monstrosity': {
+        const src = selfOnField(s, item);
+        if (!src || src.monstrous) return;
+        addCounters(s, src, e.n, me.id);
+        src.monstrous = true;
+        log(s, `${src.def.name} becomes monstrous`);
+        break;
+      }
+      case 'damageByHand':
+        for (const q of s.players) if (!q.eliminated && q.id !== me.id && q.hand.length) damagePlayer(s, q.id, q.hand.length);
+        break;
+      case 'goad':
+        if (tObj && onBattlefield(s, tObj) && isCreature(tObj)) {
+          tObj.goaded = { by: me.id, until: nextOwnTurn(s, me.id) };
+          log(s, `goads ${tObj.def.name}`);
+        }
+        break;
       case 'subjectKeyword': {
         const o = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (o && onBattlefield(s, o)) o.tempKeywords = [...o.tempKeywords, e.keyword];
@@ -5346,6 +5512,12 @@ function askUpTo(s: GameState, p: Player, all: GameObject[], max: number, n: num
 /** Creatures still choosable for an "up to" ask, the engine's order. */
 function upToLeft(s: GameState, a: PendingUpTo): number[] {
   if (a.what === 'payX') return [];
+  if (a.what === 'divide') {
+    if (a.chosen.length >= a.n) return [];
+    const live = (id: number) => (id < 0 ? !player(s, -id - 1).eliminated : !!s.objects[id] && onBattlefield(s, s.objects[id] as GameObject));
+    const used = [...new Set(a.chosen)];
+    return (used.length >= (a.maxTargets ?? a.n) ? used : a.candidates).filter(live);
+  }
   if (a.zone) return a.candidates.filter((id) => !a.chosen.includes(id) && player(s, a.zoneOf ?? a.player)[a.zone as 'hand' | 'graveyard'].includes(id));
   return a.candidates.filter((id) => !a.chosen.includes(id) && !!s.objects[id] && onBattlefield(s, obj(s, id)));
 }
@@ -5491,7 +5663,7 @@ function resolveCombat(s: GameState): void {
     const fogged = (src: GameObject) => s.fogSubtype !== null && !subs(src).includes(s.fogSubtype);
     for (const h of hits) {
       const t = obj(s, h.target);
-      if (t.def.preventCombat || fogged(h.source)) continue;
+      if (t.def.preventCombat || fogged(h.source) || protectedFrom(t, h.source)) continue;
       t.damage += h.n;
       if (h.dt) t.deathtouched = true;
       if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
@@ -5527,7 +5699,13 @@ function resolveCombat(s: GameState): void {
               if (t.filter && !matches(s, f.source, t.filter, src)) return;
               if (t.once) {
                 const key = `${src.id}:${ti}:${pl.id}`;
-                if (onceFired.has(key)) return;
+                if (onceFired.has(key)) {
+                  if (t.sumDamage) {
+                    const pend = s.pending.find((pt) => pt.source === src.id && pt.ability.effects === t.effects && pt.preTarget?.t === 'player' && pt.preTarget.id === pl.id);
+                    if (pend) pend.x = (pend.x ?? 0) + f.n;
+                  }
+                  return;
+                }
                 onceFired.add(key);
               }
               queueTrigger(s, src, q.id, t, { t: 'player', id: pl.id }, f.source.id, f.n);
@@ -5854,6 +6032,7 @@ function flushPending(s: GameState): void {
       target,
       ...(t.subject !== undefined ? { subject: t.subject } : {}),
       ...(t.x !== undefined ? { x: t.x } : {}),
+      ...(t.spell !== undefined ? { spell: t.spell } : {}),
       ...(ask ? { wardDue: true } : payWard(s, t.controller, target) ? {} : { fizzle: true }),
     });
     if (ask) s.targetAsks.push((s.stack[s.stack.length - 1] as StackItem).id);

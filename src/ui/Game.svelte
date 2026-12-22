@@ -562,7 +562,19 @@
   }
   /** Up-to choice (Soldiers, Kujata): the creatures ticked so far. */
   let upToPicked = $state<number[]>([]);
-  /** Flameblast Dragon: the X picked on the pay-X sheet (null: the engine's suggestion). */
+  /** Divided damage being assigned on the divide sheet: target id (players are -(seat+1)) to damage. */
+  let divideAlloc = $state<Record<number, number>>({});
+  function confirmDivide() {
+    const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0);
+    divideAlloc = {};
+    try {
+      for (const [id, n] of parts) if (gs.upToAsks.length) session.apply({ type: 'UpToChoice', id: Number(id), x: n });
+    } catch {
+      /* the choice changed under us */
+    }
+    refresh();
+  }
+    /** Flameblast Dragon: the X picked on the pay-X sheet (null: the engine's suggestion). */
   let payX = $state<number | null>(null);
   function confirmUpTo(max: number) {
     const ids = upToPicked.slice(0, max);
@@ -1115,6 +1127,30 @@
     </div>
     {@const sel = myModeAsk.actions.find((a) => a.mode === triggerMode)}
     <button class="primary" disabled={!sel} onclick={() => { if (sel) { triggerMode = null; act(sel); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
+  </Sheet>
+{:else if myUpTo && myUpTo.what === 'divide' && upToHidden !== upToKey(myUpTo)}
+  {@const ids = [...new Set(myUpTo.left)]}
+  {@const total = myUpTo.n - myUpTo.chosen.length}
+  {@const given = Object.values(divideAlloc).reduce((x, y) => x + y, 0)}
+  {@const used = Object.values(divideAlloc).filter((x) => x > 0).length}
+  <Sheet title={`${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>
+    <div class="holdlist" data-testid="divide-options">
+      {#each ids as id (id)}
+        {@const c = id >= 0 ? obj(id) : null}
+        {@const v = divideAlloc[id] ?? 0}
+        <div class="holdrow">
+          {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
+          <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
+          <div class="xpick">
+            <button aria-label="Less damage" disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
+            <b data-testid="divide-value">{v}</b>
+            <button aria-label="More damage" disabled={given >= total || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
+          </div>
+        </div>
+      {/each}
+    </div>
+    <button class="primary" disabled={given !== total} onclick={confirmDivide} data-testid="divide-done">{given === total ? 'Confirm' : `Assign ${total - given} more`}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}

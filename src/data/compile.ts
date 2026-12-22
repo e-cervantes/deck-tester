@@ -624,6 +624,7 @@ function parseEffects(text: string): Parsed | null {
   if (/^(?:find another way — )?return one or two target permanent cards from your graveyard to your hand\.?$/i.test(text.trim())) return { effects: [{ k: 'regrowPermUpTo', n: 2 }] };
   if (/^destroy target creature with power 4 or greater\.?$/i.test(text.trim())) return { target: 'powerCreature', effects: [{ k: 'destroy' }] };
   if (/^put a \+1\/\+1 counter on each creature target player controls\.?$/i.test(text.trim())) return { target: 'player', effects: [{ k: 'countersPlayer' }] };
+  if (/^goad target creature\.?$/i.test(text.trim())) return { target: 'creature', effects: [{ k: 'goad' }] };
   if (/^until end of turn, ~ becomes a legendary 4\/4 red Dragon creature with flying, indestructible, and haste\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], keywords: ['flying', 'indestructible', 'haste'] }] };
   }
@@ -1156,8 +1157,13 @@ export function compileCard(raw: RawCard): Compiled {
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
-    if (tokens.every((x) => x in KEYWORDS || HARMLESS.has(x))) {
+    const PROT = /^protection from (white|blue|black|red|green)$/;
+    if (tokens.every((x) => x in KEYWORDS || HARMLESS.has(x) || PROT.test(x))) {
       for (const x of tokens) if (x in KEYWORDS) keywords.add(KEYWORDS[x] as Keyword);
+      for (const x of tokens) {
+        const pm = PROT.exec(x);
+        if (pm) def.protection = [...(def.protection ?? []), ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[pm[1] as string] as Color];
+      }
       continue;
     }
 
@@ -1408,6 +1414,104 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Temur Roar
+    if (/^whenever you cast a creature spell, put a \+1\/\+1 counter on ~\. if that spell's power is 4 or greater, draw a card\. if that spell's power is 6 or greater, ~ deals damage equal to ~'s power to each opponent\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', filter: { type: 'creature' }, effects: [{ k: 'eshki' }] });
+      continue;
+    }
+    if (/^whenever you cast a spell, return up to one target nonland permanent an opponent controls with mana value less than or equal to that spell's mana value to its owner's hand\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', target: 'opponentNonland', mayTarget: true, spellMvCap: true, effects: [{ k: 'bounce' }] });
+      continue;
+    }
+    if (/^draw a card for each creature you control with power 4 or greater\. then creatures you control get \+X\/\+X until end of turn, where X is the number of cards in your hand\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'avalanche' }] };
+      continue;
+    }
+    if (/^whenever one or more Dragons you control deal combat damage to a player, you may put a permanent card with mana value less than or equal to that damage from your hand onto the battlefield\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', filter: { subtype: 'Dragon' }, once: true, sumDamage: true, effects: [{ k: 'putFromHand' }] });
+      continue;
+    }
+    if (/^when ~ dies, gain control of target creature\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', target: 'creature', effects: [{ k: 'steal' }] });
+      continue;
+    }
+    if ((m = /^~ can't attack unless you control (\w+) or more artifacts\.?$/i.exec(line))) {
+      def.attackNeedsArtifacts = num(m[1] as string) as number;
+      continue;
+    }
+    if (/^at the beginning of your end step, create a Treasure token for each nontoken creature that died this turn\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', effects: [{ k: 'treasurePerDeath' }] });
+      continue;
+    }
+    if (/^you may exert ~ as it attacks\. when you do, it deals 4 damage to target non-Dragon creature an opponent controls\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', target: 'opponentCreature', targetFilter: { notSubtype: 'Dragon' }, mayTarget: true, effects: [{ k: 'exertSelf' }, { k: 'damage', n: 4 }] });
+      continue;
+    }
+    if (/^whenever a land you control enters, create a 0\/2 red Dragon Egg creature token with defender and "when (?:~|this token) dies, create a 2\/2 red Dragon creature token with flying and '\{R\}: (?:~|this token) gets \+1\/\+0 until end of turn\.'"\.?$/i.test(line)) {
+      const whelp: Effect = { k: 'token', n: 1, power: 2, toughness: 2, name: 'Dragon', colors: ['R'], keywords: ['flying'], subtypes: ['Dragon'], activated: [{ tap: false, mana: { generic: 0, R: 1 }, effects: [{ k: 'pump', power: 1, toughness: 0 }] }] };
+      triggers.push({ on: 'landfall', effects: [{ k: 'token', n: 1, power: 0, toughness: 2, name: 'Dragon Egg', colors: ['R'], keywords: ['defender'], subtypes: ['Dragon', 'Egg'], triggers: [{ on: 'dies', effects: [whelp] }] }] });
+      continue;
+    }
+    if (/^riot$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'pickOne', options: [[{ k: 'countersSelf', n: 1 }], [{ k: 'selfKeyword', keyword: 'haste' }]] }] });
+      continue;
+    }
+    if (/^\{3\}\{R\}: ~ deals 2 damage divided as you choose among one or two targets\. activate only if ~ has a \+1\/\+1 counter on it\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 3, R: 1 }, cond: { selfCounter: true }, effects: [{ k: 'divide', n: 2, max: 2, walkers: true, players: true, any: true }] });
+      continue;
+    }
+    if (/^~ deals 4 damage to each creature and each planeswalker\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'sweep', n: 4, walkers: true }] };
+      continue;
+    }
+    if ((m = /^\{5\}\{R\}\{R\}: Monstrosity (\d+)\.?$/.exec(line))) {
+      activated.push({ tap: false, mana: { generic: 5, R: 2 }, effects: [{ k: 'monstrosity', n: Number(m[1]) }] });
+      continue;
+    }
+    if (/^when ~ becomes monstrous, it deals damage to each opponent equal to the number of cards in that player's hand\.?$/i.test(line)) {
+      const mon = activated.find((a) => a.effects.some((x) => x.k === 'monstrosity'));
+      if (mon) {
+        mon.effects = [...mon.effects, { k: 'damageByHand' }];
+        continue;
+      }
+    }
+    if (/^whenever a goaded creature attacks, it deals 1 damage to its controller\.?$/i.test(line)) {
+      triggers.push({ on: 'goadedAttacks', target: 'player', effects: [{ k: 'damage', n: 1 }] });
+      continue;
+    }
+    if (/^when ~ enters, it deals 5 damage divided as you choose among any number of target creatures and\/or planeswalkers your opponents control\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'divide', n: 5, max: 5, walkers: true }] });
+      continue;
+    }
+    if (/^\{X\}\{R\}\{G\}, \{T\}: target creature gets \+X\/\+0 and gains trample until end of turn\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 0, R: 1, G: 1 }, xCost: true, target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['trample'], byX: 1, powerOnly: true }] });
+      continue;
+    }
+    if (/^as ~ enters, you may reveal a Dragon card from your hand\. ~ enters tapped unless you revealed a Dragon card this way or you control a Dragon\.?$/i.test(line)) {
+      def.entersTappedUnless = { revealSubtype: 'Dragon', otherSubtype: { name: 'Dragon', n: 1 } };
+      continue;
+    }
+    if ((m = /^~ costs \{(\d+)\} less to cast if you control an? (\w+)\.?$/i.exec(line))) {
+      def.reduceIfSubtype = { subtype: m[2] as string, n: Number(m[1]) };
+      continue;
+    }
+    if ((m = /^destroy target creature\. it can't be regenerated\. that creature's controller creates a (\d+)\/(\d+) (\w+) ([A-Z][a-z]+(?: [A-Z][a-z]+)*) creature token\.?$/i.exec(line))) {
+      const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[m[3]!.toLowerCase()];
+      def.spell = { target: 'creature', effects: [{ k: 'destroy' }, { k: 'token', n: 1, power: Number(m[1]), toughness: Number(m[2]), name: m[4] as string, colors: color ? [color] : [], subtypes: (m[4] as string).split(' '), forTarget: true }] };
+      continue;
+    }
+    if (/^\{T\}: Add one mana of any color that a land an opponent controls could produce\.?$/i.test(line)) {
+      mana = { colors: [], amount: 1, oppColors: true };
+      continue;
+    }
+    if (/^\{T\}, Sacrifice ~: Search your library for a basic Forest, Island, or Mountain card, put it onto the battlefield tapped, then shuffle\.?$/i.test(line)) {
+      activated.push({ tap: true, sacrifice: true, effects: [{ k: 'ramp', n: 1, tapped: true, types: ['Forest', 'Island', 'Mountain'] }] });
+      continue;
+    }
+    if (/^exile the top X cards of your library\. you may play them until the end of your next turn\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'impulse', n: 0, until: 'next', byX: 1 }] };
       continue;
     }
     // Draconic Destruction

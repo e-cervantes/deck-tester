@@ -209,6 +209,11 @@ export type Effect = XScaled &
       artifact?: boolean;
       /** A legendary token (Karox Bladewing). */
       legendary?: boolean;
+      /** Subtypes of the token (its type line). */
+      subtypes?: string[];
+      /** Abilities of the token (Nesting Dragon's Dragon Egg). */
+      triggers?: Trigger[];
+      activated?: Activated[];
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
   | { k: 'counters'; n: number }
@@ -440,6 +445,28 @@ export type Effect = XScaled &
   | { k: 'doublePower' }
   /** The target player shuffles any number of cards from their graveyard into their library, chosen. */
   | { k: 'loam' }
+  /** Eshki: a +1/+1 counter on the source; draw if the cast spell has power 4+, and damage equal to the source's power to each opponent at 6+. */
+  | { k: 'eshki' }
+  /** Draw a card per creature you control with power 4+, then your creatures get +X/+X, X = cards in hand (Become the Avalanche). */
+  | { k: 'avalanche' }
+  /** You may put a permanent card with mana value up to the trigger's X from your hand onto the battlefield (Broodcaller Scourge). */
+  | { k: 'putFromHand' }
+  /** Gain control of the target, for good (Keiga). */
+  | { k: 'steal' }
+  /** A Treasure for each nontoken creature that died this turn (Gadrak). */
+  | { k: 'treasurePerDeath' }
+  /** The source is exerted: it won't untap during its controller's next untap step. */
+  | { k: 'exertSelf' }
+  /** The source gains a keyword until end of turn. */
+  | { k: 'selfKeyword'; keyword: Keyword }
+  /** n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. */
+  | { k: 'divide'; n: number; max: number; walkers?: boolean; players?: boolean; any?: boolean }
+  /** Monstrosity n: if the source isn't monstrous, n +1/+1 counters and it becomes monstrous; otherwise the rest of the ability does nothing. */
+  | { k: 'monstrosity'; n: number }
+  /** Damage to each opponent equal to the number of cards in their hand (Stormbreath Dragon). */
+  | { k: 'damageByHand' }
+  /** Goad the target until your next turn. */
+  | { k: 'goad' }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
   | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
@@ -634,10 +661,16 @@ export type TriggerOn =
   /** An opponent attacks you with one or more creatures (once per combat; Lulu). */
   | 'oppAttacksYou'
   /** The beginning of each of your main phases (Frontier Siege, Khans). */
-  | 'mainStart';
+  | 'mainStart'
+  /** A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). */
+  | 'goadedAttacks';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
+  /** Cast triggers: targets may have mana value up to the cast spell's (Hammerhead Tyrant). */
+  spellMvCap?: boolean;
+  /** Combat damage triggers with `once`: X is all the damage matching creatures dealt that player (Broodcaller Scourge). */
+  sumDamage?: boolean;
   /** Limits creatureEtb, anyDies, dies and cast triggers to matching cards. */
   filter?: CardFilter;
   /** Counts the source itself too ("whenever ~ or another..."). */
@@ -696,7 +729,7 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
+  cond?: { /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
@@ -774,7 +807,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[] };
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[]; /** You may reveal a card of this subtype from your hand (Temple of the Dragon Queen). */ revealSubtype?: string };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
@@ -929,6 +962,12 @@ export interface CardDef {
   boastDiscount?: string;
   /** Whenever a creature you control fights, it gets two +1/+1 counters at the next end step (Foe-Razer Regent). */
   fightBonus?: boolean;
+  /** Protection from these colours: can't be blocked, targeted or dealt combat damage by them. */
+  protection?: Color[];
+  /** It can't attack unless you control this many artifacts (Gadrak). */
+  attackNeedsArtifacts?: number;
+  /** Costs {n} less while you control a permanent of this subtype (Draconic Lore). */
+  reduceIfSubtype?: { subtype: string; n: number };
   uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
@@ -1040,6 +1079,10 @@ export interface GameObject {
   copyPending?: boolean;
   /** A noncreature permanent that is a creature until end of turn. */
   animated?: boolean;
+  /** Goaded: attacks each combat if able, a player other than `by` if able, until turn `until` starts. */
+  goaded?: { by: number; until: number };
+  /** Exerted: it won't untap during its controller's next untap step. */
+  exerted?: boolean;
   /** +1/+1 counters it gets at the beginning of the next end step (Foe-Razer Regent). */
   endCounters?: number;
   /** This turn, combat damage it deals to a player draws that many cards. */
@@ -1100,6 +1143,8 @@ export interface Player {
   grandSummon?: { turn: number; n: number };
   /** Emblems (Sarkhan, the Dragonspeaker: two more cards each draw step, discard your hand at your end step). */
   emblems?: 'sarkhan'[];
+  /** Nontoken creatures that died this turn, all players' (Gadrak). */
+  deaths?: { turn: number; n: number };
   /** The creatures this player attacked with this turn (boast). Kept here, not on each object, so objects keep one shape (cloneState speed). */
   attacked?: { turn: number; ids: number[] };
   life: number;
@@ -1189,6 +1234,8 @@ export interface StackItem {
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
   /** The object that set off a trigger (a creature that entered). */
+  /** Cast triggers: the spell that was cast. */
+  spell?: number;
   subject?: number;
   /** The option chosen for a "choose one" trigger (index into its pickOne options). */
   mode?: number;
@@ -1207,6 +1254,8 @@ export interface PendingTrigger {
   subject?: number;
   /** An amount carried by the trigger (damage dealt). */
   x?: number;
+  /** Cast triggers: the spell that was cast. */
+  spell?: number;
 }
 
 export type Status = 'playing' | 'won' | 'draw';
@@ -1288,7 +1337,9 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide';
+  /** 'divide': how many different targets may share the damage (`n` is the damage). */
+  maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). */
   zoneOf?: number;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */

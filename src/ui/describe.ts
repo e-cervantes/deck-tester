@@ -158,6 +158,17 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'drawOnDamage': return 'this turn, combat damage it deals to a player draws that many cards';
     case 'doublePower': return 'double its power until end of turn';
     case 'loam': return 'target player shuffles any number of cards from their graveyard into their library';
+    case 'eshki': return 'a +1/+1 counter on this; power 4+: draw a card; power 6+: damage equal to its power to each opponent';
+    case 'avalanche': return 'draw a card per creature you control with power 4+, then your creatures get +X/+X (X = cards in hand)';
+    case 'putFromHand': return 'you may put a permanent card with mana value up to that damage from your hand onto the battlefield';
+    case 'steal': return 'gain control of it';
+    case 'treasurePerDeath': return 'a Treasure for each nontoken creature that died this turn';
+    case 'exertSelf': return 'exert it (it won\'t untap next untap step)';
+    case 'selfKeyword': return `it gains ${e.keyword === 'doubleStrike' ? 'double strike' : e.keyword} until end of turn`;
+    case 'divide': return `${e.n} damage divided as you choose among up to ${e.max} target${e.max > 1 ? 's' : ''}`;
+    case 'monstrosity': return `monstrosity ${e.n}`;
+    case 'damageByHand': return 'damage to each opponent equal to the cards in their hand';
+    case 'goad': return 'goad it (it attacks each combat, someone other than you if able, until your next turn)';
     case 'supportUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.other ? 'other ' : ''}${e.own ? 'creatures you control' : 'creatures'}`;
     case 'shieldUpTo': return `a shield counter on each of up to ${e.count} creatures`;
     case 'scholarPlains': return 'search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand';
