@@ -41,7 +41,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; basic?: boolean }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; basic?: boolean; part?: 'graveyard' | 'exile' }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -674,6 +674,10 @@
       pool: poolOf(gs, p),
       seat: p.id,
       command: p.command.map(obj),
+      /** Foretold cards: exiled face down, shown with the permanents so they are easy to find and cast. */
+      foretold: p.exile.map(obj).filter((o) => o.foretold !== undefined),
+      graveyard: p.graveyard.length,
+      exile: p.exile.length,
     };
   };
   const myBoard = $derived(boardOf(me));
@@ -766,6 +770,14 @@
   {/each}
 {/snippet}
 
+{#snippet zonePills(seat: number, who: 'opp' | 'my')}
+  {@const pl = gs.players[seat] as Player}
+  <div class="zones" data-testid={`${who}-zones`}>
+    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'graveyard' })} data-testid={`${who}-graveyard`} aria-label={`${names[seat]}'s graveyard: ${pl.graveyard.length}`}>Graveyard {pl.graveyard.length}</button>
+    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}>Exile {pl.exile.length}</button>
+  </div>
+{/snippet}
+
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean)}
   <div class="rows">
     <div class="row crit" aria-label="Creatures and planeswalkers">
@@ -774,6 +786,13 @@
     </div>
     <div class="row support" aria-label="Artifacts and enchantments">
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
+      {#each b.foretold as o (o.id)}
+        {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
+        <span class="foretold" class:can data-testid={mine ? 'my-foretold' : 'opp-foretold'}>
+          <CardTile def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
+          <span class="foretag">Foretold</span>
+        </span>
+      {/each}
     </div>
   </div>
   <div class="leftcol">
@@ -854,11 +873,12 @@
     {/if}
     <div class="half opp-half" aria-label="Opponent battlefield">
       {@render board(oppBoard, false)}
-      <button class="zones" onclick={() => (sheet = { kind: 'zone', zone: oppId })} data-testid="opp-zones" aria-label={`${names[oppId]}'s graveyard and exile`}>Gy {oppP.graveyard.length} · Exile {oppP.exile.length}</button>
+      {@render zonePills(oppId, 'opp')}
     </div>
 
     <div class="half my-half" aria-label="Your battlefield">
       {@render board(myBoard, true)}
+      {@render zonePills(HUMAN, 'my')}
     </div>
 
     {#if gs.stack.length}
@@ -1309,11 +1329,17 @@
     <div class="log small">{#each gs.log.slice(-80) as line}<div>{line}</div>{/each}</div>
   </Sheet>
 {:else if sheet?.kind === 'zone' && sheet.zone !== undefined}
-  <Sheet title={`${names[sheet.zone]} · graveyard & exile`} onClose={() => (sheet = null)}>
-    <h3 class="small dim">Graveyard</h3>
-    <div class="lane wrap">{#each zoneCards(sheet.zone, 'graveyard') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
-    <h3 class="small dim">Exile</h3>
+  <Sheet title={`${names[sheet.zone]} · ${sheet.part ?? 'graveyard & exile'}`} onClose={() => (sheet = null)}>
+    {#if sheet.part !== 'exile'}
+      {#if !sheet.part}<h3 class="small dim">Graveyard</h3>{/if}
+      <div class="lane wrap">{#each zoneCards(sheet.zone, 'graveyard') as o (o.id)}<CardTile def={o.def} size="sm" {showImages} onclick={() => tapCard(o.id)} />{/each}</div>
+      {#if sheet.part && !zoneCards(sheet.zone, 'graveyard').length}<p class="dim small">Empty.</p>{/if}
+    {/if}
+    {#if sheet.part !== 'graveyard'}
+    {#if !sheet.part}<h3 class="small dim">Exile</h3>{/if}
+    {#if sheet.part && !zoneCards(sheet.zone, 'exile').length}<p class="dim small">Empty.</p>{/if}
     <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.foretold !== undefined && sheet.zone !== HUMAN ? FACE_DOWN : o.def} size="sm" {showImages} onclick={() => { if (o.foretold === undefined || sheet?.zone === HUMAN) tapCard(o.id); }} />{/each}</div>
+    {/if}
   </Sheet>
 {:else if sheet?.kind === 'menu'}
   <Sheet title="Menu" onClose={() => (sheet = null)}>
@@ -1422,7 +1448,12 @@
   .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
   .manatotal { color: var(--gold); }
   .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
-  .zones { position: absolute; right: 4px; bottom: 3px; min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; z-index: 2; }
+  .zones { position: absolute; right: 4px; bottom: 3px; display: flex; gap: 4px; z-index: 2; }
+  .zones button { min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; }
+  .foretold { position: relative; display: inline-block; flex: none; }
+  .foretold :global(.tile) { outline: 1px dashed #b98cff; outline-offset: 1px; }
+  .foretold.can :global(.tile) { outline: 2px solid var(--gold); }
+  .foretag { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); padding: 0 5px; border-radius: 6px; background: #5a3d8acc; color: #f1e6ff; font-size: 9px; font-weight: 700; letter-spacing: 0.03em; pointer-events: none; white-space: nowrap; }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
   .stackbox { pointer-events: auto; overflow-y: auto; }
   .stackbox .item { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 0; padding: 3px 0; border: 0; border-top: 1px solid #ffffff14; border-radius: 0; background: transparent; text-align: left; font-size: 12px; color: inherit; }
