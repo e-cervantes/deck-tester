@@ -369,3 +369,20 @@ Tidus, Yuna, Kimahri, Sin and Altered Ego finish the Counter Blitz precon. It ha
 - The regular deck is kept over its Collector's Edition, and the first release over a reprint.
 - A library test checks that no shipped precon repeats another's cards.
 
+## Round 37 – Destroy, exile and wipe animations
+
+Display only (`src/ui/fx.ts`): `leavingPermanents(prev, next)` compares two game states.
+- A permanent that left the battlefield for a graveyard, the command zone or nowhere (a token) is destroyed. It shatters: four jagged shards flash red, shake and fly apart.
+- One that went to exile dissolves: it glows white, rises and blurs away.
+- Bounces to hand or library and control changes are not animated.
+- Three or more leaving at once (`WIPE_AT`) is a wipe:
+  - a band of light crosses the table, red when most were destroyed and pale blue when most were exiled;
+  - each card breaks as the band reaches it;
+  - two targets go one shortly after the other.
+- An opponent whose board is not on screen gets a flash on their seat tab.
+
+How it plays:
+- The effects use fixed-position ghost copies over the old board, with the spell that did it still on the stack. The new board and any triggers show once they finish.
+- Nothing is animated at instant speed, in replays or with reduced motion.
+- A time limit clears any leftover ghosts, so an effect can never hold the game up.
+
