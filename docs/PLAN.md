@@ -240,3 +240,19 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Card filters can ask for counters (`CardFilter.counters`: `any`, `plus` for +1/+1 counters, or `none`; stun, loyalty, cell and lore counters count as "any"). `addCounters` now applies Hardened Scales (`CardDef.extraCounter`, your creatures only) and records the turn a player put a counter on a creature (`Player.counterTurn`, the `putCounter` trigger condition).
 - New trigger kinds: `youAttack` (you attack with one or more creatures) and `youSacrifice` (a permanent you sacrifice as a cost, filtered by subtype: Clues). End step triggers can say `who: 'any'` (each end step). Path to Exile's search is made by the exiled creature's controller (`ramp.forTarget`).
 - 14 of Counter Blitz's 59 unsupported cards now work: Chocobo Knights, Lord Jyscal Guado, Sphere Grid, Damning Verdict, Inexorable Tide, Hardened Scales, Tireless Tracker, Grateful Apparition, Path to Exile, Duskshell Crawler, Farseek, Inspiring Call, Three Visits and Bred for the Hunt (24 more cards across all decks).
+
+## Round 24 – Blade Beam targets
+
+- Cloud's Limit Break, Blade Beam mode ("destroy any number of target tapped creatures with different controllers"): when cast, its caster chooses up to one tapped creature for each player who has one, opponents first and their own creatures last, or none for that player (`PickKind` `tapped:N`, an optional pick; `PickTarget` with no id). The choices go to `StackItem.picks` and only those creatures are destroyed (if still tapped). Bots take each opponent's best tapped creature and none of their own, as before. The card sheet has a "None" button.
+
+## Round 25 – Cultivate placing, search previews, scry choices
+
+- Searches that put some lands onto the battlefield and some into the hand (Cultivate, Kodama's Reach) now work in two steps, as the card reads: the player finds the lands first (`PendingSearch.found`; "Stop searching" ends early), then chooses which goes onto the battlefield (`placing`). With two lands of one name, or a single land found, there is nothing to place and it happens at once.
+- Every card in the search, scry and target sheets can be tapped to open its full card view; closing it goes back to the choice.
+- Scry and surveil are the player's choice (`GameState.scryAsks`, `ScryChoice {id, top}`): each card goes on top or on the bottom (graveyard for surveil), and the first card kept ends up on top. The rest of the ability waits for the choice (`PendingScry.resume`; `runAbility` can start from a later effect). Cait Sith's trigger is now scry 1 then its exile effect, and the scry from Dragon ancestry mana is a choice too. Bots take the engine's old rule.
+
+## Round 26 – equip labels, Cloud's Equipment choice, Zack Fair text
+
+- Equip buttons name their cost, and the restriction when there is one: Wrecking Ball Arm shows "Equip legendary creature {3} → …" and "Equip {7} → …" instead of two identical "Equip" buttons. This applies to every Equipment.
+- Cloud, Ex-SOLDIER's enter trigger targets the Equipment to attach (`attachTargetToSelf`, target `ownPermanent` filtered to Equipment): with more than one, his controller chooses (`targetAsks`); bots take the engine's pick.
+- Zack Fair's button reads as a sentence: "Pay 1, sacrifice Zack Fair: Cloud gains indestructible this turn and gets Zack Fair's counters and Equipment".

@@ -113,7 +113,16 @@
     const a = gs.pickAsks[0]!;
     const item = gs.stack.find((i) => i.id === a.item);
     if (!item) return null;
-    return { item, kind: a.kinds[0]!, left: a.kinds.length, actions: legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget') };
+    const k = a.kinds[0]!;
+    const seat = k.startsWith('tapped:') ? Number(k.slice(7)) : null;
+    const picks = legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget');
+    return {
+      item,
+      kind: seat === null ? k : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
+      optional: seat !== null,
+      left: a.kinds.length,
+      actions: picks.filter((x): x is { type: 'PickTarget'; id: number } => x.id !== undefined),
+    };
   });
   let pickHidden = $state<string | null>(null);
   /** My library search for lands (Evolving Wilds): one option per land name, with how many copies are left. */
@@ -121,12 +130,38 @@
     if (!myTurn || !gs.searchAsks.length) return null;
     const a = gs.searchAsks[0]!;
     const lib = me.library.map(obj);
+    const found = (a.found ?? []).map(obj);
+    // While placing, the choice is among the lands found; otherwise among the library's (minus those found).
+    const pool = a.placing ? found : lib.filter((o) => !a.found?.includes(o.id));
     const options = legal
       .filter((x): x is Extract<Action, { type: 'SearchChoice' }> => x.type === 'SearchChoice' && x.name !== undefined)
-      .map((x) => ({ action: x, def: lib.find((o) => o.def.name === x.name)!.def, copies: lib.filter((o) => o.def.name === x.name).length }));
-    return { ...a, options };
+      .map((x) => {
+        const same = pool.filter((o) => o.def.name === x.name);
+        return { action: x, id: same[0]!.id, def: same[0]!.def, copies: same.length };
+      });
+    return { ...a, options, found };
   });
   let searchHidden = $state<string | null>(null);
+  /** My scry or surveil: each card goes on top or to the bottom (graveyard). */
+  const myScry = $derived.by(() => {
+    if (!myTurn || !gs.scryAsks.length) return null;
+    const a = gs.scryAsks[0]!;
+    return { ...a, left: a.cards.filter((id) => !a.top.includes(id) && !a.bottom.includes(id)) };
+  });
+  let scryHidden = $state<string | null>(null);
+  const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
+  /** Reopens the choice sheet a card preview was opened from, when the preview closes. */
+  let returnTo: (() => void) | null = null;
+  function preview(id: number, hide: () => void, back: () => void) {
+    hide();
+    tapCard(id);
+    returnTo = back;
+  }
+  function closeCard() {
+    sheet = null;
+    returnTo?.();
+    returnTo = null;
+  }
   const searchKey = (a: { sourceName: string; field: number; hand: number }) => `${a.sourceName}:${a.field}:${a.hand}:${gs.log.length}`;
   const pickKey = (p: { item: { id: number }; left: number }) => `${p.item.id}:${p.left}`;
   const holdKey = (h: { source: number; from: number }) => `${h.source}:${h.from}`;
@@ -305,7 +340,12 @@
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
-        const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
+        // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
+        const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
+        // Zack Fair: name the creature in the sentence instead of a trailing arrow.
+        if (ab?.effects.some((e) => e.k === 'zackPass') && a.target) {
+          return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${targetLabel(gs, names, a.target)} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
+        }
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
@@ -769,8 +809,11 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if myScry}
+      <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
+      <button class="primary orb" onclick={() => (scryHidden = null)} data-testid="primary-scry">Choose</button>
     {:else if mySearch}
-      <b class="result discardask" data-testid="search-prompt">{mySearch.sourceName}: search for a land</b>
+      <b class="result discardask" data-testid="search-prompt">{mySearch.sourceName}: {mySearch.placing ? 'place the lands found' : 'search for a land'}</b>
       <button class="primary orb" onclick={() => (searchHidden = null)} data-testid="primary-search">Choose</button>
     {:else if myPickAsk}
       <b class="result discardask" data-testid="pick-prompt">{myPickAsk.item.sourceName}: choose the target {myPickAsk.kind}</b>
@@ -879,20 +922,54 @@
       {/each}
     </div>
   </Sheet>
-{:else if mySearch && searchHidden !== searchKey(mySearch)}
-  <Sheet title={`${mySearch.sourceName} — search your library`} onClose={() => (searchHidden = searchKey(mySearch))}>
+{:else if myScry && scryHidden !== scryKey(myScry)}
+  <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
     <p class="dim small">
-      {mySearch.field > 0 ? `Choose a land to put onto the battlefield${mySearch.tapped ? ' tapped' : ''}` : 'Choose a land to put into your hand'}{mySearch.field + mySearch.hand > 1 ? ` (${mySearch.field + mySearch.hand} to find)` : ''}. Your library is shuffled afterwards.
+      Put each card on top of your library or {myScry.toGraveyard ? 'into your graveyard' : 'on the bottom'}.{myScry.cards.length > 1 ? ' The first card you keep ends up on top.' : ''} Tap a card to see it.
     </p>
-    <div class="holdlist" data-testid="search-options">
-      {#each mySearch.options as opt (opt.def.name)}
+    {#if myScry.top.length || myScry.bottom.length}
+      <p class="dim small" data-testid="scry-done">
+        {#if myScry.top.length}On top: {myScry.top.map((id) => obj(id).def.name).join(', ')}.{/if}
+        {#if myScry.bottom.length} {myScry.toGraveyard ? 'Graveyard' : 'Bottom'}: {myScry.bottom.map((id) => obj(id).def.name).join(', ')}.{/if}
+      </p>
+    {/if}
+    <div class="holdlist" data-testid="scry-options">
+      {#each myScry.left as id (id)}
+        {@const c = obj(id)}
         <div class="holdrow">
-          <CardTile def={opt.def} size="sm" {showImages} count={opt.copies} />
-          <button class="primary grow" onclick={() => act(opt.action)}>{opt.def.name} <span class="small">({opt.copies} left)</span></button>
+          <CardTile def={c.def} size="sm" {showImages} onclick={() => preview(id, () => (scryHidden = scryKey(myScry)), () => (scryHidden = null))} />
+          <button class="primary grow" onclick={() => act({ type: 'ScryChoice', id, top: true })} data-testid="scry-top">Top</button>
+          <button class="grow" onclick={() => act({ type: 'ScryChoice', id, top: false })} data-testid="scry-bottom">{myScry.toGraveyard ? 'Graveyard' : 'Bottom'}</button>
         </div>
       {/each}
     </div>
-    <button onclick={() => act({ type: 'SearchChoice' })} data-testid="search-none">Find nothing</button>
+  </Sheet>
+{:else if mySearch && searchHidden !== searchKey(mySearch)}
+  <Sheet title={`${mySearch.sourceName} — ${mySearch.placing ? 'place the lands' : 'search your library'}`} onClose={() => (searchHidden = searchKey(mySearch))}>
+    <p class="dim small">
+      {#if mySearch.placing}
+        Which land goes onto the battlefield{mySearch.tapped ? ' tapped' : ''}? The other goes into your hand.
+      {:else if mySearch.found}
+        Choose up to {mySearch.field + mySearch.hand} lands ({mySearch.found.length} found). Then you choose which goes onto the battlefield and which into your hand.
+      {:else}
+        {mySearch.field > 0 ? `Choose a land to put onto the battlefield${mySearch.tapped ? ' tapped' : ''}` : 'Choose a land to put into your hand'}{mySearch.field + mySearch.hand > 1 ? ` (${mySearch.field + mySearch.hand} to find)` : ''}.
+      {/if}
+      Your library is shuffled afterwards. Tap a card to see it.
+    </p>
+    {#if mySearch.found?.length && !mySearch.placing}
+      <p class="dim small" data-testid="search-found">Found: {mySearch.found.map((o) => o.def.name).join(', ')}</p>
+    {/if}
+    <div class="holdlist" data-testid="search-options">
+      {#each mySearch.options as opt (opt.def.name)}
+        <div class="holdrow">
+          <CardTile def={opt.def} size="sm" {showImages} count={opt.copies} onclick={() => preview(opt.id, () => (searchHidden = searchKey(mySearch)), () => (searchHidden = null))} />
+          <button class="primary grow" onclick={() => act(opt.action)}>{mySearch.placing ? `${opt.def.name} onto the battlefield` : opt.def.name} {#if !mySearch.placing}<span class="small">({opt.copies} left)</span>{/if}</button>
+        </div>
+      {/each}
+    </div>
+    {#if !mySearch.placing}
+      <button onclick={() => act({ type: 'SearchChoice' })} data-testid="search-none">{mySearch.found?.length ? 'Stop searching' : 'Find nothing'}</button>
+    {/if}
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
@@ -904,11 +981,14 @@
         {@const c = obj(a.id)}
         {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
         <div class="holdrow">
-          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { pickHidden = pickKey(myPickAsk); tapCard(c.id); }} />
+          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
           <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
         </div>
       {/each}
     </div>
+    {#if myPickAsk.optional}
+      <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">None</button>
+    {/if}
   </Sheet>
 {:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
   <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
@@ -918,7 +998,7 @@
         {#if a.id !== undefined}
           {@const c = obj(a.id)}
           <div class="holdrow">
-            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => { holdHidden = holdKey(myHoldAsk); tapCard(c.id); }} />
+            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (holdHidden = holdKey(myHoldAsk)), () => (holdHidden = null))} />
             <button class="primary grow" onclick={() => act(a)}>Exile {c.def.name}</button>
           </div>
         {/if}
@@ -940,7 +1020,7 @@
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
   {@const opts = optionsFor(o.id)}
-  <Sheet title={o.def.name} onClose={() => (sheet = null)}>
+  <Sheet title={o.def.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
       {#if pile.length > 1}

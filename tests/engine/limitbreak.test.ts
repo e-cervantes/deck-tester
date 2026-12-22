@@ -32,6 +32,22 @@ describe('Limit Break: Equipment', () => {
     expect(s.players[0]!.battlefield.filter((id) => s.objects[id]?.def.name === 'Treasure')).toHaveLength(2);
   });
 
+  it('Cloud: with two Equipment, his controller chooses which one he grabs as he enters', () => {
+    let s = blankGame();
+    const hammer = give(s, 0, card('Colossus Hammer'), 'battlefield');
+    const heirloom = give(s, 0, card("Hero's Heirloom"), 'battlefield');
+    const cloud = give(s, 0, card('Cloud, Ex-SOLDIER'), 'hand');
+    giveLands(s, 0, ['R', 'G', 'W', 'W', 'W']);
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === cloud));
+    while (!s.targetAsks.length) s = act(s, { type: 'PassPriority' });
+    const opts = legalActions(s).map((a) => (a as { target: { id: number } }).target.id);
+    expect(opts.sort()).toEqual([hammer, heirloom].sort());
+    s = act(s, find(s, (a) => a.type === 'ChooseTarget' && a.target.t === 'object' && a.target.id === heirloom));
+    s = resolveAll(s);
+    expect(s.objects[heirloom]!.attachedTo).toBe(cloud);
+    expect(s.objects[hammer]!.attachedTo).toBeUndefined();
+  });
+
   it('grants base power, lost and legendary-only keywords, shroud and landwalk', () => {
     let s = blankGame();
     const bird = give(s, 0, creature('Bird', 1, 1, { keywords: ['flying'] }), 'battlefield');

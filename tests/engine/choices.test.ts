@@ -34,12 +34,89 @@ describe('player choices', () => {
     s = { ...s, step: 'main1' as const };
     s = act(s, find(s, (x) => x.type === 'Cast' && x.id === cult));
     while (!s.searchAsks.length) s = act(s, { type: 'PassPriority' });
+    // Cultivate: both lands are found first, then the player chooses which goes onto the battlefield.
     s = act(s, { type: 'SearchChoice', name: 'Plains' });
     expect(s.searchAsks).toHaveLength(1);
     s = act(s, { type: 'SearchChoice', name: 'Forest' });
+    expect(s.searchAsks[0]!.placing).toBe(true);
+    expect(s.players[0]!.hand.some((id) => s.objects[id]!.def.name === 'Plains')).toBe(false);
+    expect(legalActions(s).map((a) => (a as { name?: string }).name).sort()).toEqual(['Forest', 'Plains']);
+    s = act(s, { type: 'SearchChoice', name: 'Forest' });
     expect(s.searchAsks).toEqual([]);
-    expect(s.players[0]!.battlefield.some((id) => s.objects[id]!.def.name === 'Plains')).toBe(true);
-    expect(s.players[0]!.hand.some((id) => s.objects[id]!.def.name === 'Forest')).toBe(true);
+    const tappedForest = s.players[0]!.battlefield.map((id) => s.objects[id]!).find((o) => o.def.name === 'Forest');
+    expect(tappedForest?.tapped).toBe(true);
+    expect(s.players[0]!.hand.some((id) => s.objects[id]!.def.name === 'Plains')).toBe(true);
+
+    // Two lands of one name need no placing choice; stopping after one puts it onto the battlefield.
+    const cult2 = give(s, 0, card('Cultivate'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === cult2));
+    while (!s.searchAsks.length) s = act(s, { type: 'PassPriority' });
+    const field = s.players[0]!.battlefield.length;
+    s = act(s, { type: 'SearchChoice', name: 'Forest' });
+    s = act(s, { type: 'SearchChoice' });
+    expect(s.searchAsks).toEqual([]);
+    expect(s.players[0]!.battlefield.length).toBe(field + 1);
+  });
+
+  it('Scry: the player puts each card on top or on the bottom, in the order chosen, before the rest of the effect', () => {
+    let s = blankGame();
+    const lib = s.players[0]!.library;
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => give(s, 0, creature(n, 1, 1), 'library'));
+    expect(lib.slice(-3)).toEqual([a, b, c]); // c is on top
+    const opt = give(s, 0, card('Opt'), 'hand');
+    giveLands(s, 0, ['U']);
+    const hand = s.players[0]!.hand.length;
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === opt));
+    while (!s.scryAsks.length) s = act(s, { type: 'PassPriority' });
+    expect(s.decider).toBe(0);
+    // Opt is scry 1: only the top card, top or bottom.
+    expect(legalActions(s).map((x) => JSON.stringify(x)).sort()).toEqual([JSON.stringify({ type: 'ScryChoice', id: c, top: false }), JSON.stringify({ type: 'ScryChoice', id: c, top: true })].sort());
+    s = act(s, { type: 'ScryChoice', id: c, top: false });
+    s = resolveAll(s);
+    // Then it draws: the bottomed card is gone from the top, so B is drawn.
+    expect(s.players[0]!.hand).toContain(b);
+    expect(s.players[0]!.hand.length).toBe(hand - 1 + 1);
+    expect(s.players[0]!.library[0]).toBe(c);
+  });
+
+  it('Cait Sith scries 1 by choice before exiling the top card', () => {
+    let s = blankGame();
+    const cait = give(s, 0, card('Cait Sith, Fortune Teller'), 'battlefield');
+    const [low, high] = [give(s, 0, creature('Low', 1, 1, { cost: { generic: 1 } }), 'library'), give(s, 0, creature('High', 5, 5, { cost: { generic: 6 } }), 'library')];
+    s = act(s, { type: 'PassMain' });
+    while (!s.scryAsks.length) s = act(s, legalActions(s).find((x) => x.type === 'PassPriority' || x.type === 'ChooseTarget') ?? (legalActions(s)[0] as Action));
+    expect(s.scryAsks[0]!.cards).toEqual([high]);
+    s = act(s, { type: 'ScryChoice', id: high, top: true });
+    s = resolveAll(s);
+    expect(s.players[0]!.exile).toContain(high);
+    expect(s.players[0]!.exile).not.toContain(low);
+    expect(s.objects[cait]!.modPower).toBe(6);
+  });
+
+  it("Cloud's Limit Break, Blade Beam: the caster picks up to one tapped creature per controller, or none", () => {
+    let s = blankGame();
+    const big = give(s, 1, creature('Big', 5, 5), 'battlefield');
+    const small = give(s, 1, creature('Small', 1, 1), 'battlefield');
+    const other = give(s, 2, creature('Other', 3, 3), 'battlefield');
+    const untapped = give(s, 3, creature('Untapped', 3, 3), 'battlefield');
+    const mine = give(s, 0, creature('Mine', 2, 2), 'battlefield');
+    for (const id of [big, small, other, mine]) s.objects[id]!.tapped = true;
+    const cls = give(s, 0, card("Cloud's Limit Break"), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === cls && x.mode === 1));
+    // Seat 3 has no tapped creature, so only seats 1, 2 and the caster are asked, in that order.
+    expect(s.pickAsks[0]!.kinds).toEqual(['tapped:1', 'tapped:2', 'tapped:0']);
+    expect(legalActions(s)).toEqual([{ type: 'PickTarget', id: big }, { type: 'PickTarget', id: small }, { type: 'PickTarget' }]);
+    s = act(s, { type: 'PickTarget', id: small });
+    s = act(s, { type: 'PickTarget' });
+    // The caster's own creature: the engine's default is none.
+    expect(legalActions(s)).toEqual([{ type: 'PickTarget' }, { type: 'PickTarget', id: mine }]);
+    s = act(s, { type: 'PickTarget' });
+    expect(s.pickAsks).toEqual([]);
+    s = resolveAll(s);
+    expect(s.players[1]!.graveyard).toContain(small);
+    for (const id of [big, other, untapped, mine]) expect(s.players.some((p) => p.battlefield.includes(id))).toBe(true);
   });
 
   it('Decimate: the caster picks each target in turn, and only picks that leave every kind fillable', () => {
