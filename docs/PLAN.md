@@ -278,3 +278,8 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - The phone e2e test player ticks the first option of a mode or target picker before confirming.
 - Ninjutsu is offered in the app: in the attacking player's window after blocks the footer reads "No ninjutsu", the ninja in hand lights up, and its card sheet has "Ninjutsu {cost}: return <attacker> to your hand; <ninja> enters tapped and attacking <player>" (the engine had it, but the card sheet never listed `Ninjutsu` actions).
 - The stack shows what each trigger or activated ability does ("Trigger: Whenever an opponent draws a card, that player loses 1 life."): the card's own sentence when its trigger or ability lines line up with the compiled ones (matched by the shared effects list), else the generated text.
+
+## Round 30 – foretold cards on the board, graveyard and exile apart
+
+- Foretold cards are shown in their owner's artifacts-and-enchantments row with a "Foretold" tag: face up for you (tap to cast it for its foretell cost; it lights up when you can), face down for opponents. They are still in exile in the engine.
+- Each half of the board has two buttons, "Graveyard N" and "Exile N", each opening only that zone (the library pile still opens both).
