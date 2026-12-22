@@ -256,3 +256,10 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Equip buttons name their cost, and the restriction when there is one: Wrecking Ball Arm shows "Equip legendary creature {3} → …" and "Equip {7} → …" instead of two identical "Equip" buttons. This applies to every Equipment.
 - Cloud, Ex-SOLDIER's enter trigger targets the Equipment to attach (`attachTargetToSelf`, target `ownPermanent` filtered to Equipment): with more than one, his controller chooses (`targetAsks`); bots take the engine's pick.
 - Zack Fair's button reads as a sentence: "Pay 1, sacrifice Zack Fair: Cloud gains indestructible this turn and gets Zack Fair's counters and Equipment".
+
+## Round 27 – choose the Soldiers, cancel attacks and blocks, turn watermark
+
+- "A +1/+1 counter on each of up to N creatures" (SOLDIER Military Program's Soldiers, and `countersUpTo2`) is the player's choice when there are more creatures than N (`GameState.upToAsks`, `UpToChoice {id?}`; no id stops early). The rest of the ability waits, as for scry. Bots take the engine's pick (the best creatures).
+- Declared attackers and blocks can be taken back until attacks or blocks are done (`Unattack`, `Unblock`), which also lets the player change whom a creature attacks or which attacker it blocks. These are listed by `undoActions` and kept out of `legalActions`, so bots never undo. An attack whose tax was paid, or a block that paid a tax or fired a block trigger, cannot be taken back. The card sheet has "Cancel attack" / "Cancel block", and the footer "Cancel attacks".
+- The battlefield shows whose turn it is ("Your turn", "Bot 2's turn") as a faint watermark behind the cards.
+- Spells and abilities keep their target choice on the card sheet: each target is its own button, so nothing is committed until one is tapped.

@@ -3,6 +3,7 @@ import {
   COLORS,
   type Ability,
   type Action,
+  type Combat,
   type Activated,
   type CardDef,
   type CardFilter,
@@ -21,6 +22,7 @@ import {
   type PendingPick,
   type PendingSearch,
   type PendingScry,
+  type PendingUpTo,
   type PickKind,
   type PendingTrigger,
   type Player,
@@ -361,6 +363,7 @@ export function cloneState(s: GameState): GameState {
     pickAsks: s.pickAsks.length ? s.pickAsks.map((d) => ({ ...d })) : s.pickAsks,
     searchAsks: s.searchAsks.length ? s.searchAsks.map((d) => ({ ...d, ...(d.found ? { found: d.found.slice() } : {}) })) : s.searchAsks,
     scryAsks: s.scryAsks.length ? s.scryAsks.map((d) => ({ ...d, top: d.top.slice(), bottom: d.bottom.slice() })) : s.scryAsks,
+    upToAsks: s.upToAsks.length ? s.upToAsks.map((d) => ({ ...d, chosen: d.chosen.slice() })) : s.upToAsks,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -914,9 +917,25 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
  * Mana sources the deciding player can tap by hand, one action per colour each could make. Kept out of
  * legalActions so bots and their simulations never tap mana they do not spend.
  */
+/**
+ * Attacks and blocks the player can still take back (kept out of legalActions so bots never undo): while
+ * declaring, with nothing on the stack, and only when no tax was paid and (for blocks) no block trigger fired.
+ */
+export function undoActions(s: GameState, playerId: number): Action[] {
+  const c = s.combat;
+  if (!c || s.status !== 'playing' || s.decider !== playerId || s.stack.length || s.pending.length) return [];
+  if (s.step === 'attackers' && s.active === playerId) return c.attackers.filter((a) => !a.taxed).map((a): Action => ({ type: 'Unattack', id: a.id }));
+  if (s.step === 'blockers' && s.active !== playerId && c.pendingDefenders[0] === playerId) {
+    return c.blocks
+      .filter((b) => !b.taxed && player(s, playerId).battlefield.includes(b.blocker) && !(obj(s, b.blocker).def.triggers ?? []).some((t) => t.on === 'blocks'))
+      .map((b): Action => ({ type: 'Unblock', blocker: b.blocker }));
+  }
+  return [];
+}
+
 export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
     if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
@@ -1352,6 +1371,7 @@ export function createGame(cfg: GameConfig): GameState {
     pickAsks: [],
     searchAsks: [],
     scryAsks: [],
+    upToAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -2187,7 +2207,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.scryAsks.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.scryAsks.length && !s.upToAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2295,6 +2315,12 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.upToAsks.length) {
+    // The engine's next pick first, the other creatures, then stopping.
+    const a = s.upToAsks[0] as PendingUpTo;
+    const left = upToLeft(s, a);
+    return [...left.map((id): Action => ({ type: 'UpToChoice', id })), { type: 'UpToChoice' }];
+  }
   if (s.scryAsks.length) {
     // Every card left can go on top or to the bottom; the engine's choice for the top-most one comes first.
     const a = s.scryAsks[0] as PendingScry;
@@ -2468,7 +2494,9 @@ export function applyAction(
 ): GameState {
   if (state.status !== 'playing') throw new Error('Game is over');
   const ok = (): boolean =>
-    action.type === 'TapMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action)) : legalActions(state).some((a) => sameAction(a, action));
+    action.type === 'TapMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action))
+    : action.type === 'Unattack' || action.type === 'Unblock' ? undoActions(state, state.decider).some((a) => sameAction(a, action))
+    : legalActions(state).some((a) => sameAction(a, action));
   if (opts.validate !== false && !ok()) {
     throw new Error(`Illegal action: ${JSON.stringify(action)}`);
   }
@@ -2709,6 +2737,19 @@ export function applyAction(
       }
       break;
     }
+    case 'UpToChoice': {
+      const a = s.upToAsks[0] as PendingUpTo;
+      if (action.id !== undefined) a.chosen = [...a.chosen, action.id];
+      if (action.id !== undefined && a.chosen.length < a.max && upToLeft(s, a).length > 0) break;
+      s.upToAsks.shift();
+      for (const id of a.chosen) {
+        const c = s.objects[id];
+        if (c && onBattlefield(s, c) && isCreature(c)) addCounters(s, c, a.n);
+      }
+      log(s, a.chosen.length ? `puts counters on ${a.chosen.map((id) => obj(s, id).def.name).join(', ')}` : `chooses no creature for ${a.sourceName}`);
+      if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+      break;
+    }
     case 'ScryChoice': {
       const a = s.scryAsks[0] as PendingScry;
       (action.top ? a.top : a.bottom).push(action.id);
@@ -2817,8 +2858,25 @@ export function applyAction(
       const o = obj(s, action.id);
       const tax = attackTaxOn(s, action.target);
       if (tax > 0) tapForMana(s, findPayment(s, p.id, { generic: tax }) as number[]);
-      if (!hasKeyword(o, 'vigilance')) o.tapped = true;
-      (s.combat as NonNullable<typeof s.combat>).attackers.push({ id: action.id, target: action.target });
+      const tapped = !hasKeyword(o, 'vigilance') && !o.tapped;
+      if (tapped) o.tapped = true;
+      (s.combat as NonNullable<typeof s.combat>).attackers.push({ id: action.id, target: action.target, ...(tapped ? { tapped: true } : {}), ...(tax > 0 ? { taxed: true } : {}) });
+      break;
+    }
+    case 'Unattack': {
+      const combat = s.combat as NonNullable<typeof s.combat>;
+      const a = combat.attackers.find((x) => x.id === action.id) as Combat['attackers'][number];
+      combat.attackers = combat.attackers.filter((x) => x.id !== action.id);
+      if (a.tapped) obj(s, a.id).tapped = false;
+      log(s, `${obj(s, a.id).def.name} no longer attacks`);
+      break;
+    }
+    case 'Unblock': {
+      const combat = s.combat as NonNullable<typeof s.combat>;
+      const b = combat.blocks.find((x) => x.blocker === action.blocker) as Combat['blocks'][number];
+      combat.blocks = combat.blocks.filter((x) => x.blocker !== action.blocker);
+      if (!combat.blocks.some((x) => x.attacker === b.attacker)) combat.blocked = combat.blocked.filter((id) => id !== b.attacker);
+      log(s, `${obj(s, b.blocker).def.name} no longer blocks`);
       break;
     }
     case 'DoneAttacking': {
@@ -2894,7 +2952,7 @@ export function applyAction(
       const combat = s.combat as NonNullable<typeof s.combat>;
       const bt = blockTaxOf(s, combat);
       if (bt > 0) tapForMana(s, findPayment(s, p.id, { generic: bt }) as number[]);
-      combat.blocks.push({ blocker: action.blocker, attacker: action.attacker });
+      combat.blocks.push({ blocker: action.blocker, attacker: action.attacker, ...(bt > 0 ? { taxed: true } : {}) });
       for (const t of obj(s, action.blocker).def.triggers ?? []) if (t.on === 'blocks') queueTrigger(s, obj(s, action.blocker), p.id, t);
       if (!combat.blocked.includes(action.attacker)) combat.blocked.push(action.attacker);
       break;
@@ -3287,12 +3345,12 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (s.active === me.id && s.combatsThisTurn === 1) s.extraCombats = Math.min(3, s.extraCombats + 1);
         break;
       case 'countersUpTo': {
-        const picks = me.battlefield
+        const all = me.battlefield
           .map((id) => obj(s, id))
           .filter((c) => isCreature(c) && subs(c).includes(e.subtype))
-          .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id)
-          .slice(0, e.count);
-        for (const c of picks) addCounters(s, c, e.n);
+          .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+        if (askUpTo(s, me, all, e.count, e.n, item.sourceName, { item, next: i + 1 })) return;
+        for (const c of all) addCounters(s, c, e.n);
         break;
       }
       case 'caitSith': {
@@ -3952,11 +4010,11 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'countersUpTo2': {
-        const best = battlefieldCreatures(s)
+        const all = battlefieldCreatures(s)
           .filter((c) => c.owner === me.id)
-          .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id)
-          .slice(0, 2);
-        for (const c of best) addCounters(s, c, 1);
+          .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+        if (askUpTo(s, me, all, 2, 1, item.sourceName, { item, next: i + 1 })) return;
+        for (const c of all) addCounters(s, c, 1);
         break;
       }
       case 'hideaway': {
@@ -4231,6 +4289,18 @@ function exileGraveyardOf(s: GameState, q: Player): void {
     if (obj(s, id).isCommander) q.command.push(id);
     else q.exile.push(id);
   }
+}
+
+/** "Up to max" creatures: with more candidates than that, the player chooses (returns true: wait for it). */
+function askUpTo(s: GameState, p: Player, all: GameObject[], max: number, n: number, sourceName: string, resume: PendingUpTo['resume']): boolean {
+  if (all.length <= max) return false;
+  s.upToAsks.push({ player: p.id, sourceName, candidates: all.map((c) => c.id), max, n, chosen: [], ...(resume ? { resume } : {}) });
+  return true;
+}
+
+/** Creatures still choosable for an "up to" ask, the engine's order. */
+function upToLeft(s: GameState, a: PendingUpTo): number[] {
+  return a.candidates.filter((id) => !a.chosen.includes(id) && !!s.objects[id] && onBattlefield(s, obj(s, id)));
 }
 
 /** The engine's scry choice for these cards (top first): which to keep on top. */
@@ -4746,6 +4816,12 @@ function settle(s: GameState): void {
       }
     }
     s.searchAsks = s.searchAsks.filter((a) => !player(s, a.player).eliminated);
+    s.upToAsks = s.upToAsks.filter((a) => !player(s, a.player).eliminated);
+    if (s.upToAsks.length) {
+      if (s.pending.length > 0) flushPending(s);
+      s.decider = (s.upToAsks[0] as PendingUpTo).player;
+      return;
+    }
     s.scryAsks = s.scryAsks.filter((a) => !player(s, a.player).eliminated);
     if (s.scryAsks.length) {
       if (s.pending.length > 0) flushPending(s);

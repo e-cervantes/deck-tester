@@ -9,6 +9,7 @@
     hasKeyword,
     manaAvailable,
     manaActions,
+    undoActions,
     poolOf,
     replayGame,
     type Action,
@@ -72,6 +73,8 @@
   const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
+  /** Attacks and blocks I can still take back. */
+  const undo = $derived(replay || gs.status !== 'playing' ? [] : undoActions(gs, HUMAN));
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
   const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...(i.picks ?? [])])));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
@@ -149,6 +152,14 @@
     return { ...a, left: a.cards.filter((id) => !a.top.includes(id) && !a.bottom.includes(id)) };
   });
   let scryHidden = $state<string | null>(null);
+  /** My "up to N creatures" choice (SOLDIER Military Program). */
+  const myUpTo = $derived.by(() => {
+    if (!myTurn || !gs.upToAsks.length) return null;
+    const a = gs.upToAsks[0]!;
+    return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
+  });
+  let upToHidden = $state<string | null>(null);
+  const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
   /** Reopens the choice sheet a card preview was opened from, when the preview closes. */
   let returnTo: (() => void) | null = null;
@@ -356,6 +367,8 @@
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';
       case 'TapMana': return `Tap for ${a.color === 'C' ? 'colourless mana' : `{${a.color}}`}`;
+      case 'Unattack': return 'Cancel attack';
+      case 'Unblock': return 'Cancel block';
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
       default: return a.type;
     }
@@ -395,7 +408,7 @@
   }
 
   const optionsFor = (id: number) =>
-    [...legal, ...manual].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana') && a.id === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    [...legal, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -418,6 +431,18 @@
     const a = legal.find((x): x is Extract<Action, { type: 'Attack' }> => x.type === 'Attack' && hasKeyword(obj(x.id), 'mustAttack'));
     return a ? obj(a.id) : null;
   });
+
+  /** Take back every attacker declared so far (those with an attack tax paid stay). */
+  function cancelAttacks() {
+    for (const a of undo) {
+      try {
+        session.apply(a);
+      } catch {
+        /* already gone */
+      }
+    }
+    refresh();
+  }
 
   function attackAll(target: number) {
     sheet = null;
@@ -600,7 +625,7 @@
       byTarget.set(a.target, m);
     }
     for (const [t, m] of byTarget) {
-      lines.push(`⚔ ${names[gs.active]} attacks ${names[t]}: ${[...m].map(([l, n]) => (n > 1 ? `${l} ×${n}` : l)).join(', ')}`);
+      lines.push(`⚔ ${names[gs.active]} ${gs.active === HUMAN ? 'attack' : 'attacks'} ${names[t]}: ${[...m].map(([l, n]) => (n > 1 ? `${l} ×${n}` : l)).join(', ')}`);
     }
     for (const b of c.blocks) lines.push(`🛡 ${names[obj(b.blocker).owner]}'s ${short(obj(b.blocker))} blocks ${short(obj(b.attacker))}`);
     return lines;
@@ -744,6 +769,9 @@
   </header>
 
   <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+    {#if gs.status === 'playing'}
+      <div class="turnmark" aria-hidden="true" data-testid="turn-mark">{gs.active === HUMAN ? 'Your turn' : `${names[gs.active]}'s turn`}</div>
+    {/if}
     {#if combatLines.length}
       <div class="combatbar" data-testid="combat" role="status">{#each combatLines as l}<div>{l}</div>{/each}</div>
     {/if}
@@ -809,6 +837,9 @@
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
+    {:else if myUpTo}
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: choose up to {myUpTo.max} creatures</b>
+      <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
       <button class="primary orb" onclick={() => (scryHidden = null)} data-testid="primary-scry">Choose</button>
@@ -842,7 +873,9 @@
       <b class="result discardask" data-testid="must-attack">{short(mustAttack)} must attack: choose whom</b>
       <button class="primary orb" onclick={() => tapCard(mustAttack.id)} data-testid="primary-must-attack">Choose</button>
     {:else if myTurn && primary}
-      {#if gs.step === 'attackers' && attackAvailable.length}
+      {#if gs.step === 'attackers' && undo.length}
+        <button class="secondary" onclick={cancelAttacks} data-testid="cancel-attacks">Cancel attacks</button>
+      {:else if gs.step === 'attackers' && attackAvailable.length}
         <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
       {/if}
       <button class="primary orb" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
@@ -921,6 +954,23 @@
         <button class="primary" onclick={() => act(a)}>{myModeAsk.labels[a.mode]}</button>
       {/each}
     </div>
+  </Sheet>
+{:else if myUpTo && upToHidden !== upToKey(myUpTo)}
+  <Sheet title={`${myUpTo.sourceName} — choose up to ${myUpTo.max}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">Each creature you choose gets {myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'} ({myUpTo.chosen.length} of {myUpTo.max} chosen). Tap a card to see it.</p>
+    {#if myUpTo.chosen.length}
+      <p class="dim small" data-testid="upto-chosen">Chosen: {myUpTo.chosen.map((id) => obj(id).def.name).join(', ')}</p>
+    {/if}
+    <div class="holdlist" data-testid="upto-options">
+      {#each myUpTo.left as id (id)}
+        {@const c = obj(id)}
+        <div class="holdrow">
+          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+          <button class="primary grow" onclick={() => act({ type: 'UpToChoice', id })}>{c.def.name} <span class="small">({creatureStats(gs, c).join('/')})</span></button>
+        </div>
+      {/each}
+    </div>
+    <button onclick={() => act({ type: 'UpToChoice' })} data-testid="upto-done">{myUpTo.chosen.length ? 'Done' : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
@@ -1183,6 +1233,11 @@
   .oppname { max-width: 72px; }
   .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
 
+  .turnmark {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 0;
+    font-size: clamp(28px, 11vw, 64px); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    color: #fff; opacity: 0.06; white-space: nowrap; user-select: none;
+  }
   .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 0 var(--edge); touch-action: pan-y; }
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
   .my-half { border-top: 1px solid #ffffff12; }

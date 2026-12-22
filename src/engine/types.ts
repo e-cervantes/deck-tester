@@ -933,8 +933,10 @@ export interface Player {
 export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
 
 export interface Combat {
-  attackers: { id: number; target: number }[];
-  blocks: { blocker: number; attacker: number }[];
+  /** `tapped`: attacking tapped it; `taxed`: an attack tax was paid (such an attack cannot be cancelled). */
+  attackers: { id: number; target: number; tapped?: boolean; taxed?: boolean }[];
+  /** `taxed`: a block tax was paid (such a block cannot be cancelled). */
+  blocks: { blocker: number; attacker: number; taxed?: boolean }[];
   /** Attackers that were declared blocked (stay blocked if the blocker dies). */
   blocked: number[];
   /** Defending players still to declare blockers, in turn order. */
@@ -1028,6 +1030,8 @@ export interface GameState {
   pickAsks: PendingPick[];
   /** Scry and surveil choices, oldest first. */
   scryAsks: PendingScry[];
+  /** "Up to N" creature choices (SOLDIER Military Program), oldest first. */
+  upToAsks: PendingUpTo[];
   /** Library searches for lands (Evolving Wilds, Cultivate) waiting for the player to choose, oldest first. */
   searchAsks: PendingSearch[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
@@ -1061,6 +1065,21 @@ export interface PendingSearch {
   found?: number[];
   /** All lands are found: the player now chooses which go onto the battlefield. */
   placing?: boolean;
+}
+
+/** "A +1/+1 counter on each of up to N creatures": the player picks them one by one, or stops early. */
+export interface PendingUpTo {
+  player: number;
+  sourceName: string;
+  /** The creatures that may be chosen, the engine's pick first. */
+  candidates: number[];
+  /** At most this many. */
+  max: number;
+  /** +1/+1 counters each chosen creature gets. */
+  n: number;
+  chosen: number[];
+  /** The ability whose remaining effects run once the choice is made. */
+  resume?: { item: StackItem; next: number };
 }
 
 /** Scry or surveil: the player puts each looked-at card on top or on the bottom (or into the graveyard). */
@@ -1162,10 +1181,16 @@ export type Action =
   | { type: 'PickTarget'; id?: number }
   /** Put a card being scried on top (`top`) or on the bottom / into the graveyard. */
   | { type: 'ScryChoice'; id: number; top: boolean }
+  /** Choose one more creature for an "up to N" effect; no id: stop choosing. */
+  | { type: 'UpToChoice'; id?: number }
   /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
   | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
   | { type: 'TapMana'; id: number; color: Color | 'C' }
+  /** Take back a declared attacker (before attacks are done). Listed by undoActions, not legalActions. */
+  | { type: 'Unattack'; id: number }
+  /** Take back a declared block (before blocks are done). Listed by undoActions, not legalActions. */
+  | { type: 'Unblock'; blocker: number }
   | { type: 'DeclineDiscard' }
   | { type: 'ChooseMode'; item: number; mode: number };
 

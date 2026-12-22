@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
-import { applyAction, legalActions, manaActions, manaAvailable, poolOf, type Action, type CardDef } from '../../src/engine';
+import { applyAction, legalActions, manaActions, manaAvailable, poolOf, undoActions, type Action, type CardDef } from '../../src/engine';
 import { act, blankGame, creature, find, give, giveLands, resolveAll, withActivated } from '../helpers/scenario';
 
 // Choices the player makes instead of the engine: crew, trigger targets, the creature that bites.
@@ -57,6 +57,54 @@ describe('player choices', () => {
     s = act(s, { type: 'SearchChoice' });
     expect(s.searchAsks).toEqual([]);
     expect(s.players[0]!.battlefield.length).toBe(field + 1);
+  });
+
+  it('SOLDIER Military Program: with more than two Soldiers, the player picks which get counters (or stops early)', () => {
+    let s = blankGame();
+    give(s, 0, card('SOLDIER Military Program'), 'battlefield');
+    const soldier = (n: string) => give(s, 0, creature(n, 1, 1, { typeLine: 'Creature — Human Soldier' }), 'battlefield');
+    const [a, b, c] = [soldier('A'), soldier('B'), soldier('C')];
+    s = act(s, { type: 'PassMain' });
+    while (!s.upToAsks.length) {
+      const acts = legalActions(s);
+      s = act(s, acts.find((x) => x.type === 'ChooseMode' && x.mode === 1) ?? acts.find((x) => x.type === 'PassPriority') ?? (acts[0] as Action));
+    }
+    expect(s.decider).toBe(0);
+    expect(s.upToAsks[0]!.max).toBe(2);
+    expect(legalActions(s)).toContainEqual({ type: 'UpToChoice', id: c });
+    expect(legalActions(s).at(-1)).toEqual({ type: 'UpToChoice' });
+    s = act(s, { type: 'UpToChoice', id: c });
+    s = act(s, { type: 'UpToChoice', id: a });
+    expect(s.upToAsks).toEqual([]);
+    s = resolveAll(s);
+    expect([a, b, c].map((id) => s.objects[id]!.counters)).toEqual([1, 0, 1]);
+  });
+
+  it('Attacks and blocks can be taken back before they are done (and the attacker untaps)', () => {
+    let s = blankGame();
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    const wall = give(s, 1, creature('Wall', 0, 4), 'battlefield');
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: bear, target: 2 });
+    expect(s.objects[bear]!.tapped).toBe(true);
+    // Bots never see undo actions: they are not legal actions.
+    expect(legalActions(s).some((a) => a.type === 'Unattack')).toBe(false);
+    expect(undoActions(s, 0)).toEqual([{ type: 'Unattack', id: bear }]);
+    s = act(s, { type: 'Unattack', id: bear });
+    expect(s.combat!.attackers).toEqual([]);
+    expect(s.objects[bear]!.tapped).toBe(false);
+    // Attack someone else instead.
+    s = act(s, { type: 'Attack', id: bear, target: 1 });
+    s = act(s, { type: 'DoneAttacking' });
+    expect(undoActions(s, 0)).toEqual([]);
+    s = resolveAll(s);
+    expect(s.decider).toBe(1);
+    s = act(s, { type: 'Block', blocker: wall, attacker: bear });
+    expect(undoActions(s, 1)).toEqual([{ type: 'Unblock', blocker: wall }]);
+    s = act(s, { type: 'Unblock', blocker: wall });
+    expect(s.combat!.blocks).toEqual([]);
+    expect(s.combat!.blocked).toEqual([]);
+    expect(() => applyAction(s, { type: 'Unblock', blocker: wall })).toThrow();
   });
 
   it('Scry: the player puts each card on top or on the bottom, in the order chosen, before the rest of the effect', () => {
