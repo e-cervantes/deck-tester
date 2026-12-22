@@ -462,7 +462,17 @@
     refresh();
   }
 
+  /** The bullets picked so far for a "choose two" spell on the open card sheet. */
+  let pickedModes = $state<number[]>([]);
+  function toggleMode(i: number) {
+    pickedModes = pickedModes.includes(i) ? pickedModes.filter((x) => x !== i) : pickedModes.length >= 2 ? [pickedModes[1]!, i] : [...pickedModes, i];
+  }
+  /** modeOptions lists the pairs in order (1+2, 1+3, ..., 3+4): the index of pair i<j among n modes. */
+  const pairIndex = (i: number, j: number, n: number) => i * n - (i * (i + 1)) / 2 + (j - i - 1);
+  const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
+
   function tapCard(id: number, stack?: number[]) {
+    pickedModes = [];
     sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
@@ -1129,7 +1139,31 @@
         {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>Exiled until it leaves: {h.def.name} ›</button>{/each}
       </div>
     {/if}
-    {@const g = groupTargets(opts)}
+    {@const n2 = o.def.spell?.pick === 2 ? (o.def.spell.modes?.length ?? 0) : 0}
+    {@const twoCasts = n2 ? opts.filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.mode !== undefined && a.gy === undefined) : []}
+    {@const g = groupTargets(twoCasts.length ? opts.filter((a) => !twoCasts.includes(a as Extract<Action, { type: 'Cast' }>)) : opts)}
+    {#if twoCasts.length}
+      {@const bl = bulletsOf(o.def)}
+      {@const sorted = pickedModes.slice().sort((x, y) => x - y)}
+      {@const chosen = sorted.length === 2 ? twoCasts.filter((a) => a.mode === pairIndex(sorted[0]!, sorted[1]!, n2)) : []}
+      <div class="grouphead">Choose two</div>
+      <div class="modepick" data-testid="mode-pick">
+        {#each Array(n2) as _, i}
+          <button class="modeopt" class:on={pickedModes.includes(i)} aria-pressed={pickedModes.includes(i)} onclick={() => toggleMode(i)} data-testid="mode-option">
+            <span class="tick">{pickedModes.includes(i) ? '✓' : ''}</span>{bl.length === n2 ? bl[i] : `Mode ${i + 1}`}
+          </button>
+        {/each}
+      </div>
+      {#if sorted.length < 2}
+        <button class="primary" disabled data-testid="cast-modes">Choose {2 - sorted.length} more</button>
+      {:else if !chosen.length}
+        <button class="primary" disabled data-testid="cast-modes">Can't cast these two right now</button>
+      {:else}
+        {#each chosen as a}
+          <button class="primary" onclick={() => act(a)} data-testid="cast-modes">Cast{a.target ? ` → ${targetLabel(gs, names, a.target)}` : ''}</button>
+        {/each}
+      {/if}
+    {/if}
     {#each g.plain as a}
       <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
     {/each}
@@ -1238,6 +1272,11 @@
   .oppname { max-width: 72px; }
   .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
 
+  .modepick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
+  .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
+  .modeopt .tick { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1px solid #ffffff55; display: grid; place-items: center; font-size: 13px; color: var(--gold); }
+  .modeopt.on .tick { border-color: var(--gold); }
   .turnmark {
     position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 0;
     font-size: clamp(28px, 11vw, 64px); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;

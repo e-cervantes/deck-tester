@@ -266,4 +266,4 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 
 ## Round 28 – "choose two" labels from the card text
 
-- "Choose two" spells (Austere Command) name each cast option with the card's own bullet lines, e.g. "Cast: Destroy all artifacts + destroy all enchantments", instead of generated text. Generated texts for destroy-all effects are clearer too ("destroy all artifacts", "destroy all creatures with mana value 3 or less").
+- "Choose two" spells (Austere Command) show the card's bullet lines as options on the card sheet: the player ticks two, then taps Cast (the pair maps to the engine's mode index, pairs in order 1+2, 1+3, ..., 3+4; with targets, one Cast button per target). Generated texts for destroy-all effects are clearer too ("destroy all artifacts", "destroy all creatures with mana value 3 or less").
