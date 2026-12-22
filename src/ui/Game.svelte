@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { leavingPermanents, playLeaves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     legalActions,
@@ -210,16 +211,35 @@
     showLandPlays(gs, next);
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
-    if (lunges.length || counter) {
+    const leaves = leaveEffects(gs, next);
+    if (lunges.length || counter || leaves.length) {
       animating = true;
       try {
         for (const l of lunges) await lunge(l.from, l.to);
         if (counter) await counterAnim(counter.from, counter.to);
+        // The leaving permanents shatter or dissolve over the old board (the spell that did it still on the stack);
+        // then the new board, with whatever triggered, is shown.
+        const hidden = await playLeaves(leaves, {
+          ms: LEAVE_MS[speed],
+          find: (id) => document.querySelector<HTMLElement>(`[data-oids~="${id}"]`),
+          seat: (owner) => document.querySelector<HTMLElement>(owner === HUMAN ? '[data-testid="my-life"]' : `[data-testid="opp-${owner}"]`),
+        });
+        gs = next;
+        await tick();
+        showAgain(hidden);
       } finally {
         animating = false;
       }
     }
     gs = next;
+  }
+
+  const LEAVE_MS: Record<Speed, number> = { normal: 650, fast: 380, instant: 0 };
+  /** Destroyed and exiled permanents to animate (none in replays, at instant speed or with reduced motion). */
+  function leaveEffects(prev: GameState, next: GameState): Leave[] {
+    if (replay || LEAVE_MS[speed] === 0) return [];
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return [];
+    return leavingPermanents(prev, next);
   }
 
   let animating = false;
