@@ -414,10 +414,10 @@ function duel(s: GameState, atk: GameObject, blocker: GameObject): { kills: bool
 
 function declareAttackers(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const attacks = actions.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack');
-  // A creature that must attack leaves no way to stop: attack the weakest player with it.
+  // A creature that must attack (or is goaded, or Territorial Hellkite) leaves no way to stop: attack the weakest player with it.
   const done: Action =
     actions.find((a) => a.type === 'DoneAttacking') ??
-    (attacks.filter((a) => hasKeyword(obj(s, a.id), 'mustAttack')).sort((x, y) => (s.players[x.target] as Player).life - (s.players[y.target] as Player).life)[0] as Action);
+    ((attacks.filter((a) => { const o = obj(s, a.id); return hasKeyword(o, 'mustAttack') || !!o.goaded || o.mustAttackP?.turn === s.turn; }).sort((x, y) => (s.players[x.target] as Player).life - (s.players[y.target] as Player).life)[0] ?? attacks[0]) as Action);
   if (attacks.length === 0) return done;
 
   const declared = new Set((s.combat?.attackers ?? []).map((a) => a.id));

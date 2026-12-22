@@ -99,7 +99,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'bounceSelf': return 'return this to its owner\'s hand';
     case 'beholdTreasure': return 'behold a Dragon: create a Treasure';
     case 'rummageAny': return 'discard spare lands, then draw that many cards';
-    case 'rummage': return `you may discard a card; if you do, draw ${e.n}`;
+    case 'rummage': return `${e.must ? 'discard a card' : 'you may discard a card'}; if you do, draw ${e.n}`;
     case 'eachLoot': return 'each player draws a card, then discards a card';
     case 'returnSelf': return 'return this to the battlefield';
     case 'regrowBest': return 'if the gift was promised, return a creature card to hand';
@@ -168,7 +168,18 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'divide': return `${e.n} damage divided as you choose among up to ${e.max} target${e.max > 1 ? 's' : ''}`;
     case 'monstrosity': return `monstrosity ${e.n}`;
     case 'damageByHand': return 'damage to each opponent equal to the cards in their hand';
-    case 'goad': return 'goad it (it attacks each combat, someone other than you if able, until your next turn)';
+    case 'lookPut': return `look at the top ${e.n} cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order`;
+    case 'copyToken': return `a token copy of it${e.mods.pt ? `, a ${e.mods.pt[0]}/${e.mods.pt[1]}` : ''}${e.mods.addTypes?.length ? ` ${e.mods.addTypes.join(' ')}` : ''}${e.mods.creature ? ' creature' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}`;
+    case 'drawGreatestMv': return 'draw cards equal to the greatest mana value among permanents you control';
+    case 'copySpell': return 'copy that spell (a copy of a permanent spell becomes a token)';
+    case 'courser': return 'you may put your commander onto the battlefield from the command zone with haste; it returns at the next end step';
+    case 'stealMuted': return 'gain control of it while this stays; it loses all abilities and can\'t attack or block';
+    case 'territorial': return 'choose an opponent at random it didn\'t attack last combat: it attacks them if able, or it taps';
+    case 'stampede': return 'each player votes wild or free: creatures from your library for wild votes, permanents from your hand for free votes';
+    case 'mirrorSubject': return 'this may become a copy of it until end of turn, keeping its name';
+    case 'manifest': return 'exile it; its controller manifests the top card of their library';
+    case 'faceUp': return 'turn it face up';
+        case 'goad': return 'goad it (it attacks each combat, someone other than you if able, until your next turn)';
     case 'supportUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.other ? 'other ' : ''}${e.own ? 'creatures you control' : 'creatures'}`;
     case 'shieldUpTo': return `a shield counter on each of up to ${e.count} creatures`;
     case 'scholarPlains': return 'search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand';

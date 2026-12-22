@@ -926,6 +926,24 @@ interface CostInfo {
 
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
+/** Omen halves (MTGJSON deck files carry only the creature face): cast from hand as a sorcery, then shuffled into the library. */
+const OMENS: Record<string, CardDef> = {
+  'Stormshriek Feral // Flush Out': {
+    id: 'omen:Flush Out', name: 'Flush Out', type: 'sorcery', typeLine: 'Sorcery — Omen', cost: { generic: 1, R: 1 }, power: 0, toughness: 0, colors: ['R'], omenFace: true,
+    text: "Discard a card. If you do, draw two cards. (Then shuffle this card into its owner's library.)",
+    spell: { effects: [{ k: 'rummage', n: 2, must: true }] },
+  },
+  'Whirlwing Stormbrood // Dynamic Soar': {
+    id: 'omen:Dynamic Soar', name: 'Dynamic Soar', type: 'sorcery', typeLine: 'Sorcery — Omen', cost: { generic: 2, G: 1 }, power: 0, toughness: 0, colors: ['G'], omenFace: true,
+    text: "Put three +1/+1 counters on target creature you control. (Then shuffle this card into its owner's library.)",
+    spell: { target: 'ownCreature', effects: [{ k: 'counters', n: 3 }] },
+  },
+};
+
+function costLabel(c: Cost): string {
+  return `${c.generic ? `{${c.generic}}` : ''}${(['W', 'U', 'B', 'R', 'G'] as const).map((k) => `{${k}}`.repeat(c[k] ?? 0)).join('')}`;
+}
+
 function costTokens(cost: string): CostInfo | null {
   const parts = cost.split(/,\s*/).map((x) => x.trim()).filter(Boolean);
   let tap = false;
@@ -1082,7 +1100,9 @@ export function compileCard(raw: RawCard): Compiled {
     if (!types.includes('Enchantment')) issues.push(`card type ${types.join(' ') || raw.type}`);
   }
   if (types.includes('Battle')) issues.push(`card type ${raw.type}`);
-  if (raw.layout && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
+  // Omen cards come as "adventure" layout with only the creature face; their omen halves are known here.
+  const omen = raw.layout === 'adventure' ? OMENS[raw.name] : undefined;
+  if (raw.layout && !omen && !['normal', 'saga', 'class', 'case', 'leveler', 'prototype'].includes(raw.layout)) {
     issues.push(`layout ${raw.layout}`);
   }
   // Creature Sagas (no read ahead) start at chapter I; other Sagas are supported only with read ahead.
@@ -1106,6 +1126,10 @@ export function compileCard(raw: RawCard): Compiled {
     text: raw.text,
   };
   if (raw.identifiers?.scryfallId) (def as CardDef & { scryfallId?: string }).scryfallId = raw.identifiers.scryfallId;
+  if (omen) {
+    def.omen = omen;
+    def.text = `${raw.text ?? ''}\n— Omen: ${omen.name} ${costLabel(omen.cost)} —\n${omen.text ?? ''}`;
+  }
   if (parsedCost.hasX && xSymbols.length === 1 && xSymbols[0] === '{X}') def.xCost = true;
   if (doubleX) {
     def.xCost = true;
@@ -1414,6 +1438,67 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Temur Roar, batch 2
+    if (/^whenever (?:~|ureni) enters or attacks, look at the top eight cards of your library\. you may put a Dragon creature card from among them onto the battlefield\. put the rest on the bottom of your library in a random order\.?$/i.test(line)) {
+      const effects: Effect[] = [{ k: 'lookPut', n: 8, filter: { type: 'creature', subtype: 'Dragon' } }];
+      triggers.push({ on: 'etb', effects }, { on: 'attacks', effects });
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of a creature you control with power 4 or greater, except it's a Dragon in addition to its other types and it has flying\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.copyOf = { ownPower: 4, mods: { addTypes: ['Dragon'], addKeywords: ['flying'] } };
+      continue;
+    }
+    if (/^choose one\. if you control a commander as you cast ~, you may choose both instead\.$/i.test(line) && /^• create a token that's a copy of target permanent, except it's a 4\/4 Dragon creature with flying in addition to its other types\.$/i.test(allLines[li + 1] ?? '') && /^• target player draws cards equal to the greatest mana value among permanents you control\.$/i.test(allLines[li + 2] ?? '')) {
+      def.spell = {
+        effects: [],
+        pick: 'any',
+        bothIfCommander: true,
+        modes: [
+          { target: 'permanent', effects: [{ k: 'copyToken', mods: { pt: [4, 4], addTypes: ['Dragon'], addKeywords: ['flying'], creature: true } }] },
+          { target: 'player', effects: [{ k: 'drawGreatestMv' }] },
+        ],
+      };
+      li += 2;
+      continue;
+    }
+    if (/^harmonize \{X\}\{R\}\{R\}$/i.test(line)) {
+      def.flashback = { generic: 0, R: 2 };
+      def.harmonize = true;
+      continue;
+    }
+    if (/^whenever you cast a spell of the chosen type, copy that spell\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', filter: { chosen: 'type' }, effects: [{ k: 'copySpell' }] });
+      continue;
+    }
+    if (/^when ~ enters, you may put a commander you own from the command zone onto the battlefield\. it gains haste\. return it to the command zone at the beginning of the next end step\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'courser' }] });
+      continue;
+    }
+    if (/^when ~ enters, choose target Human or artifact an opponent controls\. for as long as ~ remains on the battlefield, gain control of that permanent, it loses all abilities, and it can't attack or block\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'oppHumanOrArtifact', effects: [{ k: 'stealMuted' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, choose an opponent at random that ~ didn't attack during your last combat\. ~ attacks that player this combat if able\. if you can't choose an opponent this way, tap ~\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', effects: [{ k: 'territorial' }] });
+      continue;
+    }
+    if (/^starting with you, each player votes for wild or free\. reveal cards from the top of your library until you reveal a creature card for each wild vote\. put those creature cards onto the battlefield, then shuffle the rest into your library\. you may put a permanent card from your hand onto the battlefield for each free vote\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'stampede' }] };
+      continue;
+    }
+    if (/^whenever a Dragon you control enters, you may have ~ become a copy of it until end of turn, except its name is ~ and it's legendary in addition to its other types\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Dragon' }, effects: [{ k: 'mirrorSubject' }] });
+      continue;
+    }
+    if (/^you may cast sorcery spells and Dragon spells as though they had flash\.?$/i.test(line)) {
+      def.flashForAny = [{ type: 'sorcery' }, { subtype: 'Dragon' }];
+      continue;
+    }
+    if (/^exile target creature\. its controller manifests the top card of their library\.?$/i.test(line)) {
+      def.spell = { target: 'creature', effects: [{ k: 'manifest' }] };
       continue;
     }
     // Temur Roar

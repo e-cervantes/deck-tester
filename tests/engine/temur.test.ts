@@ -322,3 +322,220 @@ describe('Temur Roar dragons in play', () => {
     expect(s.objects[g]!.exerted).toBeUndefined();
   });
 });
+
+describe('Temur Roar, batch 2', () => {
+  const castIt = (s: GameState, pred: (a: Extract<Action, { type: 'Cast' }>) => boolean) => act(s, find(s, (a) => a.type === 'Cast' && pred(a)));
+
+  it('Ureni puts a Dragon from the top eight onto the battlefield; the rest go to the bottom', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'U', 'U', 'R', 'R']);
+    const lib0 = s.players[0]!.library.length;
+    const d = give(s, 0, dragon('Deep Dragon', 5, 5), 'library');
+    for (let k = 0; k < 3; k++) give(s, 0, creature('Bear', 2, 2), 'library');
+    const u = give(s, 0, card('Ureni of the Unwritten'), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === u));
+    expect(s.upToAsks[0]!.what).toBe('fromTop');
+    expect(legalActions(s)[0]).toMatchObject({ type: 'UpToChoice', id: d });
+    s = resolveAll(act(s, { type: 'UpToChoice', id: d }));
+    expect(names(s, 0, 'battlefield')).toContain('Deep Dragon');
+    // The other seven looked-at cards (3 Bears, 4 basics) are now at the bottom.
+    expect(s.players[0]!.library.length).toBe(lib0 + 3);
+    expect(s.players[0]!.library.slice(0, 7).filter((id) => s.objects[id]!.def.name === 'Bear').length).toBe(3);
+  });
+
+  it('Deceptive Frostkite copies only your power-4 creatures, as a flying Dragon', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U', 'U', 'U']);
+    give(s, 0, creature('Small', 2, 2), 'battlefield');
+    const big = give(s, 0, creature('Rhino', 4, 4, { typeLine: 'Creature — Rhino' }), 'battlefield');
+    give(s, 1, creature('Their Giant', 8, 8), 'battlefield');
+    const f = give(s, 0, card('Deceptive Frostkite'), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === f));
+    expect(s.upToAsks[0]!.candidates).toEqual([big]);
+    s = resolveAll(act(s, { type: 'UpToChoice', id: big }));
+    const o = s.objects[f]!;
+    expect(o.def.name).toBe('Rhino');
+    expect(o.def.typeLine).toContain('Dragon');
+    expect(o.def.keywords).toContain('flying');
+  });
+
+  it('Will of the Temur: one mode without a commander, both with one', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['G', 'U', 'R', 'R', 'R', 'R']);
+    const art = give(s, 0, { ...creature('Relic', 0, 0), type: 'artifact', typeLine: 'Artifact', cost: { generic: 5 } }, 'battlefield');
+    const w = give(s, 0, card('Will of the Temur'), 'hand');
+    const casts = legalActions(s).filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.id === w);
+    expect(casts.some((a) => a.mode === 2)).toBe(false);
+    s = resolveAll(castIt(s, (a) => a.id === w && a.mode === 0 && a.target?.t === 'object' && a.target.id === art));
+    const token = s.players[0]!.battlefield.map((id) => s.objects[id]!).find((o) => o.isToken && o.def.name === 'Relic')!;
+    expect(token.def.type).toBe('creature');
+    expect(stats(s, token.id)).toEqual([4, 4]);
+    expect(token.def.keywords).toContain('flying');
+
+    let t = blankGame();
+    giveLands(t, 0, ['G', 'U', 'R', 'R', 'R', 'R']);
+    const c = give(t, 0, creature('Boss', 3, 3, { cost: { generic: 6 } }), 'battlefield');
+    t.objects[c]!.isCommander = true;
+    const w2 = give(t, 0, card('Will of the Temur'), 'hand');
+    t = resolveAll(castIt(t, (a) => a.id === w2 && a.mode === 2 && a.target?.t === 'object' && a.target.id === c));
+    // Both: a token copy of Boss, and the caster draws 6 (Boss's mana value).
+    expect(t.players[0]!.battlefield.filter((id) => t.objects[id]!.isToken).length).toBe(1);
+    expect(t.players[0]!.hand.length).toBe(6);
+  });
+
+  it('Zenith Festival harmonizes from the graveyard: a tapped creature pays its power, then it is exiled', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'R']);
+    const ogre = give(s, 0, creature('Ogre', 4, 4), 'battlefield');
+    const z = give(s, 0, card('Zenith Festival'), 'graveyard');
+    const h = find(s, (a) => a.type === 'Cast' && a.id === z && a.harmonize === ogre) as Extract<Action, { type: 'Cast' }>;
+    // {X}{R}{R} with 3 lands and a 4-power creature: X = 5.
+    expect(h.x).toBe(5);
+    s = resolveAll(act(s, h));
+    expect(s.objects[ogre]!.tapped).toBe(true);
+    expect(s.players[0]!.exile.filter((id) => s.objects[id]!.impulse).length).toBe(5);
+    expect(s.players[0]!.exile).toContain(z);
+  });
+
+  it('Reflections of Littjara copies spells of the chosen type as tokens', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['G', 'G', 'G']);
+    const r = give(s, 0, card('Reflections of Littjara'), 'battlefield');
+    s.objects[r]!.chosen = 'Dragon';
+    const d = give(s, 0, dragon('Whelp', 2, 2, { cost: { generic: 2 } }), 'hand');
+    s = resolveAll(castIt(s, (a) => a.id === d));
+    expect(names(s, 0, 'battlefield').filter((n) => n === 'Whelp').length).toBe(2);
+  });
+
+  it('Hellkite Courser brings the commander out with haste until the end step', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'R', 'R', 'R', 'R']);
+    const c = give(s, 0, creature('Boss', 5, 5), 'hand');
+    s.players[0]!.hand = s.players[0]!.hand.filter((id) => id !== c);
+    s.players[0]!.command.push(c);
+    s.objects[c]!.isCommander = true;
+    const h = give(s, 0, card('Hellkite Courser'), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === h && !a.gy));
+    expect(s.upToAsks[0]!.what).toBe('courser');
+    s = resolveAll(act(s, { type: 'UpToChoice', id: c }));
+    expect(s.players[0]!.battlefield).toContain(c);
+    expect(s.objects[c]!.tempKeywords).toContain('haste');
+    s = endTurn(s);
+    expect(s.players[0]!.command).toContain(c);
+  });
+
+  it('Opportunistic Dragon takes a Human, muted, until the Dragon leaves', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'R', 'R']);
+    const hu = give(s, 1, creature('Knight', 3, 3, { typeLine: 'Creature — Human Knight', keywords: ['vigilance'] }), 'battlefield');
+    give(s, 1, creature('Wolf', 3, 3, { typeLine: 'Creature — Wolf' }), 'battlefield');
+    const od = give(s, 0, card('Opportunistic Dragon'), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === od), hu);
+    s = resolveAll(s);
+    expect(s.players[0]!.battlefield).toContain(hu);
+    expect(s.objects[hu]!.noAttack && s.objects[hu]!.noBlock && s.objects[hu]!.blank).toBe(true);
+    // The Dragon dies: the Knight goes back, with its abilities.
+    const killer = give(s, 0, { ...creature('Doom', 0, 0), type: 'sorcery', typeLine: 'Sorcery', cost: { generic: 0 }, spell: { target: 'creature', effects: [{ k: 'destroy' }] } }, 'hand');
+    s = resolveAll(castIt(s, (a) => a.id === killer && a.target?.t === 'object' && a.target.id === od));
+    expect(s.players[1]!.battlefield).toContain(hu);
+    expect(s.objects[hu]!.blank).toBe(false);
+  });
+
+  it('Territorial Hellkite must attack a random opponent, a different one next turn', () => {
+    let s = blankGame();
+    const h = give(s, 0, card('Territorial Hellkite'), 'battlefield', { ready: true });
+    s = resolveAll(act(s, { type: 'PassMain' }));
+    for (let n = 0; s.step !== 'attackers' && n < 20; n++) s = resolveAll(act(s, PASS(s)));
+    const must = s.objects[h]!.mustAttackP!.player;
+    const atk = legalActions(s).filter((a) => a.type === 'Attack' && a.id === h);
+    expect(atk.map((a) => (a as Extract<Action, { type: 'Attack' }>).target)).toEqual([must]);
+    expect(legalActions(s).some((a) => a.type === 'DoneAttacking')).toBe(false);
+    s = act(s, atk[0]!);
+    expect(s.objects[h]!.lastAttack).toEqual({ turns: s.players[0]!.turns, target: must });
+  });
+
+  it("Selvala's Stampede: wild votes bring creatures from the library, free votes from hand", () => {
+    let s = blankGame();
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G', 'G']);
+    for (let k = 0; k < 2; k++) give(s, 0, creature('Elk', 3, 3), 'library');
+    const big = give(s, 0, creature('Titan', 7, 7, { cost: { generic: 7 } }), 'hand');
+    const st = give(s, 0, card("Selvala's Stampede"), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === st));
+    expect(s.upToAsks[0]!.what).toBe('vote');
+    // Caster: free; then the three opponents vote wild.
+    s = act(s, { type: 'UpToChoice', x: 1 });
+    for (let k = 0; k < 3; k++) s = act(s, { type: 'UpToChoice', x: 0 });
+    expect(names(s, 0, 'battlefield').filter((n) => n === 'Elk').length).toBe(2);
+    expect(s.upToAsks[0]!.what).toBe('toBattlefield');
+    s = resolveAll(act(s, { type: 'UpToChoice', id: big }));
+    expect(s.players[0]!.battlefield).toContain(big);
+  });
+
+  it('Sarkhan, Soul Aflame may become a copy of an entering Dragon until end of turn', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'R', 'R', 'R']);
+    const sk = give(s, 0, card('Sarkhan, Soul Aflame'), 'battlefield');
+    const d = give(s, 0, dragon('Huge Dragon', 6, 6, { cost: { generic: 2 } }), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === d));
+    expect(s.upToAsks[0]!.what).toBe('copy');
+    s = resolveAll(act(s, { type: 'UpToChoice', id: d }));
+    expect(s.objects[sk]!.def.name).toBe('Sarkhan, Soul Aflame');
+    expect(s.objects[sk]!.def.legendary).toBe(true);
+    expect(stats(s, sk)).toEqual([6, 6]);
+    s = endTurn(s);
+    expect(s.objects[sk]!.def.name).toBe('Sarkhan, Soul Aflame');
+    expect(stats(s, sk)).toEqual([2, 4]);
+    expect(s.objects[sk]!.baseDef).toBeUndefined();
+  });
+
+  it('Omens: Flush Out and Dynamic Soar are cast as sorceries, then shuffled into the library', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['R', 'R', 'G', 'G', 'G']);
+    const fe = give(s, 0, card('Stormshriek Feral // Flush Out'), 'hand');
+    give(s, 0, creature('Junk', 1, 1), 'hand');
+    s = untilUpTo(castIt(s, (a) => a.id === fe && !!a.omen));
+    s = resolveAll(s);
+    if (s.discards.length) s = resolveAll(act(s, legalActions(s).find((a) => a.type === 'Discard')!));
+    expect(s.players[0]!.library).toContain(fe);
+    expect(s.objects[fe]!.def.name).toBe('Stormshriek Feral // Flush Out');
+    expect(names(s, 0, 'graveyard')).toEqual(['Junk']);
+    expect(s.players[0]!.hand.length).toBe(2);
+
+    const bear = give(s, 0, creature('Bear', 2, 2), 'battlefield');
+    const wh = give(s, 0, card('Whirlwing Stormbrood // Dynamic Soar'), 'hand');
+    s = resolveAll(castIt(s, (a) => a.id === wh && !!a.omen && a.target?.t === 'object' && a.target.id === bear));
+    expect(s.objects[bear]!.counters).toBe(3);
+    expect(s.players[0]!.library).toContain(wh);
+  });
+
+  it('Whirlwing Stormbrood lets you cast sorceries and Dragons at instant speed', () => {
+    let s = blankGame();
+    giveLands(s, 1, ['G', 'G']);
+    give(s, 1, card('Whirlwing Stormbrood // Dynamic Soar'), 'battlefield');
+    const d = give(s, 1, dragon('Whelp', 2, 2, { cost: { generic: 2 } }), 'hand');
+    const sorc = give(s, 1, { ...creature('Sorc', 0, 0), type: 'sorcery', typeLine: 'Sorcery', cost: { generic: 1 }, spell: { effects: [{ k: 'draw', n: 1 }] } }, 'hand');
+    const bear = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'hand');
+    const atk = give(s, 0, creature('Atk', 2, 2), 'battlefield');
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: atk, target: 1 });
+    s = act(s, { type: 'DoneAttacking' });
+    const ids = legalActions(s).filter((a) => a.type === 'Cast').map((a) => (a as Extract<Action, { type: 'Cast' }>).id);
+    expect(ids).toContain(d);
+    expect(ids).toContain(sorc);
+    expect(ids).not.toContain(bear);
+  });
+
+  it('Reality Shift exiles a creature and its controller manifests a 2/2 that can turn face up', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U']);
+    const ogre = give(s, 1, creature('Ogre', 4, 4), 'battlefield');
+    const top = give(s, 1, creature('Hidden Beast', 5, 5, { cost: { generic: 1 } }), 'library');
+    const r = give(s, 0, card('Reality Shift'), 'hand');
+    s = resolveAll(castIt(s, (a) => a.id === r && a.target?.t === 'object' && a.target.id === ogre));
+    expect(s.players[1]!.exile).toContain(ogre);
+    expect(s.players[1]!.battlefield).toContain(top);
+    expect(s.objects[top]!.def.name).toBe('Manifested card');
+    expect(stats(s, top)).toEqual([2, 2]);
+    expect(s.objects[top]!.def.activated?.length).toBe(1);
+  });
+});
