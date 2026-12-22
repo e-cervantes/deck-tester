@@ -1069,15 +1069,19 @@ export interface PendingSearch {
   placing?: boolean;
 }
 
-/** "A +1/+1 counter on each of up to N creatures": the player picks them one by one, or stops early. */
+/** "Up to N creatures" (+1/+1 counters, Kujata's damage or can't-block): the player picks them one by one, or stops early. */
 export interface PendingUpTo {
   player: number;
   sourceName: string;
+  /** What happens to the chosen creatures (default: +1/+1 counters). */
+  what?: 'counters' | 'damage' | 'noBlock';
+  /** The engine's own pick (bots take these, then stop). Absent: every candidate is fine. */
+  best?: number[];
   /** The creatures that may be chosen, the engine's pick first. */
   candidates: number[];
   /** At most this many. */
   max: number;
-  /** +1/+1 counters each chosen creature gets. */
+  /** +1/+1 counters (or damage) each chosen creature gets. */
   n: number;
   chosen: number[];
   /** The ability whose remaining effects run once the choice is made. */
