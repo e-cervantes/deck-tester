@@ -183,6 +183,11 @@ function removeOneCounter(o: GameObject): CounterKind | undefined {
 }
 
 /** How many counters of a kind a permanent has. */
+/** Every counter on it, of all kinds. */
+function totalCounters(o: GameObject): number {
+  return o.counters + o.stun + o.loyalty + (o.cell ?? 0) + (o.lore ?? 0) + (o.shield ?? 0);
+}
+
 function countKind(o: GameObject, k: CounterKind): number {
   return k === 'plus' ? o.counters : k === 'stun' ? o.stun : k === 'cell' ? (o.cell ?? 0) : k === 'shield' ? (o.shield ?? 0) : k === 'loyalty' ? o.loyalty : (o.lore ?? 0);
 }
@@ -644,7 +649,8 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
         if (t.on !== 'permLeaves' || (t.cond?.hadCounters && !had)) continue;
         if (t.filter && !matches(s, o, t.filter, src)) continue;
         if (t.cond?.chosen !== undefined && src.chosen !== t.cond.chosen) continue;
-        queueTrigger(s, src, p.id, t, undefined, id, t.effects.some((e) => e.k === 'countersX') ? o.counters : undefined);
+        if (t.cond?.toGraveyard && to !== 'graveyard') continue;
+        queueTrigger(s, src, p.id, t, undefined, id, t.effects.some((e) => e.k === 'countersX') ? totalCounters(o) : undefined);
       }
     }
     if (to === 'graveyard' && o.def.type === 'creature' && !quietDeath) {
@@ -998,6 +1004,24 @@ export function manaAvailable(s: GameState, playerId: number): { total: number; 
   return { total, colors, byId };
 }
 
+/** It becomes a copy of the model (its printed card); Kimahri keeps its name, vigilance and its own copy ability. */
+function becomeCopy(s: GameState, self: GameObject, model: GameObject, keepName: boolean): void {
+  const own = self.baseDef ?? self.def;
+  const printed = model.baseDef ?? model.def;
+  let def: CardDef = { ...printed };
+  if (keepName) {
+    const mine = (own.triggers ?? []).filter((t) => t.effects.some((e) => e.k === 'kimahri'));
+    def = {
+      ...def,
+      name: own.name,
+      keywords: [...new Set([...(printed.keywords ?? []), 'vigilance' as Keyword])],
+      triggers: [...(printed.triggers ?? []).filter((t) => !t.effects.some((e) => e.k === 'kimahri')), ...mine],
+    };
+  }
+  self.baseDef = own;
+  self.def = def;
+}
+
 /** A creature token for a player, on the battlefield. */
 function creatureToken(s: GameState, owner: number, name: string, power: number, toughness: number, colors: Color[], keywords: Keyword[]): GameObject {
   const def: CardDef = { id: `token:${name}`, name, type: 'creature', typeLine: `Token Creature — ${name}`, cost: { generic: 0 }, power, toughness, keywords, colors };
@@ -1196,6 +1220,10 @@ function tapForMana(s: GameState, ids: Payment): void {
     const o = obj(s, id);
     if (o.def.mana && isArtifact(o.def)) artifactActivated(s, o);
     o.tapped = true;
+    if (o.def.mana?.grandSummon) {
+      const q = player(s, o.owner);
+      q.grandSummon = { turn: s.turn, n: q.grandSummon?.turn === s.turn ? q.grandSummon.n + 1 : 1 };
+    }
     if (o.def.mana?.sacrifice) move(s, id, 'battlefield', 'graveyard');
   }
 }
@@ -2738,6 +2766,11 @@ export function applyAction(
       const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.hasteDragon);
       const ancestry = o.def.type === 'creature' && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.ancestry);
       tapForMana(s, pay);
+      if (o.bonusCounters !== undefined) o.bonusCounters = undefined;
+      if (o.def.type === 'creature' && p.grandSummon?.turn === s.turn) {
+        o.bonusCounters = 2 * p.grandSummon.n;
+        p.grandSummon = undefined;
+      }
       if (ancestry) {
         const mine = subs(o);
         const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
@@ -2984,6 +3017,56 @@ export function applyAction(
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
+      if (a.what === 'moveFrom') {
+        // Tidus: the creature the counter comes from; then the one it goes to.
+        const from = a.chosen[0] !== undefined ? s.objects[a.chosen[0]] : undefined;
+        const onto = from ? battlefieldCreatures(s).filter((c) => c.owner === asker.id && c.id !== from.id) : [];
+        if (from && onto.length) s.upToAsks.unshift({ player: asker.id, sourceName: a.sourceName, what: 'move', source: from.id, best: [], candidates: onto.map((c) => c.id), max: 1, n: 1, chosen: [], ...(a.resume ? { resume: a.resume } : {}) });
+        else {
+          log(s, `moves no counter (${a.sourceName})`);
+          if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        }
+        break;
+      }
+      if (a.what === 'copy') {
+        const self = a.source !== undefined ? s.objects[a.source] : undefined;
+        const model = a.chosen[0] !== undefined ? s.objects[a.chosen[0]] : undefined;
+        if (self) self.copyPending = undefined;
+        if (self && model && onBattlefield(s, self)) {
+          becomeCopy(s, self, model, !!a.keepName);
+          log(s, `${a.sourceName} becomes a copy of ${model.def.name}`);
+          // Entering as a copy (Altered Ego): the copied creature's enter triggers happen.
+          if (!a.keepName) {
+            for (const t of self.def.triggers ?? []) if (t.on === 'etb') queueTrigger(s, self, a.player, t);
+            if (self.def.saga && self.def.plainSaga) {
+              setLore(self, 1);
+              queueChapter(s, self);
+            }
+          }
+        } else log(s, `${a.sourceName} copies nothing`);
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'drain') {
+        // Sin: all counters come off the chosen permanents; twice as many +1/+1 counters go on Sin.
+        let n = 0;
+        for (const id of a.chosen) {
+          const c = s.objects[id];
+          if (!c || !onBattlefield(s, c)) continue;
+          n += totalCounters(c);
+          c.counters = 0;
+          c.stun = 0;
+          c.loyalty = 0;
+          c.cell = undefined;
+          c.lore = undefined;
+          c.shield = undefined;
+        }
+        const self = a.source !== undefined ? s.objects[a.source] : undefined;
+        if (self && onBattlefield(s, self) && n > 0) addCounters(s, self, 2 * n, a.player);
+        log(s, `${a.sourceName} removes ${n} counter${n === 1 ? '' : 's'}`);
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
       if (a.what === 'keep') {
         // Promise of Loyalty: the chosen creature gets a vow counter; the rest are sacrificed.
         const keep = a.chosen[0] ?? a.best?.[0];
@@ -3027,9 +3110,10 @@ export function applyAction(
         if (!isCreature(c)) continue;
         if (a.what === 'move') {
           const src = a.source !== undefined ? s.objects[a.source] : undefined;
-          if (!src || !onBattlefield(s, src) || src.counters <= 0) continue;
-          src.counters--;
-          addCounters(s, c, 1, a.player);
+          if (!src || !onBattlefield(s, src) || !hasAnyCounter(src)) continue;
+          const k = takeCounter(src, 'good');
+          if (k === 'plus') addCounters(s, c, 1, a.player);
+          else if (k) giveCounter(s, c, k, a.player);
           continue;
         }
         if (a.what === 'fight') {
@@ -3343,6 +3427,18 @@ function resolveTop(s: GameState): void {
       if (o.def.attach && item.target?.t === 'object') o.attachedTo = item.target.id;
       if (o.def.xCounters && item.x) o.counters += item.x;
       if (item.x) o.xPaid = item.x;
+      if (o.bonusCounters) {
+        addCounters(s, o, o.bonusCounters, item.controller);
+        o.bonusCounters = undefined;
+      }
+      // Altered Ego: its controller chooses the creature it copies (or none).
+      if (o.def.enterAsCopy && onBattlefield(s, o)) {
+        const cs = battlefieldCreatures(s).filter((c) => c.id !== o.id).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+        if (cs.length) {
+          o.copyPending = true;
+          s.upToAsks.push({ player: item.controller, sourceName: o.def.name, what: 'copy', source: o.id, best: [cs[0]!.id], candidates: cs.map((c) => c.id), max: 1, n: 0, chosen: [] });
+        }
+      }
     }
     return;
   }
@@ -4549,6 +4645,52 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (tObj && onBattlefield(s, tObj)) addCounters(s, tObj, item.x ?? 0, me.id);
         break;
       }
+      case 'moveOwnCounter': {
+        const from = battlefieldCreatures(s).filter((c) => c.owner === me.id && hasAnyCounter(c));
+        if (!from.length || battlefieldCreatures(s).filter((c) => c.owner === me.id).length < 2) break;
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'moveFrom', best: [], candidates: from.map((c) => c.id), max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'kimahri': {
+        const src = selfOnField(s, item);
+        if (!tObj || !onBattlefield(s, tObj)) break;
+        tObj.tapped = true;
+        if (!src || !isCreature(tObj)) break;
+        const [tp, tt] = [tObj.baseDef ?? tObj.def].map((d) => [d.power ?? 0, d.toughness ?? 0])[0] as [number, number];
+        const own = src.baseDef ?? src.def;
+        const better = tp + tt > (own.power ?? 0) + (own.toughness ?? 0);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'copy', keepName: true, source: src.id, best: better ? [tObj.id] : [], candidates: [tObj.id], max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'sinDrain': {
+        const src = selfOnField(s, item);
+        if (!src) break;
+        const all: GameObject[] = [];
+        for (const q of s.players) {
+          if (q.eliminated) continue;
+          for (const id of q.battlefield) {
+            const c = obj(s, id);
+            const d = c.def;
+            const kind = isCreature(c) || isArtifact(d) || d.type === 'enchantment' || /\bEnchantment\b/.test(d.typeLine ?? '');
+            if (c.id !== src.id && kind && hasAnyCounter(c)) all.push(c);
+          }
+        }
+        if (!all.length) break;
+        // The engine's pick: opponents' permanents, and your own that only carry stun counters.
+        const best = all.filter((c) => c.owner !== me.id || totalCounters(c) === c.stun);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'drain', source: src.id, best: best.map((c) => c.id), candidates: all.map((c) => c.id), max: all.length, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'tuckSelf': {
+        const card = s.objects[item.source];
+        if (!card) break;
+        const owner = player(s, card.owner);
+        if (!removeIfIn(owner.graveyard, card.id)) break;
+        place(s, card.id, 'library', 'graveyard');
+        shuffleInPlace(owner.library, () => rand(s));
+        log(s, `${card.def.name} is shuffled into its owner's library`);
+        break;
+      }
       case 'moveAllCounters': {
         const from = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (!from || !tObj || from.id === tObj.id || !onBattlefield(s, from) || !onBattlefield(s, tObj)) break;
@@ -5391,6 +5533,7 @@ function sba(s: GameState): void {
           o.damageSeen = o.damage;
         }
         const t = creatureStats(s, o)[1];
+        if (o.copyPending) continue;
         if (t <= 0 || (!hasKeyword(o, 'indestructible') && (o.damage >= t || (o.deathtouched && o.damage > 0)))) {
           move(s, id, 'battlefield', 'graveyard');
           changed = true;

@@ -871,3 +871,135 @@ describe('Counter Blitz batch 4', () => {
     expect(s.objects[a]!.counters).toBe(2);
   });
 });
+
+describe('Counter Blitz batch 5', () => {
+  type CastAction = Extract<Action, { type: 'Cast' }>;
+  const castIt = (s: GameState, id: number, extra: (a: CastAction) => boolean = () => true) => act(s, find(s, (a) => a.type === 'Cast' && a.id === id && extra(a)));
+  const kill = () => spell('Kill', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'destroy' }] });
+  const untilAsk = (s: GameState) => {
+    for (let n = 0; n < 20 && !s.upToAsks.length && (s.stack.length || s.targetAsks.length); n++) s = act(s, s.targetAsks.length ? legalActions(s)[0]! : { type: 'PassPriority' });
+    return s;
+  };
+
+  it('Tidus moves a counter between creatures the player chooses at combat', () => {
+    let s = blankGame();
+    give(s, 0, card("Tidus, Yuna's Guardian"), 'battlefield');
+    const a = give(s, 0, creature('A', 1, 1), 'battlefield');
+    const b = give(s, 0, creature('B', 1, 1), 'battlefield');
+    s.objects[a]!.counters = 2;
+    s = untilAsk(act(s, { type: 'PassMain' }));
+    expect(s.upToAsks[0]).toMatchObject({ what: 'moveFrom', candidates: [a] });
+    expect(legalActions(s)[0]).toEqual({ type: 'UpToChoice' }); // the engine moves nothing
+    s = act(s, { type: 'UpToChoice', id: a });
+    expect(s.upToAsks[0]).toMatchObject({ what: 'move', source: a });
+    s = resolveAll(act(s, { type: 'UpToChoice', id: b }));
+    expect([s.objects[a]!.counters, s.objects[b]!.counters]).toEqual([1, 1]);
+  });
+
+  it('Tidus: creatures with counters dealing combat damage draw a card and proliferate, once each turn', () => {
+    let s = blankGame();
+    give(s, 0, card("Tidus, Yuna's Guardian"), 'battlefield');
+    const a = give(s, 0, creature('A', 1, 1), 'battlefield', { ready: true });
+    const b = give(s, 0, creature('B', 1, 1), 'battlefield', { ready: true });
+    s.objects[a]!.counters = 1;
+    s.objects[b]!.counters = 1;
+    const hand = s.players[0]!.hand.length;
+    s = untilAsk(act(s, { type: 'PassMain' }));
+    s = act(s, { type: 'UpToChoice' }); // Tidus moves no counter
+    s = act(s, { type: 'Attack', id: a, target: 1 });
+    s = act(s, { type: 'Attack', id: b, target: 2 });
+    s = act(s, { type: 'DoneAttacking' });
+    for (let n = 0; n < 60 && s.step !== 'main2'; n++) {
+      const l = legalActions(s);
+      s = act(s, l.find((x) => PASSES.has(x.type)) ?? l[0]!);
+    }
+    expect(s.players[0]!.hand.length).toBe(hand + 1);
+    expect(s.objects[a]!.counters).toBe(2);
+  });
+
+  it("Yuna's Grand Summon: the next creature spell this turn enters with two more counters", () => {
+    let s = blankGame();
+    const yu = give(s, 0, card('Yuna, Grand Summoner'), 'battlefield', { ready: true });
+    const c1 = give(s, 0, creature('C1', 1, 1), 'hand');
+    const c2 = give(s, 0, creature('C2', 1, 1), 'hand');
+    giveLands(s, 0, ['G']);
+    s = act(s, { type: 'TapMana', id: yu, color: 'G' });
+    s = resolveAll(castIt(s, c1));
+    s = resolveAll(castIt(s, c2));
+    expect([s.objects[c1]!.counters, s.objects[c2]!.counters]).toEqual([2, 0]);
+  });
+
+  it("Yuna gives the counters of another permanent that dies to a creature the player chooses", () => {
+    let s = blankGame();
+    give(s, 0, card('Yuna, Grand Summoner'), 'battlefield');
+    const a = give(s, 0, creature('A', 1, 1), 'battlefield');
+    const b = give(s, 0, creature('B', 2, 2), 'battlefield');
+    s.objects[a]!.counters = 2;
+    s.objects[a]!.shield = 0;
+    const k = give(s, 0, kill(), 'hand');
+    s = castIt(s, k, (x) => x.target?.t === 'object' && x.target.id === a);
+    s = pickTarget(s, b);
+    expect(s.players[0]!.graveyard).toContain(a);
+    expect(s.objects[b]!.counters).toBe(2);
+  });
+
+  it('Kimahri grows, taps an opposing creature and may become a copy of it (keeping its name, vigilance and ability)', () => {
+    let s = blankGame();
+    const ki = give(s, 0, card('Kimahri, Valiant Guardian'), 'battlefield');
+    const foe = give(s, 1, creature('Brute', 6, 6, { keywords: ['trample'] }), 'battlefield');
+    s = untilAsk(act(s, { type: 'PassMain' }));
+    expect(s.objects[foe]!.tapped).toBe(true);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'copy', keepName: true, candidates: [foe] });
+    s = resolveAll(act(s, { type: 'UpToChoice', id: foe }));
+    const k = s.objects[ki]!;
+    expect(k.def.name).toBe('Kimahri, Valiant Guardian');
+    expect(stats(s, ki)).toEqual([7, 7]);
+    expect(k.def.keywords).toEqual(expect.arrayContaining(['trample', 'vigilance']));
+    expect(k.def.triggers?.some((t) => t.effects.some((e) => e.k === 'kimahri'))).toBe(true);
+  });
+
+  it('Sin removes the chosen counters and enters with twice as many; on death it passes its counters and is shuffled away', () => {
+    let s = blankGame();
+    const sin = give(s, 0, card('Sin, Unending Cataclysm'), 'hand');
+    const foe = give(s, 1, creature('Foe', 1, 1), 'battlefield');
+    const mine = give(s, 0, creature('Mine', 1, 1), 'battlefield');
+    s.objects[foe]!.counters = 3;
+    s.objects[mine]!.counters = 1;
+    giveLands(s, 0, ['G', 'U', 'G', 'U', 'G', 'U', 'G']);
+    s = untilAsk(castIt(s, sin));
+    expect(s.upToAsks[0]).toMatchObject({ what: 'drain', best: [foe] });
+    s = act(s, { type: 'UpToChoice', id: foe });
+    s = resolveAll(act(s, { type: 'UpToChoice', id: mine }));
+    expect([s.objects[foe]!.counters, s.objects[mine]!.counters, s.objects[sin]!.counters]).toEqual([0, 0, 8]);
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(castIt(s, k, (x) => x.target?.t === 'object' && x.target.id === sin));
+    expect(s.objects[mine]!.counters).toBe(8);
+    expect(s.players[0]!.library).toContain(sin);
+    expect(s.players[0]!.graveyard).not.toContain(sin);
+  });
+
+  it('Altered Ego enters as a copy of the chosen creature with X more counters', () => {
+    let s = blankGame();
+    const ego = give(s, 0, card('Altered Ego'), 'hand');
+    const model = give(s, 1, creature('Model', 4, 4, { keywords: ['flying'] }), 'battlefield');
+    const other = give(s, 2, creature('Other', 2, 2), 'battlefield');
+    giveLands(s, 0, ['G', 'U', 'G', 'U', 'G', 'U']);
+    s = castIt(s, ego, (x) => x.x === 2);
+    s = untilAsk(s);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'copy', candidates: [model, other] });
+    s = resolveAll(act(s, { type: 'UpToChoice', id: model }));
+    expect(s.objects[ego]!.def.name).toBe('Model');
+    expect(stats(s, ego)).toEqual([6, 6]);
+    expect(s.players[0]!.battlefield).toContain(ego);
+
+    // Copying nothing leaves an X/X Altered Ego.
+    let t = blankGame();
+    const ego2 = give(t, 0, card('Altered Ego'), 'hand');
+    give(t, 1, creature('Model', 4, 4), 'battlefield');
+    giveLands(t, 0, ['G', 'U', 'G', 'U', 'G']);
+    t = untilAsk(castIt(t, ego2, (x) => x.x === 1));
+    t = resolveAll(act(t, { type: 'UpToChoice' }));
+    expect(t.objects[ego2]!.def.name).toBe('Altered Ego');
+    expect(stats(t, ego2)).toEqual([1, 1]);
+  });
+});

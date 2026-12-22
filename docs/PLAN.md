@@ -343,3 +343,21 @@ Thirteen more Counter Blitz cards: Auron, Summoner's Sending, Blitzball Stadium,
 - Resourceful Defense:
   - the leaves trigger carries the count of +1/+1 counters as X (`countersX`);
   - `{4}{W}` moves every counter of the permanent chosen at activation (`removeCounterFrom: 'ownAll'`, `moveAllCounters`).
+
+## Round 35 – Counter Blitz batch 5: the deck is 100%
+
+Tidus, Yuna, Kimahri, Sin and Altered Ego finish the Counter Blitz precon. Both editions now have no unsupported cards and are in the library test's 100% list.
+
+- Tidus:
+  - at combat the player may move a counter between two of their creatures (up-to `what: 'moveFrom'`, then `'move'`, which now moves any counter kind);
+  - Cheer: `combatDamage` with `once`, `oncePerTurn` and `filter.counters`.
+- Yuna:
+  - Grand Summon: mana with `grandSummon` sets `Player.grandSummon`; the next creature spell cast that turn gets `GameObject.bonusCounters`;
+  - a `permLeaves` trigger with `cond.toGraveyard`; `countersX` now counts every counter kind on the permanent that left.
+- Copies: `becomeCopy` replaces `def` and keeps `baseDef`, which is restored when the permanent leaves.
+  - Kimahri keeps its name, gains vigilance and keeps its own copy trigger. The copy is offered through the up-to sheet (`what: 'copy'`, `keepName`).
+  - Altered Ego (`enterAsCopy`) asks as it resolves. `GameObject.copyPending` keeps state-based actions off it until the player chooses. A copied creature's enter triggers then happen, and a copied creature Saga starts at chapter I.
+- Sin:
+  - `sinDrain` removes all counters from the chosen permanents (`what: 'drain'`); the engine picks opponents' permanents and your own permanents that carry only stun counters. Approximation: this happens as an enter trigger, not as a replacement effect.
+  - When it dies its counters go to your creature and `tuckSelf` shuffles it into the library. With no target, the whole trigger is removed, as the rules say.
+

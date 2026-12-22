@@ -902,6 +902,7 @@ function manaFromEffect(effectText: string): ManaSource | null {
     return { colors: [m[1] as Color, m[2] as Color, m[3] as Color], amount: 1 };
   }
   if (/^Add one mana of any color\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1 };
+  if (/^Add one mana of any color\. When you next cast a creature spell this turn, that creature enters with two additional \+1\/\+1 counters on it\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1, grandSummon: true };
   if (/^Add one mana of any color\. If you control a creature with power 4 or greater, add two mana of any one color instead\.?$/i.test(effectText)) return { colors: [], any: true, amount: 1, bonusIf: { power: 4, amount: 2 } };
   if (/^Add one mana of the chosen colou?r\.?$/i.test(effectText)) return { colors: [], amount: 1, chosen: true };
   if (/^Add one mana of any color in your commander's color identity\.?$/i.test(effectText)) {
@@ -1390,6 +1391,36 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Counter Blitz, batch 5
+    if (/^at the beginning of combat on your turn, you may move a counter from target creature you control onto a second target creature you control\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', effects: [{ k: 'moveOwnCounter' }] });
+      continue;
+    }
+    if (/^whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate\. do this only once each turn\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', once: true, oncePerTurn: true, filter: { counters: 'any' }, effects: [{ k: 'draw', n: 1 }, { k: 'proliferate' }] });
+      continue;
+    }
+    if (/^whenever another permanent you control is put into a graveyard from the battlefield, if it had one or more counters on it, you may put that number of \+1\/\+1 counters on target creature\.?$/i.test(line)) {
+      triggers.push({ on: 'permLeaves', cond: { hadCounters: true, toGraveyard: true }, target: 'creature', mayTarget: true, effects: [{ k: 'countersX' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, put a \+1\/\+1 counter on ~ and tap target creature an opponent controls\. then you may have ~ become a copy of that creature, except its name is ~ and it has vigilance and this ability\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'opponentCreature', effects: [{ k: 'countersSelf', n: 1 }, { k: 'kimahri' }] });
+      continue;
+    }
+    if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with X \+1\/\+1 counters on it, where X is twice the number of counters removed this way\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'sinDrain' }] });
+      continue;
+    }
+    if (/^when ~ dies, put its counters on target creature you control, then shuffle ~ into its owner's library\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', lastKnown: 'counters', target: 'ownCreature', effects: [{ k: 'countersX' }, { k: 'tuckSelf' }] });
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of any creature on the battlefield, except it enters with X additional \+1\/\+1 counters on it\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.xCounters = true;
       continue;
     }
     // Counter Blitz, batch 4

@@ -92,6 +92,8 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.returnTurn !== undefined) flags.push('Returns to hand if it dies this turn');
   if (o.dmgToCounters !== undefined) flags.push('Damage to it becomes +1/+1 counters this turn');
   if (o.vowFor !== undefined) flags.push(o.vowFor === 0 ? "Vow counter (can't attack you)" : `Vow counter (can't attack seat ${o.vowFor + 1})`);
+  if (o.baseDef && o.baseDef.name !== o.def.name) flags.push(`Copy of ${o.def.name} (${o.baseDef.name})`);
+  else if (o.baseDef && o.baseDef.name === o.def.name && o.def.id !== o.baseDef.id) flags.push('Copy of another creature');
   if (o.goalTurn !== undefined) flags.push('Draws a card per kind of counter when it deals combat damage to a player this turn');
   if (o.blank) flags.push('Has lost all abilities');
   if (o.noAttack) flags.push("Can't attack");

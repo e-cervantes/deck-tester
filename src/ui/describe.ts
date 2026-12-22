@@ -139,6 +139,10 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'vow': return 'each player keeps one creature (with a vow counter) and sacrifices the rest';
     case 'countersX': return 'those +1/+1 counters on it';
     case 'moveAllCounters': return 'move all counters from the chosen permanent onto it';
+    case 'moveOwnCounter': return 'you may move a counter from a creature you control onto another creature you control';
+    case 'kimahri': return 'tap it; then you may have this become a copy of it (keeping its name, vigilance and this ability)';
+    case 'sinDrain': return 'remove all counters from any number of artifacts, creatures and enchantments; twice that many +1/+1 counters on this';
+    case 'tuckSelf': return 'shuffle this card into its owner\'s library';
     case 'supportUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.other ? 'other ' : ''}${e.own ? 'creatures you control' : 'creatures'}`;
     case 'shieldUpTo': return `a shield counter on each of up to ${e.count} creatures`;
     case 'scholarPlains': return 'search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand';
