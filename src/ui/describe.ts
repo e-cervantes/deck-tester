@@ -141,7 +141,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'untapAll': return 'untap all creatures you control';
     case 'extraCombatIfFirst': return 'if this is the first combat, an additional combat phase follows';
     case 'countersUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.subtype}s you control`;
-    case 'caitSith': return 'scry 1, exile the top card (playable this turn); the target gets +X/+0, X = its mana value';
+    case 'caitSith': return 'exile the top card (playable this turn); the target gets +X/+0, X = its mana value';
     case 'burnBest': return `${e.n} damage to each of up to ${e.count} opposing creatures`;
     case 'noBlockBest': return `up to ${e.count} opposing creatures can't block this turn`;
     case 'kujataFire': return "discard a card, draw two; each opponent takes damage equal to the discarded card's mana value";

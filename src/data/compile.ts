@@ -1364,7 +1364,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^at the beginning of combat on your turn, scry 1, then exile the top card of your library\. you may play that card this turn\. when you exile a card this way, target creature you control gets \+X\/\+0 until end of turn, where X is that card's mana value\.?$/i.test(line)) {
-      triggers.push({ on: 'combatStart', target: 'ownCreature', effects: [{ k: 'caitSith' }] });
+      triggers.push({ on: 'combatStart', target: 'ownCreature', effects: [{ k: 'scry', n: 1 }, { k: 'caitSith' }] });
       continue;
     }
     if (/^(?:lightning — )?~ deals 3 damage to each of up to two target creatures\.?$/i.test(line) && creatureSaga) {

@@ -1024,6 +1024,8 @@ export interface GameState {
   holdAsks: PendingHold[];
   /** Spells with several targets of different kinds (Decimate) whose caster is still choosing them, oldest first. */
   pickAsks: PendingPick[];
+  /** Scry and surveil choices, oldest first. */
+  scryAsks: PendingScry[];
   /** Library searches for lands (Evolving Wilds, Cultivate) waiting for the player to choose, oldest first. */
   searchAsks: PendingSearch[];
   /** Stack items (modal triggers) whose controller still has to choose a mode, oldest first. */
@@ -1053,6 +1055,26 @@ export interface PendingSearch {
   tapped: boolean;
   /** Land types to search for; without them, basic lands. */
   types?: string[];
+  /** Cultivate-style searches (some to the battlefield, some to the hand): the lands chosen so far, still in the library. */
+  found?: number[];
+  /** All lands are found: the player now chooses which go onto the battlefield. */
+  placing?: boolean;
+}
+
+/** Scry or surveil: the player puts each looked-at card on top or on the bottom (or into the graveyard). */
+export interface PendingScry {
+  player: number;
+  sourceName: string;
+  /** The cards looked at, still on top of the library (top first). */
+  cards: number[];
+  /** Kept on top, in the order chosen: the first ends up on top. */
+  top: number[];
+  /** Put on the bottom (or into the graveyard), in the order chosen. */
+  bottom: number[];
+  /** Surveil: the others go to the graveyard. */
+  toGraveyard?: boolean;
+  /** The ability whose remaining effects run once every card is placed. */
+  resume?: { item: StackItem; next: number };
 }
 
 /** Decimate's kinds, or `tapped:N`: up to one tapped creature seat N controls (Blade Beam; may be skipped). */
@@ -1136,6 +1158,8 @@ export type Action =
   /** Choose the next target of a spell with several kinds of targets (Decimate: artifact, creature, enchantment, land). */
   /** No id: choose nothing for an optional pick (Blade Beam). */
   | { type: 'PickTarget'; id?: number }
+  /** Put a card being scried on top (`top`) or on the bottom / into the graveyard. */
+  | { type: 'ScryChoice'; id: number; top: boolean }
   /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
   | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */

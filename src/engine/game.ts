@@ -20,6 +20,7 @@ import {
   type PendingHold,
   type PendingPick,
   type PendingSearch,
+  type PendingScry,
   type PickKind,
   type PendingTrigger,
   type Player,
@@ -358,7 +359,8 @@ export function cloneState(s: GameState): GameState {
     tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
     holdAsks: s.holdAsks.slice(),
     pickAsks: s.pickAsks.length ? s.pickAsks.map((d) => ({ ...d })) : s.pickAsks,
-    searchAsks: s.searchAsks.length ? s.searchAsks.map((d) => ({ ...d })) : s.searchAsks,
+    searchAsks: s.searchAsks.length ? s.searchAsks.map((d) => ({ ...d, ...(d.found ? { found: d.found.slice() } : {}) })) : s.searchAsks,
+    scryAsks: s.scryAsks.length ? s.scryAsks.map((d) => ({ ...d, top: d.top.slice(), bottom: d.bottom.slice() })) : s.scryAsks,
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
@@ -914,7 +916,7 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
  */
 export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
     if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
@@ -1349,6 +1351,7 @@ export function createGame(cfg: GameConfig): GameState {
     holdAsks: [],
     pickAsks: [],
     searchAsks: [],
+    scryAsks: [],
     mulligan: null,
     targetAsks: [],
     combat: null,
@@ -2184,7 +2187,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (!o || s.status !== 'playing') return [];
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
-  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.modeAsks.length && !s.targetAsks.length;
+  const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.scryAsks.length && !s.modeAsks.length && !s.targetAsks.length;
   const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
@@ -2292,9 +2295,22 @@ export function legalActions(s: GameState): Action[] {
   const p = player(s, s.decider);
   const out: Action[] = [];
 
+  if (s.scryAsks.length) {
+    // Every card left can go on top or to the bottom; the engine's choice for the top-most one comes first.
+    const a = s.scryAsks[0] as PendingScry;
+    const left = a.cards.filter((id) => !a.top.includes(id) && !a.bottom.includes(id));
+    const keep = scryKeeps(s, p, a.cards);
+    return left.flatMap((id): Action[] => {
+      const k = keep.has(id);
+      return [{ type: 'ScryChoice', id, top: k }, { type: 'ScryChoice', id, top: !k }];
+    });
+  }
   if (s.searchAsks.length) {
-    // One option per land name, the engine's pick first; finding nothing is offered last.
-    const names = searchOrder(s, p, s.searchAsks[0] as PendingSearch).map((o) => o.def.name);
+    const a = s.searchAsks[0] as PendingSearch;
+    // Placing found lands: which one goes onto the battlefield (the engine's pick first).
+    if (a.placing) return [...new Set(foundOrder(s, p, a).map((o) => o.def.name))].map((name): Action => ({ type: 'SearchChoice', name }));
+    // One option per land name, the engine's pick first; finding nothing (or no more) is offered last.
+    const names = searchOrder(s, p, a).map((o) => o.def.name);
     return [...[...new Set(names)].map((name): Action => ({ type: 'SearchChoice', name })), { type: 'SearchChoice' }];
   }
   if (s.pickAsks.length) {
@@ -2480,7 +2496,7 @@ export function applyAction(
       if (ancestry) {
         const mine = subs(o);
         const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
-        if (shared) scry(s, p, 1);
+        if (shared) askScry(s, p, 1, o.def.name);
       }
       if (action.alt && o.def.altCost) {
         // The caster chooses which creatures to tap when there is a real choice.
@@ -2652,6 +2668,33 @@ export function applyAction(
     }
     case 'SearchChoice': {
       const a = s.searchAsks[0] as PendingSearch;
+      if (a.placing) {
+        const found = foundOrder(s, p, a);
+        const first = found.find((o) => o.def.name === action.name) as GameObject;
+        for (const o of [first, ...found.filter((x) => x.id !== first.id)]) putFoundLand(s, p, a, o.id);
+        s.searchAsks.shift();
+        shuffleInPlace(p.library, () => rand(s));
+        break;
+      }
+      if (a.found) {
+        // Cultivate: choose the lands first, then which go where.
+        if (action.name !== undefined) {
+          const pick = searchOrder(s, p, a).find((o) => o.def.name === action.name) as GameObject;
+          a.found = [...a.found, pick.id];
+          log(s, `finds ${pick.def.name}`);
+        }
+        if (action.name === undefined || a.found.length >= a.field + a.hand || searchOrder(s, p, a).length === 0) {
+          if (!a.found.length) log(s, 'finds nothing');
+          const names = new Set(a.found.map((id) => obj(s, id).def.name));
+          if (a.found.length > a.field && names.size > 1) a.placing = true;
+          else {
+            for (const o of foundOrder(s, p, a)) putFoundLand(s, p, a, o.id);
+            s.searchAsks.shift();
+            shuffleInPlace(p.library, () => rand(s));
+          }
+        }
+        break;
+      }
       if (action.name === undefined) {
         log(s, 'finds nothing');
         s.searchAsks.shift();
@@ -2664,6 +2707,15 @@ export function applyAction(
         s.searchAsks.shift();
         shuffleInPlace(p.library, () => rand(s));
       }
+      break;
+    }
+    case 'ScryChoice': {
+      const a = s.scryAsks[0] as PendingScry;
+      (action.top ? a.top : a.bottom).push(action.id);
+      if (a.top.length + a.bottom.length < a.cards.length) break;
+      s.scryAsks.shift();
+      finishScry(s, p, a);
+      if (a.resume) runAbility(s, a.resume.item, a.resume.next);
       break;
     }
     case 'PickTarget': {
@@ -3046,20 +3098,25 @@ function makeTreasure(s: GameState, p: Player, tapped: boolean): void {
   t.tapped = tapped;
 }
 
-function runAbility(s: GameState, item: StackItem): void {
+/** Resolve an ability's effects, from effect `start` on (later starts resume after a scry choice). */
+function runAbility(s: GameState, item: StackItem, start = 0): void {
   const me = player(s, item.controller);
   const tgt = item.target;
   const tObj = tgt && tgt.t === 'object' ? (s.objects[tgt.id] ?? null) : null;
   const tPlayer = tgt && tgt.t === 'player' ? player(s, tgt.id) : null;
-  if (item.ability.pay) {
-    const pay = findPayment(s, me.id, item.ability.pay);
-    if (!pay) return;
-    tapForMana(s, pay);
+  if (start === 0) {
+    if (item.ability.pay) {
+      const pay = findPayment(s, me.id, item.ability.pay);
+      if (!pay) return;
+      tapForMana(s, pay);
+    }
+    log(s, `${item.sourceName} resolves`);
+    if (item.gift && tPlayer) draw(s, tPlayer);
   }
-  log(s, `${item.sourceName} resolves`);
-  if (item.gift && tPlayer) draw(s, tPlayer);
 
-  for (const raw of item.ability.effects as Effect[]) {
+  const effects = item.ability.effects as Effect[];
+  for (let i = start; i < effects.length; i++) {
+    const raw = effects[i] as Effect;
     if (raw.onlyFromExile && !item.fromExile) continue;
     const e = scaleX(s, item.controller, raw, item.x);
     switch (e.k) {
@@ -3232,7 +3289,6 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'caitSith': {
-        scry(s, me, 1);
         const id = me.library.pop();
         if (id === undefined) break;
         me.exile.push(id);
@@ -3686,7 +3742,7 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'scry': {
-        scry(s, me, e.n);
+        if (askScry(s, me, e.n, item.sourceName, false, { item, next: i + 1 })) return;
         break;
       }
       case 'regrow': {
@@ -3795,7 +3851,7 @@ function runAbility(s: GameState, item: StackItem): void {
         gainLife(s, me.id, item.x ?? 0);
         break;
       case 'surveil': {
-        scry(s, me, e.n, true);
+        if (askScry(s, me, e.n, item.sourceName, true, { item, next: i + 1 })) return;
         break;
       }
       case 'fogNon':
@@ -4170,34 +4226,43 @@ function exileGraveyardOf(s: GameState, q: Player): void {
   }
 }
 
-function scry(s: GameState, p: Player, n: number, toGraveyard = false): void {
-  const lands = [...p.hand, ...p.battlefield].filter((id) => obj(s, id).def.type === 'land').length;
-  const looked = p.library.splice(Math.max(0, p.library.length - n), n); // top is the end
-  const keep: number[] = [];
-  const bottom: number[] = [];
-  let landsSeen = lands;
-  for (const id of looked.reverse()) {
+/** The engine's scry choice for these cards (top first): which to keep on top. */
+function scryKeeps(s: GameState, p: Player, cards: number[]): Set<number> {
+  let landsSeen = [...p.hand, ...p.battlefield].filter((id) => obj(s, id).def.type === 'land').length;
+  const keep = new Set<number>();
+  for (const id of cards) {
     const d = obj(s, id).def;
     if (d.type === 'land') {
       if (landsSeen < 5) {
-        keep.push(id);
+        keep.add(id);
         landsSeen++;
-      } else bottom.push(id);
-    } else {
-      const mv = d.cost.generic + COLORS.reduce((k, c) => k + (d.cost[c] ?? 0), 0);
-      if (mv <= landsSeen + 2) keep.push(id);
-      else bottom.push(id);
-    }
+      }
+    } else if (manaValue(d.cost) <= landsSeen + 2) keep.add(id);
   }
-  if (toGraveyard) p.graveyard.push(...bottom);
-  else p.library.unshift(...bottom);
-  p.library.push(...keep.reverse());
+  return keep;
+}
+
+/** Scry (or surveil) n: the player places each card (see ScryChoice). Returns whether there is a choice to wait for. */
+function askScry(s: GameState, p: Player, n: number, sourceName: string, toGraveyard = false, resume?: PendingScry['resume']): boolean {
+  const cards = p.library.slice(Math.max(0, p.library.length - n)).reverse(); // top is the end
+  if (!cards.length) return false;
+  s.scryAsks.push({ player: p.id, sourceName, cards, top: [], bottom: [], ...(toGraveyard ? { toGraveyard: true } : {}), ...(resume ? { resume } : {}) });
+  return true;
+}
+
+function finishScry(s: GameState, p: Player, a: PendingScry): void {
+  for (const id of a.cards) removeFrom(p.library, id);
+  if (a.toGraveyard) p.graveyard.push(...a.bottom);
+  else p.library.unshift(...a.bottom.slice().reverse());
+  p.library.push(...a.top.slice().reverse());
+  const verb = a.toGraveyard ? 'into the graveyard' : 'on the bottom';
+  log(s, `scries ${a.cards.length}: ${a.top.length} on top, ${a.bottom.length} ${verb}`);
 }
 
 /** Lands a search can find, the engine's pick first (the colour the player has least of), library top first. */
-function searchOrder(s: GameState, p: Player, a: Pick<PendingSearch, 'types'>): GameObject[] {
+function searchOrder(s: GameState, p: Player, a: Pick<PendingSearch, 'types' | 'found'>): GameObject[] {
   const fits = (o: GameObject) =>
-    a.types ? o.def.type === 'land' && (o.def.landTypes?.some((t) => a.types?.includes(t)) ?? false) : !!o.def.basic;
+    !a.found?.includes(o.id) && (a.types ? o.def.type === 'land' && (o.def.landTypes?.some((t) => a.types?.includes(t)) ?? false) : !!o.def.basic);
   const have: Record<string, number> = {};
   for (const id of p.battlefield) {
     const m = obj(s, id).def.mana;
@@ -4211,6 +4276,12 @@ function searchOrder(s: GameState, p: Player, a: Pick<PendingSearch, 'types'>): 
   }
   // Stable: equal scores keep library order (top first), as the old automatic search did.
   return out.sort((x, y) => score(x.o) - score(y.o) || y.k - x.k).map((x) => x.o);
+}
+
+/** The lands a Cultivate-style search has found, the engine's pick for the battlefield first. */
+function foundOrder(s: GameState, p: Player, a: PendingSearch): GameObject[] {
+  const found = a.found ?? [];
+  return searchOrder(s, p, { ...(a.types ? { types: a.types } : {}) }).filter((o) => found.includes(o.id));
 }
 
 /** Put a land found by a search onto the battlefield (while some are still due there), else into the hand. */
@@ -4234,6 +4305,8 @@ function putFoundLand(s: GameState, p: Player, a: PendingSearch, id: number): vo
 /** "Search your library for a land": the player chooses each land (see SearchChoice); the library is shuffled after. */
 function rampLands(s: GameState, p: Player, e: Extract<Effect, { k: 'ramp' }>, sourceName: string): void {
   const a: PendingSearch = { player: p.id, sourceName, field: e.n, hand: e.toHand ?? 0, tapped: e.tapped, ...(e.types ? { types: e.types } : {}) };
+  // Some to the battlefield and some to the hand (Cultivate): all are chosen first, then where each goes.
+  if (a.field > 0 && a.hand > 0) a.found = [];
   if (a.field + a.hand > 0 && searchOrder(s, p, a).length > 0) s.searchAsks.push(a);
   else shuffleInPlace(p.library, () => rand(s));
 }
@@ -4666,6 +4739,12 @@ function settle(s: GameState): void {
       }
     }
     s.searchAsks = s.searchAsks.filter((a) => !player(s, a.player).eliminated);
+    s.scryAsks = s.scryAsks.filter((a) => !player(s, a.player).eliminated);
+    if (s.scryAsks.length) {
+      if (s.pending.length > 0) flushPending(s);
+      s.decider = (s.scryAsks[0] as PendingScry).player;
+      return;
+    }
     if (s.searchAsks.length) {
       // Landfall from lands already found goes on the stack now.
       if (s.pending.length > 0) flushPending(s);

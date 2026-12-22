@@ -244,3 +244,9 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 ## Round 24 – Blade Beam targets
 
 - Cloud's Limit Break, Blade Beam mode ("destroy any number of target tapped creatures with different controllers"): when cast, its caster chooses up to one tapped creature for each player who has one, opponents first and their own creatures last, or none for that player (`PickKind` `tapped:N`, an optional pick; `PickTarget` with no id). The choices go to `StackItem.picks` and only those creatures are destroyed (if still tapped). Bots take each opponent's best tapped creature and none of their own, as before. The card sheet has a "None" button.
+
+## Round 25 – Cultivate placing, search previews, scry choices
+
+- Searches that put some lands onto the battlefield and some into the hand (Cultivate, Kodama's Reach) now work in two steps, as the card reads: the player finds the lands first (`PendingSearch.found`; "Stop searching" ends early), then chooses which goes onto the battlefield (`placing`). With two lands of one name, or a single land found, there is nothing to place and it happens at once.
+- Every card in the search, scry and target sheets can be tapped to open its full card view; closing it goes back to the choice.
+- Scry and surveil are the player's choice (`GameState.scryAsks`, `ScryChoice {id, top}`): each card goes on top or on the bottom (graveyard for surveil), and the first card kept ends up on top. The rest of the ability waits for the choice (`PendingScry.resume`; `runAbility` can start from a later effect). Cait Sith's trigger is now scry 1 then its exile effect, and the scry from Dragon ancestry mana is a choice too. Bots take the engine's old rule.
