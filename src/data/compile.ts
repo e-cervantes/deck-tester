@@ -624,6 +624,11 @@ function parseEffects(text: string): Parsed | null {
   if (/^(?:find another way — )?return one or two target permanent cards from your graveyard to your hand\.?$/i.test(text.trim())) return { effects: [{ k: 'regrowPermUpTo', n: 2 }] };
   if (/^destroy target creature with power 4 or greater\.?$/i.test(text.trim())) return { target: 'powerCreature', effects: [{ k: 'destroy' }] };
   if (/^put a \+1\/\+1 counter on each creature target player controls\.?$/i.test(text.trim())) return { target: 'player', effects: [{ k: 'countersPlayer' }] };
+  if (/^until end of turn, ~ becomes a legendary 4\/4 red Dragon creature with flying, indestructible, and haste\.?$/i.test(text.trim())) {
+    return { effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], keywords: ['flying', 'indestructible', 'haste'] }] };
+  }
+  if (/^you get an emblem with "at the beginning of your draw step, draw two additional cards" and "at the beginning of your end step, discard your hand\."\.?$/i.test(text.trim())) return { effects: [{ k: 'emblem', name: 'sarkhan' }] };
+  if ((w = /^~ deals X damage to target creature (with|without) flying\.?$/i.exec(text.trim()))) return { target: w[1]!.toLowerCase() === 'with' ? 'flyingCreature' : 'nonflyingCreature', effects: [{ k: 'damage', n: 0, byX: 1 }] };
   if ((w = /^you may discard a card\. if you do, draw (a|two|three) cards?\.?$/i.exec(text.trim()))) return { effects: [{ k: 'rummage', n: num(w[1] as string) as number }] };
   if (/^target creature you control deals damage equal to its power to each other creature and each opponent\.?$/i.test(text.trim())) return { target: 'ownCreature', effects: [{ k: 'ignite' }] };
   if (/^the owner of target permanent shuffles it into their library, then reveals the top card of their library\. if it's a permanent card, they put it onto the battlefield\.?$/i.test(text.trim())) return { target: 'permanent', effects: [{ k: 'chaosWarp' }] };
@@ -865,7 +870,7 @@ function normalizeLines(raw: RawCard): string[] {
     for (const n of names) line = line.replace(new RegExp(esc(n), 'g'), '~');
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
-    line = line.replace(/^[A-Z][A-Za-z']*(?: [A-Za-z']+)? — (?!choose)/, (m) => (/^(Choose|Sagas?)/.test(m) ? m : ''));
+    line = line.replace(/^[A-Z][A-Za-z']*(?: [A-Za-z']+)? — (?!choose)/, (m) => (/^(Choose|Sagas?|Boast)/.test(m) ? m : ''));
     const leaves = /^(?:When|Whenever) ~ enters(?: the battlefield)? or is put into a graveyard from the battlefield, (.+)$/.exec(line);
     if (leaves) {
       lines.push(`When ~ enters, ${leaves[1]}`, `When ~ is put into a graveyard from the battlefield, ${leaves[1]}`);
@@ -1133,9 +1138,21 @@ export function compileCard(raw: RawCard): Compiled {
 
   const allLines = normalizeLines(raw);
   let havenDragons = false;
+  // Boast: the activated ability parsed from the line after "Boast — " gets the boast restriction.
+  let boastFrom = -1;
+  const markBoast = () => {
+    if (boastFrom < 0) return;
+    for (const a of activated.slice(boastFrom)) a.boast = true;
+    boastFrom = -1;
+  };
   for (let li = 0; li < allLines.length; li++) {
-    const line = allLines[li] as string;
+    markBoast();
+    let line = allLines[li] as string;
     let m: RegExpExecArray | null;
+    if (line.startsWith('Boast — ')) {
+      line = line.slice('Boast — '.length);
+      boastFrom = activated.length;
+    }
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
@@ -1391,6 +1408,115 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Draconic Destruction
+    if (/^whenever a Dragon you control attacks, it gains double strike until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureAttacks', filter: { subtype: 'Dragon' }, effects: [{ k: 'subjectKeyword', keyword: 'doubleStrike' }] });
+      continue;
+    }
+    if (/^whenever a land you control enters, ~ deals 1 damage to any target\. if that land is a Mountain, ~ deals 2 damage instead\.?$/i.test(line)) {
+      triggers.push({ on: 'landfall', target: 'any', effects: [{ k: 'landfallDamage', n: 1, bonus: 1 }] });
+      continue;
+    }
+    if ((m = /^when ~ enters, it deals (\d+) damage to target opponent unless that player sacrifices a creature of their choice\.?$/i.exec(line))) {
+      triggers.push({ on: 'etb', target: 'opponent', effects: [{ k: 'punish', n: Number(m[1]) }] });
+      continue;
+    }
+    if ((m = /^boast abilities you activate cost \{1\} less to activate for each (\w+) you control\.?$/i.exec(line))) {
+      def.boastDiscount = m[1] as string;
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, exile that many cards from the top of your library\. until end of turn, you may cast spells from among those exiled cards\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'impulse', n: 0, until: 'turn', byTrigger: true, spellsOnly: true }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, you may pay \{X\}\{R\}\. if you do, it deals X damage to any target\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', target: 'any', effects: [{ k: 'payXDamage' }] });
+      continue;
+    }
+    if (/^\{3\}\{R\}: destroy target artifact\. ~ gets \+X\/\+0 until end of turn, where X is that artifact's mana value\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 3, R: 1 }, target: 'artifact', effects: [{ k: 'smelt' }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, you may have it deal that much damage to target creature that player controls\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'damageUpToX' }] });
+      continue;
+    }
+    if (/^\{5\}\{R\}, exile ~ from your graveyard: each player discards their hand, then draws seven cards\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 5, R: 1 }, fromGraveyard: true, exileSelf: true, effects: [{ k: 'wheel' }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, each player discards their hand, then draws seven cards\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'wheel' }] });
+      continue;
+    }
+    if (/^when ~ enters, it deals 1 damage to each creature with flying your opponents control\. tap those creatures\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'sweep', n: 1, filter: { keyword: 'flying' }, oppTap: true }] });
+      continue;
+    }
+    if (/^when ~ enters, if it was kicked, create Karox Bladewing, a legendary 4\/4 red Dragon creature token with flying\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', cond: { kicked: true }, effects: [{ k: 'token', n: 1, power: 4, toughness: 4, name: 'Karox Bladewing', colors: ['R'], keywords: ['flying'], legendary: true }] });
+      continue;
+    }
+    if (/^when ~ enters, you may have it fight target creature you don't control\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'opponentCreature', mayTarget: true, effects: [{ k: 'fightTarget' }] });
+      continue;
+    }
+    if (/^whenever a creature you control fights, put two \+1\/\+1 counters on it at the beginning of the next end step\.?$/i.test(line)) {
+      def.fightBonus = true;
+      continue;
+    }
+    if (/^• Khans — At the beginning of each of your main phases, add \{G\}\{G\}\.$/.test(line)) {
+      triggers.push({ on: 'mainStart', cond: { chosen: 'Khans' }, effects: [{ k: 'addPool', mana: { G: 2 } }] });
+      continue;
+    }
+    if (/^• Dragons — Whenever a creature you control with flying enters, you may have it fight target creature you don't control\.$/.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { keyword: 'flying' }, cond: { chosen: 'Dragons' }, target: 'opponentCreature', mayTarget: true, effects: [{ k: 'fightTarget', subject: true }] });
+      continue;
+    }
+    if (/^until end of turn, target creature gets \+3\/\+3 and gains trample and "whenever ~ deals combat damage to a player, draw that many cards\."\.?$/i.test(line)) {
+      def.spell = { target: 'creature', effects: [{ k: 'pump', power: 3, toughness: 3, keywords: ['trample'] }, { k: 'drawOnDamage' }] };
+      continue;
+    }
+    if (/^choose target creature you control\. whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards\.?$/i.test(line)) {
+      def.spell = { target: 'ownCreature', effects: [{ k: 'drawOnDamage' }] };
+      continue;
+    }
+    if (/^target creature you control gets \+X\/\+X until end of turn\. then it fights up to one target creature you don't control\.?$/i.test(line)) {
+      def.spell = { target: 'ownCreature', effects: [{ k: 'pump', power: 0, toughness: 0, byX: 1 }, { k: 'fightUpTo' }] };
+      continue;
+    }
+    if ((m = /^\{2\}\{([RG])\}: ~ deals 1 damage to each (other )?creature (with|without) flying\.?$/i.exec(line))) {
+      activated.push({ tap: false, mana: { generic: 2, [m[1] as 'R' | 'G']: 1 }, effects: [{ k: 'sweep', n: 1, filter: m[3]!.toLowerCase() === 'with' ? { keyword: 'flying' } : { notKeyword: 'flying' }, ...(m[2] ? { other: true } : {}) }] });
+      continue;
+    }
+    if (/^~ deals 3 damage to any target\. if a creature is dealt damage this way, it gets \+5\/\+0 until end of turn\.?$/i.test(line)) {
+      def.spell = { target: 'any', effects: [{ k: 'damage', n: 3 }, { k: 'pump', power: 5, toughness: 0 }] };
+      continue;
+    }
+    if (/^double the power of target creature until end of turn\.?$/i.test(line)) {
+      def.spell = { target: 'creature', effects: [{ k: 'doublePower' }] };
+      continue;
+    }
+    if ((m = /^at the beginning of your end step, if you control a creature with power (\d+) or greater, you may draw a card\.?$/i.exec(line))) {
+      triggers.push({ on: 'endStep', cond: { hasCreatureWithPower: Number(m[1]) }, effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^when ~ enters, target player shuffles any number of target cards from their graveyard into their library\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'player', effects: [{ k: 'loam' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, add \{R\}\{R\}\{R\}\{G\}\{G\}\{G\}\. until end of turn, you don't lose this mana as steps and phases end\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'addPool', mana: { R: 3, G: 3 }, allTurn: true }] });
+      continue;
+    }
+    if (/^\{4\}\{R\}\{G\}: ~ becomes a 4\/4 red and green Dragon artifact creature with flying until end of turn\.?$/i.test(line)) {
+      activated.push({ tap: false, mana: { generic: 4, R: 1, G: 1 }, effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], keywords: ['flying'] }] });
+      continue;
+    }
+    if ((m = /^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. ~ deals 1 damage to you\.?$/.exec(line))) {
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, pain: true };
       continue;
     }
     // Counter Blitz, batch 5
@@ -2640,6 +2766,7 @@ export function compileCard(raw: RawCard): Compiled {
 
     issues.push(line);
   }
+  markBoast();
 
   // Lands tap for the colours of their basic land types (their reminder text was stripped).
   if (type === 'land' && !mana && def.landTypes?.length) {

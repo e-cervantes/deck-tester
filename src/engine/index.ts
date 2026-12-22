@@ -24,6 +24,8 @@ export {
   matches,
   manaAvailable,
   crewOptions,
+  attackedThisTurn,
+  isCreature,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';

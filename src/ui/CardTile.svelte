@@ -12,6 +12,8 @@
     shield?: number;
     damage?: number;
     power?: number;
+    /** It is a creature now although its card isn't (Sarkhan, Atarka Monument until end of turn). */
+    creature?: boolean;
     toughness?: number;
     selected?: boolean;
     attacking?: boolean;
@@ -25,10 +27,12 @@
     commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  const isC = $derived(creature ?? def.type === 'creature');
   // Power/toughness above or below the printed card shows in green or red.
   const pt = $derived.by(() => {
-    if (def.type !== 'creature') return '';
+    if (!isC) return '';
+    if (def.type !== 'creature') return 'up';
     const p = power ?? def.power;
     const t = toughness ?? def.toughness;
     if (p > def.power || t > def.toughness) return p < def.power || t < def.toughness ? 'mixed' : 'up';
@@ -78,7 +82,7 @@
     {#if def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
     <span class="type">{def.type}</span>
   {/if}
-  {#if def.type === 'creature'}
+  {#if isC}
     <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
   {/if}
   {#if counters > 0}<span class="badge counters">+{counters}</span>{/if}

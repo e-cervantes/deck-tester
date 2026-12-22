@@ -171,7 +171,10 @@ export type TargetSpec =
   /** A creature with power 4 or greater. */
   | 'powerCreature'
   /** A spell, a nonland permanent, or a card in a graveyard (Endless Detour). */
-  | 'detour';
+  | 'detour'
+  /** A creature with flying / without flying. */
+  | 'flyingCreature'
+  | 'nonflyingCreature';
 
 export type Effect = XScaled &
   (
@@ -204,6 +207,8 @@ export type Effect = XScaled &
       /** The target's controller gets the tokens. */
       forTarget?: boolean;
       artifact?: boolean;
+      /** A legendary token (Karox Bladewing). */
+      legendary?: boolean;
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
   | { k: 'counters'; n: number }
@@ -213,7 +218,7 @@ export type Effect = XScaled &
   /** Attach the source (an Equipment) to the target creature. */
   | { k: 'attach' }
   /** Damage to every matching creature (and optionally each opponent). */
-  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean }
+  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean; /** Not the source itself. */ other?: boolean; /** Only opponents' creatures, which are also tapped (Thundermaw Hellkite). */ oppTap?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
@@ -405,8 +410,38 @@ export type Effect = XScaled &
   | { k: 'sinDrain' }
   /** Shuffle the source card from its owner's graveyard into their library. */
   | { k: 'tuckSelf' }
+  /** The subject (the attacking creature) gains a keyword until end of turn (Atarka). */
+  | { k: 'subjectKeyword'; keyword: Keyword }
+  /** n damage to any target, plus `bonus` if the subject land is a Mountain (Akoum Hellkite). */
+  | { k: 'landfallDamage'; n: number; bonus: number }
+  /** The target opponent takes n damage unless they sacrifice a creature of their choice. */
+  | { k: 'punish'; n: number }
+  /** You may pay {X}{R}: X damage to the target (Flameblast Dragon). */
+  | { k: 'payXDamage' }
+  /** Destroy the target artifact; the source gets +X/+0, X = its mana value (Hoard-Smelter Dragon). */
+  | { k: 'smelt' }
+  /** Up to one creature the damaged player controls takes X damage, X from the trigger (Mordant Dragon). */
+  | { k: 'damageUpToX' }
+  /** Each player discards their hand, then draws seven cards. */
+  | { k: 'wheel' }
+  /** The source becomes a creature until end of turn (Sarkhan, Atarka Monument). */
+  | { k: 'animate'; power: number; toughness: number; types: string[]; keywords: Keyword[] }
+  /** You get an emblem. */
+  | { k: 'emblem'; name: 'sarkhan' }
+  /** The source (or the subject) fights the target. */
+  | { k: 'fightTarget'; subject?: boolean }
+  /** The target fights up to one creature you don't control, chosen (Primal Might). */
+  | { k: 'fightUpTo' }
+  /** Add mana to your pool; `allTurn`: it stays until end of turn. */
+  | { k: 'addPool'; mana: Partial<Record<Color, number>>; allTurn?: boolean }
+  /** This turn, when the target deals combat damage to a player, its controller draws that many cards. */
+  | { k: 'drawOnDamage' }
+  /** Double the target's power until end of turn. */
+  | { k: 'doublePower' }
+  /** The target player shuffles any number of cards from their graveyard into their library, chosen. */
+  | { k: 'loam' }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
-  | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number }
+  | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
   | { k: 'discover'; castMv: number; maxMv?: number; treasureDiff?: boolean }
   /** The target creature you control deals damage equal to its power to each other creature and each opponent. */
@@ -597,7 +632,9 @@ export type TriggerOn =
   /** You put one or more counters on a creature (the subject; Rikku). */
   | 'youCounterCreature'
   /** An opponent attacks you with one or more creatures (once per combat; Lulu). */
-  | 'oppAttacksYou';
+  | 'oppAttacksYou'
+  /** The beginning of each of your main phases (Frontier Siege, Khans). */
+  | 'mainStart';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -670,6 +707,10 @@ export interface Activated extends Ability {
   discard?: number;
   /** Cost: tap this many untapped creatures that match (summoning sickness does not matter). */
   tapFilter?: { n: number; filter: CardFilter };
+  /** Boast: only if the source attacked this turn, once each turn. */
+  boast?: boolean;
+  /** Cost: exile the source from your graveyard. */
+  exileSelf?: boolean;
   /** Works only from the graveyard. */
   fromGraveyard?: boolean;
   /** Generic cost reduced by n when the count reaches `atLeast`. */
@@ -884,6 +925,10 @@ export interface CardDef {
   /** Cannot be countered. */
   /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
   enterAsCopy?: boolean;
+  /** Boast abilities you activate cost {1} less for each permanent of yours with this subtype. */
+  boastDiscount?: string;
+  /** Whenever a creature you control fights, it gets two +1/+1 counters at the next end step (Foe-Razer Regent). */
+  fightBonus?: boolean;
   uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
@@ -993,6 +1038,12 @@ export interface GameObject {
   bonusCounters?: number;
   /** Waiting for its controller to choose what it enters as a copy of: state-based actions leave it alone. */
   copyPending?: boolean;
+  /** A noncreature permanent that is a creature until end of turn. */
+  animated?: boolean;
+  /** +1/+1 counters it gets at the beginning of the next end step (Foe-Razer Regent). */
+  endCounters?: number;
+  /** This turn, combat damage it deals to a player draws that many cards. */
+  drawDmgTurn?: number;
   /** Creature types granted by Auras. */
   grantTypes: string[] | undefined;
   /** Damage already reported to "is dealt damage" triggers. */
@@ -1002,7 +1053,7 @@ export interface GameObject {
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
-  impulse: { until: number; burn?: number; /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number } | undefined;
+  impulse: { until: number; burn?: number; /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number; /** Spells only: a land can't be played (Dream Pillager). */ spellsOnly?: boolean } | undefined;
   /** Creature types gained until end of turn. */
   tmpTypes: string[] | undefined;
   /** Base power and toughness until end of turn. */
@@ -1047,6 +1098,10 @@ export interface Player {
   yojimboUntil?: number;
   /** Yuna's Grand Summon: the next creature spell this player casts this turn enters with 2n more +1/+1 counters. */
   grandSummon?: { turn: number; n: number };
+  /** Emblems (Sarkhan, the Dragonspeaker: two more cards each draw step, discard your hand at your end step). */
+  emblems?: 'sarkhan'[];
+  /** The creatures this player attacked with this turn (boast). Kept here, not on each object, so objects keep one shape (cloneState speed). */
+  attacked?: { turn: number; ids: number[] };
   life: number;
   /** Top of the library is the END of the array. */
   library: number[];
@@ -1064,7 +1119,7 @@ export interface Player {
    * Mana the player tapped for by hand (TapMana), spent before any other source. It empties when the
    * step changes: it only counts while `turn` and `step` match the game's.
    */
-  pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step };
+  pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step; /** Stays until end of turn (Savage Ventmaw). */ allTurn?: boolean };
   /** Cards drawn this turn. */
   drawsThisTurn: number;
   /** Times this player gained life this turn. */
@@ -1233,7 +1288,12 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn';
+  /** 'zone': whose zone the cards are in (default the asking player). */
+  zoneOf?: number;
+  /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */
+  xCost?: Cost;
+  xBest?: number;
   /** 'copy': keep the source's name, add vigilance and the source's own copy trigger (Kimahri). */
   keepName?: boolean;
   /** The candidates are cards in this zone of the asking player (not permanents). */
@@ -1361,7 +1421,7 @@ export type Action =
   /** Put a card being scried on top (`top`) or on the bottom / into the graveyard. */
   | { type: 'ScryChoice'; id: number; top: boolean }
   /** Choose one more creature for an "up to N" effect; no id: stop choosing. */
-  | { type: 'UpToChoice'; id?: number }
+  | { type: 'UpToChoice'; id?: number; /** 'payX': the X paid. */ x?: number }
   /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
   | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
