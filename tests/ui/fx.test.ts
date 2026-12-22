@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, type Action, type GameState } from '../../src/engine';
-import { isWipe, leavingPermanents, wipeColor } from '../../src/ui/fx';
+import { isWipe, leavingPermanents, libraryMoves, wipeColor } from '../../src/ui/fx';
 import { blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 const castAll = (s: GameState, id: number, pick: (a: Action) => boolean = () => true) => resolveAll(applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id && pick(a))));
@@ -42,5 +42,35 @@ describe('leave effects', () => {
     expect(wipeColor(leaves)).toBe('#ff5b4a');
     expect(wipeColor(leaves.map((l) => ({ ...l, kind: 'exile' as const })))).toBe('#cfe9ff');
     expect(isWipe(leaves.slice(0, 2))).toBe(false);
+  });
+});
+
+describe('draw and mill effects', () => {
+  it('cards drawn into a hand and milled into a graveyard are found per library', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U']);
+    const draw = give(s, 0, spell('Think', 'instant', { generic: 0 }, { effects: [{ k: 'draw', n: 2 }] }), 'hand');
+    const mill = give(s, 0, spell('Grind', 'instant', { generic: 0 }, { effects: [{ k: 'mill', n: 3 }] }), 'hand');
+    const top = s.players[0]!.library.slice(-2).reverse();
+    let prev = s;
+    s = castAll(s, draw);
+    const m = libraryMoves(prev, s);
+    expect(m.mills).toEqual([]);
+    expect(m.draws).toHaveLength(1);
+    expect(m.draws[0]!.player).toBe(0);
+    expect([...m.draws[0]!.ids].sort()).toEqual([...top].sort());
+    prev = s;
+    s = castAll(s, mill);
+    const n = libraryMoves(prev, s);
+    expect(n.draws).toEqual([]);
+    expect(n.mills).toEqual([{ player: 0, ids: expect.any(Array) }]);
+    expect(n.mills[0]!.ids).toHaveLength(3);
+  });
+
+  it('nothing is shown while opening hands are dealt or mulliganed', () => {
+    const s = blankGame();
+    const next = { ...s, mulligan: { seat: 0 } } as unknown as GameState;
+    const moved = { ...next, players: next.players.map((p, i) => (i === 0 ? { ...p, hand: [p.library[0]!], library: p.library.slice(1) } : p)) } as GameState;
+    expect(libraryMoves(s, moved)).toEqual({ draws: [], mills: [] });
   });
 });

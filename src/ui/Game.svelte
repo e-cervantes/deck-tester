@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { leavingPermanents, playLeaves, showAgain, type Leave } from './fx';
+  import { leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     legalActions,
@@ -212,6 +212,7 @@
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
     const leaves = leaveEffects(gs, next);
+    const moves = moveEffects(gs, next);
     if (lunges.length || counter || leaves.length) {
       animating = true;
       try {
@@ -232,6 +233,27 @@
       }
     }
     gs = next;
+    if (moves) {
+      await tick();
+      void playLibraryMoves(moves, {
+        ms: MOVE_MS[speed],
+        library: (pl) => document.querySelector<HTMLElement>(pl === HUMAN ? '[data-testid="my-library"]' : pl === oppId ? '[data-testid="opp-library"]' : `[data-testid="opp-${pl}"]`),
+        hand: (pl, id) =>
+          document.querySelector<HTMLElement>(`[data-hid="${id}"]`) ??
+          document.querySelector<HTMLElement>(pl === oppId ? '[data-testid="opp-hand"]' : `[data-testid="opp-${pl}"]`),
+        graveyard: (pl) => document.querySelector<HTMLElement>(pl === HUMAN ? '[data-testid="my-graveyard"]' : pl === oppId ? '[data-testid="opp-graveyard"]' : `[data-testid="opp-${pl}"]`),
+        name: (id) => next.objects[id]?.def.name ?? '',
+      });
+    }
+  }
+
+  const MOVE_MS: Record<Speed, number> = { normal: 560, fast: 340, instant: 0 };
+  /** Draws and mills to animate (none in replays, at instant speed or with reduced motion). */
+  function moveEffects(prev: GameState, next: GameState): ReturnType<typeof libraryMoves> | null {
+    if (replay || MOVE_MS[speed] === 0) return null;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+    const m = libraryMoves(prev, next);
+    return m.draws.length || m.mills.length ? m : null;
   }
 
   const LEAVE_MS: Record<Speed, number> = { normal: 650, fast: 380, instant: 0 };
@@ -913,7 +935,7 @@
       {/each}
     </div>
     <div class="oppcenter" aria-label={`${names[oppId]} hand and life`}>
-      <div class="backs">
+      <div class="backs" data-testid="opp-hand">
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
       <div class="lifebadge" data-testid="opp-life">{oppP.life}
@@ -922,7 +944,7 @@
     </div>
     <div class="topright">
       <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
-      <button class="pile" title="Library (tap for graveyard and exile)" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>{oppP.library.length}</button>
+      <button class="pile" data-testid="opp-library" title="Library (tap for graveyard and exile)" onclick={() => (sheet = { kind: 'zone', zone: oppId })}>{oppP.library.length}</button>
       <button class="ghost icon" onclick={() => (sheet = { kind: 'log' })} aria-label="Log">📜</button>
       <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>⚙</button>
     </div>
@@ -971,7 +993,7 @@
   <section class="me">
     <div class="mybadges">
       <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>You{#if me.monarch} ♛{/if}</span>
-      <button class="pile mypile" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
+      <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
     {#each Object.entries(me.commanderDamage) as [id, n]}
       <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
@@ -979,7 +1001,7 @@
     <div class="hand" data-testid="hand">
       {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
-        <span class="slot" class:can style={fan(i, me.hand.length)}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
+        <span class="slot" class:can style={fan(i, me.hand.length)} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>

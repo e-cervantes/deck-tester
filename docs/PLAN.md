@@ -444,3 +444,10 @@ Eshki Dragonclaw's Tarkir: Dragonstorm Commander deck: its 32 flagged cards now 
   - Opportunistic Dragon steals a Human or artifact, which loses all abilities and can't attack or block (`stealMuted`, `heldMute`, applied in `recomputeGrants`).
   - Reality Shift: manifest (a face-down 2/2 that a creature card can turn face up for its mana cost).
   - Monstrosity, Riot, Kessig Wolf Run, Fellwar Stone, Temple of the Dragon Queen, Bountiful Landscape, Rapid Hybridization, Keiga, Gadrak, Broodcaller Scourge, Hammerhead Tyrant, Nesting Dragon.
+
+## Round 40 – Draw and mill animations
+
+- Draws: each drawn card flies face down from the player's library to their hand on a small arc. Your own new hand cards stay hidden until their card lands, then pop in. An opponent's card lands on their hand of backs when they are the opponent shown, else on their seat tab. Several cards at once show a "+N" badge over the library.
+- Mills: each milled card leaves the library, turns face up on the way (showing its name), darkens and sinks into the graveyard pill, which glows purple; a "Mill N" badge rises over the library.
+- At most five cards fly per player and move; the badge counts all of them. Nothing is shown during opening hands and mulligans, in replays, at instant speed or with reduced motion.
+- Display only: `libraryMoves(prev, next)` in src/ui/fx.ts reads which cards left each library for a hand or a graveyard. `playLibraryMoves` doesn't hold the game up (unlike destroy and exile effects).

@@ -38,7 +38,7 @@ async function waitForServer() {
   throw new Error('preview server did not start');
 }
 
-async function newContext(opts: { mockImages?: string[]; viewport?: { width: number; height: number } } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
+async function newContext(opts: { mockImages?: string[]; viewport?: { width: number; height: number }; speed?: string } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
     viewport: opts.viewport ?? { width: 390, height: 780 },
     deviceScaleFactor: 2,
@@ -47,7 +47,7 @@ async function newContext(opts: { mockImages?: string[]; viewport?: { width: num
     permissions: ['clipboard-read', 'clipboard-write'],
     serviceWorkers: 'allow',
   });
-  await ctx.addInitScript(() => localStorage.setItem('deck-tester:speed', 'instant'));
+  await ctx.addInitScript((sp: string) => localStorage.setItem('deck-tester:speed', sp), opts.speed ?? 'instant');
   // The Scryfall image CDN is mocked: every card image is a small SVG.
   await ctx.route('https://api.scryfall.com/cards/**', (route: any) => {
     opts.mockImages?.push(`${Date.now()}`);
@@ -323,6 +323,37 @@ describe('phone portrait UI', () => {
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('animates cards drawn from the library at normal speed', async () => {
+    const { ctx, page, errors } = await newContext({ speed: 'normal' });
+    await page.goto(URL);
+    // Count the draw cards that fly, and the badge for several cards at once.
+    await page.evaluate(() => {
+      (window as any).__fx = { draw: 0, mill: 0 };
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) {
+          if (!(n instanceof HTMLElement)) continue;
+          if (n.classList.contains('fx-draw')) (window as any).__fx.draw++;
+          if (n.classList.contains('fx-mill')) (window as any).__fx.mill++;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await startGame(page);
+    // When I go first there is no draw yet: play my turns until someone draws.
+    let shot = false;
+    for (let t = 0; t < 4 && !shot; t++) {
+      shot = await page.waitForSelector('.fx-draw', { timeout: 15_000 }).then(() => true, () => false);
+      if (shot) await page.screenshot({ path: `${SHOTS}/draw-fx.png` });
+      else await playHumanTurn(page);
+    }
+    expect(shot).toBe(true);
+    await page.waitForFunction(() => !document.querySelector('.fx-move'), undefined, { timeout: 10_000 });
+    // Once the card has landed, no hand card is left hidden.
+    expect(await page.locator('.hand .slot[style*="visibility: hidden"]').count()).toBe(0);
+    expect(await page.evaluate(() => (window as any).__fx.draw)).toBeGreaterThan(0);
     expect(errors).toEqual([]);
     await ctx.close();
   });

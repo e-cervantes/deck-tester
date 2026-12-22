@@ -194,3 +194,171 @@ export function playLeaves(leaves: Leave[], opts: { ms: number; find: (id: numbe
 export function showAgain(els: HTMLElement[]): void {
   for (const el of els) el.style.visibility = '';
 }
+
+// ---------------------------------------------------------------------------
+// Draws and mills
+// ---------------------------------------------------------------------------
+
+export interface LibraryMove {
+  player: number;
+  ids: number[];
+}
+
+/** At most this many flying cards per player and move; the rest are counted on the badge. */
+export const MOVE_CARDS_SHOWN = 5;
+
+/**
+ * Cards that left a library between two states: drawn (into a hand) and milled (into a graveyard), per player
+ * whose library they left. Nothing is shown while the opening hands are dealt or mulliganed.
+ */
+export function libraryMoves(prev: GameState, next: GameState): { draws: LibraryMove[]; mills: LibraryMove[] } {
+  const draws: LibraryMove[] = [];
+  const mills: LibraryMove[] = [];
+  if (prev.mulligan || next.mulligan) return { draws, mills };
+  for (const q of prev.players) {
+    if (!q.library.length) continue;
+    const lib = new Set(q.library);
+    const drawn: number[] = [];
+    const milled: number[] = [];
+    for (const p of next.players) {
+      for (const id of p.hand) if (lib.has(id)) drawn.push(id);
+      for (const id of p.graveyard) if (lib.has(id)) milled.push(id);
+    }
+    if (drawn.length) draws.push({ player: q.id, ids: drawn });
+    if (milled.length) mills.push({ player: q.id, ids: milled });
+  }
+  return { draws, mills };
+}
+
+/** A small fixed element over the page, centred on a point. */
+function floater(host: HTMLElement, cls: string, x: number, y: number, w: number, h: number): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `fx-move ${cls}`;
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, { position: 'fixed', left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px`, pointerEvents: 'none', zIndex: '91' });
+  host.appendChild(el);
+  return el;
+}
+
+const centre = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+/** "+3" / "Mill 4" over a pile, rising and fading. */
+function badge(host: HTMLElement, at: HTMLElement, text: string, color: string, ms: number): Promise<void> {
+  const { x, y } = centre(at);
+  const b = floater(host, 'fx-badge', x, y - 18, 64, 20);
+  b.textContent = text;
+  Object.assign(b.style, { color, font: '900 14px system-ui, sans-serif', textAlign: 'center', textShadow: '0 1px 3px #000, 0 0 6px #000' });
+  return done(b.animate([{ transform: 'translateY(6px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.2 }, { transform: 'translateY(-14px)', opacity: 0 }], { duration: ms * 2.2, easing: 'ease-out', fill: 'both' })).then(() => b.remove());
+}
+
+/**
+ * One card flies from `from` to `to` on a shallow arc. A drawn card stays face down; a milled card turns face up
+ * on the way (showing its name) and sinks into the graveyard darkened.
+ */
+function fly(host: HTMLElement, from: HTMLElement, to: HTMLElement, kind: 'draw' | 'mill', ms: number, delay: number, name = ''): Promise<void> {
+  const a = centre(from);
+  const b = centre(to);
+  const card = floater(host, `fx-card fx-${kind}`, a.x, a.y, 30, 42);
+  Object.assign(card.style, {
+    borderRadius: '4px',
+    border: '1px solid #0008',
+    boxShadow: '0 3px 8px #000a',
+    background: 'repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px)',
+    color: '#111',
+    font: '700 7px/1.1 system-ui, sans-serif',
+    padding: '2px',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+  });
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lift = -Math.min(60, 20 + Math.abs(dx) * 0.15);
+  const frames: Keyframe[] =
+    kind === 'draw'
+      ? [
+          { transform: 'translate(0, 0) scale(0.9)', opacity: 0 },
+          { transform: `translate(${dx * 0.1}px, ${dy * 0.1 + lift * 0.5}px) scale(1.15)`, opacity: 1, offset: 0.15 },
+          { transform: `translate(${dx * 0.6}px, ${dy * 0.6 + lift}px) scale(1.2) rotate(${dx > 0 ? 8 : -8}deg)`, opacity: 1, offset: 0.6 },
+          { transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 0.2 },
+        ]
+      : [
+          { transform: 'translate(0, 0) rotateY(0deg)', opacity: 0, filter: 'none' },
+          { transform: `translate(${dx * 0.15}px, ${dy * 0.15 + lift}px) rotateY(90deg) scale(1.2)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(${dx * 0.5}px, ${dy * 0.5 + lift}px) rotateY(0deg) scale(1.3)`, opacity: 1, offset: 0.55, filter: 'none' },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.6) rotate(${dx > 0 ? 25 : -25}deg)`, opacity: 0, filter: 'grayscale(1) brightness(0.5)' },
+        ];
+  const anim = card.animate(frames, { duration: kind === 'mill' ? ms * 1.5 : ms, delay, easing: 'ease-in-out', fill: 'both' });
+  if (kind === 'mill') {
+    // Turn face up at the halfway point of the flip.
+    const flip = setTimeout(() => {
+      card.style.background = 'linear-gradient(#e8e0cc, #b9ae94)';
+      card.textContent = name;
+    }, delay + ms * 1.5 * 0.3);
+    return done(anim).then(() => {
+      clearTimeout(flip);
+      card.remove();
+    });
+  }
+  return done(anim).then(() => card.remove());
+}
+
+export interface MoveTargets {
+  ms: number;
+  /** A player's library on screen (their pile, or their seat tab when their side isn't shown). */
+  library: (player: number) => HTMLElement | null;
+  /** Where a drawn card lands: the card in your hand, the shown opponent's hand of backs, or their seat tab. */
+  hand: (player: number, id: number) => HTMLElement | null;
+  /** A player's graveyard on screen (the graveyard pill, or their seat tab). */
+  graveyard: (player: number) => HTMLElement | null;
+  name: (id: number) => string;
+}
+
+/**
+ * Plays draw and mill effects over the new board. Cards drawn into your hand stay hidden until their card lands,
+ * then pop in. Never holds the game up: the returned promise is only for tests and cleanup.
+ */
+export function playLibraryMoves(moves: { draws: LibraryMove[]; mills: LibraryMove[] }, t: MoveTargets): Promise<void> {
+  const host = document.querySelector<HTMLElement>('[data-testid="game"]');
+  if (!host || t.ms <= 0 || (!moves.draws.length && !moves.mills.length)) return Promise.resolve();
+  const jobs: Promise<void>[] = [];
+  const gap = t.ms * 0.22;
+  for (const d of moves.draws) {
+    const from = t.library(d.player);
+    if (!from) continue;
+    d.ids.slice(0, MOVE_CARDS_SHOWN).forEach((id, i) => {
+      const to = t.hand(d.player, id);
+      if (!to) return;
+      const real = to.matches('[data-hid]') ? to : null;
+      if (real) real.style.visibility = 'hidden';
+      jobs.push(
+        fly(host, from, to, 'draw', t.ms, i * gap).then(() => {
+          if (!real) return;
+          real.style.visibility = '';
+          real.animate([{ transform: 'translateY(-10px) scale(1.12)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: t.ms * 0.6, easing: 'ease-out' });
+        }),
+      );
+    });
+    // Cards past the shown ones appear at once.
+    for (const id of d.ids.slice(MOVE_CARDS_SHOWN)) {
+      const el = t.hand(d.player, id);
+      if (el?.matches('[data-hid]')) el.style.visibility = '';
+    }
+    if (d.ids.length > 1) jobs.push(badge(host, from, `+${d.ids.length}`, '#9fd7ff', t.ms));
+  }
+  for (const m of moves.mills) {
+    const from = t.library(m.player);
+    const to = t.graveyard(m.player);
+    if (!from || !to) continue;
+    m.ids.slice(0, MOVE_CARDS_SHOWN).forEach((id, i) => jobs.push(fly(host, from, to, 'mill', t.ms, i * gap, t.name(id))));
+    jobs.push(badge(host, from, `Mill ${m.ids.length}`, '#d9b3ff', t.ms));
+    jobs.push(done(to.animate([{ boxShadow: '0 0 0 0 #b07cff00' }, { boxShadow: '0 0 0 3px #b07cff', offset: 0.5 }, { boxShadow: '0 0 0 0 #b07cff00' }], { duration: t.ms * 1.5, delay: t.ms * 0.8 })));
+  }
+  const limit = new Promise<void>((r) => setTimeout(r, t.ms * 4 + MOVE_CARDS_SHOWN * gap + 500));
+  return Promise.race([Promise.all(jobs).then(() => undefined), limit]).then(() => {
+    for (const g of host.querySelectorAll('.fx-move')) g.remove();
+    for (const el of host.querySelectorAll<HTMLElement>('[data-hid]')) if (el.style.visibility === 'hidden') el.style.visibility = '';
+  });
+}
