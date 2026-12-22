@@ -93,8 +93,12 @@ async function playHumanTurn(page: Page) {
     if (!(await card.count())) break;
     await card.click();
     // A land plays straight away; anything else opens the card sheet with its options.
-    const option = page.locator('.sheet button.primary').first();
+    // A modal spell or a targeted ability: tick the first option or target, then confirm.
+    const pick = page.locator('.sheet [data-testid=mode-option]:enabled, .sheet [data-testid=target-option]').first();
+    if (await pick.count()) await pick.click();
+    const option = page.locator('.sheet button.primary:enabled').first();
     if (await option.count()) await option.click();
+    else if (await page.locator('.sheet').count()) await page.locator('.sheet button[aria-label=Close]').first().click();
     await primaryEnabled(page);
   }
   for (let guard = 0; guard < 8; guard++) {

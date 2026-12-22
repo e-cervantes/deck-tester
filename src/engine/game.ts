@@ -2326,7 +2326,11 @@ export function legalActions(s: GameState): Action[] {
     // The engine's next pick first, the other creatures, then stopping.
     const a = s.upToAsks[0] as PendingUpTo;
     const left = upToLeft(s, a);
-    return [...left.map((id): Action => ({ type: 'UpToChoice', id })), { type: 'UpToChoice' }];
+    const all = left.map((id): Action => ({ type: 'UpToChoice', id }));
+    // The engine's pick first; once those are taken, stopping comes before the rest.
+    if (!a.best) return [...all, { type: 'UpToChoice' }];
+    const good = all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!));
+    return [...good, { type: 'UpToChoice' }, ...all.filter((x) => !good.includes(x))];
   }
   if (s.scryAsks.length) {
     // Every card left can go on top or to the bottom; the engine's choice for the top-most one comes first.
@@ -2751,9 +2755,16 @@ export function applyAction(
       s.upToAsks.shift();
       for (const id of a.chosen) {
         const c = s.objects[id];
-        if (c && onBattlefield(s, c) && isCreature(c)) addCounters(s, c, a.n);
+        if (!c || !onBattlefield(s, c) || !isCreature(c)) continue;
+        if (a.what === 'damage') c.damage += a.n;
+        else if (a.what === 'noBlock') c.tempKeywords = [...c.tempKeywords, 'cantBlock'];
+        else addCounters(s, c, a.n);
       }
-      log(s, a.chosen.length ? `puts counters on ${a.chosen.map((id) => obj(s, id).def.name).join(', ')}` : `chooses no creature for ${a.sourceName}`);
+      const names = a.chosen.map((id) => obj(s, id).def.name).join(', ');
+      log(s, !a.chosen.length ? `chooses no creature for ${a.sourceName}`
+        : a.what === 'damage' ? `${a.sourceName} deals ${a.n} damage to ${names}`
+        : a.what === 'noBlock' ? `${names} can't block this turn (${a.sourceName})`
+        : `puts counters on ${names}`);
       if (a.resume) runAbility(s, a.resume.item, a.resume.next);
       break;
     }
@@ -3368,18 +3379,23 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (tObj && me.battlefield.includes(tObj.id)) tObj.modPower += manaValue(obj(s, id).def.cost);
         break;
       }
-      case 'burnBest': {
-        const foes = battlefieldCreatures(s).filter((c) => c.owner !== me.id && !shielded(c, me.id) && wardOf(s, c) === 0 && !c.def.wardLife);
-        const kills = (c: GameObject) => creatureStats(s, c)[1] - c.damage <= e.n && !hasKeyword(c, 'indestructible');
-        foes.sort((a, b) => Number(kills(b)) - Number(kills(a)) || creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
-        for (const c of foes.slice(0, e.count)) c.damage += e.n;
-        break;
-      }
+      case 'burnBest':
       case 'noBlockBest': {
-        const foes = battlefieldCreatures(s).filter((c) => c.owner !== me.id && !c.tapped && !shielded(c, me.id) && wardOf(s, c) === 0 && !c.def.wardLife);
-        foes.sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id);
-        for (const c of foes.slice(0, e.count)) c.tempKeywords = [...c.tempKeywords, 'cantBlock'];
-        break;
+        // "Up to N target creatures": the controller chooses any targetable creatures; the engine's pick is the best opposing ones.
+        const targetable = battlefieldCreatures(s).filter((c) => !shielded(c, me.id) && wardOf(s, c) === 0 && !c.def.wardLife);
+        const foes = targetable.filter((c) => c.owner !== me.id && (e.k === 'burnBest' || !c.tapped));
+        if (e.k === 'burnBest') {
+          const kills = (c: GameObject) => creatureStats(s, c)[1] - c.damage <= e.n && !hasKeyword(c, 'indestructible');
+          foes.sort((a, b) => Number(kills(b)) - Number(kills(a)) || creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+        } else foes.sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id);
+        const best = foes.slice(0, e.count);
+        if (!targetable.length) break;
+        const rest = targetable.filter((c) => !foes.includes(c)).sort((a, b) => a.owner - b.owner || a.id - b.id);
+        s.upToAsks.push({
+          player: me.id, sourceName: item.sourceName, what: e.k === 'burnBest' ? 'damage' : 'noBlock', best: best.map((c) => c.id),
+          candidates: [...foes, ...rest].map((c) => c.id), max: e.count, n: e.k === 'burnBest' ? e.n : 0, chosen: [], resume: { item, next: i + 1 },
+        });
+        return;
       }
       case 'kujataFire':
         if (me.hand.length) askDiscard(s, me, 1, { draw: 2, burnMv: true });

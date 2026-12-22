@@ -269,3 +269,10 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Every modal spell lists its bullet lines as options on the card sheet, and the player confirms with Cast: "choose one" (and tiered spells) tick one, "choose two" (Austere Command) tick two, "choose one or more" tick any number. The ticked set maps to the engine's mode index (choose two: pairs in order 1+2, 1+3, ..., 3+4; one or more: option k is the set whose bits are k + 1). A mode with no legal target is greyed out; with targets, there is one Cast button per target. "Choose one" triggers use the same list with a Confirm button.
 - "Choose one or more" is built for spells whose modes need no target (`spell.pick: 'any'`; with targets it stays "choose one"). New effect `exileAllTypes` ("exile all creatures"), so Farewell, Final Judgment and False Prophet now compile.
 - Generated texts for destroy-all effects are clearer ("destroy all artifacts", "destroy all creatures with mana value 3 or less").
+
+## Round 29 – Kujata's targets, one target list per ability
+
+- Summon: Kujata's chapters I ("3 damage to each of up to two target creatures") and II ("up to three target creatures can't block") are the player's choice: any targetable creatures, not only the engine's pick (`burnBest` / `noBlockBest` now push an `upToAsks` entry with `what: 'damage' | 'noBlock'`). `PendingUpTo.best` is the engine's pick: bots take those, then stop.
+- The "up to N" sheet (Soldiers, Kujata) ticks creatures and confirms, like the mode picker; opponents' creatures show their owner.
+- An activated ability with several targets (Zack Fair) is shown once, with a list of targets to tick and an "Activate → target" button, instead of one long button per target.
+- The phone e2e test player ticks the first option of a mode or target picker before confirming.

@@ -359,8 +359,8 @@
         // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
         const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
         // Zack Fair: name the creature in the sentence instead of a trailing arrow.
-        if (ab?.effects.some((e) => e.k === 'zackPass') && a.target) {
-          return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${targetLabel(gs, names, a.target)} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
+        if (ab?.effects.some((e) => e.k === 'zackPass')) {
+          return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
         }
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
@@ -480,12 +480,39 @@
     if (pick === 2) return t.length === 2 ? pairIndex(t[0]!, t[1]!, n) : null;
     return t.length ? t.reduce((m, i) => m | (1 << i), 0) - 1 : null;
   }
+  /** The target ticked for an activated ability with several targets on the open card sheet: `${groupKey}|${target}`. */
+  let pickedAct = $state<string | null>(null);
+  const actKey = (a: Extract<Action, { type: 'Activate' }>) => `${a.ability}:${a.sac ?? ''}:${a.crew?.join(',') ?? ''}:${a.x ?? ''}`;
+  function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
+    const m = new Map<string, T[]>();
+    for (const x of xs) {
+      const k = key(x);
+      const list = m.get(k);
+      if (list) list.push(x);
+      else m.set(k, [x]);
+    }
+    return [...m.entries()];
+  }
+  /** Up-to choice (Soldiers, Kujata): the creatures ticked so far. */
+  let upToPicked = $state<number[]>([]);
+  function confirmUpTo(max: number) {
+    const ids = upToPicked.slice(0, max);
+    upToPicked = [];
+    try {
+      for (const id of ids) session.apply({ type: 'UpToChoice', id });
+      if (ids.length < max && gs.upToAsks.length) session.apply({ type: 'UpToChoice' });
+    } catch {
+      /* the choice changed under us */
+    }
+    refresh();
+  }
   /** A trigger's "choose one" waiting on the mode sheet: the ticked option. */
   let triggerMode = $state<number | null>(null);
   const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
 
   function tapCard(id: number, stack?: number[]) {
     pickedModes = [];
+    pickedAct = null;
     sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
@@ -989,20 +1016,23 @@
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — choose up to ${myUpTo.max}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">Each creature you choose gets {myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'} ({myUpTo.chosen.length} of {myUpTo.max} chosen). Tap a card to see it.</p>
-    {#if myUpTo.chosen.length}
-      <p class="dim small" data-testid="upto-chosen">Chosen: {myUpTo.chosen.map((id) => obj(id).def.name).join(', ')}</p>
-    {/if}
+    <p class="dim small">
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
+    </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id (id)}
         {@const c = obj(id)}
+        {@const on = upToPicked.includes(id)}
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
-          <button class="primary grow" onclick={() => act({ type: 'UpToChoice', id })}>{c.def.name} <span class="small">({creatureStats(gs, c).join('/')})</span></button>
+          <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
+            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})</span></span>
+          </button>
         </div>
       {/each}
     </div>
-    <button onclick={() => act({ type: 'UpToChoice' })} data-testid="upto-done">{myUpTo.chosen.length ? 'Done' : 'Choose none'}</button>
+    <button class="primary" onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
@@ -1159,7 +1189,10 @@
     {@const spellModes = o.def.spell?.modes ?? []}
     {@const pick = (o.def.spell?.pick ?? 1) as 1 | 2 | 'any'}
     {@const modeCasts = spellModes.length ? opts.filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.mode !== undefined && a.gy === undefined) : []}
-    {@const g = groupTargets(modeCasts.length ? opts.filter((a) => !modeCasts.includes(a as Extract<Action, { type: 'Cast' }>)) : opts)}
+    {@const actTargeted = opts.filter((a): a is Extract<Action, { type: 'Activate' }> => a.type === 'Activate' && !!a.target)}
+    {@const actGroups = groupBy(actTargeted, actKey).filter(([, xs]) => xs.length > 1)}
+    {@const inPicker = new Set<Action>(actGroups.flatMap(([, xs]) => xs))}
+    {@const g = groupTargets(opts.filter((a) => !inPicker.has(a) && !(modeCasts as Action[]).includes(a)))}
     {#if modeCasts.length}
       {@const n = spellModes.length}
       {@const bl = bulletsOf(o.def)}
@@ -1188,6 +1221,22 @@
     {/if}
     {#each g.plain as a}
       <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
+    {/each}
+    {#each actGroups as [key, xs] (key)}
+      {@const sel = xs.find((a) => pickedAct === `${key}|${JSON.stringify(a.target)}`)}
+      <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined })}</div>
+      {#each groupTargets(xs).groups as tg (tg.head)}
+        <div class="grouphead">{tg.head}</div>
+        <div class="modepick" data-testid="target-pick">
+          {#each tg.items as a}
+            {@const k = `${key}|${JSON.stringify((a as Extract<Action, { type: 'Activate' }>).target)}`}
+            <button class="modeopt" class:on={pickedAct === k} aria-pressed={pickedAct === k} onclick={() => (pickedAct = pickedAct === k ? null : k)} data-testid="target-option">
+              <span class="tick radio">{pickedAct === k ? '✓' : ''}</span><span>{targetLabel(gs, names, (a as Extract<Action, { type: 'Activate' }>).target!)}</span>
+            </button>
+          {/each}
+        </div>
+      {/each}
+      <button class="primary" disabled={!sel} onclick={() => { if (sel) { pickedAct = null; act(sel); } }} data-testid="confirm-target">{sel ? `Activate → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
     {/each}
     {#each g.groups as grp (grp.head)}
       <div class="grouphead">{grp.head}</div>
@@ -1298,6 +1347,7 @@
   .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
   .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
   .modeopt:disabled { opacity: 0.45; }
+  .abilityhead { font-weight: 650; margin: 10px 0 2px; line-height: 1.35; }
   .modeopt .tick.radio { border-radius: 50%; }
   .modeopt .tick { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1px solid #ffffff55; display: grid; place-items: center; font-size: 13px; color: var(--gold); }
   .modeopt.on .tick { border-color: var(--gold); }

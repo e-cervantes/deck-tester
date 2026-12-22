@@ -471,6 +471,41 @@ describe('Limit Break: creatures and enchantments', () => {
     expect(s.players[3]!.battlefield).toContain(c);
   });
 
+  it("Summon: Kujata's chapters let the player choose the creatures (up to two to burn, up to three that can't block)", () => {
+    let s = blankGame();
+    const a = give(s, 1, creature('A', 3, 3), 'battlefield');
+    const b = give(s, 2, creature('B', 2, 2), 'battlefield');
+    const c = give(s, 3, creature('C', 3, 4), 'battlefield');
+    const k = give(s, 0, card('Summon: Kujata'), 'hand');
+    giveLands(s, 0, ['R', 'R', 'R', 'R', 'R', 'R']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === k));
+    for (let i = 0; i < 20 && !s.upToAsks.length; i++) s = act(s, legalActions(s)[0]!);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'damage', max: 2, n: 3 });
+    // The engine would burn A and B (both die); the player picks C and stops.
+    expect(legalActions(s).slice(0, 2)).toEqual([{ type: 'UpToChoice', id: a }, { type: 'UpToChoice', id: b }]);
+    expect(legalActions(s)).toContainEqual({ type: 'UpToChoice', id: k }); // any target creature, even its own
+    s = act(s, { type: 'UpToChoice', id: c });
+    s = resolveAll(act(s, { type: 'UpToChoice' }));
+    expect(s.objects[c]!.damage).toBe(3);
+    expect(s.players[1]!.battlefield).toContain(a);
+    expect(s.players[2]!.battlefield).toContain(b);
+  });
+
+  it("Kujata's chapter II effect: the player chooses which creatures can't block", () => {
+    let s = blankGame();
+    const a = give(s, 1, creature('A', 3, 3), 'battlefield');
+    const b = give(s, 2, creature('B', 2, 2), 'battlefield');
+    const ice = give(s, 0, spell('Ice', 'sorcery', { generic: 1 }, { effects: [{ k: 'noBlockBest', count: 3 }] }), 'hand');
+    giveLands(s, 0, ['R']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === ice));
+    for (let i = 0; i < 20 && !s.upToAsks.length; i++) s = act(s, legalActions(s)[0]!);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'noBlock', max: 3 });
+    s = act(s, { type: 'UpToChoice', id: b });
+    s = resolveAll(act(s, { type: 'UpToChoice' }));
+    expect(s.objects[b]!.tempKeywords).toContain('cantBlock');
+    expect(s.objects[a]!.tempKeywords).not.toContain('cantBlock');
+  });
+
   it('Aerith returns a creature card at your end step: to hand, or to the battlefield after 7 life', () => {
     const run = (gain: number) => {
       let s = blankGame();
