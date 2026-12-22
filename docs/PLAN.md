@@ -263,3 +263,7 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Declared attackers and blocks can be taken back until attacks or blocks are done (`Unattack`, `Unblock`), which also lets the player change whom a creature attacks or which attacker it blocks. These are listed by `undoActions` and kept out of `legalActions`, so bots never undo. An attack whose tax was paid, or a block that paid a tax or fired a block trigger, cannot be taken back. The card sheet has "Cancel attack" / "Cancel block", and the footer "Cancel attacks".
 - The battlefield shows whose turn it is ("Your turn", "Bot 2's turn") as a faint watermark behind the cards.
 - Spells and abilities keep their target choice on the card sheet: each target is its own button, so nothing is committed until one is tapped.
+
+## Round 28 – "choose two" labels from the card text
+
+- "Choose two" spells (Austere Command) name each cast option with the card's own bullet lines, e.g. "Cast: Destroy all artifacts + destroy all enchantments", instead of generated text. Generated texts for destroy-all effects are clearer too ("destroy all artifacts", "destroy all creatures with mana value 3 or less").

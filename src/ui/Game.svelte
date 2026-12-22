@@ -333,7 +333,12 @@
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
         const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
-        const modeName = modeAb && a.mode !== undefined && bullets.length === modeOptions(o.def.spell).length ? bullets[a.mode] : modeAb ? abilityText(modeAb) : '';
+        // "Choose two": the options are the pairs of bullets in order (1+2, 1+3, ..., 3+4), named with the card's own lines.
+        const pairs = o.def.spell?.pick === 2 && bullets.length === (o.def.spell.modes?.length ?? 0)
+          ? bullets.flatMap((x, i) => bullets.slice(i + 1).map((y) => `${x.replace(/\.$/, '')} + ${y.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())}`))
+          : null;
+        const modeName = modeAb && a.mode !== undefined && pairs ? (pairs[a.mode] ?? abilityText(modeAb))
+          : modeAb && a.mode !== undefined && bullets.length === modeOptions(o.def.spell).length ? bullets[a.mode] : modeAb ? abilityText(modeAb) : '';
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =

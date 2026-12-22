@@ -37,7 +37,11 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'bounce': return 'return to hand';
     case 'reanimate': return 'reanimate';
     case 'sweep': return `${e.n} damage to each creature`;
-    case 'destroyAll': return 'destroy all matching creatures';
+    case 'destroyAll': {
+      const f = e.filter;
+      const bits = [f.minMv !== undefined ? `mana value ${f.minMv} or greater` : '', f.maxMv !== undefined ? `mana value ${f.maxMv} or less` : '', f.tapped ? 'tapped' : '', f.counters === 'none' ? 'no counters' : ''].filter(Boolean);
+      return f.tapped && bits.length === 1 ? 'destroy all tapped creatures' : bits.length ? `destroy all creatures with ${bits.join(', ')}` : 'destroy all matching creatures';
+    }
     case 'sacrifice': return e.who === 'each' ? 'each player sacrifices a creature' : 'each opponent sacrifices a creature';
     case 'monarch': return 'become the monarch';
     case 'investigate': return `investigate ${e.n}`;
@@ -57,7 +61,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'crew': return 'becomes a creature until end of turn';
     case 'sacColored': return 'each player sacrifices all coloured permanents';
     case 'bounceAttackers': return 'return all attacking creatures to hand';
-    case 'destroyAllTypes': return `destroy all ${e.types.join(', ')}`;
+    case 'destroyAllTypes': return `destroy all ${e.types.map((t) => `${t}s`).join(', ')}`;
     case 'exileCard': return 'exile target card from a graveyard';
     case 'exileOppGraveyards': return "exile each opponent's graveyard";
     case 'thirst': return 'draw three, then discard two unless you discard an artifact';
