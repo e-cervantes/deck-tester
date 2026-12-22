@@ -443,6 +443,8 @@ export interface Ability {
   pick?: 2 | 'any';
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
+  /** "You may ... target": the controller may choose no target (`DeclineTarget`). */
+  mayTarget?: boolean;
   /** Narrows the targets of `target` further. */
   targetFilter?: CardFilter;
   /** Tiered: this mode costs this much more mana. */
@@ -866,6 +868,8 @@ export interface GameObject {
   hidden: number | undefined;
   /** Exiled until this object leaves the battlefield. */
   heldBy: number | undefined;
+  /** Exiled for good by this permanent (Duplicant's imprint): shown under it while it stays on the battlefield. */
+  imprintedOn?: number;
   /** Creature types granted by Auras. */
   grantTypes: string[] | undefined;
   /** Damage already reported to "is dealt damage" triggers. */
@@ -1175,6 +1179,8 @@ export interface PendingDiscard {
   endTurn?: boolean;
   /** "You may discard": the player can decline (and then draws nothing). */
   optional?: boolean;
+  /** "Discard two cards unless you discard an artifact card" (Thirst for Knowledge): an artifact as the first discard ends it. */
+  artifactEnds?: boolean;
   /** Each opponent takes damage equal to the discarded card's mana value (Summon: Kujata). */
   burnMv?: boolean;
 }
@@ -1193,6 +1199,8 @@ export type Action =
   | { type: 'PutBack'; id: number }
   /** The controller picks the target of a triggered ability as it goes on the stack. */
   | { type: 'ChooseTarget'; item: number; target: Target }
+  /** "You may": choose no target, and the trigger does nothing. */
+  | { type: 'DeclineTarget'; item: number }
   | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }

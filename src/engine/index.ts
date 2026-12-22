@@ -6,6 +6,7 @@ export {
   applyAction,
   findPayment,
   manaActions,
+  xActions,
   undoActions,
   poolOf,
   sameAction,

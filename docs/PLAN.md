@@ -295,3 +295,13 @@ Eleven more Counter Blitz cards (32 of the deck's 93 cards are still flagged), p
 - {X}{X} costs (`CardDef.xTimes`): Walking Ballista. "Enters with two/three +1/+1 counters".
 - Death triggers can carry the creature's last counters or power as X (`Trigger.lastKnown`): Chasm Skulker's Squids (new keyword `islandwalk`), Rampant Rejuvenator's basics.
 - Evolve (`Trigger.evolve` on a creatureEtb trigger), `countersAdded` once per counter (`perCounter`: Fathom Mage), mana per +1/+1 counter (`ManaSource.perCounter`: Gyre Sage), Bane of Progress (`destroyAllTypes.selfCounters`).
+
+## Round 32 – player choices: X, Thirst for Knowledge, Duplicant; land plays shown
+
+- **Choosing X**: legalActions still offers only the largest affordable X (what bots cast); `xActions(state, player)` lists every smaller X down to 1, and applyAction accepts them. The card sheet has an X stepper (−/+, `x-pick`), starting at the largest X.
+- **Thirst for Knowledge**: the player discards one artifact card or any two cards (`PendingDiscard.artifactEnds`: an artifact as the first discard ends it). The engine's own pick (listed first) is still a cheap artifact alone.
+- **Duplicant**:
+  - It copies `dynamicPT` too, so a creature whose power and toughness come from its rules text (Soulless One, printed */* and stored as 0/0) no longer makes it a 0/0 that dies at once.
+  - The exiled card gets `imprintedOn` and is shown under Duplicant like a held card. When Duplicant leaves, the card stays in its owner's exile.
+  - "You may": triggers with `mayTarget` always ask, and `DeclineTarget` chooses no target ("Choose no target" in the target sheet). The engine declines rather than exile one of its own creatures.
+- **Land plays** show in the stack box for a moment ("Land played", display only: lands don't use the stack and can't be responded to).
