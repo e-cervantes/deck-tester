@@ -20,7 +20,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'destroy': return 'destroy';
     case 'exile': return 'exile';
     case 'wrath': return 'destroy all creatures';
-    case 'ramp': return `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
+    case 'ramp': return e.forTarget ? 'its controller may fetch a basic land' : `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
     case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return creature to hand';
     case 'scry': return `scry ${e.n}`;

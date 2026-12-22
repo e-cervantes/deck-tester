@@ -282,6 +282,8 @@ function parseSentence(raw: string): Parsed | null {
   if (/^destroy all artifacts$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact'] }] };
   if (/^destroy all enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['enchantment'] }] };
   if (/^destroy all artifacts and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'enchantment'] }] };
+  if (/^destroy all creatures with no counters on them$/i.test(t)) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', counters: 'none' } }] };
+  if (/^put a \+1\/\+1 counter on that creature$/i.test(t)) return { effects: [{ k: 'subjectBoost', counters: 1 }] };
   if ((m = /^destroy all creatures with mana value (\d+) or greater$/i.exec(t))) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', minMv: Number(m[1]) } }] };
   if (/^its controller investigates$/i.test(t)) return { effects: [{ k: 'investigate', n: 1, who: 'targetOwner' }] };
   if (/^exile target artifact, enchantment, or creature with power 4 or greater$/i.test(t)) return { target: 'artEnchBig', effects: [{ k: 'exile' }] };
@@ -551,11 +553,11 @@ function parseSentence(raw: string): Parsed | null {
   }
   if (
     (m =
-      /^search your library for (a|up to one|up to two|two) ((?:plains|island|swamp|mountain|forest)(?:(?:,| or| and) (?:plains|island|swamp|mountain|forest))*) cards?(?:, reveal (?:it|them))?, put (?:it|them) onto the battlefield tapped,? (?:then )?shuffle$/i.exec(
+      /^search your library for (a|up to one|up to two|two) ((?:plains|island|swamp|mountain|forest)(?:(?:,? or|,? and|,) (?:plains|island|swamp|mountain|forest))*) cards?(?:, reveal (?:it|them))?, put (?:it|them) onto the battlefield tapped,? (?:then )?shuffle$/i.exec(
         t,
       ))
   ) {
-    const types = (m[2] as string).split(/,\s*|\s+or\s+|\s+and\s+/).map((x) => x.trim()).filter(Boolean).map((x) => x[0]!.toUpperCase() + x.slice(1));
+    const types = (m[2] as string).split(/,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+/).map((x) => x.trim()).filter(Boolean).map((x) => x[0]!.toUpperCase() + x.slice(1));
     return { effects: [{ k: 'ramp', n: num((m[1] as string).replace('up to ', '')) as number, tapped: true, types }] };
   }
   // Tokens
@@ -754,6 +756,19 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = /^[Ww]henever ~ deals combat damage to a player, ?/.exec(line))) return { trig: { on: 'combatDamage', self: true }, rest: line.slice(m[0].length) };
   if ((m = new RegExp(`^[Ww]henever an? ${SUB} you control deals combat damage to a player, ?`).exec(line))) {
     return { trig: { on: 'combatDamage', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever ~ deals combat damage to a player or planeswalker, ?/.exec(line))) return { trig: { on: 'combatDamage', self: true }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever a creature you control deals combat damage to a player, ?/.exec(line))) {
+    return { trig: { on: 'combatDamage', filter: { type: 'creature' } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever a creature you control with (counters|a \+1\/\+1 counter) on it deals combat damage to a player, ?/.exec(line))) {
+    return { trig: { on: 'combatDamage', filter: { type: 'creature', counters: m[1] === 'counters' ? 'any' : 'plus' } }, rest: line.slice(m[0].length) };
+  }
+  if ((m = /^[Ww]henever you cast a spell, ?/.exec(line))) return { trig: { on: 'cast' }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you attack, ?/.exec(line))) return { trig: { on: 'youAttack' }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you sacrifice an? ([A-Z][a-z]+), ?/.exec(line))) return { trig: { on: 'youSacrifice', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Aa]t the beginning of each end step, if you put a counter on a creature this turn, ?/.exec(line))) {
+    return { trig: { on: 'endStep', who: 'any', cond: { putCounter: true } }, rest: line.slice(m[0].length) };
   }
   if ((m = /^[Ww]henever an artifact creature you control deals combat damage to a player, ?/.exec(line))) {
     return { trig: { on: 'combatDamage', filter: { artifact: true } }, rest: line.slice(m[0].length) };
@@ -1222,6 +1237,30 @@ export function compileCard(raw: RawCard): Compiled {
       triggers.push({ on: 'attacks', effects: [{ k: 'damageDefender', n: 0, byX: 1, xFrom: { of: 'permanents', filter: { type: 'creature', equipped: true } } }] });
       continue;
     }
+    if ((m = /^(?:each creature you control with a \+1\/\+1 counter on it has|creatures you control with \+1\/\+1 counters on them have) ([a-z ,]+?)\.?$/i.exec(line))) {
+      const kws = (m[1] as string).split(/,\s*(?:and\s+)?|\s+and\s+/).map((x) => KEYWORDS[x.trim()]);
+      if (kws.every(Boolean)) {
+        (def.anthems ??= []).push({ power: 0, toughness: 0, filter: { type: 'creature', counters: 'plus' }, keywords: kws as Keyword[] });
+        continue;
+      }
+    }
+    if (/^whenever you attack, creatures you control with counters on them gain double strike until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'youAttack', effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['doubleStrike'], filter: { type: 'creature', counters: 'any' } }] });
+      continue;
+    }
+    if (/^if one or more \+1\/\+1 counters would be put on a creature you control, that many plus one \+1\/\+1 counters are put on it instead\.?$/i.test(line)) {
+      def.extraCounter = true;
+      continue;
+    }
+    if (/^exile target creature\. its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle\.?$/i.test(line)) {
+      def.spell = { target: 'creature', effects: [{ k: 'exile' }, { k: 'ramp', n: 1, tapped: true, forTarget: true }] };
+      continue;
+    }
+    if (/^draw a card for each creature you control with a \+1\/\+1 counter on it\. those creatures gain indestructible until end of turn\.?$/i.test(line)) {
+      const f: CardFilter = { type: 'creature', counters: 'plus' };
+      def.spell = { effects: [{ k: 'draw', n: 0, byX: 1, xFrom: { of: 'permanents', filter: f } }, { k: 'pumpAll', power: 0, toughness: 0, keywords: ['indestructible'], filter: f }] };
+      continue;
+    }
     if ((m = /^other modified creatures you control have ([a-z ,]+?)\.?$/i.exec(line))) {
       const kws = (m[1] as string).split(/,\s*(?:and\s+)?|\s+and\s+/).map((x) => KEYWORDS[x.trim()]);
       if (kws.every(Boolean)) {
@@ -1457,7 +1496,7 @@ export function compileCard(raw: RawCard): Compiled {
       def.spell.effects.push({ k: 'exile', ifArtifacts: num(m[1] as string) as number });
       continue;
     }
-    if ((m = /^search your library for an? (Forest|Plains|Island|Swamp|Mountain) card, put that card onto the battlefield, then shuffle\.?$/i.exec(line))) {
+    if ((m = /^search your library for an? (Forest|Plains|Island|Swamp|Mountain) card, put (?:that card|it) onto the battlefield, then shuffle\.?$/i.exec(line))) {
       def.spell = { effects: [{ k: 'ramp', n: 1, tapped: false, types: [m[1] as string] }] };
       continue;
     }

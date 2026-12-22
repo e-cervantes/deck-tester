@@ -85,6 +85,8 @@ export interface CardFilter {
   legendary?: boolean;
   /** Artifact, legendary or Saga. */
   historic?: boolean;
+  /** Has any counter ('any'), a +1/+1 counter ('plus'), or no counters at all ('none'). */
+  counters?: 'any' | 'plus' | 'none';
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
@@ -165,7 +167,7 @@ export type Effect = XScaled &
   | { k: 'exile'; lifeToController?: boolean; /** Only while you control this many artifacts (metalcraft). */ ifArtifacts?: number }
   | { k: 'wrath' }
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
-  | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[] }
+  | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[]; /** The target's controller searches instead (Path to Exile). */ forTarget?: boolean }
   | { k: 'treasure'; n: number; /** Only if the source has at least this much power. */ ifSourcePower?: number }
   | { k: 'regrow'; drawIf?: string }
   /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
@@ -480,7 +482,11 @@ export type TriggerOn =
   /** One or more creatures you control become the target of an activated ability. */
   | 'ownCreatureTargeted'
   /** An opponent activates an ability of an artifact they control (mana abilities included). */
-  | 'oppActivatesArtifact';
+  | 'oppActivatesArtifact'
+  /** You attack with one or more creatures. */
+  | 'youAttack'
+  /** You sacrifice a permanent (matching the filter). */
+  | 'youSacrifice';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -489,7 +495,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -720,6 +726,8 @@ export interface CardDef {
   preventCombat?: boolean;
   /** Each time you would gain life, you gain this much more. */
   lifeBonus?: number;
+  /** Hardened Scales: +1/+1 counters put on your creatures get one more. */
+  extraCounter?: boolean;
   /** While attacking, each creature that blocks costs this much generic mana. */
   blockTax?: number;
   /** The attack tax applies only while this is untapped. */
@@ -876,6 +884,8 @@ export interface GameObject {
 
 export interface Player {
   id: number;
+  /** The last turn this player put a counter on a creature. */
+  counterTurn?: number;
   life: number;
   /** Top of the library is the END of the array. */
   library: number[];
