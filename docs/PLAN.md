@@ -416,3 +416,31 @@ Atarka, World Render's Starter Commander deck: its 27 flagged cards now compile,
   - Harbinger of the Hunt (`sweep` with `other`);
   - Provoke the Trolls, Unleash Fury (`doublePower`), Drumhunter;
   - Talisman of Impulse and the other nine Talismans.
+
+## Round 39 – Temur Roar at 100%, deck list tabs
+
+Eshki Dragonclaw's Tarkir: Dragonstorm Commander deck: its 32 flagged cards now compile, so every non-basic card in it is implemented.
+- Deck list: tabs "100%" (fully supported precons, Foundations first), "Not yet" (sorted by coverage, highest first) and "Practice". It opens on the tab of the selected deck. Shuffle for bots picks only from 100% decks.
+- Combat:
+  - Goad (`goaded`; Vengeful Ancestor punishes goaded attackers with `goadedAttacks` triggers): a goaded creature must attack, and attacks someone other than its goader if it can.
+  - Exert (Glorybringer: `exertSelf`): it doesn't untap during its controller's next untap step.
+  - Protection from a colour (`CardDef.protection`): no targeting, blocking or combat damage from sources of that colour.
+  - Territorial Hellkite attacks a random opponent (seeded) that it didn't attack in your last combat, or taps (`lastAttack`, `mustAttackP`).
+  - Bots attack with a forced creature when they can't stop attacking (goad, Territorial Hellkite).
+- Choices:
+  - Divided damage (Skarrgan Hellkite, Dragonlord Atarka): `what: 'divide'`, `UpToChoice {id, x}` one target at a time, players as targets too. The card sheet has a stepper for each target and a Confirm button.
+  - Ureni looks at the top eight and may put a Dragon onto the battlefield (`lookPut`, `what: 'fromTop'`); the rest go to the bottom in a random order.
+  - Selvala's Stampede: each player votes wild or free, starting with the caster (`what: 'vote'`, `UpToChoice.x` 0 wild, 1 free; Vote wild / Vote free sheet). The caster then chooses the permanents from hand.
+  - Hellkite Courser may put your commander onto the battlefield with haste until the next end step (`what: 'courser'`, `commandEnd`).
+- Copies:
+  - Deceptive Frostkite enters as a copy of your creature with power 4 or more, also a flying Dragon (`copyOf`, `CopyMods`).
+  - Sarkhan, Soul Aflame may become a copy of an entering Dragon until end of turn, keeping its name (`mirrorSubject`, a temporary copy).
+  - Will of the Temur: a token copy of a permanent as a 4/4 flying Dragon (`copyToken`), and/or the target player draws (`drawGreatestMv`); both modes only while you control a commander (`bothIfCommander`).
+  - Reflections of Littjara copies permanent spells of the chosen type as tokens (`copySpell`; cast triggers now carry the spell, `PendingTrigger.spell`).
+- Omens (Stormshriek Feral // Flush Out, Whirlwing Stormbrood // Dynamic Soar): MTGJSON deck files give only the creature face, so the omen halves are written in `OMENS` in compile.ts. `CardDef.omen`, cast with `Cast.omen`; the card becomes the omen while on the stack and is shuffled into its owner's library after it resolves.
+- Harmonize (Zenith Festival): cast from the graveyard for {X}{R}{R}, tapping a creature to pay its power (`Cast.harmonize`), then exiled.
+- Others:
+  - Whirlwing Stormbrood: sorceries and Dragons as though they had flash (`flashForAny`).
+  - Opportunistic Dragon steals a Human or artifact, which loses all abilities and can't attack or block (`stealMuted`, `heldMute`, applied in `recomputeGrants`).
+  - Reality Shift: manifest (a face-down 2/2 that a creature card can turn face up for its mana cost).
+  - Monstrosity, Riot, Kessig Wolf Run, Fellwar Stone, Temple of the Dragon Queen, Bountiful Landscape, Rapid Hybridization, Keiga, Gadrak, Broodcaller Scourge, Hammerhead Tyrant, Nesting Dragon.

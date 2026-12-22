@@ -87,8 +87,9 @@
     persist();
   }
 
+  /** Random opponents: only precons whose every card is implemented. */
   function shuffle() {
-    const pool = decks().filter((d) => d.id !== slots[0] && !locked(d) && d.kind === 'precon');
+    const pool = decks().filter((d) => d.id !== slots[0] && !locked(d) && d.kind === 'precon' && deckCoverage(d, lib.cards).fully);
     if (pool.length === 0) return;
     for (let i = 1; i < 4; i++) slots[i] = pool[Math.floor(Math.random() * pool.length)]!.id;
     persist();

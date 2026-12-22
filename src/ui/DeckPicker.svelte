@@ -3,7 +3,7 @@
   import { COLORS } from '../engine';
   import type { Library } from './data';
 
-  /** Full-screen deck chooser: precons (Foundations featured first) and practice decks, with search. */
+  /** Full-screen deck chooser: fully supported precons, precons not yet fully supported, and practice decks, with search. */
   interface Props {
     lib: Library;
     title: string;
@@ -13,16 +13,19 @@
   }
   let { lib, title, selected, onPick, onClose }: Props = $props();
 
-  const startTab = lib.decks.find((d) => d.id === selected)?.kind === 'practice' || selected.startsWith('custom-') ? 'practice' : 'precon';
-  let tab = $state<'precon' | 'practice'>(startTab);
-  let query = $state('');
-
   const coverage = new Map<string, ReturnType<typeof deckCoverage>>();
   const cov = (d: DeckEntry) => {
     let c = coverage.get(d.id);
     if (!c) coverage.set(d.id, (c = deckCoverage(d, lib.cards)));
     return c;
   };
+  type Tab = 'full' | 'partial' | 'practice';
+  const tabOf = (d: DeckEntry | undefined): Tab => (!d || d.kind === 'practice' || d.id.startsWith('custom-') ? 'practice' : cov(d).fully ? 'full' : 'partial');
+  // The picker opens on the tab of the deck already chosen for this seat.
+  const startTab = (): Tab => (selected.startsWith('custom-') ? 'practice' : tabOf(lib.decks.find((d) => d.id === selected)));
+  let tab = $state<Tab>(startTab());
+  let query = $state('');
+  const fullCount = $derived(lib.decks.filter((d) => d.kind === 'precon' && cov(d).fully).length);
   const locked = (d: DeckEntry) => isLocked(d, lib.decks, lib.cards);
   const pip = (identity: string[]) => COLORS.filter((c) => identity.includes(c)).join('') || '—';
 
@@ -30,13 +33,13 @@
     const q = query.trim().toLowerCase();
     return !q || d.name.toLowerCase().includes(q) || d.commanders.join(' ').toLowerCase().includes(q) || d.code.toLowerCase() === q;
   };
-  const featured = $derived(tab === 'precon' ? lib.decks.filter((d) => FOCUS_DECK_IDS.includes(d.id) && matches(d)) : []);
-  const rest = $derived(
-    lib.decks
-      .filter((d) => (tab === 'practice' ? d.kind === 'practice' || d.id.startsWith('custom-') : d.kind === 'precon' && !FOCUS_DECK_IDS.includes(d.id)))
-      .filter(matches)
-      .slice(0, 150),
-  );
+  // Fully supported precons: Foundations Commander first. Not yet supported: closest to done first.
+  const featured = $derived(tab === 'full' ? lib.decks.filter((d) => FOCUS_DECK_IDS.includes(d.id) && d.kind === 'precon' && cov(d).fully && matches(d)) : []);
+  const rest = $derived.by(() => {
+    const list = lib.decks.filter((d) => tabOf(d) === tab && !(tab === 'full' && FOCUS_DECK_IDS.includes(d.id))).filter(matches);
+    if (tab === 'partial') list.sort((a, b) => cov(b).supported / cov(b).total - cov(a).supported / cov(a).total);
+    return list.slice(0, 200);
+  });
 
   $effect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -67,16 +70,18 @@
     <button class="ghost" onclick={onClose} aria-label="Close deck list">✕</button>
   </header>
   <div class="row tabs">
-    <button class="grow" class:primary={tab === 'precon'} onclick={() => (tab = 'precon')}>Precons</button>
-    <button class="grow" class:primary={tab === 'practice'} onclick={() => (tab = 'practice')}>Practice</button>
+    <button class="grow" class:primary={tab === 'full'} onclick={() => (tab = 'full')} data-testid="tab-full">✓ 100% ({fullCount})</button>
+    <button class="grow" class:primary={tab === 'partial'} onclick={() => (tab = 'partial')} data-testid="tab-partial">Not yet</button>
+    <button class="grow" class:primary={tab === 'practice'} onclick={() => (tab = 'practice')} data-testid="tab-practice">Practice</button>
   </div>
   <input type="search" placeholder="Search deck or commander" bind:value={query} />
   <ul class="decks">
     {#if featured.length}
-      <li class="group">Featured · Foundations Commander</li>
+      <li class="group">Foundations Commander</li>
       {#each featured as d (d.id)}{@render item(d)}{/each}
-      <li class="group">All precons</li>
+      {#if rest.length}<li class="group">More fully supported precons</li>{/if}
     {/if}
+    {#if tab === 'partial' && rest.length}<li class="group">Closest to done first · missing cards play as plain bodies</li>{/if}
     {#each rest as d (d.id)}{@render item(d)}{/each}
     {#if featured.length + rest.length === 0}<li class="dim">No decks match.</li>{/if}
   </ul>

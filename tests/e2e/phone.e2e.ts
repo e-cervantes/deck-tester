@@ -287,24 +287,40 @@ describe('phone portrait UI', () => {
     const startBox = await page.getByRole('button', { name: 'Start game' }).boundingBox();
     expect(startBox && startBox.y + startBox.height <= vp.height).toBe(true);
     await page.screenshot({ path: `${SHOTS}/setup.png` });
-    // Tapping your deck opens the deck list: the five Foundations decks are featured, all supported.
+    // Tapping your deck opens the deck list on the 100% tab: the five Foundations decks first.
     await page.getByTestId('my-deck').click();
     const picker = page.getByTestId('deck-picker');
     await picker.waitFor();
     const featured = picker.locator('.group + li, .group ~ li').first();
     await featured.waitFor();
     expect(await picker.locator('.deck.locked').count()).toBe(0);
-    expect(await picker.locator('.deck').count()).toBeGreaterThan(100);
-    const firstFive = await picker.locator('.deck').evaluateAll((els: Element[]) => els.slice(0, 5).map((e: Element) => !!e.querySelector('.chip.good')));
-    expect(firstFive).toEqual([true, true, true, true, true]);
+    // The 100% tab lists only fully supported precons; "Not yet" holds the rest, closest to done first.
+    const full = await picker.locator('.deck').count();
+    expect(full).toBeGreaterThanOrEqual(8);
+    expect(await picker.locator('.deck .chip.good').count()).toBe(full);
     await page.screenshot({ path: `${SHOTS}/deck-picker.png` });
-    await picker.getByRole('button', { name: 'Practice' }).click();
+    await picker.getByTestId('tab-partial').click();
+    expect(await picker.locator('.deck').count()).toBeGreaterThan(100);
+    expect(await picker.locator('.deck .chip.good').count()).toBe(0);
+    const pcts = await picker.locator('.deck .chip.warn').evaluateAll((els: Element[]) => els.slice(0, 20).map((e: Element) => parseInt(e.textContent ?? '0', 10)));
+    expect(pcts).toEqual([...pcts].sort((a, b) => b - a));
+    await picker.getByTestId('tab-practice').click();
     expect(await picker.locator('.deck .chip.good').count()).toBeGreaterThan(0);
     // Picking a deck closes the list and shows it as yours.
     const name = ((await picker.locator('.deck b').nth(1).textContent()) ?? '').trim();
     await picker.locator('.deck').nth(1).click();
     expect(await page.getByTestId('deck-picker').count()).toBe(0);
     expect(await page.getByTestId('my-deck').textContent()).toContain(name);
+    // Shuffle gives the bots fully supported precons only: each one opens on the 100% tab, marked supported.
+    for (let n = 0; n < 3; n++) {
+      await page.getByRole('button', { name: 'Random opponents' }).click();
+      for (const seat of [1, 2, 3]) {
+        await page.getByRole('button', { name: new RegExp(`^Bot ${seat}:`) }).click();
+        await picker.waitFor();
+        expect(await picker.locator('.deck.chosen .chip.good').count()).toBe(1);
+        await picker.getByRole('button', { name: 'Close deck list' }).click();
+      }
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);

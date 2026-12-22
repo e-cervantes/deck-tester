@@ -386,6 +386,9 @@
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
+          a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
+          a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
+          a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
           a.gy === 'exile' ? ' from exile' :
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
@@ -562,7 +565,19 @@
   }
   /** Up-to choice (Soldiers, Kujata): the creatures ticked so far. */
   let upToPicked = $state<number[]>([]);
-  /** Flameblast Dragon: the X picked on the pay-X sheet (null: the engine's suggestion). */
+  /** Divided damage being assigned on the divide sheet: target id (players are -(seat+1)) to damage. */
+  let divideAlloc = $state<Record<number, number>>({});
+  function confirmDivide() {
+    const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0);
+    divideAlloc = {};
+    try {
+      for (const [id, n] of parts) if (gs.upToAsks.length) session.apply({ type: 'UpToChoice', id: Number(id), x: n });
+    } catch {
+      /* the choice changed under us */
+    }
+    refresh();
+  }
+    /** Flameblast Dragon: the X picked on the pay-X sheet (null: the engine's suggestion). */
   let payX = $state<number | null>(null);
   function confirmUpTo(max: number) {
     const ids = upToPicked.slice(0, max);
@@ -1116,6 +1131,37 @@
     {@const sel = myModeAsk.actions.find((a) => a.mode === triggerMode)}
     <button class="primary" disabled={!sel} onclick={() => { if (sel) { triggerMode = null; act(sel); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
   </Sheet>
+{:else if myUpTo && myUpTo.what === 'divide' && upToHidden !== upToKey(myUpTo)}
+  {@const ids = [...new Set(myUpTo.left)]}
+  {@const total = myUpTo.n - myUpTo.chosen.length}
+  {@const given = Object.values(divideAlloc).reduce((x, y) => x + y, 0)}
+  {@const used = Object.values(divideAlloc).filter((x) => x > 0).length}
+  <Sheet title={`${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>
+    <div class="holdlist" data-testid="divide-options">
+      {#each ids as id (id)}
+        {@const c = id >= 0 ? obj(id) : null}
+        {@const v = divideAlloc[id] ?? 0}
+        <div class="holdrow">
+          {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
+          <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
+          <div class="xpick">
+            <button aria-label="Less damage" disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
+            <b data-testid="divide-value">{v}</b>
+            <button aria-label="More damage" disabled={given >= total || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
+          </div>
+        </div>
+      {/each}
+    </div>
+    <button class="primary" disabled={given !== total} onclick={confirmDivide} data-testid="divide-done">{given === total ? 'Confirm' : `Assign ${total - given} more`}</button>
+  </Sheet>
+{:else if myUpTo && myUpTo.what === 'vote' && upToHidden !== upToKey(myUpTo)}
+  <Sheet title={`${myUpTo.sourceName} — vote`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">Each player votes for wild or free{myUpTo.caster !== undefined && myUpTo.caster !== HUMAN ? `, for ${names[myUpTo.caster]}` : ''}. Wild: reveal cards from the top of the library until a creature card for each wild vote; they go onto the battlefield. Free: a permanent card from hand onto the battlefield for each free vote.</p>
+    <p class="small" data-testid="vote-tally">Votes so far: {myUpTo.votes?.wild ?? 0} wild, {myUpTo.votes?.free ?? 0} free</p>
+    <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 0 })} data-testid="vote-wild">Vote wild</button>
+    <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="vote-free">Vote free</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
   <Sheet title={`${myUpTo.sourceName} — pay {X}{R}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
@@ -1133,7 +1179,7 @@
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? 'sacrifice or take damage' : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.' : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.' : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">

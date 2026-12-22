@@ -42,6 +42,16 @@ export type Keyword =
   /** Cannot be blocked while the defending player controls an Island. */
   | 'islandwalk';
 
+/** Changes to a copy: a different name, legendary, extra types and keywords, a set power and toughness, a creature. */
+export interface CopyMods {
+  name?: string;
+  legendary?: boolean;
+  addTypes?: string[];
+  addKeywords?: Keyword[];
+  pt?: [number, number];
+  creature?: boolean;
+}
+
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
   type?: CardType;
@@ -172,6 +182,8 @@ export type TargetSpec =
   | 'powerCreature'
   /** A spell, a nonland permanent, or a card in a graveyard (Endless Detour). */
   | 'detour'
+  /** A Human or an artifact an opponent controls (Opportunistic Dragon). */
+  | 'oppHumanOrArtifact'
   /** A creature with flying / without flying. */
   | 'flyingCreature'
   | 'nonflyingCreature';
@@ -180,7 +192,7 @@ export type Effect = XScaled &
   (
   | { k: 'damage'; n: number; subjectPower?: boolean }
   /** "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. */
-  | { k: 'rummage'; n: number }
+  | { k: 'rummage'; n: number; /** The discard is not optional (Flush Out). */ must?: boolean }
   | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
   | { k: 'gain'; n: number }
   | { k: 'drain'; n: number }
@@ -209,6 +221,11 @@ export type Effect = XScaled &
       artifact?: boolean;
       /** A legendary token (Karox Bladewing). */
       legendary?: boolean;
+      /** Subtypes of the token (its type line). */
+      subtypes?: string[];
+      /** Abilities of the token (Nesting Dragon's Dragon Egg). */
+      triggers?: Trigger[];
+      activated?: Activated[];
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
   | { k: 'counters'; n: number }
@@ -440,6 +457,50 @@ export type Effect = XScaled &
   | { k: 'doublePower' }
   /** The target player shuffles any number of cards from their graveyard into their library, chosen. */
   | { k: 'loam' }
+  /** Eshki: a +1/+1 counter on the source; draw if the cast spell has power 4+, and damage equal to the source's power to each opponent at 6+. */
+  | { k: 'eshki' }
+  /** Draw a card per creature you control with power 4+, then your creatures get +X/+X, X = cards in hand (Become the Avalanche). */
+  | { k: 'avalanche' }
+  /** You may put a permanent card with mana value up to the trigger's X from your hand onto the battlefield (Broodcaller Scourge). */
+  | { k: 'putFromHand' }
+  /** Gain control of the target, for good (Keiga). */
+  | { k: 'steal' }
+  /** A Treasure for each nontoken creature that died this turn (Gadrak). */
+  | { k: 'treasurePerDeath' }
+  /** The source is exerted: it won't untap during its controller's next untap step. */
+  | { k: 'exertSelf' }
+  /** The source gains a keyword until end of turn. */
+  | { k: 'selfKeyword'; keyword: Keyword }
+  /** n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. */
+  | { k: 'divide'; n: number; max: number; walkers?: boolean; players?: boolean; any?: boolean }
+  /** Monstrosity n: if the source isn't monstrous, n +1/+1 counters and it becomes monstrous; otherwise the rest of the ability does nothing. */
+  | { k: 'monstrosity'; n: number }
+  /** Damage to each opponent equal to the number of cards in their hand (Stormbreath Dragon). */
+  | { k: 'damageByHand' }
+  /** Goad the target until your next turn. */
+  | { k: 'goad' }
+  /** Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). */
+  | { k: 'lookPut'; n: number; filter: CardFilter }
+  /** A token copy of the target permanent, with changes (Will of the Temur). */
+  | { k: 'copyToken'; mods: CopyMods }
+  /** The target player (or you) draws cards equal to the greatest mana value among permanents you control. */
+  | { k: 'drawGreatestMv' }
+  /** A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). */
+  | { k: 'copySpell' }
+  /** You may put a commander you own from the command zone onto the battlefield with haste; it returns at the next end step (Hellkite Courser). */
+  | { k: 'courser' }
+  /** Gain control of the target while the source stays; it loses all abilities and can't attack or block (Opportunistic Dragon). */
+  | { k: 'stealMuted' }
+  /** Territorial Hellkite: choose an opponent at random it didn't attack last combat; it must attack them, or it taps. */
+  | { k: 'territorial' }
+  /** Council's dilemma, wild or free (Selvala's Stampede). */
+  | { k: 'stampede' }
+  /** The source may become a copy of the subject until end of turn, keeping its name and becoming legendary (Sarkhan, Soul Aflame). */
+  | { k: 'mirrorSubject' }
+  /** Its controller manifests the top card of their library. */
+  | { k: 'manifest' }
+  /** Turn a manifested card face up. */
+  | { k: 'faceUp' }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
   | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
@@ -565,6 +626,8 @@ export interface Ability {
   modes?: Ability[];
   /** "Choose two" (2) or "choose one or more" ('any'): the caster picks that many of the modes (their effects run in order). */
   pick?: 2 | 'any';
+  /** With pick 'any' over two modes: both only while you control a commander (Will of the Temur). */
+  bothIfCommander?: boolean;
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
   /** "You may ... target": the controller may choose no target (`DeclineTarget`). */
@@ -634,10 +697,16 @@ export type TriggerOn =
   /** An opponent attacks you with one or more creatures (once per combat; Lulu). */
   | 'oppAttacksYou'
   /** The beginning of each of your main phases (Frontier Siege, Khans). */
-  | 'mainStart';
+  | 'mainStart'
+  /** A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). */
+  | 'goadedAttacks';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
+  /** Cast triggers: targets may have mana value up to the cast spell's (Hammerhead Tyrant). */
+  spellMvCap?: boolean;
+  /** Combat damage triggers with `once`: X is all the damage matching creatures dealt that player (Broodcaller Scourge). */
+  sumDamage?: boolean;
   /** Limits creatureEtb, anyDies, dies and cast triggers to matching cards. */
   filter?: CardFilter;
   /** Counts the source itself too ("whenever ~ or another..."). */
@@ -696,7 +765,7 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
+  cond?: { /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
@@ -774,7 +843,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[] };
+  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[]; /** You may reveal a card of this subtype from your hand (Temple of the Dragon Queen). */ revealSubtype?: string };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
@@ -848,6 +917,8 @@ export interface CardDef {
   noMaxHand?: boolean;
   /** You may cast spells that match as though they had flash. */
   flashFor?: CardFilter;
+  /** More spells you may cast as though they had flash (any filter matching; Whirlwing Stormbrood). */
+  flashForAny?: CardFilter[];
   /** Artifacts you control can help pay this spell's generic cost (Improvise). */
   improvise?: boolean;
   /** Ward {n}: opposing spells and abilities that target this need n extra generic mana. */
@@ -925,10 +996,24 @@ export interface CardDef {
   /** Cannot be countered. */
   /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
   enterAsCopy?: boolean;
+  /** Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). */
+  copyOf?: { ownPower?: number; mods?: CopyMods };
+  /** The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. */
+  omen?: CardDef;
+  /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
+  omenFace?: boolean;
+  /** Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. */
+  harmonize?: boolean;
   /** Boast abilities you activate cost {1} less for each permanent of yours with this subtype. */
   boastDiscount?: string;
   /** Whenever a creature you control fights, it gets two +1/+1 counters at the next end step (Foe-Razer Regent). */
   fightBonus?: boolean;
+  /** Protection from these colours: can't be blocked, targeted or dealt combat damage by them. */
+  protection?: Color[];
+  /** It can't attack unless you control this many artifacts (Gadrak). */
+  attackNeedsArtifacts?: number;
+  /** Costs {n} less while you control a permanent of this subtype (Draconic Lore). */
+  reduceIfSubtype?: { subtype: string; n: number };
   uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
@@ -1040,6 +1125,17 @@ export interface GameObject {
   copyPending?: boolean;
   /** A noncreature permanent that is a creature until end of turn. */
   animated?: boolean;
+  /** Territorial Hellkite: the player it attacked and the controller's turn count then; the player it must attack this turn. */
+  lastAttack?: { turns: number; target: number };
+  mustAttackP?: { turn: number; player: number };
+  /** Opportunistic Dragon: muted while held (loses abilities, can't attack or block); undone when control returns. */
+  heldMute?: boolean;
+  /** Hellkite Courser: goes back to the command zone at the next end step. */
+  commandEnd?: boolean;
+  /** Goaded: attacks each combat if able, a player other than `by` if able, until turn `until` starts. */
+  goaded?: { by: number; until: number };
+  /** Exerted: it won't untap during its controller's next untap step. */
+  exerted?: boolean;
   /** +1/+1 counters it gets at the beginning of the next end step (Foe-Razer Regent). */
   endCounters?: number;
   /** This turn, combat damage it deals to a player draws that many cards. */
@@ -1100,6 +1196,8 @@ export interface Player {
   grandSummon?: { turn: number; n: number };
   /** Emblems (Sarkhan, the Dragonspeaker: two more cards each draw step, discard your hand at your end step). */
   emblems?: 'sarkhan'[];
+  /** Nontoken creatures that died this turn, all players' (Gadrak). */
+  deaths?: { turn: number; n: number };
   /** The creatures this player attacked with this turn (boast). Kept here, not on each object, so objects keep one shape (cloneState speed). */
   attacked?: { turn: number; ids: number[] };
   life: number;
@@ -1189,6 +1287,8 @@ export interface StackItem {
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
   /** The object that set off a trigger (a creature that entered). */
+  /** Cast triggers: the spell that was cast. */
+  spell?: number;
   subject?: number;
   /** The option chosen for a "choose one" trigger (index into its pickOne options). */
   mode?: number;
@@ -1207,6 +1307,8 @@ export interface PendingTrigger {
   subject?: number;
   /** An amount carried by the trigger (damage dealt). */
   x?: number;
+  /** Cast triggers: the spell that was cast. */
+  spell?: number;
 }
 
 export type Status = 'playing' | 'won' | 'draw';
@@ -1288,7 +1390,9 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser';
+  /** 'divide': how many different targets may share the damage (`n` is the damage). */
+  maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). */
   zoneOf?: number;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */
@@ -1296,6 +1400,14 @@ export interface PendingUpTo {
   xBest?: number;
   /** 'copy': keep the source's name, add vigilance and the source's own copy trigger (Kimahri). */
   keepName?: boolean;
+  /** 'copy': changes the copy gets (name kept, extra types and keywords), and whether it lasts until end of turn only. */
+  copyMods?: CopyMods;
+  copyTemp?: boolean;
+  /** 'fromTop': the cards looked at, which go to the bottom in a random order. */
+  looked?: number[];
+  /** 'vote': the players still to vote and the votes so far. */
+  voters?: number[];
+  votes?: { wild: number; free: number };
   /** The candidates are cards in this zone of the asking player (not permanents). */
   zone?: 'hand' | 'graveyard';
   /** 'shield': also gain this much life. */
@@ -1400,7 +1512,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
