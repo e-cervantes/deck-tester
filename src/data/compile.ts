@@ -1212,7 +1212,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^when ~ enters, attach up to one target Equipment you control to it\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', effects: [{ k: 'grabEquipment' }] });
+      triggers.push({ on: 'etb', target: 'ownPermanent', targetFilter: { subtype: 'Equipment' }, optional: true, effects: [{ k: 'attachTargetToSelf' }] });
       continue;
     }
     if (/^whenever ~ attacks, draw a card for each equipped attacking creature you control\. then if ~ has power 7 or greater, create two Treasure tokens\.?$/i.test(line)) {

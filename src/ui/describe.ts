@@ -123,6 +123,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
     case 'stun': return 'put a stun counter on this';
     case 'grabEquipment': return e.all ? 'attach your unattached Equipment to it' : 'attach an Equipment you control to it';
+    case 'attachTargetToSelf': return 'attach the target Equipment to this creature';
     case 'attachBestTo': return 'attach an Equipment you control to target creature';
     case 'attachToSubject': return 'attach this to that creature';
     case 'shuriken': return "tap the defender's strongest creature, +1/+1 counters for the power difference";
@@ -152,7 +153,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'aerith': return 'return it to your hand (to the battlefield if you gained 7 or more life this turn)';
     case 'sephiroth': return 'a cell counter on it; your modified creatures have base 7/5 this turn';
     case 'furiousRise': return 'exile the top card; play it until this exiles another';
-    case 'zackPass': return "move this creature's counters and Equipment to target creature";
+    case 'zackPass': return "it gets this creature's counters and Equipment";
   }
 };
 

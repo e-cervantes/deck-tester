@@ -340,7 +340,12 @@
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
-        const equip = ab?.effects.some((e) => e.k === 'attach') ? 'Equip' : '';
+        // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
+        const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
+        // Zack Fair: name the creature in the sentence instead of a trailing arrow.
+        if (ab?.effects.some((e) => e.k === 'zackPass') && a.target) {
+          return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${targetLabel(gs, names, a.target)} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
+        }
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;

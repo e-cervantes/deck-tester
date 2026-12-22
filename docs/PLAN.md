@@ -250,3 +250,9 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - Searches that put some lands onto the battlefield and some into the hand (Cultivate, Kodama's Reach) now work in two steps, as the card reads: the player finds the lands first (`PendingSearch.found`; "Stop searching" ends early), then chooses which goes onto the battlefield (`placing`). With two lands of one name, or a single land found, there is nothing to place and it happens at once.
 - Every card in the search, scry and target sheets can be tapped to open its full card view; closing it goes back to the choice.
 - Scry and surveil are the player's choice (`GameState.scryAsks`, `ScryChoice {id, top}`): each card goes on top or on the bottom (graveyard for surveil), and the first card kept ends up on top. The rest of the ability waits for the choice (`PendingScry.resume`; `runAbility` can start from a later effect). Cait Sith's trigger is now scry 1 then its exile effect, and the scry from Dragon ancestry mana is a choice too. Bots take the engine's old rule.
+
+## Round 26 – equip labels, Cloud's Equipment choice, Zack Fair text
+
+- Equip buttons name their cost, and the restriction when there is one: Wrecking Ball Arm shows "Equip legendary creature {3} → …" and "Equip {7} → …" instead of two identical "Equip" buttons. This applies to every Equipment.
+- Cloud, Ex-SOLDIER's enter trigger targets the Equipment to attach (`attachTargetToSelf`, target `ownPermanent` filtered to Equipment): with more than one, his controller chooses (`targetAsks`); bots take the engine's pick.
+- Zack Fair's button reads as a sentence: "Pay 1, sacrifice Zack Fair: Cloud gains indestructible this turn and gets Zack Fair's counters and Equipment".

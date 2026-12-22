@@ -348,6 +348,8 @@ export type Effect = XScaled &
   | { k: 'rummageAny' }
   /** Attach your best Equipment (unattached ones first) to the source; `all`: every unattached Equipment. */
   | { k: 'grabEquipment'; all?: boolean }
+  /** Attach the target Equipment (yours) to the source creature (Cloud, Ex-SOLDIER). */
+  | { k: 'attachTargetToSelf' }
   /** Attach the source (an Equipment) to the creature that set off the trigger. */
   | { k: 'attachToSubject' }
   /** Attach your best Equipment (unattached ones first) to the target creature. */

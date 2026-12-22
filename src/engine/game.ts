@@ -3149,6 +3149,13 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         for (const g of e.all ? gear.filter((x) => x.attachedTo === undefined) : gear.slice(0, 1)) g.attachedTo = src.id;
         break;
       }
+      case 'attachTargetToSelf': {
+        const src = selfOnField(s, item);
+        if (!src || !isCreature(src) || !tObj || !me.battlefield.includes(tObj.id) || !isEquipment(tObj.def)) break;
+        tObj.attachedTo = src.id;
+        log(s, `attaches ${tObj.def.name} to ${src.def.name}`);
+        break;
+      }
       case 'attachBestTo': {
         const host = e.self ? selfOnField(s, item) : tObj;
         if (!host || !onBattlefield(s, host) || !isCreature(host)) break;
