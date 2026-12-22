@@ -1833,8 +1833,15 @@ const modeCache = new WeakMap<Ability, Ability[]>();
 /** The choices a modal spell offers: each mode, or each pair of modes for "choose two". */
 export function modeOptions(spell: Ability | undefined): Ability[] {
   if (!spell?.modes) return [];
-  if (spell.pick !== 2) return spell.modes;
+  if (spell.pick !== 2 && spell.pick !== 'any') return spell.modes;
   let r = modeCache.get(spell);
+  if (!r && spell.pick === 'any') {
+    // "Choose one or more": every non-empty set of modes; option k is the set whose bits are k + 1 (mode i is bit i).
+    r = [];
+    const ms = spell.modes;
+    for (let mask = 1; mask < 1 << ms.length; mask++) r.push({ effects: ms.flatMap((m, i) => (mask & (1 << i) ? m.effects : [])) });
+    modeCache.set(spell, r);
+  }
   if (!r) {
     r = [];
     for (let i = 0; i < spell.modes.length; i++) {
@@ -3625,6 +3632,21 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         for (const a of [...(s.combat?.attackers ?? [])]) {
           const o = s.objects[a.id];
           if (o && onBattlefield(s, o)) move(s, o.id, 'battlefield', 'hand');
+        }
+        break;
+      }
+      case 'exileAllTypes': {
+        for (const q of s.players) {
+          if (q.eliminated) continue;
+          for (const id of [...q.battlefield]) {
+            const o = obj(s, id);
+            const d = o.def;
+            const hit =
+              (e.types.includes('artifact') && isArtifact(d)) ||
+              (e.types.includes('enchantment') && (d.type === 'enchantment' || /\bEnchantment\b/.test(d.typeLine ?? ''))) ||
+              (e.types.includes('creature') && isCreature(o));
+            if (hit) move(s, id, 'battlefield', 'exile');
+          }
         }
         break;
       }

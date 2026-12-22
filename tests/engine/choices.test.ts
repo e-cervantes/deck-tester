@@ -349,3 +349,27 @@ describe('player choices', () => {
     expect(m.colors).toEqual({ G: 2, W: 1, C: 2 });
   });
 });
+
+describe('choose one or more', () => {
+  it('Farewell: every non-empty set of modes is a cast option, and the chosen ones run', async () => {
+    const { compileCard } = await import('../../src/data/compile');
+    const { modeOptions } = await import('../../src/engine');
+    const farewell = compileCard({ name: 'Farewell', type: 'Sorcery', types: ['Sorcery'], manaCost: '{4}{W}{W}', text: 'Choose one or more —\n• Exile all artifacts.\n• Exile all creatures.\n• Exile all enchantments.\n• Exile all graveyards.' });
+    expect(farewell.issues).toEqual([]);
+    expect(farewell.def.spell?.pick).toBe('any');
+    expect(modeOptions(farewell.def.spell)).toHaveLength(15);
+    let s = blankGame();
+    const f = give(s, 0, farewell.def, 'hand');
+    giveLands(s, 0, ['W', 'W', 'W', 'W', 'W', 'W']);
+    const bear = give(s, 1, creature('Bear', 2, 2), 'battlefield');
+    const gyCard = give(s, 1, creature('Old', 1, 1), 'graveyard');
+    // Option k is the set of modes whose bits are k + 1: creatures (bit 1) and graveyards (bit 3) = 0b1010 = 10, so k = 9.
+    const casts = legalActions(s).filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.id === f);
+    expect(casts.map((a) => a.mode).sort((x, y) => x! - y!)).toEqual([...Array(15).keys()]);
+    s = act(s, casts.find((a) => a.mode === 9)!);
+    s = resolveAll(s);
+    expect(s.players[1]!.battlefield).not.toContain(bear);
+    expect(s.players[1]!.exile).toContain(bear);
+    expect(s.players[1]!.graveyard).not.toContain(gyCard);
+  });
+});

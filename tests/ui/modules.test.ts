@@ -137,7 +137,8 @@ const have = existsSync('public/data/decks.json');
       const pick =
         auto ??
         legal.find((a) => a.type === 'PlayLand' || a.type === 'Cast') ??
-        legal.find((a) => a.type === 'PassPriority' || a.type === 'PassMain' || a.type === 'DoneAttacking' || a.type === 'DoneBlocking')!;
+        legal.find((a) => a.type === 'PassPriority' || a.type === 'PassMain' || a.type === 'DoneAttacking' || a.type === 'DoneBlocking') ??
+        legal[0]!; // a choice with no pass (a land search): take the first option
       s.apply(pick);
       if (s.actions.length > 400) break;
     }

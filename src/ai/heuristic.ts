@@ -88,7 +88,7 @@ function kindOf(d: CardDef): Kind {
   const eff = d.spell?.effects ?? [];
   const has = (k: string) => eff.some((e) => e.k === k);
   if (d.type === 'instant' || d.type === 'sorcery') {
-    if (has('wrath') || has('destroyAll') || has('destroyAllTypes')) return 'wrath';
+    if (has('wrath') || has('destroyAll') || has('destroyAllTypes') || has('exileAllTypes')) return 'wrath';
     if (has('counter')) return 'counter';
     if (has('destroy') || has('exile') || has('bounce')) return 'removal';
     if (has('damage')) return 'burn';
@@ -263,7 +263,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       // Which creatures would die: everything for a wrath, the filtered ones for a partial sweep, none for artifact-only sweeps.
       const eff = d.spell?.effects ?? [];
       const hits = (o: GameObject): boolean =>
-        eff.some((e) => e.k === 'wrath' || (e.k === 'destroyAll' && matches(s, o, e.filter)) || (e.k === 'destroyAllTypes' && e.types.includes('creature')));
+        eff.some((e) => e.k === 'wrath' || (e.k === 'destroyAll' && matches(s, o, e.filter)) || ((e.k === 'destroyAllTypes' || e.k === 'exileAllTypes') && e.types.includes('creature')));
       let others = 0;
       let mine = 0;
       for (const q of s.players) {
