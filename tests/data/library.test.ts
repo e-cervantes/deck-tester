@@ -59,6 +59,10 @@ d('shipped data', () => {
     expect(bad).toEqual([]);
   });
 
+  it("ships no Collector's Edition that repeats a regular deck's cards", () => {
+    expect(decks.filter((d) => /CollectorSEdition/.test(d.id))).toEqual([]);
+  });
+
   it('an unknown card falls back to a flagged vanilla body', () => {
     const entry: DeckEntry = { ...decks[0]!, cards: [['Not A Real Card', 99]], commanders: ['Also Fake'] };
     const built = buildDeck(entry, lib);
@@ -68,7 +72,7 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC', 'CounterBlitzCollectorSEditionFinalFantasyX_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
     const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);

@@ -22,6 +22,13 @@ for (const file of readdirSync(IN).sort()) {
   decks.push(converted.entry);
 }
 
+// A Collector's Edition has the same cards as its regular deck (only the printings differ): list the regular one only.
+const cardsKey = (d: DeckEntry) => JSON.stringify([d.commanders, [...d.cards].sort((a, b) => a[0].localeCompare(b[0]))]);
+const regular = new Set(decks.filter((d) => !/CollectorSEdition/.test(d.id)).map(cardsKey));
+const dropped = decks.filter((d) => /CollectorSEdition/.test(d.id) && regular.has(cardsKey(d)));
+for (const d of dropped) decks.splice(decks.indexOf(d), 1);
+if (dropped.length) console.log(`${dropped.length} Collector's Editions left out (same cards as the regular decks)`);
+
 const practice = generatePracticeDecks(lib);
 const all = [...practice, ...decks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name))];
 
