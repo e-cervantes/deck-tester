@@ -264,6 +264,8 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - The battlefield shows whose turn it is ("Your turn", "Bot 2's turn") as a faint watermark behind the cards.
 - Spells and abilities keep their target choice on the card sheet: each target is its own button, so nothing is committed until one is tapped.
 
-## Round 28 – "choose two" labels from the card text
+## Round 28 – modal spells: tick the card's options, then Cast
 
-- "Choose two" spells (Austere Command) show the card's bullet lines as options on the card sheet: the player ticks two, then taps Cast (the pair maps to the engine's mode index, pairs in order 1+2, 1+3, ..., 3+4; with targets, one Cast button per target). Generated texts for destroy-all effects are clearer too ("destroy all artifacts", "destroy all creatures with mana value 3 or less").
+- Every modal spell lists its bullet lines as options on the card sheet, and the player confirms with Cast: "choose one" (and tiered spells) tick one, "choose two" (Austere Command) tick two, "choose one or more" tick any number. The ticked set maps to the engine's mode index (choose two: pairs in order 1+2, 1+3, ..., 3+4; one or more: option k is the set whose bits are k + 1). A mode with no legal target is greyed out; with targets, there is one Cast button per target. "Choose one" triggers use the same list with a Confirm button.
+- "Choose one or more" is built for spells whose modes need no target (`spell.pick: 'any'`; with targets it stays "choose one"). New effect `exileAllTypes` ("exile all creatures"), so Farewell, Final Judgment and False Prophet now compile.
+- Generated texts for destroy-all effects are clearer ("destroy all artifacts", "destroy all creatures with mana value 3 or less").

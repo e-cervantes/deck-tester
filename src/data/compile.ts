@@ -324,6 +324,7 @@ function parseSentence(raw: string): Parsed | null {
     return { effects: [{ k: 'pumpAll', power: 1, toughness: 1, keywords: ['trample'], filter: { type: 'creature', minPower: 4 } }] };
   }
   if (/^exile all graveyards$/i.test(t)) return { effects: [{ k: 'exileAllGraveyards' }] };
+  if ((m = /^exile all (artifacts|creatures|enchantments)$/i.exec(t))) return { effects: [{ k: 'exileAllTypes', types: [(m[1] as string).toLowerCase().slice(0, -1) as CardType] }] };
   if (/^you may play the exiled card without paying its mana cost$/i.test(t)) return { effects: [{ k: 'playHidden' }] };
   if ((m = /^its controller creates (.+)$/i.exec(t))) {
     const inner = parseSentence(`create ${m[1]}`);
@@ -2120,6 +2121,7 @@ export function compileCard(raw: RawCard): Compiled {
     // "Choose one —" with bullet modes (instants and sorceries)
     if ((type === 'instant' || type === 'sorcery') && (m = /^choose (one|two|one or more) —$/i.exec(line))) {
       const two = m[1]!.toLowerCase() === 'two';
+      const any = m[1]!.toLowerCase() === 'one or more';
       const modes: Ability[] = [];
       let ok = true;
       while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
@@ -2131,8 +2133,10 @@ export function compileCard(raw: RawCard): Compiled {
           issues.push(`• ${bullet}`);
         }
       }
-      if (ok && two && modes.some((x) => x.target)) issues.push(line);
-      else if (ok && modes.length >= 2) def.spell = { effects: [], modes, ...(two ? { pick: 2 as const } : {}) };
+      // "One or more" with targets is still played as "choose one" (only one target per spell).
+      const targeted = modes.some((x) => x.target);
+      if (ok && two && targeted) issues.push(line);
+      else if (ok && modes.length >= 2) def.spell = { effects: [], modes, ...(two ? { pick: 2 as const } : any && !targeted ? { pick: 'any' as const } : {}) };
       else if (ok) issues.push(line);
       continue;
     }

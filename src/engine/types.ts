@@ -218,6 +218,8 @@ export type Effect = XScaled &
   | { k: 'sacColored' }
   /** Return all attacking creatures to their owners' hands. */
   | { k: 'bounceAttackers' }
+  /** Exile every permanent of these types (Farewell). */
+  | { k: 'exileAllTypes'; types: CardType[] }
   /** Destroy every permanent of these types. */
   | { k: 'destroyAllTypes'; types: CardType[] }
   /** Exile the target card from a graveyard. */
@@ -427,8 +429,8 @@ export interface Ability {
   effects: Effect[];
   /** "Choose one": the caster picks one of these when casting; the chosen mode becomes the spell's ability. */
   modes?: Ability[];
-  /** "Choose two": the caster picks this many of the modes (their effects run in order). */
-  pick?: 2;
+  /** "Choose two" (2) or "choose one or more" ('any'): the caster picks that many of the modes (their effects run in order). */
+  pick?: 2 | 'any';
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
   /** Narrows the targets of `target` further. */

@@ -61,6 +61,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'crew': return 'becomes a creature until end of turn';
     case 'sacColored': return 'each player sacrifices all coloured permanents';
     case 'bounceAttackers': return 'return all attacking creatures to hand';
+    case 'exileAllTypes': return `exile all ${e.types.map((t) => `${t}s`).join(', ')}`;
     case 'destroyAllTypes': return `destroy all ${e.types.map((t) => `${t}s`).join(', ')}`;
     case 'exileCard': return 'exile target card from a graveyard';
     case 'exileOppGraveyards': return "exile each opponent's graveyard";
@@ -175,7 +176,7 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');
   if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
-  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
+  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : def.spell.pick === 'any' ? 'one or more' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
   else if (def.spell) out.push(abilityText(def.spell));
   if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
   if (def.grants) {
