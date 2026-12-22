@@ -86,6 +86,7 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.tapped) flags.push('Tapped');
   if (o.summoningSick && o.def.type === 'creature' && !hasKeyword(o, 'haste')) flags.push('Summoning sick');
   if (o.stun) flags.push(`${o.stun} stun counter${o.stun > 1 ? 's' : ''}`);
+  if (o.shield) flags.push(`${o.shield} shield counter${o.shield > 1 ? 's' : ''} (prevents the next damage or destroy)`);
   if (o.blank) flags.push('Has lost all abilities');
   if (o.noAttack) flags.push("Can't attack");
   if (o.noBlock) flags.push("Can't block");

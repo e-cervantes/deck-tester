@@ -114,8 +114,11 @@ describe('compileCard: X, modes, auras, equipment, planeswalkers', () => {
     expect(def.spell).toEqual({ target: 'any', effects: [{ k: 'damage', n: 0, byX: 1 }] });
   });
 
-  it('flags two X symbols', () => {
-    const { issues } = compileCard(raw({ name: 'Twice', type: 'Sorcery', types: ['Sorcery'], manaCost: '{X}{X}{U}', text: 'Draw X cards.' }));
+  it('pays {X}{X} twice and flags other X symbols', () => {
+    const twice = compileCard(raw({ name: 'Twice', type: 'Sorcery', types: ['Sorcery'], manaCost: '{X}{X}{U}', text: 'Draw X cards.' }));
+    expect(twice.issues).not.toContain('multiple X in mana cost');
+    expect(twice.def).toMatchObject({ xCost: true, xTimes: 2 });
+    const { issues } = compileCard(raw({ name: 'Both', type: 'Sorcery', types: ['Sorcery'], manaCost: '{X}{Y}{U}', text: 'Draw X cards.' }));
     expect(issues).toContain('multiple X in mana cost');
   });
 
