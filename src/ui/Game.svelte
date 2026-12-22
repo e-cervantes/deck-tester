@@ -9,6 +9,7 @@
     hasKeyword,
     manaAvailable,
     manaActions,
+    xActions,
     undoActions,
     poolOf,
     replayGame,
@@ -73,6 +74,10 @@
   const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
+  /** Smaller values of X for my X spells (legal lists only the largest). */
+  const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
+  /** The X chosen in the card sheet (null: the largest I can pay). */
+  let xChoice = $state<number | null>(null);
   /** Attacks and blocks I can still take back. */
   const undo = $derived(replay || gs.status !== 'playing' ? [] : undoActions(gs, HUMAN));
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
@@ -100,7 +105,7 @@
     if (!myTurn || !gs.targetAsks.length || gs.modeAsks.length) return null;
     const item = gs.stack.find((i) => i.id === gs.targetAsks[0]);
     if (!item) return null;
-    return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget') };
+    return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget'), decline: legal.find((a) => a.type === 'DeclineTarget') };
   });
   let targetHidden = $state<number | null>(null);
   /** My Grasp of Fate choosing what to exile from one opponent. */
@@ -179,11 +184,29 @@
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
   const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
   const sacrificeIds = $derived(new Set(mySacrifice || myTapAsk ? legal.flatMap((a) => (a.type === 'SacrificeChoice' || a.type === 'TapChoice' ? [a.id] : [])) : []));
-  const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number }) : null);
+  const myDiscard = $derived(myTurn && gs.discards.length ? (gs.discards[0] as { n: number; endTurn?: boolean; optional?: boolean; draw?: number; artifactEnds?: boolean }) : null);
+
+  /** Lands just played, shown in the stack box for a moment (lands do not use the stack; this is display only). */
+  let landShow = $state<{ id: number; owner: number; key: number }[]>([]);
+  let landKey = 0;
+  const LAND_MS: Record<Speed, number> = { normal: 2000, fast: 1400, instant: 1000 };
+  function showLandPlays(prev: GameState, next: GameState) {
+    if (replay) return;
+    for (const q of next.players) {
+      const before = prev.players[q.id]?.hand ?? [];
+      for (const id of q.battlefield) {
+        if (!before.includes(id) || next.objects[id]?.def.type !== 'land') continue;
+        const key = ++landKey;
+        landShow = [...landShow, { id, owner: q.id, key }];
+        setTimeout(() => (landShow = landShow.filter((l) => l.key !== key)), LAND_MS[speed]);
+      }
+    }
+  }
 
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
   async function refresh() {
     const next = session.state;
+    showLandPlays(gs, next);
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
     if (lunges.length || counter) {
@@ -367,6 +390,7 @@
         return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
+      case 'DeclineTarget': return 'Choose no target';
       case 'Attack': return `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
       case 'SacrificeChoice': return 'Sacrifice this creature';
@@ -435,7 +459,7 @@
   }
 
   const optionsFor = (id: number) =>
-    [...legal, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell' || a.type === 'Ninjutsu') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    [...legal, ...xOpts, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell' || a.type === 'Ninjutsu') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -535,6 +559,7 @@
   function tapCard(id: number, stack?: number[]) {
     pickedModes = [];
     pickedAct = null;
+    xChoice = null;
     sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
@@ -612,13 +637,14 @@
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
   type Stack = { o: GameObject; n: number; ids: number[] };
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
-  /** Cards exiled "until this leaves the battlefield" (Grasp of Fate), keyed by the permanent holding them. */
+  /** Cards exiled "until this leaves the battlefield" (Grasp of Fate) or imprinted (Duplicant), keyed by the permanent holding them. */
   const held = $derived.by(() => {
     const m = new Map<number, GameObject[]>();
     for (const p of gs.players) {
       for (const id of p.exile) {
         const o = obj(id);
-        if (o.heldBy !== undefined) m.set(o.heldBy, [...(m.get(o.heldBy) ?? []), o]);
+        const by = o.heldBy ?? o.imprintedOn;
+        if (by !== undefined) m.set(by, [...(m.get(by) ?? []), o]);
       }
     }
     return m;
@@ -757,7 +783,7 @@
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
     <span class="host" data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
-        {@const exiled = a.heldBy === o.id}
+        {@const exiled = a.heldBy === o.id || a.imprintedOn === o.id}
         <span class="attached" class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
           <CardTile def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
@@ -881,7 +907,7 @@
       {@render zonePills(HUMAN, 'my')}
     </div>
 
-    {#if gs.stack.length}
+    {#if gs.stack.length || landShow.length}
       <aside class="stackbox" data-testid="stack">
         <div class="small dim">Stack</div>
         {#each [...gs.stack].reverse() as item (item.id)}
@@ -890,6 +916,15 @@
             {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
             <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
           </button>
+        {/each}
+        {#each landShow as l (l.key)}
+          {@const land = gs.objects[l.id]}
+          {#if land}
+            <button class="item landplay" onclick={() => tapCard(l.id)} data-testid="stack-land">
+              <span class="stacktile"><CardTile def={land.def} size="xs" {showImages} /></span>
+              <span class="grow"><b>{land.def.name}</b> <span class="dim">{names[l.owner]}</span><span class="fx">Land played (lands don't use the stack)</span></span>
+            </button>
+          {/if}
         {/each}
       </aside>
     {/if}
@@ -960,7 +995,9 @@
       <b class="result discardask">{myModeAsk.item.sourceName}: choose one</b>
       <button class="primary orb" onclick={() => (modeHidden = null)} data-testid="primary-mode">Choose</button>
     {:else if myDiscard}
-      {#if myDiscard.optional}
+      {#if myDiscard.artifactEnds && myDiscard.n === 2}
+        <b class="result discardask" data-testid="discard-prompt">Discard one artifact card, or any two cards: tap a card in your hand</b>
+      {:else if myDiscard.optional}
         <b class="result discardask" data-testid="discard-prompt">You may discard a card{myDiscard.draw ? ` to draw ${myDiscard.draw}` : ''}: tap one in your hand</b>
         <button onclick={() => act({ type: 'DeclineDiscard' })} data-testid="decline-discard">Don't discard</button>
       {:else}
@@ -1169,11 +1206,15 @@
         <div class="grouphead">{grp.head}</div>
         {#each grp.items as a}<button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>{/each}
       {/each}
+      {#if myTargetAsk.decline}<button onclick={() => act(myTargetAsk.decline as Action)} data-testid="decline-target">Choose no target</button>{/if}
     </div>
   </Sheet>
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
-  {@const opts = optionsFor(o.id)}
+  {@const allOpts = optionsFor(o.id)}
+  {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
+  {@const xNow = Math.min(xChoice ?? xMax, xMax)}
+  {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
   <Sheet title={o.def.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
@@ -1226,6 +1267,15 @@
         {#if host}<button class="ghost small linkish" onclick={() => tapCard(host.id)}>Attached to {host.def.name} ›</button>{/if}
         {#each att as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>{a.def.type === 'enchantment' ? 'Enchanted by' : 'Equipped with'} {a.def.name} ›</button>{/each}
         {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>Exiled until it leaves: {h.def.name} ›</button>{/each}
+      </div>
+    {/if}
+    {#if xMax > 1}
+      <div class="xpick" data-testid="x-pick">
+        <span>X =</span>
+        <button aria-label="Lower X" disabled={xNow <= 1} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
+        <b data-testid="x-value">{xNow}</b>
+        <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
+        <span class="dim small">up to {xMax}</span>
       </div>
     {/if}
     {@const spellModes = o.def.spell?.modes ?? []}
@@ -1391,6 +1441,10 @@
   .oppname { max-width: 72px; }
   .pile { flex: none; display: grid; place-items: center; width: 28px; height: 38px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: repeating-linear-gradient(45deg, #3a4f7a 0 4px, #2a3b5e 4px 8px); border: 1px solid #0008; }
 
+  .xpick { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 18px; }
+  .xpick button { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff10; color: inherit; font-size: 22px; }
+  .xpick button:disabled { opacity: 0.35; }
+  .xpick b { min-width: 28px; text-align: center; font-size: 22px; }
   .modepick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
   .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
@@ -1458,6 +1512,8 @@
   .stackbox { pointer-events: auto; overflow-y: auto; }
   .stackbox .item { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 0; padding: 3px 0; border: 0; border-top: 1px solid #ffffff14; border-radius: 0; background: transparent; text-align: left; font-size: 12px; color: inherit; }
   .stackbox .stacktile { flex: none; pointer-events: none; }
+  .stackbox .landplay { animation: landfade 0.25s ease-out; }
+  @keyframes landfade { from { opacity: 0; transform: translateY(-4px); } }
   .stackbox .tgt { color: #ffb36b; }
   .stackbox .fx { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: #b9c7dc; font-size: 11px; line-height: 1.3; }
   .stackbox :global(.countered) { position: relative; }

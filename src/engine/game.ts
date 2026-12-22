@@ -486,7 +486,7 @@ function queueTrigger(
     source: source.id,
     sourceName: source.def.name,
     controller,
-    ability: { target: t.target, effects: t.effects, ...(t.pay ? { pay: t.pay } : {}), ...(t.optional ? { optional: true } : {}), ...(t.targetFilter ? { targetFilter: t.targetFilter } : {}) },
+    ability: { target: t.target, effects: t.effects, ...(t.pay ? { pay: t.pay } : {}), ...(t.optional ? { optional: true } : {}), ...(t.mayTarget ? { mayTarget: true } : {}), ...(t.targetFilter ? { targetFilter: t.targetFilter } : {}) },
   };
   if (preTarget) pending.preTarget = preTarget;
   if (subject !== undefined) pending.subject = subject;
@@ -589,6 +589,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   if (to !== 'exile') {
     o.impulse = undefined;
     o.foretold = undefined;
+    o.imprintedOn = undefined;
   }
   o.gyCastable = false;
 
@@ -650,6 +651,11 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
       o.realOwner = undefined;
       o.ctrlHeldBy = undefined;
       p = player(s, o.owner);
+    }
+    // Imprinted cards stay in exile, no longer shown under this permanent.
+    for (const key in s.objects) {
+      const h = s.objects[key] as GameObject;
+      if (h.imprintedOn === id) h.imprintedOn = undefined;
     }
     if (o.def.holdsExile) {
       for (const key in s.objects) {
@@ -978,6 +984,20 @@ export function undoActions(s: GameState, playerId: number): Action[] {
       .map((b): Action => ({ type: 'Unblock', blocker: b.blocker }));
   }
   return [];
+}
+
+/**
+ * Smaller values of X for the deciding player's X spells: legalActions offers only the largest affordable X
+ * (what bots cast), and the player may choose any X from 1 up to it.
+ */
+export function xActions(s: GameState, playerId: number): Action[] {
+  if (s.status !== 'playing' || s.decider !== playerId) return [];
+  const out: Action[] = [];
+  for (const a of legalActions(s)) {
+    if (a.type !== 'Cast' || a.x === undefined) continue;
+    for (let x = 1; x < a.x; x++) out.push({ ...a, x });
+  }
+  return out;
 }
 
 export function manaActions(s: GameState, playerId: number): Action[] {
@@ -1783,8 +1803,8 @@ function holdCandidates(s: GameState, q: Player): GameObject[] {
     .sort((a, b) => worth(b) - worth(a) || a.id - b.id);
 }
 
-function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean } = {}): void {
-  if (n > 0 && (p.hand.length > n || (extra.optional && p.hand.length > 0))) {
+function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean; artifactEnds?: boolean } = {}): void {
+  if (n > 0 && (p.hand.length > n || (extra.optional && p.hand.length > 0) || (extra.artifactEnds && p.hand.length >= 2))) {
     s.discards.push({ player: p.id, n, ...extra });
     return;
   }
@@ -2428,7 +2448,10 @@ export function legalActions(s: GameState): Action[] {
   }
   if (s.discards.length) {
     // The engine's own pick comes first, so bots that take the first option keep their old behaviour.
-    const first = pickDiscard(s, p);
+    const d = s.discards[0] as PendingDiscard;
+    // Thirst for Knowledge: the engine discards a cheap artifact alone rather than two cards.
+    const art = d.artifactEnds && d.n === 2 ? p.hand.filter((id) => isArtifact(obj(s, id).def)).sort((x, y) => manaValue(obj(s, x).def.cost) - manaValue(obj(s, y).def.cost))[0] : undefined;
+    const first = art !== undefined && manaValue(obj(s, art).def.cost) <= 3 ? art : pickDiscard(s, p);
     const out: Action[] = [first, ...p.hand.filter((id) => id !== first)].map((id) => ({ type: 'Discard', id }));
     // "You may discard": declining is offered last, so bots keep taking the engine's pick.
     if ((s.discards[0] as PendingDiscard).optional) out.push({ type: 'DeclineDiscard' });
@@ -2440,7 +2463,14 @@ export function legalActions(s: GameState): Action[] {
     const all = enumTargets(s, spec, item.controller, item.source, true, item.ability.targetFilter);
     const first = item.target;
     const ordered = first ? [first, ...all.filter((t) => JSON.stringify(t) !== JSON.stringify(first))] : all;
-    return ordered.map((target) => ({ type: 'ChooseTarget', item: item.id, target }));
+    const out: Action[] = ordered.map((target) => ({ type: 'ChooseTarget', item: item.id, target }));
+    if (item.ability.mayTarget) {
+      // The engine declines rather than exile one of its own creatures.
+      const own = first?.t === 'object' && s.objects[first.id]?.owner === item.controller;
+      if (own) out.unshift({ type: 'DeclineTarget', item: item.id });
+      else out.push({ type: 'DeclineTarget', item: item.id });
+    }
+    return out;
   }
   if (s.modeAsks.length) {
     const item = s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem;
@@ -2557,6 +2587,7 @@ export function applyAction(
   const ok = (): boolean =>
     action.type === 'TapMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action))
     : action.type === 'Unattack' || action.type === 'Unblock' ? undoActions(state, state.decider).some((a) => sameAction(a, action))
+    : action.type === 'Cast' && action.x !== undefined && !legalActions(state).some((a) => sameAction(a, action)) ? xActions(state, state.decider).some((a) => sameAction(a, action))
     : legalActions(state).some((a) => sameAction(a, action));
   if (opts.validate !== false && !ok()) {
     throw new Error(`Illegal action: ${JSON.stringify(action)}`);
@@ -2752,6 +2783,7 @@ export function applyAction(
       log(s, `discards ${obj(s, action.id).def.name}`);
       if (d.burnMv) burnEachOpp(s, p.id, manaValue(obj(s, action.id).def.cost));
       d.n--;
+      if (d.artifactEnds && d.n === 1 && isArtifact(obj(s, action.id).def)) d.n = 0;
       if (d.n <= 0 || p.hand.length === 0) {
         s.discards.shift();
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
@@ -2899,6 +2931,15 @@ export function applyAction(
       s.targetAsks.shift();
       s.decider = s.active;
       log(s, `chooses a target for ${item.sourceName}`);
+      break;
+    }
+    case 'DeclineTarget': {
+      const item = s.stack.find((i) => i.id === action.item) as StackItem;
+      item.fizzle = true;
+      item.wardDue = undefined;
+      s.targetAsks.shift();
+      s.decider = s.active;
+      log(s, `chooses no target for ${item.sourceName}`);
       break;
     }
     case 'ChooseMode': {
@@ -3747,9 +3788,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'thirst': {
         for (let i = 0; i < 3; i++) draw(s, me);
-        const arts = me.hand.filter((id) => isArtifact(obj(s, id).def)).sort((x, y) => manaValue(obj(s, x).def.cost) - manaValue(obj(s, y).def.cost));
-        if (arts.length && manaValue(obj(s, arts[0] as number).def.cost) <= 3) move(s, arts[0] as number, 'hand', 'graveyard');
-        else for (let i = 0; i < 2 && me.hand.length; i++) move(s, pickDiscard(s, me), 'hand', 'graveyard');
+        // The player chooses: one artifact card, or any two cards.
+        askDiscard(s, me, Math.min(2, me.hand.length), { artifactEnds: true });
         break;
       }
       case 'countersAll': {
@@ -3801,10 +3841,16 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!tObj || tObj.isToken || !onBattlefield(s, tObj) || tObj.def.type !== 'creature') break;
         const printed = tObj.baseDef ?? tObj.def;
-        move(s, tObj.id, 'battlefield', 'exile');
-        if (src) {
-          src.baseDef ??= src.def;
-          src.def = { ...src.def, power: printed.power, toughness: printed.toughness, typeLine: `Artifact Creature — Shapeshifter ${subtypesOf(printed).join(' ')}`.trim() };
+        const owner = player(s, tObj.owner);
+        removeFrom(owner.battlefield, tObj.id);
+        place(s, tObj.id, 'exile', 'battlefield');
+        if (src && owner.exile.includes(tObj.id)) {
+          tObj.imprintedOn = src.id;
+          const base = src.baseDef ?? src.def;
+          src.baseDef = base;
+          // Power and toughness defined by rules text (Soulless One) keep that rule; printed */* would be 0/0.
+          const { dynamicPT: _old, ...rest } = base;
+          src.def = { ...rest, power: printed.power, toughness: printed.toughness, ...(printed.dynamicPT ? { dynamicPT: printed.dynamicPT } : {}), typeLine: `Artifact Creature — Shapeshifter ${subtypesOf(printed).join(' ')}`.trim() };
         }
         break;
       }
@@ -4912,7 +4958,7 @@ function flushPending(s: GameState): void {
       target = autoTarget(s, t.ability, t.controller, t.source);
       if (!target) continue; // no legal target: the trigger is removed
       // With a real choice, the controller picks (the engine's pick is listed first).
-      ask = enumTargets(s, t.ability.target, t.controller, t.source, true, t.ability.targetFilter).length > 1;
+      ask = !!t.ability.mayTarget || enumTargets(s, t.ability.target, t.controller, t.source, true, t.ability.targetFilter).length > 1;
     }
     s.stack.push({
       id: s.nextItemId++,

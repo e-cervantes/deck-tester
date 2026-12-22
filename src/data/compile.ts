@@ -2085,7 +2085,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     // Duplicant
     if (/^when ~ enters, you may exile target nontoken creature\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', target: 'nontokenCreature', effects: [{ k: 'duplicate' }] });
+      triggers.push({ on: 'etb', target: 'nontokenCreature', mayTarget: true, effects: [{ k: 'duplicate' }] });
       continue;
     }
     if (/^as long as a card exiled with ~ is a creature card, ~ has the power, toughness, and creature types of the last creature card exiled with it\. it's still a shapeshifter\.?$/i.test(line)) {

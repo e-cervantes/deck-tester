@@ -148,6 +148,8 @@ describe('Thirst for Knowledge', () => {
     const rock = give(s, 0, art('Rock', 2));
     giveLands(s, 0, ['U', 'U', 'U']);
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === t)));
+    // The player chooses the discards; the engine's own pick (listed first) is the cheap artifact alone.
+    while (s.discards.length) s = act(s, legalActions(s)[0]!);
     expect(s.players[0]!.hand).toHaveLength(3); // rock discarded: 1 + 3 - 1... the artifact left, three drawn cards stay
     expect(s.players[0]!.graveyard).toContain(rock);
   });
@@ -156,6 +158,7 @@ describe('Thirst for Knowledge', () => {
     const t = give(s, 0, spell('Thirst', 'instant', { generic: 2, U: 1 }, { effects: [{ k: 'thirst' }] }));
     giveLands(s, 0, ['U', 'U', 'U']);
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === t)));
+    while (s.discards.length) s = act(s, legalActions(s)[0]!);
     expect(s.players[0]!.hand).toHaveLength(1);
   });
 });
