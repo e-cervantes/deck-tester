@@ -318,3 +318,28 @@ Fifteen more Counter Blitz cards: Lulu, Rikku, Shelinda, Wakka, Maester Seymour,
 - Forge of Heroes: `CardFilter.enteredThisTurn` on a commander target.
 - Together Forever (`markReturn`: it returns to its owner's hand if it dies this turn), Luminous Broodmoth (`broodmoth`: back with a flying counter, `GameObject.counterKeywords`), Gatta and Luzzu (`damageToCounters`: damage this turn becomes +1/+1 counters; like shield counters, checked after the damage is marked, so lifelink and damage triggers still happen).
 - The fuzz test's time limit is now 90 s (it takes about 30 s on a slow machine).
+
+## Round 34 – Counter Blitz batch 4
+
+Thirteen more Counter Blitz cards: Auron, Summoner's Sending, Blitzball Stadium, Summon: Yojimbo, Summon: Valefor, Summon: Magus Sisters, Yuna's Decision, Yuna's Whistle, Collective Effort, Endless Detour, Fight Rigging, Promise of Loyalty, Resourceful Defense.
+
+- Auron: two attack triggers. The counter resolves first, then `exileHeldWeaker` (target `defenderCreatureWeaker`) exiles the creature until Auron leaves, if its power is still less than Auron's.
+- Summoner's Sending (`sending`), Blitzball Stadium:
+  - support X uses the X paid (`GameObject.xPaid`, `supportUpTo.countX`);
+  - `goForGoal`: unblockable, and draws per kind of counter on combat damage to a player, `GameObject.goalTurn`.
+- Creature Sagas:
+  - Yojimbo: target `oppArtEnchTapped`; `yojimboTax` (`Player.yojimboUntil`: {2} per attacker until your next turn, added in `attackTaxOn`); `yojimboTreasure`.
+  - Valefor: `bounceGreatestMv`. Each opponent's choice among tied creatures is made by the engine; it returns their least valuable one.
+  - Magus Sisters: `magusRandom`. The mode comes from the seeded RNG; the player chooses the creature through the up-to sheet, with `what: 'fight'` for the fight and `gain` for Defense!.
+- Up-to sheet kinds:
+  - `sacrifice`: Yuna's Decision. It draws, then offers a creature card and a land card from the hand (`what: 'toBattlefield'`, `zone: 'hand'`).
+  - `toHand`: return up to two permanent cards from the graveyard (`zone: 'graveyard'`).
+  - `keep`: Promise of Loyalty. Each player, starting with the caster, keeps one creature; it gets `GameObject.vowFor` and can't attack that player.
+- Yuna's Whistle (`whistle`), Collective Effort:
+  - modes `powerCreature` and `countersPlayer`;
+  - escalate still plays as "choose one", like other "one or more" spells with targets.
+- Endless Detour: target `detour`, which can be a spell, a nonland permanent or a card in a graveyard. The owner then chooses top or bottom through a one-card scry.
+- Fight Rigging: `playHiddenIfPower`. An instant or sorcery hidden card stays exiled.
+- Resourceful Defense:
+  - the leaves trigger carries the count of +1/+1 counters as X (`countersX`);
+  - `{4}{W}` moves every counter of the permanent chosen at activation (`removeCounterFrom: 'ownAll'`, `moveAllCounters`).

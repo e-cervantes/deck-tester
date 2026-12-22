@@ -1097,7 +1097,7 @@
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — choose up to ${myUpTo.max}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? 'Each creature you choose gets a shield counter (it prevents the next damage or destroy).' : myUpTo.what === 'move' ? `Move one +1/+1 counter from ${myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move one +1/+1 counter from ${myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.' : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
@@ -1112,7 +1112,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : 'Choose none'}</button>
+    <button class="primary" disabled={myUpTo.what === 'keep' && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
