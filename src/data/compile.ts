@@ -308,6 +308,10 @@ function parseSentence(raw: string): Parsed | null {
   if (/^put X \+1\/\+1 counters on target creature, where X is that creature's power$/i.test(t)) return { target: 'creature', effects: [{ k: 'doubleCounters' }] };
   if (/^~ deals X damage divided as you choose among any number of target creatures, where X is the greatest power among creatures you control as you cast ~$/i.test(t)) return { effects: [{ k: 'divideDamage' }] };
   if (/^put a \+1\/\+1 counter on each of up to two target creatures$/i.test(t)) return { effects: [{ k: 'countersUpTo2' }] };
+  if ((m = /^put a \+1\/\+1 counter on each of up to (two|three) target creatures you control$/i.exec(t))) return { effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, own: true }] };
+  if ((m = /^put a shield counter on each of up to (two|three) target creatures$/i.exec(t))) return { effects: [{ k: 'shieldUpTo', count: num(m[1] as string) as number }] };
+  if ((m = /^support (\d+|two|three)$/i.exec(t))) return { effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number }] };
+  if (/^exile target creature an opponent controls until (?:this saga|~) leaves the battlefield$/i.test(t)) return { target: 'opponentCreature', effects: [{ k: 'exileHeld' }] };
   if (/^target permanent you control gains ([a-z ]+?) until end of turn$/i.test(t) && (m = /^target permanent you control gains ([a-z ]+?) until end of turn$/i.exec(t))) {
     const kws = grantedKeywords(` and gains ${m[1]}`);
     if (kws?.length) return { target: 'ownPermanent', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: kws }] };
@@ -905,7 +909,7 @@ interface CostInfo {
   tap: boolean;
   sac: boolean;
   mana: Cost | null;
-  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact' | 'sacCreature' | 'discard' | 'tapFilter' | 'removeCounter'>>;
+  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact' | 'sacCreature' | 'discard' | 'tapFilter' | 'removeCounter' | 'removeCounterFrom'>>;
 }
 
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
@@ -954,7 +958,11 @@ function costTokens(cost: string): CostInfo | null {
       sac = true;
       continue;
     }
-    if (/^Remove a (?:page|gold) counter from ~$/.test(p)) {
+    if ((m = /^Remove a counter from a (nonland )?permanent you control$/.exec(p))) {
+      extras.removeCounterFrom = m[1] ? 'nonland' : 'any';
+      continue;
+    }
+    if (/^Remove a (?:page|gold|\+1\/\+1) counter from ~$/.test(p)) {
       extras.removeCounter = true;
       continue;
     }
@@ -1073,7 +1081,8 @@ export function compileCard(raw: RawCard): Compiled {
 
   const parsedCost = parseManaCost(raw.manaCost);
   const xSymbols = (raw.manaCost ?? '').match(/\{[XYZ]\}/g) ?? [];
-  if (xSymbols.length > 1 || (xSymbols.length === 1 && xSymbols[0] !== '{X}')) issues.push('multiple X in mana cost');
+  const doubleX = xSymbols.length === 2 && xSymbols.every((x) => x === '{X}');
+  if (!doubleX && (xSymbols.length > 1 || (xSymbols.length === 1 && xSymbols[0] !== '{X}'))) issues.push('multiple X in mana cost');
   const def: CardDef = {
     id: raw.identifiers?.scryfallOracleId ?? raw.name,
     name: raw.name,
@@ -1086,6 +1095,10 @@ export function compileCard(raw: RawCard): Compiled {
   };
   if (raw.identifiers?.scryfallId) (def as CardDef & { scryfallId?: string }).scryfallId = raw.identifiers.scryfallId;
   if (parsedCost.hasX && xSymbols.length === 1 && xSymbols[0] === '{X}') def.xCost = true;
+  if (doubleX) {
+    def.xCost = true;
+    def.xTimes = 2;
+  }
   if (type === 'planeswalker') {
     const n = Number(raw.loyalty);
     if (raw.loyalty !== undefined && raw.loyalty !== '' && Number.isFinite(n)) def.loyalty = n;
@@ -1305,8 +1318,8 @@ export function compileCard(raw: RawCard): Compiled {
       def.improviseOthers = true;
       continue;
     }
-    if (/^~ enters with a \+1\/\+1 counter on it\.?$/i.test(line)) {
-      def.entersWith = 1;
+    if ((m = /^~ enters with (a|two|three|four) \+1\/\+1 counters? on it\.?$/i.exec(line))) {
+      def.entersWith = m[1]!.toLowerCase() === 'a' ? 1 : (num(m[1] as string) as number);
       continue;
     }
     if (/^\{1\}, sacrifice ~: target creature you control gains indestructible until end of turn\. put ~'s counters on that creature and attach an Equipment that was attached to ~ to that creature\.?$/i.test(line)) {
@@ -1366,6 +1379,52 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^at the beginning of combat on your turn, scry 1, then exile the top card of your library\. you may play that card this turn\. when you exile a card this way, target creature you control gets \+X\/\+0 until end of turn, where X is that card's mana value\.?$/i.test(line)) {
       triggers.push({ on: 'combatStart', target: 'ownCreature', effects: [{ k: 'scry', n: 1 }, { k: 'caitSith' }] });
+      continue;
+    }
+    // Counter Blitz, batch 2
+    if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line)) && type === 'creature') {
+      triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, other: true }] });
+      continue;
+    }
+    if (/^whenever you put one or more counters on a creature you don't control, draw a card\.?$/i.test(line)) {
+      triggers.push({ on: 'youCounterOpp', effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^evolve$/i.test(line) && type === 'creature') {
+      triggers.push({ on: 'creatureEtb', evolve: true, effects: [{ k: 'counters', n: 1 }] });
+      continue;
+    }
+    if (/^whenever a \+1\/\+1 counter is put on ~, you may draw a card\.?$/i.test(line)) {
+      triggers.push({ on: 'countersAdded', perCounter: true, effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^\{T\}: Add \{G\} for each \+1\/\+1 counter on ~\.?$/.test(line)) {
+      mana = { colors: ['G'], amount: 0, perCounter: true };
+      continue;
+    }
+    if (/^when ~ dies, create X 1\/1 blue Squid creature tokens with islandwalk, where X is the number of \+1\/\+1 counters on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', lastKnown: 'counters', effects: [{ k: 'token', n: 0, byX: 1, power: 1, toughness: 1, name: 'Squid', keywords: ['islandwalk'], colors: ['U'] }] });
+      continue;
+    }
+    if (/^when ~ dies, search your library for up to X basic land cards, where X is ~'s power, put them onto the battlefield, then shuffle\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', lastKnown: 'power', effects: [{ k: 'ramp', n: 0, byX: 1, tapped: false }] });
+      continue;
+    }
+    if (/^when ~ enters, destroy all artifacts and enchantments\. put a \+1\/\+1 counter on ~ for each permanent destroyed this way\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'destroyAllTypes', types: ['artifact', 'enchantment'], selfCounters: true }] });
+      continue;
+    }
+    if (/^\{T\}, remove a counter from a permanent you control: search your library for a plains card and reveal it\. if an opponent controls more lands than you, you may put that card onto the battlefield tapped\. if you don't put the card onto the battlefield, put it into your hand\. then shuffle\.?$/i.test(line)) {
+      activated.push({ tap: true, removeCounterFrom: 'any', effects: [{ k: 'scholarPlains' }] });
+      continue;
+    }
+    if (/^(?:aerospark — )?exile target creature an opponent controls until this saga leaves the battlefield\.?$/i.test(line) && creatureSaga) {
+      (def.saga ??= []).push({ target: 'opponentCreature', effects: [{ k: 'exileHeld' }] });
+      continue;
+    }
+    if (/^II, III — put a \+1\/\+1 counter on each of up to two target creatures you control\. you gain 2 life\.?$/i.test(line) && creatureSaga) {
+      const ch = { effects: [{ k: 'supportUpTo' as const, count: 2, own: true }, { k: 'gain' as const, n: 2 }] };
+      (def.saga ??= []).push(ch, ch);
       continue;
     }
     if (/^(?:lightning — )?~ deals 3 damage to each of up to two target creatures\.?$/i.test(line) && creatureSaga) {
@@ -2414,6 +2473,8 @@ export function compileCard(raw: RawCard): Compiled {
     for (let i = issues.length - 1; i >= 0; i--) if (/^power /.test(issues[i] as string)) issues.splice(i, 1);
   }
   if (creatureSaga && def.saga) def.plainSaga = true;
+  // "Exile ... until ~ leaves the battlefield": the card returns what it holds when it leaves.
+  if (JSON.stringify([def.triggers, def.saga, def.spell, activated]).includes('"exileHeld"')) def.holdsExile = true;
   // A word read as a creature type that is really a colour, card type or state ("Attacking creatures",
   // "Commander creatures", "Black creatures") would silently match nothing: flag the card instead.
   const misread = new Set<string>();

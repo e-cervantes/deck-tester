@@ -283,3 +283,15 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 
 - Foretold cards are shown in their owner's artifacts-and-enchantments row with a "Foretold" tag: face up for you (tap to cast it for its foretell cost; it lights up when you can), face down for opponents. They are still in exile in the engine.
 - Each half of the board has two buttons, "Graveyard N" and "Exile N", each opening only that zone (the library pile still opens both).
+
+## Round 31 – Counter Blitz batch 2
+
+Eleven more Counter Blitz cards (32 of the deck's 93 cards are still flagged), plus six other cards that use the same rules (Banisher Priest, Faith Unbroken, Triskelion, Spike Feeder, Deathbringer Thoctar, Steelbane Hydra).
+
+- Shield counters (`GameObject.shield`, a 🛡 badge on the tile): a destroy effect removes one instead (`savedFromDestroy`, used by every destroy effect), and new damage on a creature with one is undone in the state-based check and one is removed. Approximation: lifelink and "deals damage" triggers from that damage still happen. Protection Magic puts them on up to three creatures of the caster's choice (`shieldUpTo`).
+- "Up to N target creatures" counters: `supportUpTo {count, own?, other?}` goes through the up-to sheet (any targetable creature unless `own`; `other` excludes the source; with only your own creatures and no more than N of them, all get one without asking). Support N, Generous Patron (also `youCounterOpp`: draws when you put counters on a creature you don't control), Summon: Ixion chapters II and III.
+- `exileHeld`: exile the target until the source leaves (Summon: Ixion chapter I, Banisher Priest); the compiler sets `holdsExile` on any card that uses it.
+- Costs that remove a counter from another permanent you control (`removeCounterFrom: 'nonland' | 'any'`, `Activate.from` names it; stun counters go first): O'aka, Scholar of New Horizons (`scholarPlains`). "Remove a +1/+1 counter from ~" as a cost (Walking Ballista).
+- {X}{X} costs (`CardDef.xTimes`): Walking Ballista. "Enters with two/three +1/+1 counters".
+- Death triggers can carry the creature's last counters or power as X (`Trigger.lastKnown`): Chasm Skulker's Squids (new keyword `islandwalk`), Rampant Rejuvenator's basics.
+- Evolve (`Trigger.evolve` on a creatureEtb trigger), `countersAdded` once per counter (`perCounter`: Fathom Mage), mana per +1/+1 counter (`ManaSource.perCounter`: Gyre Sage), Bane of Progress (`destroyAllTypes.selfCounters`).

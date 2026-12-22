@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
-import { creatureStats, legalActions, type Action, type CardDef, type GameState } from '../../src/engine';
-import { act, attack, blankGame, creature, find, give, giveLands, resolveAll } from '../helpers/scenario';
+import { creatureStats, legalActions, manaAvailable, type Action, type CardDef, type GameState } from '../../src/engine';
+import { act, attack, blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 // Counter Blitz (FINAL FANTASY X) cards, compiled from the shipped card data.
 const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
@@ -212,5 +212,170 @@ describe('Counter Blitz: counters', () => {
     expect(s.objects[b]!.tempKeywords).toContain('indestructible');
     expect(s.objects[c]!.tempKeywords).not.toContain('indestructible');
     expect(stats(s, a)).toEqual([3, 3]);
+  });
+});
+
+describe('Counter Blitz batch 2', () => {
+  const rock = (): CardDef => ({ id: 'Rock', name: 'Rock', type: 'artifact', cost: { generic: 1 }, power: 0, toughness: 0 });
+  const charm = (): CardDef => ({ id: 'Charm', name: 'Charm', type: 'enchantment', cost: { generic: 1 }, power: 0, toughness: 0 });
+  const kill = () => spell('Kill', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'destroy' }] });
+  const bolt = () => spell('Bolt', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'damage', n: 3 }] });
+  const at = (s: GameState, id: number, target: number) => find(s, (a) => a.type === 'Cast' && a.id === id && a.target?.t === 'object' && a.target.id === target);
+  /** Answer the current up-to ask with these creatures, then stop. */
+  const upTo = (s: GameState, ids: number[]) => {
+    for (const id of ids) s = act(s, { type: 'UpToChoice', id });
+    return s.upToAsks.length ? act(s, { type: 'UpToChoice' }) : s;
+  };
+
+  it('Protection Magic: the caster chooses up to three creatures; a shield counter stops one destroy and one damage', () => {
+    let s = blankGame();
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    const b = give(s, 0, creature('B', 2, 2), 'battlefield');
+    const foe = give(s, 1, creature('Foe', 2, 2), 'battlefield');
+    const pm = give(s, 0, card('Protection Magic'), 'hand');
+    giveLands(s, 0, ['W', 'W']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === pm));
+    for (let i = 0; i < 20 && !s.upToAsks.length; i++) s = act(s, legalActions(s)[0]!);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'shield', max: 3 });
+    expect(legalActions(s)).toContainEqual({ type: 'UpToChoice', id: foe }); // any creature
+    s = resolveAll(upTo(s, [a, b]));
+    expect([s.objects[a]!.shield, s.objects[b]!.shield, s.objects[foe]!.shield ?? 0]).toEqual([1, 1, 0]);
+    const k = give(s, 1, kill(), 'hand');
+    const k2 = give(s, 1, kill(), 'hand');
+    const z = give(s, 1, bolt(), 'hand');
+    s.active = 1;
+    s.decider = 1;
+    s = resolveAll(act(s, at(s, k, a)));
+    expect(s.players[0]!.battlefield).toContain(a);
+    expect(s.objects[a]!.shield ?? 0).toBe(0);
+    s = resolveAll(act(s, at(s, k2, a)));
+    expect(s.players[0]!.graveyard).toContain(a);
+    s = resolveAll(act(s, at(s, z, b)));
+    expect(s.players[0]!.battlefield).toContain(b);
+    expect(s.objects[b]!.damage).toBe(0);
+    expect(s.objects[b]!.shield ?? 0).toBe(0);
+  });
+
+  it('Generous Patron supports two other creatures and draws when a counter goes on a creature you do not control', () => {
+    let s = blankGame();
+    const mine = give(s, 0, creature('Mine', 2, 2), 'battlefield');
+    const foe = give(s, 1, creature('Foe', 2, 2), 'battlefield');
+    const gp = give(s, 0, card('Generous Patron'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G']);
+    const hand = s.players[0]!.hand.length - 1;
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === gp));
+    for (let i = 0; i < 20 && !s.upToAsks.length; i++) s = act(s, legalActions(s)[0]!);
+    expect(legalActions(s)).not.toContainEqual({ type: 'UpToChoice', id: gp }); // "other"
+    s = resolveAll(upTo(s, [mine, foe]));
+    expect([s.objects[mine]!.counters, s.objects[foe]!.counters]).toEqual([1, 1]);
+    expect(s.players[0]!.hand.length).toBe(hand + 1);
+  });
+
+  it('Summon: Ixion exiles an opposing creature until it leaves, then supports your creatures and gains life', () => {
+    let s = blankGame();
+    const foe = give(s, 1, creature('Foe', 4, 4), 'battlefield');
+    const ix = give(s, 0, card('Summon: Ixion'), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === ix)));
+    expect(s.players[1]!.exile).toContain(foe);
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k, ix)));
+    expect(s.players[1]!.battlefield).toContain(foe);
+  });
+
+  it("O'aka draws by removing a counter from a nonland permanent you control (a stun counter first)", () => {
+    let s = blankGame();
+    const oaka = give(s, 0, card("O'aka, Traveling Merchant"), 'battlefield', { ready: true });
+    const big = give(s, 0, creature('Big', 2, 2), 'battlefield');
+    s.objects[big]!.counters = 2;
+    s.objects[big]!.stun = 1;
+    const hand = s.players[0]!.hand.length;
+    const opts = legalActions(s).filter((a) => a.type === 'Activate' && a.id === oaka);
+    expect(opts).toEqual([{ type: 'Activate', id: oaka, ability: 0, from: big }]);
+    s = resolveAll(act(s, opts[0]!));
+    expect(s.players[0]!.hand.length).toBe(hand + 1);
+    expect([s.objects[big]!.stun, s.objects[big]!.counters]).toEqual([0, 2]);
+  });
+
+  it('Scholar of New Horizons finds a Plains: tapped onto the battlefield when an opponent has more lands, else to hand', () => {
+    const run = (oppLands: number) => {
+      let s = blankGame();
+      const sch = give(s, 0, card('Scholar of New Horizons'), 'battlefield', { ready: true });
+      s.objects[sch]!.counters = 1;
+      const plains = give(s, 0, card('Plains'), 'library');
+      giveLands(s, 1, Array(oppLands).fill('W'));
+      s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === sch)));
+      expect(s.objects[sch]!.counters).toBe(0);
+      return s.players[0]!.battlefield.includes(plains) ? (s.objects[plains]!.tapped ? 'field tapped' : 'field') : s.players[0]!.hand.includes(plains) ? 'hand' : 'library';
+    };
+    expect(run(2)).toBe('field tapped');
+    expect(run(0)).toBe('hand');
+  });
+
+  it('Walking Ballista pays X twice, enters with X counters and pings by removing them', () => {
+    let s = blankGame();
+    const wb = give(s, 0, card('Walking Ballista'), 'hand');
+    const foe = give(s, 1, creature('Foe', 1, 1), 'battlefield');
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G']);
+    const c = find(s, (a) => a.type === 'Cast' && a.id === wb) as Extract<Action, { type: 'Cast' }>;
+    expect(c.x).toBe(2);
+    s = resolveAll(act(s, c));
+    expect(s.objects[wb]!.counters).toBe(2);
+    expect(stats(s, wb)).toEqual([2, 2]);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === wb && a.target?.t === 'object' && a.target.id === foe)));
+    expect(s.players[1]!.graveyard).toContain(foe);
+    expect(s.objects[wb]!.counters).toBe(1);
+  });
+
+  it('Chasm Skulker leaves islandwalking Squids, one per counter it had', () => {
+    let s = blankGame();
+    const cs = give(s, 0, card('Chasm Skulker'), 'battlefield');
+    s.objects[cs]!.counters = 2;
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k, cs)));
+    const squids = s.players[0]!.battlefield.filter((id) => s.objects[id]!.def.name === 'Squid');
+    expect(squids).toHaveLength(2);
+    expect(s.objects[squids[0]!]!.def.keywords).toContain('islandwalk');
+  });
+
+  it('Rampant Rejuvenator enters with two counters and finds that many basics when it dies', () => {
+    let s = blankGame();
+    const rr = give(s, 0, card('Rampant Rejuvenator'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G', 'G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === rr)));
+    expect(stats(s, rr)).toEqual([2, 2]);
+    const lands = s.players[0]!.battlefield.filter((id) => s.objects[id]!.def.type === 'land').length;
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k, rr)));
+    expect(s.players[0]!.battlefield.filter((id) => s.objects[id]!.def.type === 'land').length).toBe(lands + 2);
+  });
+
+  it('Bane of Progress destroys every artifact and enchantment and grows by one for each', () => {
+    let s = blankGame();
+    give(s, 0, rock(), 'battlefield');
+    give(s, 1, rock(), 'battlefield');
+    give(s, 2, charm(), 'battlefield');
+    const bp = give(s, 0, card('Bane of Progress'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G', 'G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === bp)));
+    expect(s.objects[bp]!.counters).toBe(3);
+    expect(s.players.flatMap((p) => p.battlefield).filter((id) => ['Rock', 'Charm'].includes(s.objects[id]!.def.name))).toEqual([]);
+  });
+
+  it('Evolve grows Gyre Sage (which then taps for G per counter) and Fathom Mage draws for each counter', () => {
+    let s = blankGame();
+    const gs = give(s, 0, card('Gyre Sage'), 'battlefield', { ready: true });
+    const fm = give(s, 0, card('Fathom Mage'), 'battlefield', { ready: true });
+    const small = give(s, 0, creature('Small', 1, 1), 'hand');
+    const big = give(s, 0, creature('Big', 3, 3), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G', 'G']);
+    const hand = s.players[0]!.hand.length;
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === small)));
+    expect([s.objects[gs]!.counters, s.objects[fm]!.counters]).toEqual([0, 0]); // 1/1 is not bigger than 1/2 or 1/1
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === big)));
+    expect([s.objects[gs]!.counters, s.objects[fm]!.counters]).toEqual([1, 1]);
+    expect(s.players[0]!.hand.length).toBe(hand - 2 + 1); // cast two, Fathom Mage drew one
+    for (const id of s.players[0]!.battlefield) if (s.objects[id]!.def.type === 'land') s.objects[id]!.tapped = true;
+    expect(manaAvailable(s, 0).total).toBe(1);
   });
 });

@@ -62,7 +62,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'sacColored': return 'each player sacrifices all coloured permanents';
     case 'bounceAttackers': return 'return all attacking creatures to hand';
     case 'exileAllTypes': return `exile all ${e.types.map((t) => `${t}s`).join(', ')}`;
-    case 'destroyAllTypes': return `destroy all ${e.types.map((t) => `${t}s`).join(', ')}`;
+    case 'destroyAllTypes': return `destroy all ${e.types.map((t) => `${t}s`).join(', ')}${e.selfCounters ? ', then a +1/+1 counter here for each one' : ''}`;
     case 'exileCard': return 'exile target card from a graveyard';
     case 'exileOppGraveyards': return "exile each opponent's graveyard";
     case 'thirst': return 'draw three, then discard two unless you discard an artifact';
@@ -106,6 +106,10 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'bontu': return 'sacrifice spare lands and draw that many cards';
     case 'exileExtra': return `also exile up to ${e.n} more artifacts or enchantments`;
     case 'holdExile': return 'exile a permanent from each opponent until this leaves';
+    case 'exileHeld': return 'exile it until this leaves the battlefield';
+    case 'supportUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.other ? 'other ' : ''}${e.own ? 'creatures you control' : 'creatures'}`;
+    case 'shieldUpTo': return `a shield counter on each of up to ${e.count} creatures`;
+    case 'scholarPlains': return 'search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand';
     case 'regrowPerm': return e.plainsToField ? 'return a permanent card to hand (to the battlefield for a Plains)' : 'return a permanent card to hand';
     case 'proliferate': return 'add a counter to each permanent you control that has one';
     case 'gainToughness': return 'gain life equal to its toughness';

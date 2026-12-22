@@ -38,7 +38,9 @@ export type Keyword =
   /** Cannot be blocked while the defending player controls a nonbasic land. */
   | 'nonbasicLandwalk'
   /** Can't block (until end of turn, from an effect). */
-  | 'cantBlock';
+  | 'cantBlock'
+  /** Cannot be blocked while the defending player controls an Island. */
+  | 'islandwalk';
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
@@ -221,7 +223,7 @@ export type Effect = XScaled &
   /** Exile every permanent of these types (Farewell). */
   | { k: 'exileAllTypes'; types: CardType[] }
   /** Destroy every permanent of these types. */
-  | { k: 'destroyAllTypes'; types: CardType[] }
+  | { k: 'destroyAllTypes'; types: CardType[]; /** Put a +1/+1 counter on the source for each permanent destroyed (Bane of Progress). */ selfCounters?: boolean }
   /** Exile the target card from a graveyard. */
   | { k: 'exileCard' }
   /** Exile each opponent's graveyard. */
@@ -264,6 +266,14 @@ export type Effect = XScaled &
   | { k: 'exileExtra'; n: number }
   /** For each opponent, exile their best nonland permanent until the source leaves the battlefield. */
   | { k: 'holdExile' }
+  /** Exile the target until the source leaves the battlefield (Summon: Ixion). */
+  | { k: 'exileHeld' }
+  /** "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). */
+  | { k: 'supportUpTo'; count: number; own?: boolean; other?: boolean }
+  /** A shield counter on each of up to N target creatures (Protection Magic). */
+  | { k: 'shieldUpTo'; count: number }
+  /** Search for a Plains card: onto the battlefield tapped if an opponent controls more lands, else into your hand (Scholar of New Horizons). */
+  | { k: 'scholarPlains' }
   /** Return the target nonland permanent card to hand, or to the battlefield when the land that triggered this is a Plains. */
   | { k: 'regrowPerm'; plainsToField?: boolean }
   /** Add a counter to each of your permanents that has one. */
@@ -490,7 +500,9 @@ export type TriggerOn =
   /** You attack with one or more creatures. */
   | 'youAttack'
   /** You sacrifice a permanent (matching the filter). */
-  | 'youSacrifice';
+  | 'youSacrifice'
+  /** You put one or more counters on a creature you don't control (Generous Patron). */
+  | 'youCounterOpp';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -516,6 +528,12 @@ export interface Trigger extends Ability {
   equippedHost?: boolean;
   /** X is the life you gained this turn, as it triggers (Aerith). */
   xLifeGained?: boolean;
+  /** dies: X is the creature's last +1/+1 counters or power (Chasm Skulker, Rampant Rejuvenator). */
+  lastKnown?: 'counters' | 'power';
+  /** creatureEtb: evolve, only when the entering creature has greater power or toughness than this one. */
+  evolve?: boolean;
+  /** countersAdded: once for each counter put on it (Fathom Mage). */
+  perCounter?: boolean;
 }
 
 export interface Activated extends Ability {
@@ -549,6 +567,8 @@ export interface Activated extends Ability {
   cond?: { artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number };
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
+  /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
+  removeCounterFrom?: 'nonland' | 'any';
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
   sacCreature?: { filter?: CardFilter; other: boolean };
   /** Cost: discard this many cards. */
@@ -592,6 +612,8 @@ export interface ManaSource {
   noSick?: boolean;
   /** Produces this much instead while its controller has a creature with this much power. */
   bonusIf?: { power: number; amount: number };
+  /** One mana for each +1/+1 counter on the source (Gyre Sage). */
+  perCounter?: boolean;
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -762,6 +784,8 @@ export interface CardDef {
   uncounterable?: boolean;
   /** The spell has {X} in its cost; the caster chooses X when casting. */
   xCost?: boolean;
+  /** {X}{X}: X is paid this many times (Walking Ballista). */
+  xTimes?: number;
   /** Permanent enters with X +1/+1 counters. */
   xCounters?: boolean;
   /** Starting loyalty of a planeswalker. */
@@ -874,6 +898,8 @@ export interface GameObject {
   realOwner?: number;
   /** Control lasts only while this object stays under the new controller (Yuffie). */
   ctrlHeldBy?: number;
+  /** Shield counters: the next damage or destroy is prevented and one is removed instead. */
+  shield?: number;
   /** Cell counters (Sephiroth): they make the creature modified. */
   cell?: number;
   /** Lore counters of a creature Saga (other Sagas use `counters`). */
@@ -1074,7 +1100,7 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield';
   /** The engine's own pick (bots take these, then stop). Absent: every candidate is fine. */
   best?: number[];
   /** The creatures that may be chosen, the engine's pick first. */
@@ -1168,7 +1194,7 @@ export type Action =
   /** The controller picks the target of a triggered ability as it goes on the stack. */
   | { type: 'ChooseTarget'; item: number; target: Target }
   | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[] }
+  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number }
