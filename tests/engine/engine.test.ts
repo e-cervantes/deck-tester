@@ -192,5 +192,5 @@ describe('fuzz', () => {
     }
     // Random bots are weak, but most games must still reach a result.
     expect(finished).toBeGreaterThan(games * 0.5);
-  }, 30_000);
+  }, 90_000); // about 30 s on a slow machine
 });

@@ -305,3 +305,16 @@ Eleven more Counter Blitz cards (32 of the deck's 93 cards are still flagged), p
   - The exiled card gets `imprintedOn` and is shown under Duplicant like a held card. When Duplicant leaves, the card stays in its owner's exile.
   - "You may": triggers with `mayTarget` always ask, and `DeclineTarget` chooses no target ("Choose no target" in the target sheet). The engine declines rather than exile one of its own creatures.
 - **Land plays** show in the stack box for a moment ("Land played", display only: lands don't use the stack and can't be responded to).
+
+## Round 33 – Counter Blitz batch 3
+
+Fifteen more Counter Blitz cards: Lulu, Rikku, Shelinda, Wakka, Maester Seymour, Tromell, Path of Discovery, Forgotten Ancient, Incubation Druid, Everflowing Chalice, Forge of Heroes, Nesting Grounds, Together Forever, Luminous Broodmoth, Gatta and Luzzu.
+
+- New triggers: `oppAttacksYou` (once per combat; Lulu stuns a chosen attacker via target `creatureAttackingYou`), `youCounterCreature` (Rikku: that creature can't be blocked this turn). End step `cond.selfCountered` (a counter was put on the source this turn: `GameObject.counteredTurn`).
+- Moving counters: `takeCounter` / `giveCounter` know the counter kinds (`CounterKind`). Nesting Grounds and Rikku's Steal remove the counter as the ability is activated (`Activate.from`, `removeCounterFrom: 'any' | 'oppCreature'`) and `addMovedCounter` puts the same kind on the target: a +1/+1 counter first when it goes to your own permanent, a stun counter first when it goes to an opponent's. Approximation: the counter is removed even if the target becomes illegal.
+- Explore (`explore`: a land on top goes to hand; otherwise a +1/+1 counter, then the player keeps the card on top or puts it in the graveyard), monstrosity counting counters (`monstrosityCounters`, `GameObject.monstrous`), adapt, Shelinda, Maester Seymour (`countersByPower`, target `otherOwnCreature`), Tromell (`enterBonus` on nontoken creatures; `proliferateEntered` uses `GameObject.enteredTurn`).
+- Forgotten Ancient moves its counters at upkeep through the up-to sheet (`what: 'move'`, one counter per chosen creature; the engine keeps them). Wakka chooses the artifact to destroy the same way (`what: 'destroy'`).
+- Mana: `ownLandColors` and `tripleIfCounter` (Incubation Druid); Everflowing Chalice's multikicker {2} works as {X}{X} with X charge counters (`xTimes: 2`, `xCounters`) and taps for {C} per counter.
+- Forge of Heroes: `CardFilter.enteredThisTurn` on a commander target.
+- Together Forever (`markReturn`: it returns to its owner's hand if it dies this turn), Luminous Broodmoth (`broodmoth`: back with a flying counter, `GameObject.counterKeywords`), Gatta and Luzzu (`damageToCounters`: damage this turn becomes +1/+1 counters; like shield counters, checked after the damage is marked, so lifelink and damage triggers still happen).
+- The fuzz test's time limit is now 90 s (it takes about 30 s on a slow machine).

@@ -74,6 +74,7 @@
   const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
+  const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase;
   /** Smaller values of X for my X spells (legal lists only the largest). */
   const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
   /** The X chosen in the card sheet (null: the largest I can pay). */
@@ -385,7 +386,7 @@
         if (ab?.effects.some((e) => e.k === 'zackPass')) {
           return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
         }
-        const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : a.from !== undefined ? ` · remove a counter from ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
+        const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
       }
@@ -1096,7 +1097,7 @@
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — choose up to ${myUpTo.max}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? 'Each creature you choose gets a shield counter (it prevents the next damage or destroy).' : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? 'Each creature you choose gets a shield counter (it prevents the next damage or destroy).' : myUpTo.what === 'move' ? `Move one +1/+1 counter from ${myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
@@ -1106,7 +1107,7 @@
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
-            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})</span></span>
+            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({isCreatureObj(c) ? creatureStats(gs, c).join('/') : c.def.type}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})</span></span>
           </button>
         </div>
       {/each}

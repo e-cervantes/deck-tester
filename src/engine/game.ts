@@ -7,6 +7,7 @@ import {
   type Activated,
   type CardDef,
   type CardFilter,
+  type CounterKind,
   type Color,
   type Cost,
   type Count,
@@ -70,7 +71,7 @@ export function hasKeyword(o: GameObject, k: Keyword): boolean {
   // Phased out: treated as though it doesn't exist, so nothing can touch it.
   if (o.phasedUntil !== undefined && (k === 'indestructible' || k === 'shroud')) return true;
   if (o.lostKw?.includes(k)) return false;
-  return (!o.blank && (o.def.keywords?.includes(k) ?? false)) || o.tempKeywords.includes(k) || (o.grantKw?.includes(k) ?? false);
+  return (!o.blank && (o.def.keywords?.includes(k) ?? false)) || o.tempKeywords.includes(k) || (o.grantKw?.includes(k) ?? false) || (o.counterKeywords?.includes(k) ?? false);
 }
 
 const subtypeCache = new WeakMap<CardDef, string[]>();
@@ -148,6 +149,7 @@ export function matches(s: GameState, o: GameObject, f?: CardFilter, src?: GameO
   if (f.counters === 'plus' && !(o.counters > 0)) return false;
   if (f.counters === 'any' && !hasAnyCounter(o)) return false;
   if (f.counters === 'none' && hasAnyCounter(o)) return false;
+  if (f.enteredThisTurn && o.enteredTurn !== s.turn) return false;
   if (f.keyword && !hasKeyword(o, f.keyword)) return false;
   if (f.notKeyword && hasKeyword(o, f.notKeyword)) return false;
   if (f.tapped !== undefined && o.tapped !== f.tapped) return false;
@@ -176,17 +178,50 @@ function savedFromDestroy(o: GameObject): boolean {
 }
 
 /** Remove one counter of any kind from a permanent, as a cost: stun first, then +1/+1 and the like, shield, loyalty, lore. */
-function removeOneCounter(o: GameObject): void {
-  if (o.stun > 0) o.stun--;
-  else if (o.counters > 0) o.counters--;
-  else if ((o.cell ?? 0) > 0) o.cell = (o.cell as number) - 1;
-  else if ((o.shield ?? 0) > 0) o.shield = (o.shield as number) - 1;
-  else if (o.loyalty > 0) o.loyalty--;
-  else if ((o.lore ?? 0) > 0) o.lore = (o.lore as number) - 1;
+function removeOneCounter(o: GameObject): CounterKind | undefined {
+  return takeCounter(o, 'cost');
+}
+
+/** How many counters of a kind a permanent has. */
+function countKind(o: GameObject, k: CounterKind): number {
+  return k === 'plus' ? o.counters : k === 'stun' ? o.stun : k === 'cell' ? (o.cell ?? 0) : k === 'shield' ? (o.shield ?? 0) : k === 'loyalty' ? o.loyalty : (o.lore ?? 0);
+}
+
+/**
+ * Remove one counter and say which kind. 'cost': stun first (cheapest to lose); 'good': a counter worth moving to
+ * your own permanent (+1/+1 first); 'bad': a counter worth moving to an opponent's (stun first, then as 'good').
+ */
+function takeCounter(o: GameObject, prefer: 'cost' | 'good' | 'bad'): CounterKind | undefined {
+  const order: CounterKind[] = prefer === 'cost' ? ['stun', 'plus', 'cell', 'shield', 'loyalty', 'lore'] : prefer === 'good' ? ['plus', 'shield', 'loyalty', 'cell', 'lore', 'stun'] : ['stun', 'plus', 'shield', 'loyalty', 'cell', 'lore'];
+  const k = order.find((x) => countKind(o, x) > 0);
+  if (!k) return undefined;
+  if (k === 'plus') o.counters--;
+  else if (k === 'stun') o.stun--;
+  else if (k === 'cell') o.cell = (o.cell as number) - 1;
+  else if (k === 'shield') o.shield = (o.shield as number) - 1;
+  else if (k === 'loyalty') o.loyalty--;
+  else o.lore = (o.lore as number) - 1;
+  return k;
+}
+
+/** Put one counter of this kind on a permanent. */
+function giveCounter(s: GameState, o: GameObject, k: CounterKind, by: number): void {
+  if (k === 'plus') addCounters(s, o, 1, by);
+  else if (k === 'stun') o.stun++;
+  else if (k === 'cell') o.cell = (o.cell ?? 0) + 1;
+  else if (k === 'shield') o.shield = (o.shield ?? 0) + 1;
+  else if (k === 'loyalty') o.loyalty++;
+  else o.lore = (o.lore ?? 0) + 1;
 }
 
 /** Permanents of yours a counter can be removed from, for a cost (fewest-needed first: stun counters, then the least valuable). */
-function counterSources(s: GameState, p: Player, kind: 'nonland' | 'any'): GameObject[] {
+function counterSources(s: GameState, p: Player, kind: 'nonland' | 'any' | 'oppCreature'): GameObject[] {
+  if (kind === 'oppCreature') {
+    // Rikku's Steal: a creature an opponent controls, most +1/+1 counters first.
+    return battlefieldCreatures(s)
+      .filter((o) => o.owner !== p.id && hasAnyCounter(o) && !shielded(o, p.id))
+      .sort((a, b) => b.counters - a.counters || a.id - b.id);
+  }
   return p.battlefield
     .map((id) => obj(s, id))
     .filter((o) => hasAnyCounter(o) && (kind === 'any' || o.def.type !== 'land'))
@@ -279,6 +314,7 @@ function condOk(s: GameState, controller: number, c: NonNullable<Trigger['cond']
   const p = player(s, controller);
   if (c.totalPower !== undefined && countOf(s, controller, { of: 'totalPower' }) < c.totalPower) return false;
   if (c.putCounter && p.counterTurn !== s.turn) return false;
+  if (c.selfCountered && src?.counteredTurn !== s.turn) return false;
   if (c.noOtherSubtype && p.battlefield.some((id) => id !== src?.id && subs(obj(s, id)).includes(c.noOtherSubtype as string))) return false;
   if (c.greatestPower) {
     const power = (id: number) => creatureStats(s, obj(s, id))[0];
@@ -455,7 +491,9 @@ function addCounters(s: GameState, o: GameObject, n: number, by: number = o.owne
   // Hardened Scales: one more for each such permanent the creature's controller has.
   if (isCreature(o)) for (const id of field) if (id !== o.id && obj(s, id).def.extraCounter) n++;
   o.counters += n;
+  o.counteredTurn = s.turn;
   if (isCreature(o)) player(s, by).counterTurn = s.turn;
+  if (isCreature(o) && field.includes(o.id) && !player(s, by).eliminated) fireOn(s, by, 'youCounterCreature', undefined, undefined, o);
   if (field.includes(o.id)) {
     for (const t of o.def.triggers ?? []) if (t.on === 'countersAdded') for (let k = 0; k < (t.perCounter ? n : 1); k++) queueTrigger(s, o, o.owner, t);
   }
@@ -566,7 +604,7 @@ function queueDies(s: GameState, dying: GameObject): void {
         if (t.yours && dying.owner !== p.id) continue;
         if (t.filter && !matches(s, dying, t.filter, o)) continue;
         if (t.cond && !condOk(s, p.id, t.cond)) continue;
-        queueTrigger(s, o, p.id, t);
+        queueTrigger(s, o, p.id, t, undefined, t.effects.some((e) => e.k === 'broodmoth') ? dying.id : undefined);
       }
     }
   }
@@ -581,6 +619,8 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   const o = obj(s, id);
   let p = player(s, o.owner);
   let zombieFor: Player | null = null;
+  // Together Forever: it returns to its owner's hand if it dies this turn.
+  const backToHand = from === 'battlefield' && to === 'graveyard' && o.returnTurn === s.turn && !o.isToken && o.def.type === 'creature';
   if (from === 'battlefield' && to === 'graveyard') {
     zombieFor = deathReplacer(s, o);
     if (zombieFor) to = 'exile';
@@ -625,6 +665,11 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     o.attachedTo = undefined;
     o.loyalty = 0;
     o.shield = undefined;
+    o.counteredTurn = undefined;
+    o.monstrous = undefined;
+    o.counterKeywords = undefined;
+    o.returnTurn = undefined;
+    o.dmgToCounters = undefined;
     o.grantP = o.grantT = 0;
     o.grantKw = undefined;
     o.noAttack = o.noBlock = false;
@@ -674,10 +719,15 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     to = 'command';
   }
   p[to].push(id);
+  if (backToHand && to === 'graveyard' && removeIfIn(p.graveyard, id)) {
+    p.hand.push(id);
+    log(s, `${o.def.name} returns to its owner's hand`);
+  }
 
   if (to === 'battlefield') {
     o.tapped = (o.def.entersTapped ?? false) || (!!o.def.entersTappedUnless && !tappedLandCondition(s, o));
     o.summoningSick = true;
+    o.enteredTurn = s.turn;
     o.damage = 0;
     o.loyalty = o.def.loyalty ?? 0;
     o.loyaltyUsed = false;
@@ -916,6 +966,8 @@ function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: 
     const anyHere = m.any || (!!m.anyFor && !!forObj && matches(s, forObj, m.anyFor, o));
     let colors: readonly Color[] = m.chosen ? [o.chosen as Color] : anyHere ? p.identity : m.colors;
     if (m.oppColors) colors = oppLandColors(s, playerId);
+    if (m.ownLandColors) colors = ownLandColors(s, p);
+    if (m.tripleIfCounter && o.counters > 0) m = { ...m, amount: 3 };
     if (m.colorIfArtifact && !p.battlefield.some((x) => isArtifact(obj(s, x).def))) colors = [];
     out.push({ id, colors, amount: m.amount + (!m.any && colors.length === 0 && !m.chosen ? bonus : 0), ...(m.pain ? { pain: true } : {}) });
   }
@@ -938,6 +990,26 @@ export function manaAvailable(s: GameState, playerId: number): { total: number; 
     for (const c of src.colors) colors[c] = (colors[c] ?? 0) + src.amount;
   }
   return { total, colors, byId };
+}
+
+/** Proliferate: another counter of each kind already on your permanents. */
+function proliferate(s: GameState, me: Player): void {
+  for (const id of me.battlefield) {
+    const o = obj(s, id);
+    if (o.def.type === 'planeswalker' && o.loyalty > 0) o.loyalty++;
+    else if (o.counters > 0) addCounters(s, o, 1);
+  }
+}
+
+/** Colours a player's own lands could produce (Incubation Druid); none means only colourless. */
+function ownLandColors(s: GameState, p: Player): Color[] {
+  const cs = new Set<Color>();
+  for (const id of p.battlefield) {
+    const m = obj(s, id).def.mana;
+    if (obj(s, id).def.type !== 'land' || !m || m.oppColors) continue;
+    for (const c of m.any ? p.identity : m.colors) cs.add(c);
+  }
+  return COLORS.filter((c) => cs.has(c));
 }
 
 /** Colours the lands of a player's opponents could produce (Exotic Orchard). */
@@ -1246,6 +1318,17 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
         out.push({ t: 'object', id: o.id });
       }
       break;
+    case 'creatureAttackingYou':
+      for (const a of s.combat?.attackers ?? []) {
+        if (a.target !== controller || !s.objects[a.id]) continue;
+        const o = obj(s, a.id);
+        if (shielded(o, controller) || (checkWard && !wardOk(s, o, controller))) continue;
+        out.push({ t: 'object', id: o.id });
+      }
+      break;
+    case 'otherOwnCreature':
+      for (const o of battlefieldCreatures(s)) if (o.owner === controller && o.id !== source && !shielded(o, controller)) out.push({ t: 'object', id: o.id });
+      break;
     case 'commanderCreature':
       for (const o of battlefieldCreatures(s)) if (o.isCommander && !shielded(o, controller)) out.push({ t: 'object', id: o.id });
       break;
@@ -1375,7 +1458,7 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
   if (!spec) return null;
   const options = enumTargets(s, spec, controller, source, true, ability.targetFilter);
   if (options.length === 0) return null;
-  const hurts = ability.effects.some((e) => ['damage', 'destroy', 'exile', 'bounce', 'lose', 'duplicate', 'exileCard', 'chaosWarp', 'dieBurn'].includes(e.k));
+  const hurts = ability.effects.some((e) => ['damage', 'destroy', 'exile', 'bounce', 'lose', 'duplicate', 'exileCard', 'chaosWarp', 'dieBurn', 'stunTarget'].includes(e.k));
   const dmg = ability.effects.find((e) => e.k === 'damage');
   let best: Target | null = null;
   let bestScore = -Infinity;
@@ -2172,7 +2255,7 @@ function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
   if (a.cond?.dragonNow && !subs(o).includes('Dragon')) return 'Only while it is a Dragon';
   if (a.cond?.oppDamaged !== undefined && !s.players.some((q) => !q.eliminated && q.id !== p.id && q.dmgTaken >= (a.cond?.oppDamaged as number))) return `Only after an opponent was dealt ${a.cond.oppDamaged} or more damage this turn`;
   if (a.removeCounter && o.counters <= 0) return 'Needs a +1/+1 counter on it';
-  if (a.removeCounterFrom && !counterSources(s, p, a.removeCounterFrom).length) return `Needs a counter on a ${a.removeCounterFrom === 'nonland' ? 'nonland ' : ''}permanent you control`;
+  if (a.removeCounterFrom && !counterSources(s, p, a.removeCounterFrom).length) return a.removeCounterFrom === 'oppCreature' ? 'Needs a creature an opponent controls with a counter on it' : `Needs a counter on a ${a.removeCounterFrom === 'nonland' ? 'nonland ' : ''}permanent you control`;
   if (a.sacPermanent && !p.battlefield.some((id) => matches(s, obj(s, id), a.sacPermanent))) return `Needs a ${a.sacPermanent.subtype ?? 'permanent'} to sacrifice`;
   const c = a.cond;
   if (c?.sameNameLands !== undefined) {
@@ -2730,9 +2813,13 @@ export function applyAction(
       if (a.tapFilter) for (const c of tapCandidates(s, p, a.tapFilter.filter).slice(0, a.tapFilter.n)) c.tapped = true;
       if (a.addCounter) o.counters++;
       if (a.removeCounter) o.counters--;
+      let moved: CounterKind | undefined;
       if (a.removeCounterFrom) {
         const from = (action.from !== undefined ? s.objects[action.from] : undefined) ?? counterSources(s, p, a.removeCounterFrom)[0];
-        if (from) removeOneCounter(from);
+        // A counter moved onto a permanent: a good one for your own, a stun counter for an opponent's.
+        const moves = a.effects.some((e) => e.k === 'addMovedCounter');
+        const onto = action.target?.t === 'object' ? s.objects[action.target.id] : undefined;
+        if (from) moved = moves ? takeCounter(from, onto && onto.owner !== p.id ? 'bad' : 'good') : removeOneCounter(from);
       }
       if (a.once) o.loyaltyUsed = true;
       if (a.returnArtifact) {
@@ -2765,6 +2852,7 @@ export function applyAction(
         target: action.target ?? null,
       };
       if (action.x !== undefined) item.x = action.x;
+      if (moved) item.moved = moved;
       if (sacPower !== undefined) item.x = sacPower;
       if (a.effects.some((e) => e.k === 'zackPass')) {
         item.x = passCounters;
@@ -2841,7 +2929,19 @@ export function applyAction(
       s.upToAsks.shift();
       for (const id of a.chosen) {
         const c = s.objects[id];
-        if (!c || !onBattlefield(s, c) || !isCreature(c)) continue;
+        if (!c || !onBattlefield(s, c)) continue;
+        if (a.what === 'destroy') {
+          if (!savedFromDestroy(c)) move(s, c.id, 'battlefield', 'graveyard');
+          continue;
+        }
+        if (!isCreature(c)) continue;
+        if (a.what === 'move') {
+          const src = a.source !== undefined ? s.objects[a.source] : undefined;
+          if (!src || !onBattlefield(s, src) || src.counters <= 0) continue;
+          src.counters--;
+          addCounters(s, c, 1, a.player);
+          continue;
+        }
         if (a.what === 'damage') c.damage += a.n;
         else if (a.what === 'noBlock') c.tempKeywords = [...c.tempKeywords, 'cantBlock'];
         else if (a.what === 'shield') c.shield = (c.shield ?? 0) + 1;
@@ -2852,6 +2952,8 @@ export function applyAction(
         : a.what === 'damage' ? `${a.sourceName} deals ${a.n} damage to ${names}`
         : a.what === 'noBlock' ? `${names} can't block this turn (${a.sourceName})`
         : a.what === 'shield' ? `puts a shield counter on ${names}`
+        : a.what === 'move' ? `moves counters onto ${names}`
+        : a.what === 'destroy' ? `destroys ${names}`
         : `puts counters on ${names}`);
       if (a.resume) runAbility(s, a.resume.item, a.resume.next);
       break;
@@ -3015,6 +3117,10 @@ export function applyAction(
         }
       }
       if (combat.attackers.length >= 1) fireOn(s, s.active, 'youAttack');
+      for (const q of s.players) {
+        if (q.eliminated || q.id === s.active || !combat.attackers.some((a) => a.target === q.id)) continue;
+        fireOn(s, q.id, 'oppAttacksYou');
+      }
       if (combat.attackers.length >= 2) {
         const attacker = s.active;
         fireOn(s, attacker, 'youAttack2');
@@ -4078,12 +4184,119 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'proliferate': {
-        for (const id of me.battlefield) {
-          const o = obj(s, id);
-          if (o.def.type === 'planeswalker' && o.loyalty > 0) o.loyalty++;
-          else if (o.counters > 0) addCounters(s, o, 1);
-        }
+        proliferate(s, me);
         break;
+      }
+      case 'proliferateEntered': {
+        const n = me.battlefield.filter((id) => {
+          const o = obj(s, id);
+          return isCreature(o) && !o.isToken && o.enteredTurn === s.turn;
+        }).length;
+        for (let k = 0; k < n; k++) proliferate(s, me);
+        break;
+      }
+      case 'stunTarget': {
+        if (tObj && onBattlefield(s, tObj)) tObj.stun++;
+        break;
+      }
+      case 'shelinda': {
+        const src = selfOnField(s, item);
+        const subject = item.subject !== undefined ? s.objects[item.subject] : undefined;
+        if (!src) break;
+        if (subject && onBattlefield(s, subject) && creatureStats(s, subject)[0] < creatureStats(s, src)[0]) addCounters(s, subject, 1, me.id);
+        else addCounters(s, src, 1, me.id);
+        break;
+      }
+      case 'countersOthers': {
+        for (const c of battlefieldCreatures(s)) if (c.owner === me.id && c.id !== item.source) addCounters(s, c, 1, me.id);
+        break;
+      }
+      case 'countersByPower': {
+        const src = selfOnField(s, item);
+        if (src && tObj && onBattlefield(s, tObj)) addCounters(s, tObj, Math.max(0, creatureStats(s, src)[0]), me.id);
+        break;
+      }
+      case 'monstrosityCounters': {
+        const src = selfOnField(s, item);
+        if (!src || src.monstrous) break;
+        const n = battlefieldCreatures(s).filter((c) => c.owner === me.id).reduce((t, c) => t + c.counters + c.stun + (c.shield ?? 0), 0);
+        src.monstrous = true;
+        addCounters(s, src, n, me.id);
+        break;
+      }
+      case 'explore': {
+        const c = item.subject !== undefined ? s.objects[item.subject] : selfOnField(s, item);
+        const top = me.library[me.library.length - 1];
+        if (top === undefined) {
+          if (c && onBattlefield(s, c)) addCounters(s, c, 1, me.id);
+          break;
+        }
+        const card = obj(s, top);
+        log(s, `reveals ${card.def.name} (${item.sourceName})`);
+        if (card.def.type === 'land') {
+          move(s, top, 'library', 'hand');
+          break;
+        }
+        if (c && onBattlefield(s, c)) addCounters(s, c, 1, me.id);
+        // Then the card stays on top or goes to the graveyard: the player's choice.
+        if (askScry(s, me, 1, item.sourceName, true, { item, next: i + 1 })) return;
+        break;
+      }
+      case 'moveCountersOut': {
+        const src = selfOnField(s, item);
+        if (!src || src.counters <= 0) break;
+        const cands = battlefieldCreatures(s).filter((c) => c.id !== src.id && (c.owner === me.id || !shielded(c, me.id)));
+        if (!cands.length) break;
+        const mine = cands.filter((c) => c.owner === me.id).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+        const others = cands.filter((c) => c.owner !== me.id).sort((a, b) => a.owner - b.owner || a.id - b.id);
+        // The engine keeps the counters (best: none); the player may spread them, one per creature.
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'move', source: src.id, best: [], candidates: [...mine, ...others].map((c) => c.id), max: src.counters, n: 1, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'adapt': {
+        const src = selfOnField(s, item);
+        if (src && src.counters === 0) addCounters(s, src, e.n, me.id);
+        break;
+      }
+      case 'commanderCounter': {
+        if (!tObj || !onBattlefield(s, tObj)) break;
+        if (tObj.def.type === 'planeswalker') tObj.loyalty++;
+        else addCounters(s, tObj, 1, me.id);
+        break;
+      }
+      case 'addMovedCounter': {
+        if (tObj && onBattlefield(s, tObj) && item.moved) giveCounter(s, tObj, item.moved, me.id);
+        break;
+      }
+      case 'unblockableSubject': {
+        const subject = item.subject !== undefined ? s.objects[item.subject] : undefined;
+        if (subject && onBattlefield(s, subject)) subject.tempKeywords = [...subject.tempKeywords, 'unblockable'];
+        break;
+      }
+      case 'markReturn': {
+        if (tObj && onBattlefield(s, tObj)) tObj.returnTurn = s.turn;
+        break;
+      }
+      case 'broodmoth': {
+        const dead = item.subject !== undefined ? s.objects[item.subject] : undefined;
+        if (!dead) break;
+        const owner = player(s, dead.owner);
+        if (!removeIfIn(owner.graveyard, dead.id)) break;
+        place(s, dead.id, 'battlefield', 'graveyard');
+        if (owner.battlefield.includes(dead.id)) dead.counterKeywords = ['flying'];
+        break;
+      }
+      case 'damageToCounters': {
+        if (tObj && onBattlefield(s, tObj)) tObj.dmgToCounters = s.turn;
+        break;
+      }
+      case 'destroyUpToArtifact': {
+        const foe = tPlayer && tPlayer.id !== me.id ? tPlayer : undefined;
+        if (!foe) break;
+        const arts = foe.battlefield.map((id) => obj(s, id)).filter((o) => isArtifact(o.def) && !shielded(o, me.id)).sort((a, b) => manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id);
+        if (!arts.length) break;
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'destroy', best: [arts[0]!.id], candidates: arts.map((o) => o.id), max: 1, n: 1, chosen: [], resume: { item, next: i + 1 } });
+        return;
       }
       case 'gainToughness': {
         const subject = item.subject !== undefined ? s.objects[item.subject] : undefined;
@@ -4882,6 +5095,13 @@ function sba(s: GameState): void {
       for (const id of [...p.battlefield]) {
         const o = obj(s, id);
         if (!isCreature(o)) continue;
+        // Gatta and Luzzu: damage dealt this turn becomes +1/+1 counters (approximation: checked after it is marked).
+        if (o.damage > o.damageSeen && o.dmgToCounters === s.turn) {
+          const n = o.damage - o.damageSeen;
+          o.damage = o.damageSeen;
+          if (o.damage === 0) o.deathtouched = false;
+          addCounters(s, o, n);
+        }
         // A shield counter prevents damage just dealt (approximation: checked here, after the damage is marked).
         if (o.damage > o.damageSeen && (o.shield ?? 0) > 0) {
           o.damage = o.damageSeen;

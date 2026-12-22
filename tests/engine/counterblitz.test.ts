@@ -379,3 +379,253 @@ describe('Counter Blitz batch 2', () => {
     expect(manaAvailable(s, 0).total).toBe(1);
   });
 });
+
+describe('Counter Blitz batch 3', () => {
+  const kill = () => spell('Kill', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'destroy' }] });
+  const at = (s: GameState, id: number, target: number) => find(s, (a) => a.type === 'Cast' && a.id === id && a.target?.t === 'object' && a.target.id === target);
+  const castIt = (s: GameState, id: number) => act(s, find(s, (a) => a.type === 'Cast' && a.id === id));
+  /** Pass until the active player's end step triggers have resolved and the turn moves on. */
+  const endTurn = (s: GameState) => {
+    const me = s.active;
+    for (let n = 0; n < 60 && s.active === me && s.status === 'playing'; n++) {
+      const l = legalActions(s);
+      s = act(s, l.find((a) => a.type === 'PassPriority' || a.type === 'PassMain' || a.type === 'DoneAttacking') ?? l[0]!);
+    }
+    // End step triggers resolve as the next turn starts.
+    return resolveAll(s);
+  };
+
+  it('Lulu puts a stun counter on an attacker of its controller’s choice', () => {
+    let s = blankGame();
+    give(s, 0, card('Lulu, Stern Guardian'), 'battlefield');
+    const a = give(s, 1, creature('A', 2, 2), 'battlefield', { ready: true });
+    const b = give(s, 1, creature('B', 3, 3), 'battlefield', { ready: true });
+    s.active = 1;
+    s.decider = 1;
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: a, target: 0 });
+    s = act(s, { type: 'Attack', id: b, target: 0 });
+    s = act(s, { type: 'DoneAttacking' });
+    for (let n = 0; n < 10 && !s.targetAsks.length; n++) s = act(s, legalActions(s)[0]!);
+    expect(legalActions(s).filter((x) => x.type === 'ChooseTarget')).toHaveLength(2);
+    s = resolveAll(act(s, { type: 'ChooseTarget', item: s.targetAsks[0]!, target: { t: 'object', id: a } }));
+    expect([s.objects[a]!.stun, s.objects[b]!.stun]).toEqual([1, 0]);
+  });
+
+  it('Shelinda grows a smaller entering creature, or herself', () => {
+    let s = blankGame();
+    const sh = give(s, 0, card('Shelinda, Yevon Acolyte'), 'battlefield');
+    const small = give(s, 0, creature('Small', 1, 1), 'hand');
+    const big = give(s, 0, creature('Big', 3, 3), 'hand');
+    giveLands(s, 0, ['G', 'G']);
+    s = resolveAll(castIt(s, small));
+    expect([s.objects[small]!.counters, s.objects[sh]!.counters]).toEqual([1, 0]);
+    s = resolveAll(castIt(s, big));
+    expect([s.objects[big]!.counters, s.objects[sh]!.counters]).toEqual([0, 1]);
+  });
+
+  it('Wakka destroys up to one artifact of the player it hit (its controller chooses), grows, then grows the team at the end step', () => {
+    let s = blankGame();
+    const w = give(s, 0, card('Wakka, Devoted Guardian'), 'battlefield', { ready: true });
+    const mate = give(s, 0, creature('Mate', 1, 1), 'battlefield');
+    const cheap = give(s, 1, { id: 'Cheap', name: 'Cheap', type: 'artifact', cost: { generic: 1 }, power: 0, toughness: 0 }, 'battlefield');
+    const dear = give(s, 1, { id: 'Dear', name: 'Dear', type: 'artifact', cost: { generic: 5 }, power: 0, toughness: 0 }, 'battlefield');
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: w, target: 1 });
+    s = act(s, { type: 'DoneAttacking' });
+    for (let n = 0; n < 30 && !s.upToAsks.length; n++) s = act(s, legalActions(s)[0]!);
+    expect(s.upToAsks[0]).toMatchObject({ what: 'destroy', best: [dear] });
+    s = act(s, { type: 'UpToChoice', id: cheap });
+    s = resolveAll(s);
+    expect(s.players[1]!.graveyard).toContain(cheap);
+    expect(s.players[1]!.battlefield).toContain(dear);
+    expect(s.objects[w]!.counters).toBe(1);
+    s = endTurn(s);
+    expect(s.objects[mate]!.counters).toBe(1);
+  });
+
+  it('Maester Seymour puts counters equal to its power on another creature, and monstrosity counts counters', () => {
+    let s = blankGame();
+    const ms = give(s, 0, card('Maester Seymour'), 'battlefield');
+    const ally = give(s, 0, creature('Ally', 2, 2), 'battlefield');
+    s.objects[ms]!.counters = 2; // power 3
+    s = act(s, { type: 'PassMain' });
+    s = resolveAll(s);
+    expect(s.objects[ally]!.counters).toBe(3);
+    s.step = 'main1';
+    s.combat = null;
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === ms)));
+    expect(s.objects[ms]!.counters).toBe(2 + 5);
+    expect(s.objects[ms]!.monstrous).toBe(true);
+  });
+
+  it('Tromell gives other nontoken creatures an extra counter and proliferates once per creature that entered this turn', () => {
+    let s = blankGame();
+    const tr = give(s, 0, card("Tromell, Seymour's Butler"), 'battlefield', { ready: true });
+    const a = give(s, 0, creature('A', 1, 1), 'hand');
+    const b = give(s, 0, creature('B', 1, 1), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G']);
+    s = resolveAll(castIt(s, a));
+    s = resolveAll(castIt(s, b));
+    expect([s.objects[a]!.counters, s.objects[b]!.counters, s.objects[tr]!.counters]).toEqual([1, 1, 0]);
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Activate' && x.id === tr)));
+    expect([s.objects[a]!.counters, s.objects[b]!.counters]).toEqual([3, 3]);
+  });
+
+  it('Path of Discovery: a land on top goes to hand; otherwise a counter, then the player keeps the card or bins it', () => {
+    let s = blankGame();
+    give(s, 0, card('Path of Discovery'), 'battlefield');
+    const a = give(s, 0, creature('A', 1, 1), 'hand');
+    const b = give(s, 0, creature('B', 1, 1), 'hand');
+    giveLands(s, 0, ['G', 'G']);
+    const hand = s.players[0]!.hand.length;
+    s = resolveAll(castIt(s, a));
+    expect(s.objects[a]!.counters).toBe(0);
+    expect(s.players[0]!.hand.length).toBe(hand); // cast one, got the land
+    const top = give(s, 0, creature('Top', 5, 5), 'library');
+    s = castIt(s, b);
+    for (let n = 0; n < 20 && !s.scryAsks.length; n++) s = act(s, legalActions(s)[0]!);
+    expect(s.objects[b]!.counters).toBe(1);
+    s = resolveAll(act(s, { type: 'ScryChoice', id: top, top: false }));
+    expect(s.players[0]!.graveyard).toContain(top);
+  });
+
+  it('Forgotten Ancient grows on any spell and may move its counters at upkeep', () => {
+    let s = blankGame();
+    const fa = give(s, 0, card('Forgotten Ancient'), 'battlefield');
+    const ally = give(s, 0, creature('Ally', 2, 2), 'battlefield');
+    const z = give(s, 1, spell('Zap', 'instant', { generic: 0 }, { effects: [{ k: 'gain', n: 1 }] }), 'hand');
+    s.decider = 1;
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === z)));
+    expect(s.objects[fa]!.counters).toBe(1);
+    s.objects[fa]!.counters = 2;
+    s.active = 3;
+    s.decider = 3;
+    s.step = 'main2';
+    s.combat = null;
+    for (let n = 0; n < 30 && !s.upToAsks.length && s.status === 'playing'; n++) {
+      const l = legalActions(s);
+      s = act(s, l.find((a) => a.type === 'PassPriority' || a.type === 'PassMain') ?? l[0]!);
+    }
+    expect(s.upToAsks[0]).toMatchObject({ what: 'move', max: 2, best: [] });
+    s = act(s, { type: 'UpToChoice', id: ally });
+    if (s.upToAsks.length) s = act(s, { type: 'UpToChoice' });
+    expect([s.objects[fa]!.counters, s.objects[ally]!.counters]).toEqual([1, 1]);
+  });
+
+  it('Incubation Druid taps for a colour your lands make, three of it with a +1/+1 counter; adapt 3', () => {
+    let s = blankGame();
+    const d = give(s, 0, card('Incubation Druid'), 'battlefield', { ready: true });
+    giveLands(s, 0, ['U']);
+    s.players[0]!.battlefield.filter((id) => s.objects[id]!.def.type === 'land').forEach((id) => (s.objects[id]!.tapped = true));
+    expect(manaAvailable(s, 0)).toMatchObject({ total: 1, colors: { U: 1 } });
+    s.objects[d]!.counters = 1;
+    expect(manaAvailable(s, 0).total).toBe(3);
+    s.objects[d]!.counters = 0;
+    for (const id of s.players[0]!.battlefield) s.objects[id]!.tapped = false;
+    giveLands(s, 0, ['G', 'G', 'G', 'G']);
+    s.objects[d]!.tapped = true;
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === d)));
+    expect(s.objects[d]!.counters).toBe(3);
+  });
+
+  it('Everflowing Chalice: kicked X times for {2} each, enters with X charge counters and taps for that much', () => {
+    let s = blankGame();
+    const ec = give(s, 0, card('Everflowing Chalice'), 'hand');
+    giveLands(s, 0, ['G', 'G', 'G', 'G', 'G']);
+    const c = find(s, (a) => a.type === 'Cast' && a.id === ec) as Extract<Action, { type: 'Cast' }>;
+    expect(c.x).toBe(2);
+    s = resolveAll(act(s, c));
+    expect(s.objects[ec]!.counters).toBe(2);
+    expect(manaAvailable(s, 0).byId[ec]).toBe(2);
+  });
+
+  it('Forge of Heroes puts a counter on a commander that entered this turn', () => {
+    let s = blankGame();
+    const fh = give(s, 0, card('Forge of Heroes'), 'battlefield');
+    const cmd = give(s, 0, creature('Cmd', 2, 2), 'hand');
+    s.objects[cmd]!.isCommander = true;
+    const old = give(s, 0, creature('Old', 2, 2), 'battlefield');
+    s.objects[old]!.isCommander = true;
+    giveLands(s, 0, ['G']);
+    s = resolveAll(castIt(s, cmd));
+    s.objects[fh]!.tapped = false; // the spell may have been paid with it
+    const acts = legalActions(s).filter((a) => a.type === 'Activate' && a.id === fh);
+    expect(acts.map((a) => (a as Extract<Action, { type: 'Activate' }>).target)).toEqual([{ t: 'object', id: cmd }]);
+    s = resolveAll(act(s, acts[0]!));
+    expect(s.objects[cmd]!.counters).toBe(1);
+  });
+
+  it('Nesting Grounds moves a +1/+1 counter to your creature, or a stun counter to an opponent’s', () => {
+    let s = blankGame();
+    const ng = give(s, 0, card('Nesting Grounds'), 'battlefield');
+    const a = give(s, 0, creature('A', 1, 1), 'battlefield');
+    const b = give(s, 0, creature('B', 1, 1), 'battlefield');
+    const foe = give(s, 1, creature('Foe', 1, 1), 'battlefield');
+    s.objects[a]!.counters = 1;
+    s.objects[a]!.stun = 1;
+    giveLands(s, 0, ['G', 'G']);
+    const mv = (to: number) => find(s, (x) => x.type === 'Activate' && x.id === ng && x.from === a && x.target?.t === 'object' && x.target.id === to);
+    s = resolveAll(act(s, mv(b)));
+    expect([s.objects[a]!.counters, s.objects[a]!.stun, s.objects[b]!.counters]).toEqual([0, 1, 1]);
+    s.objects[ng]!.tapped = false;
+    s = resolveAll(act(s, mv(foe)));
+    expect([s.objects[a]!.stun, s.objects[foe]!.stun]).toEqual([0, 1]);
+  });
+
+  it('Rikku: a creature you put a counter on can’t be blocked this turn; Steal moves a counter from an opponent’s creature', () => {
+    let s = blankGame();
+    const rk = give(s, 0, card('Rikku, Resourceful Guardian'), 'battlefield', { ready: true });
+    const mine = give(s, 0, creature('Mine', 1, 1), 'battlefield');
+    const foe = give(s, 1, creature('Foe', 1, 1), 'battlefield');
+    s.objects[foe]!.counters = 2;
+    giveLands(s, 0, ['G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === rk && a.from === foe && a.target?.t === 'object' && a.target.id === mine)));
+    expect([s.objects[foe]!.counters, s.objects[mine]!.counters]).toEqual([1, 1]);
+    expect(s.objects[mine]!.tempKeywords).toContain('unblockable');
+  });
+
+  it('Together Forever supports two creatures; a marked creature returns to its owner’s hand when it dies this turn', () => {
+    let s = blankGame();
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    const tf = give(s, 0, card('Together Forever'), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = resolveAll(castIt(s, tf));
+    expect(s.objects[a]!.counters).toBe(1);
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Activate' && x.id === tf && x.target?.t === 'object' && x.target.id === a)));
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k, a)));
+    expect(s.players[0]!.hand).toContain(a);
+  });
+
+  it('Luminous Broodmoth returns your creature without flying with a flying counter; one that has flying stays dead', () => {
+    let s = blankGame();
+    give(s, 0, card('Luminous Broodmoth'), 'battlefield');
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    const k = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k, a)));
+    expect(s.players[0]!.battlefield).toContain(a);
+    expect(s.objects[a]!.counterKeywords).toEqual(['flying']);
+    const k2 = give(s, 0, kill(), 'hand');
+    s = resolveAll(act(s, at(s, k2, a)));
+    expect(s.players[0]!.graveyard).toContain(a);
+  });
+
+  it('Gatta and Luzzu turns damage to the chosen creature this turn into +1/+1 counters', () => {
+    let s = blankGame();
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    const gl = give(s, 0, card('Gatta and Luzzu'), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = castIt(s, gl);
+    for (let n = 0; n < 20 && (s.stack.length || s.targetAsks.length); n++) {
+      const l = legalActions(s);
+      s = act(s, l.find((x) => x.type === 'ChooseTarget' && x.target.t === 'object' && x.target.id === a) ?? (s.targetAsks.length ? l[0]! : { type: 'PassPriority' }));
+    }
+    const bolt = give(s, 1, spell('Bolt', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'damage', n: 3 }] }), 'hand');
+    s.decider = 1;
+    s = resolveAll(act(s, find(s, (x) => x.type === 'Cast' && x.id === bolt && x.target?.t === 'object' && x.target.id === a)));
+    expect(s.players[0]!.battlefield).toContain(a);
+    expect([s.objects[a]!.damage, s.objects[a]!.counters]).toEqual([0, 3]);
+  });
+});

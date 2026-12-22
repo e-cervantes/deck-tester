@@ -89,6 +89,8 @@ export interface CardFilter {
   historic?: boolean;
   /** Has any counter ('any'), a +1/+1 counter ('plus'), or no counters at all ('none'). */
   counters?: 'any' | 'plus' | 'none';
+  /** Entered the battlefield this turn. */
+  enteredThisTurn?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
@@ -103,6 +105,9 @@ export interface Count {
   /** Add another count. */
   plus?: Count;
 }
+
+/** Kinds of counters a permanent can have. */
+export type CounterKind = 'plus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore';
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
@@ -154,7 +159,11 @@ export type TargetSpec =
   | 'ownGraveyardCard'
   | 'tappedCreature'
   /** An artifact you don't control. */
-  | 'opponentArtifact';
+  | 'opponentArtifact'
+  /** A creature attacking you. */
+  | 'creatureAttackingYou'
+  /** A creature you control other than the source. */
+  | 'otherOwnCreature';
 
 export type Effect = XScaled &
   (
@@ -316,6 +325,38 @@ export type Effect = XScaled &
   | { k: 'landDig' }
   /** Put a stun counter on this. */
   | { k: 'stun' }
+  /** A stun counter on the target (Lulu). */
+  | { k: 'stunTarget' }
+  /** Shelinda: a counter on the entering creature if its power is less than the source's, else on the source. */
+  | { k: 'shelinda' }
+  /** A +1/+1 counter on each other creature you control. */
+  | { k: 'countersOthers' }
+  /** +1/+1 counters equal to the source's power on the target (Maester Seymour). */
+  | { k: 'countersByPower' }
+  /** Monstrosity X, X = counters among creatures you control (once: the source becomes monstrous). */
+  | { k: 'monstrosityCounters' }
+  /** Proliferate once for each nontoken creature you control that entered this turn (Tromell). */
+  | { k: 'proliferateEntered' }
+  /** The subject (or the source) explores. */
+  | { k: 'explore' }
+  /** Move +1/+1 counters from the source onto other creatures, one each, chosen by its controller (Forgotten Ancient). */
+  | { k: 'moveCountersOut' }
+  /** Adapt n: n +1/+1 counters if the source has none. */
+  | { k: 'adapt'; n: number }
+  /** A +1/+1 counter on the target commander, or a loyalty counter if it is a planeswalker (Forge of Heroes). */
+  | { k: 'commanderCounter' }
+  /** The counter removed for this ability's cost goes on the target (Nesting Grounds, Rikku). */
+  | { k: 'addMovedCounter' }
+  /** The subject can't be blocked this turn (Rikku). */
+  | { k: 'unblockableSubject' }
+  /** When the target dies this turn, it returns to its owner's hand (Together Forever). */
+  | { k: 'markReturn' }
+  /** The dead subject returns to the battlefield with a flying counter (Luminous Broodmoth). */
+  | { k: 'broodmoth' }
+  /** Damage to the target this turn is prevented and becomes +1/+1 counters (Gatta and Luzzu). */
+  | { k: 'damageToCounters' }
+  /** Destroy up to one artifact the target player controls, chosen by the controller (Wakka). */
+  | { k: 'destroyUpToArtifact' }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
   | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
@@ -504,7 +545,11 @@ export type TriggerOn =
   /** You sacrifice a permanent (matching the filter). */
   | 'youSacrifice'
   /** You put one or more counters on a creature you don't control (Generous Patron). */
-  | 'youCounterOpp';
+  | 'youCounterOpp'
+  /** You put one or more counters on a creature (the subject; Rikku). */
+  | 'youCounterCreature'
+  /** An opponent attacks you with one or more creatures (once per combat; Lulu). */
+  | 'oppAttacksYou';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -513,7 +558,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean };
+  cond?: { hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -570,7 +615,7 @@ export interface Activated extends Ability {
   /** Cost: remove a counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
-  removeCounterFrom?: 'nonland' | 'any';
+  removeCounterFrom?: 'nonland' | 'any' | 'oppCreature';
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
   sacCreature?: { filter?: CardFilter; other: boolean };
   /** Cost: discard this many cards. */
@@ -616,6 +661,10 @@ export interface ManaSource {
   bonusIf?: { power: number; amount: number };
   /** One mana for each +1/+1 counter on the source (Gyre Sage). */
   perCounter?: boolean;
+  /** Any type of mana a land you control could produce (Incubation Druid). */
+  ownLandColors?: boolean;
+  /** Three mana instead of one while the source has a +1/+1 counter (Incubation Druid). */
+  tripleIfCounter?: boolean;
 }
 
 /** Static card data. Immutable and shared between all copies of a state. */
@@ -870,6 +919,18 @@ export interface GameObject {
   heldBy: number | undefined;
   /** Exiled for good by this permanent (Duplicant's imprint): shown under it while it stays on the battlefield. */
   imprintedOn?: number;
+  /** The turn a counter was last put on it. */
+  counteredTurn?: number;
+  /** The turn it entered the battlefield. */
+  enteredTurn?: number;
+  /** Monstrosity was used. */
+  monstrous?: boolean;
+  /** Keyword counters (flying counter: Luminous Broodmoth). */
+  counterKeywords?: Keyword[];
+  /** Returns to its owner's hand if it dies this turn (Together Forever). */
+  returnTurn?: number;
+  /** Damage dealt to it this turn becomes +1/+1 counters (Gatta and Luzzu). */
+  dmgToCounters?: number;
   /** Creature types granted by Auras. */
   grantTypes: string[] | undefined;
   /** Damage already reported to "is dealt damage" triggers. */
@@ -983,6 +1044,8 @@ export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } |
 
 export interface StackItem {
   id: number;
+  /** The kind of counter removed for the cost, put on the target by `addMovedCounter`. */
+  moved?: CounterKind;
   kind: 'spell' | 'trigger' | 'ability';
   /** Object that created the item (the card itself for spells). */
   source: number;
@@ -1104,7 +1167,9 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy';
+  /** 'move': the permanent the counters come from (Forgotten Ancient). */
+  source?: number;
   /** The engine's own pick (bots take these, then stop). Absent: every candidate is fine. */
   best?: number[];
   /** The creatures that may be chosen, the engine's pick first. */
