@@ -372,6 +372,10 @@
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';
       case 'TapMana': return `Tap for ${a.color === 'C' ? 'colourless mana' : `{${a.color}}`}`;
+      case 'Ninjutsu': {
+        const att = gs.combat?.attackers.find((x) => x.id === a.attacker);
+        return `Ninjutsu ${costText(obj(a.id).def.ninjutsu ?? { generic: 0 })}: return ${short(obj(a.attacker))} to your hand; ${short(obj(a.id))} enters tapped and attacking ${att ? names[att.target] : ''}`.trim();
+      }
       case 'Unattack': return 'Cancel attack';
       case 'Unblock': return 'Cancel block';
       case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
@@ -412,8 +416,26 @@
     return { plain, groups: [...groups.values()].sort((x, y) => x.rank - y.rank) };
   }
 
+  /** What a trigger or ability on the stack does: the card's own sentence when it can be matched, else the generated text. */
+  function stackEffect(item: GameState['stack'][number]): string {
+    if (item.kind === 'spell') return '';
+    const def = gs.objects[item.source]?.def;
+    const lines = (def?.text ?? '').split('\n').map((l) => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+    // Pending triggers rebuild the ability object, but share its effects list with the card.
+    const pickLine = (list: readonly { effects: unknown }[] | undefined, re: RegExp) => {
+      const i = list ? list.findIndex((x) => x === item.ability || x.effects === item.ability.effects) : -1;
+      const ls = lines.filter((l) => re.test(l));
+      return i >= 0 && list && ls.length === list.length ? ls[i] : undefined;
+    };
+    const own =
+      item.kind === 'trigger'
+        ? (pickLine(def?.triggers, /^(?:[^—]{1,40} — )?(?:When|Whenever|At)\b/) ?? pickLine(def?.saga, /^[IV]+(?:, [IV]+)* —/))
+        : pickLine(def?.activated, /^[^.]*?:\s/);
+    return own ?? abilityText(item.ability);
+  }
+
   const optionsFor = (id: number) =>
-    [...legal, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    [...legal, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell' || a.type === 'Ninjutsu') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -421,7 +443,7 @@
     const label =
       p.type === 'PassPriority' ? 'Pass priority' :
       p.type === 'DoneAttacking' ? (gs.combat?.attackers.length ? 'Done attacking' : 'Skip attack') :
-      p.type === 'DoneBlocking' ? 'Done blocking' :
+      p.type === 'DoneBlocking' ? (gs.active === HUMAN ? 'No ninjutsu' : 'Done blocking') :
       gs.step === 'main1' ? 'To combat' : 'End turn';
     return { a: p, label };
   });
@@ -846,7 +868,7 @@
           {@const src = gs.objects[item.objectId ?? item.source]}
           <button class="item" data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
             {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
-            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
+            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
           </button>
         {/each}
       </aside>
@@ -863,7 +885,7 @@
     {/each}
     <div class="hand" data-testid="hand">
       {#each me.hand as id, i (id)}
-        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard') && a.id === id)}
+        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
         <span class="slot" class:can style={fan(i, me.hand.length)}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
@@ -1406,6 +1428,7 @@
   .stackbox .item { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 0; padding: 3px 0; border: 0; border-top: 1px solid #ffffff14; border-radius: 0; background: transparent; text-align: left; font-size: 12px; color: inherit; }
   .stackbox .stacktile { flex: none; pointer-events: none; }
   .stackbox .tgt { color: #ffb36b; }
+  .stackbox .fx { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: #b9c7dc; font-size: 11px; line-height: 1.3; }
   .stackbox :global(.countered) { position: relative; }
   .stackbox :global(.countered)::after { content: 'Countered'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); padding: 1px 6px; border: 2px solid #ff6b5b; border-radius: 4px; color: #ff6b5b; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
   .pool { display: inline-flex; gap: 2px; align-items: center; padding: 0 3px; border-radius: 6px; background: #ffffff1a; }

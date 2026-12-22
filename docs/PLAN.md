@@ -276,3 +276,5 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 - The "up to N" sheet (Soldiers, Kujata) ticks creatures and confirms, like the mode picker; opponents' creatures show their owner.
 - An activated ability with several targets (Zack Fair) is shown once, with a list of targets to tick and an "Activate → target" button, instead of one long button per target.
 - The phone e2e test player ticks the first option of a mode or target picker before confirming.
+- Ninjutsu is offered in the app: in the attacking player's window after blocks the footer reads "No ninjutsu", the ninja in hand lights up, and its card sheet has "Ninjutsu {cost}: return <attacker> to your hand; <ninja> enters tapped and attacking <player>" (the engine had it, but the card sheet never listed `Ninjutsu` actions).
+- The stack shows what each trigger or activated ability does ("Trigger: Whenever an opponent draws a card, that player loses 1 life."): the card's own sentence when its trigger or ability lines line up with the compiled ones (matched by the shared effects list), else the generated text.
