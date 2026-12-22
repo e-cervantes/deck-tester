@@ -42,6 +42,31 @@ describe('player choices', () => {
     expect(s.players[0]!.hand.some((id) => s.objects[id]!.def.name === 'Forest')).toBe(true);
   });
 
+  it("Cloud's Limit Break, Blade Beam: the caster picks up to one tapped creature per controller, or none", () => {
+    let s = blankGame();
+    const big = give(s, 1, creature('Big', 5, 5), 'battlefield');
+    const small = give(s, 1, creature('Small', 1, 1), 'battlefield');
+    const other = give(s, 2, creature('Other', 3, 3), 'battlefield');
+    const untapped = give(s, 3, creature('Untapped', 3, 3), 'battlefield');
+    const mine = give(s, 0, creature('Mine', 2, 2), 'battlefield');
+    for (const id of [big, small, other, mine]) s.objects[id]!.tapped = true;
+    const cls = give(s, 0, card("Cloud's Limit Break"), 'hand');
+    giveLands(s, 0, ['W', 'W', 'W']);
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === cls && x.mode === 1));
+    // Seat 3 has no tapped creature, so only seats 1, 2 and the caster are asked, in that order.
+    expect(s.pickAsks[0]!.kinds).toEqual(['tapped:1', 'tapped:2', 'tapped:0']);
+    expect(legalActions(s)).toEqual([{ type: 'PickTarget', id: big }, { type: 'PickTarget', id: small }, { type: 'PickTarget' }]);
+    s = act(s, { type: 'PickTarget', id: small });
+    s = act(s, { type: 'PickTarget' });
+    // The caster's own creature: the engine's default is none.
+    expect(legalActions(s)).toEqual([{ type: 'PickTarget' }, { type: 'PickTarget', id: mine }]);
+    s = act(s, { type: 'PickTarget' });
+    expect(s.pickAsks).toEqual([]);
+    s = resolveAll(s);
+    expect(s.players[1]!.graveyard).toContain(small);
+    for (const id of [big, other, untapped, mine]) expect(s.players.some((p) => p.battlefield.includes(id))).toBe(true);
+  });
+
   it('Decimate: the caster picks each target in turn, and only picks that leave every kind fillable', () => {
     let s = blankGame();
     const golem = give(s, 1, { ...creature('Golem', 3, 3), typeLine: 'Artifact Creature — Golem' }, 'battlefield');

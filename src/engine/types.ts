@@ -1055,7 +1055,8 @@ export interface PendingSearch {
   types?: string[];
 }
 
-export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land';
+/** Decimate's kinds, or `tapped:N`: up to one tapped creature seat N controls (Blade Beam; may be skipped). */
+export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land' | `tapped:${number}`;
 
 export interface PendingPick {
   player: number;
@@ -1133,7 +1134,8 @@ export type Action =
   /** Choose the permanent a Grasp of Fate exiles from one opponent; without `id`, exile nothing ("up to one"). */
   | { type: 'HoldChoice'; id?: number }
   /** Choose the next target of a spell with several kinds of targets (Decimate: artifact, creature, enchantment, land). */
-  | { type: 'PickTarget'; id: number }
+  /** No id: choose nothing for an optional pick (Blade Beam). */
+  | { type: 'PickTarget'; id?: number }
   /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
   | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */

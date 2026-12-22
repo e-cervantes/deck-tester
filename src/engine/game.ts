@@ -2303,9 +2303,13 @@ export function legalActions(s: GameState): Action[] {
     const item = s.stack.find((i) => i.id === a.item) as StackItem;
     const taken = new Set(item.picks ?? []);
     // Only choices that still leave a legal target for every remaining kind.
-    return decimateChoices(s, p.id, a.kinds[0] as PickKind, taken)
+    const kind = a.kinds[0] as PickKind;
+    const picks = decimateChoices(s, p.id, kind, taken)
       .filter((o) => canFillKinds(s, p.id, a.kinds.slice(1), new Set([...taken, o.id])))
-      .map((o) => ({ type: 'PickTarget', id: o.id }));
+      .map((o): Action => ({ type: 'PickTarget', id: o.id }));
+    if (!optionalKind(kind)) return picks;
+    // Optional (Blade Beam): the engine takes an opponent's best creature, but none of its own.
+    return tappedSeat(kind) === p.id ? [{ type: 'PickTarget' }, ...picks] : [...picks, { type: 'PickTarget' }];
   }
   if (s.holdAsks.length) {
     // The engine's own pick (the most valuable permanent) comes first; exiling nothing is offered last.
@@ -2517,6 +2521,16 @@ export function applyAction(
       if (!payWard(s, p.id, action.target ?? null)) (s.stack[s.stack.length - 1] as StackItem).fizzle = true;
       // Decimate: its caster chooses one target of each kind now.
       if (o.def.spell?.effects.some((e) => e.k === 'decimate')) s.pickAsks.push({ player: p.id, item: (s.stack[s.stack.length - 1] as StackItem).id, kinds: ['artifact', 'creature', 'enchantment', 'land'] });
+      // Blade Beam: up to one tapped creature per controller, opponents first, chosen now.
+      {
+        const top = s.stack[s.stack.length - 1] as StackItem;
+        if (top.ability.effects.some((e) => e.k === 'destroyTappedPerOpp')) {
+          top.picks = [];
+          const order = [...s.players.filter((q) => q.id !== p.id), p].filter((q) => !q.eliminated);
+          const kinds = order.map((q): PickKind => `tapped:${q.id}`).filter((k) => decimateChoices(s, p.id, k, new Set()).length > 0);
+          if (kinds.length) s.pickAsks.push({ player: p.id, item: top.id, kinds });
+        }
+      }
       for (const q of s.players) {
         if (q.eliminated) continue;
         for (const id of q.battlefield) {
@@ -2655,8 +2669,11 @@ export function applyAction(
     case 'PickTarget': {
       const a = s.pickAsks[0] as PendingPick;
       const item = s.stack.find((i) => i.id === a.item) as StackItem;
-      item.picks = [...(item.picks ?? []), action.id];
-      log(s, `targets ${obj(s, action.id).def.name} with ${item.sourceName}`);
+      if (action.id === undefined) log(s, `chooses no target for ${item.sourceName}`);
+      else {
+        item.picks = [...(item.picks ?? []), action.id];
+        log(s, `targets ${obj(s, action.id).def.name} with ${item.sourceName}`);
+      }
       a.kinds = a.kinds.slice(1);
       if (!a.kinds.length) s.pickAsks.shift();
       break;
@@ -2955,6 +2972,11 @@ function decimatePick(s: GameState, me: number, kind: PickKind, taken: Set<numbe
 
 /** Every legal Decimate target of a kind, the engine's pick first: opponents' best, then your own least valuable. */
 function decimateChoices(s: GameState, me: number, kind: PickKind, taken: Set<number>): GameObject[] {
+  if (optionalKind(kind)) {
+    const seat = player(s, tappedSeat(kind));
+    return seat.battlefield.map((id) => obj(s, id)).filter((o) => !taken.has(o.id) && isCreature(o) && o.tapped && !shielded(o, me))
+      .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+  }
   const all = s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((o) => !taken.has(o.id) && DECIMATE_KINDS(s, o, kind) && !shielded(o, me));
   const value = (o: GameObject) => (isCreature(o) ? creatureValue(s, o) : manaValue(o.def.cost));
   const theirs = all.filter((o) => o.owner !== me).sort((a, b) => value(b) - value(a) || a.id - b.id);
@@ -2965,12 +2987,17 @@ function decimateChoices(s: GameState, me: number, kind: PickKind, taken: Set<nu
 function legalPickCount(s: GameState, a: PendingPick): number {
   const item = s.stack.find((i) => i.id === a.item) as StackItem;
   const taken = new Set(item.picks ?? []);
-  return decimateChoices(s, a.player, a.kinds[0] as PickKind, taken).filter((o) => canFillKinds(s, a.player, a.kinds.slice(1), new Set([...taken, o.id]))).length;
+  const n = decimateChoices(s, a.player, a.kinds[0] as PickKind, taken).filter((o) => canFillKinds(s, a.player, a.kinds.slice(1), new Set([...taken, o.id]))).length;
+  return n > 0 && optionalKind(a.kinds[0] as PickKind) ? n + 1 : n;
 }
+
+const optionalKind = (k: PickKind): k is `tapped:${number}` => k.startsWith('tapped:');
+const tappedSeat = (k: `tapped:${number}`): number => Number(k.slice('tapped:'.length));
 
 /** Whether each of `kinds` can still get its own target, none of them in `taken`. */
 function canFillKinds(s: GameState, me: number, kinds: PickKind[], taken: Set<number>): boolean {
   if (!kinds.length) return true;
+  if (optionalKind(kinds[0] as PickKind)) return canFillKinds(s, me, kinds.slice(1), taken);
   return decimateChoices(s, me, kinds[0] as PickKind, taken).some((o) => canFillKinds(s, me, kinds.slice(1), new Set([...taken, o.id])));
 }
 
@@ -3114,6 +3141,12 @@ function runAbility(s: GameState, item: StackItem): void {
         break;
       }
       case 'destroyTappedPerOpp': {
+        if (item.picks) {
+          // The targets chosen on casting (still tapped creatures).
+          const doomed = item.picks.map((id) => obj(s, id)).filter((c) => onBattlefield(s, c) && isCreature(c) && c.tapped && !hasKeyword(c, 'indestructible'));
+          destroyCreatures(s, doomed);
+          break;
+        }
         for (const q of s.players) {
           if (q.eliminated || q.id === me.id) continue;
           const best = q.battlefield.map((id) => obj(s, id)).filter((c) => isCreature(c) && c.tapped && !shielded(c, me.id) && !hasKeyword(c, 'indestructible'))
@@ -4639,7 +4672,11 @@ function settle(s: GameState): void {
       s.decider = (s.searchAsks[0] as PendingSearch).player;
       return;
     }
-    s.pickAsks = s.pickAsks.filter((a) => s.stack.some((i) => i.id === a.item) && !player(s, a.player).eliminated && legalPickCount(s, a) > 0);
+    for (const a of s.pickAsks) {
+      // An optional pick with nothing left to choose (that player's creatures untapped or left) is skipped.
+      while (a.kinds.length && optionalKind(a.kinds[0] as PickKind) && s.stack.some((i) => i.id === a.item) && legalPickCount(s, a) === 0) a.kinds = a.kinds.slice(1);
+    }
+    s.pickAsks = s.pickAsks.filter((a) => a.kinds.length > 0 && s.stack.some((i) => i.id === a.item) && !player(s, a.player).eliminated && legalPickCount(s, a) > 0);
     if (s.pickAsks.length) {
       if (s.pending.length > 0) flushPending(s);
       s.decider = (s.pickAsks[0] as PendingPick).player;

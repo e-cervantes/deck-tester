@@ -113,7 +113,16 @@
     const a = gs.pickAsks[0]!;
     const item = gs.stack.find((i) => i.id === a.item);
     if (!item) return null;
-    return { item, kind: a.kinds[0]!, left: a.kinds.length, actions: legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget') };
+    const k = a.kinds[0]!;
+    const seat = k.startsWith('tapped:') ? Number(k.slice(7)) : null;
+    const picks = legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget');
+    return {
+      item,
+      kind: seat === null ? k : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
+      optional: seat !== null,
+      left: a.kinds.length,
+      actions: picks.filter((x): x is { type: 'PickTarget'; id: number } => x.id !== undefined),
+    };
   });
   let pickHidden = $state<string | null>(null);
   /** My library search for lands (Evolving Wilds): one option per land name, with how many copies are left. */
@@ -909,6 +918,9 @@
         </div>
       {/each}
     </div>
+    {#if myPickAsk.optional}
+      <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">None</button>
+    {/if}
   </Sheet>
 {:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
   <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
