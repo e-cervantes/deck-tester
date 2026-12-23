@@ -1720,6 +1720,10 @@
   {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
   {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
+  {const lines = $derived(o.def.text ? o.def.text.split('\n') : rulesSummary(o.def))}
+  {#snippet printedRules()}
+    {#each lines as line}<p>{line}</p>{/each}
+  {/snippet}
   <Sheet title={o.def.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
@@ -1736,20 +1740,45 @@
         </div>
       {/if}
     {/if}
-    <div class="detail">
-      <CardTile def={o.def} tapped={false} size="lg" {showImages} counters={o.counters} damage={o.damage}
+    <div class="detail" class:compact={!desktop}>
+      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
         creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
-      <div class="grow rules">
-        <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
-        {#if o.def.text}
-          {#each o.def.text.split('\n') as line}<p>{line}</p>{/each}
-        {:else}
-          {#each rulesSummary(o.def) as line}<p>{line}</p>{/each}
-        {/if}
-        {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
-      </div>
+      {#if desktop}
+        <div class="grow rules">
+          <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
+          {@render printedRules()}
+          {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
+        </div>
+      {:else}
+        <div class="identity">
+          <strong>{o.def.typeLine ?? o.def.type}</strong>
+          {#if o.def.type !== 'land'}
+            <div class="printed-cost" role="group" aria-label="Mana cost">
+              {#each costText(o.def.cost).split(' ') as symbol}
+                <span data-mana={symbol}>{symbol}</span>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
     {#if !desktop}
+      {#if o.def.triggers?.some(t => t.on === 'attacks' && t.effects.some(e => e.k === 'pickOne' && e.randomUnlessDiscarded))}
+        {const discarded = $derived(gs.players[o.owner]?.discarded?.turn === gs.turn)}
+        <div class="attack-note" class:discarded data-testid="attack-note">
+          <strong>{discarded ? 'Controller chooses on attack' : 'Random choice on attack'}</strong>
+          {names[o.owner]} · {discarded ? 'Discarded this turn' : 'No discard yet this turn'}
+        </div>
+      {/if}
+      {#key o.id}
+        {#if lines.length}
+          <details class="printed rules" open>
+            <summary>Card text</summary>
+            {@render printedRules()}
+          </details>
+        {/if}
+      {/key}
+      {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       {#if o.exileAfterCast}<span class="chip">Exile after casting</span>{/if}
       {#if o.conduitTurn === gs.turn && gs.players[o.owner]?.graveyard.includes(o.id)}
         <span class="chip">Conduit of Worlds · Cast from graveyard this turn</span>
@@ -2560,6 +2589,22 @@
   .peek .rules p { margin: 4px 0; }
   .mullcards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .detail { display: flex; gap: 12px; align-items: flex-start; }
+  .detail.compact { align-items: center; background: linear-gradient(110deg, #263348, #141e30); border: 1px solid #ffffff1c; border-radius: 12px; padding: 8px; }
+  .identity { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; }
+  .printed-cost { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .printed-cost span { display: grid; place-items: center; min-width: 22px; padding-inline: 3px; height: 22px; border-radius: 50%; font-weight: 800; font-size: 13px; background: #ccd2dc; color: #101523; box-shadow: inset 0 -2px #0003; }
+  .printed-cost [data-mana=W] { background: #fff2bd; }
+  .printed-cost [data-mana=U] { background: #8ed6ff; }
+  .printed-cost [data-mana=B] { background: #c4b6cd; }
+  .printed-cost [data-mana=R] { background: #ff997f; }
+  .printed-cost [data-mana=G] { background: #88d4a0; }
+  .attack-note { padding: 8px 12px; border-left: 3px solid #ffc17c; background: #ffb96b12; font-size: 13px; }
+  .attack-note strong { display: block; color: #ffce92; font-size: 15px; }
+  .attack-note.discarded { border-color: #82ead1; background: #68efc110; }
+  .attack-note.discarded strong { color: #82ead1; }
+  .printed.rules { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .printed summary { padding: 11px 0; font-weight: 650; cursor: pointer; color: #ffe1ac; }
+  .printed.rules p { margin: 0 0 8px; }
   .rules { font-size: 14px; line-height: 1.4; }
   .rules p { margin: 6px 0 0; }
   .log div { padding: 2px 0; border-bottom: 1px solid var(--line); }

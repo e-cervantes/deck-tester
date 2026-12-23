@@ -1,12 +1,17 @@
 # UI handoff (engine → UI)
 
-~~Strikethrough~~ marks completed mobile work through [PR #56](https://github.com/e-cervantes/deck-tester/pull/56). Test instructions and regression saves remain active.
+~~Strikethrough~~ marks completed mobile work through [PR #58](https://github.com/e-cervantes/deck-tester/pull/58). Test instructions and regression saves remain active.
 
 ## Open mobile work
 
-- **Optional** — Explain on Typhoid Mary’s card sheet when the engine picks a mode at random.
 - **Waiting for engine data** — Show copy badges and discounted Equip costs.
 - **Waiting for engine choices** — Add the remaining Sublime Epiphany modes and player choices listed in sections 6, 9 and 10 when the engine exposes them.
+
+## ~~Phase 15 · Mobile card inspection~~
+
+- ~~The card sheet shows the type and mana cost above full-width rules. Tap Card text to collapse or reopen it.~~
+- ~~Typhoid Mary’s card sheet shows whether the controller has discarded this turn and who chooses the attack mode.~~
+- Doom Prevails seed 12 at actions 322 and 476 covers both states. Inspect Typhoid Mary in hand and on the battlefield, then rotate offline.
 
 ## ~~Phase 14 · Mobile combat feedback~~
 
@@ -48,7 +53,7 @@ Codex owns mobile browser UI, UX and browser tests. Claude owns engine rules, ca
 
 | Area | Status |
 | --- | --- |
-| Sections 1–6 | See the v0.42 follow-up below. The optional Typhoid Mary reminder remains open. Additional human choices require engine support. |
+| Sections 1–6 | See the v0.42 follow-up below. ~~Typhoid Mary reminder~~ shipped in Phase 15. Additional human choices require engine support. |
 | Sections 7 and 11 | ~~Bot continuation, mode confirmation and Pay X were fixed in #41 and #49. #50 fixed Equip confirmation and overlapping stack entries.~~ Keep the regression tests. |
 | Section 8 | ~~Mobile now warns about Menace during blocking and calls out a missing second blocker.~~ |
 | Section 9 | ~~Most status and cast labels shipped in #46.~~ Copy badges and accurate discounted Equip prices await engine data. |
@@ -70,7 +75,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 - ~~Battlefield cards use local crops of the cached small printing. Matching basics share a tile by tap state unless they have counters, attachments or a targeted copy. Tap a tile for the individual land controls.~~
 - ~~Hold a card to inspect it. Slide along the hand to compare cards. Exile and graveyard plays appear beside the hand. Foretold cards stay in their existing row. Hidden cards use a face-down placeholder.~~
 - ~~Cast labels cover mayhem, blitz, adventure, multikicker and exile cost permissions. The UI shows extra exile, battlefield and turn statuses, identifies per-opponent targets, distinguishes damage from life loss, and presents the three Black Market Connections selections using the existing seven engine options.~~
-- Future work includes the optional Typhoid Mary reminder, additional Sublime Epiphany options if the engine exposes them, and the engine-controlled choices listed in section 6. Keep the v0.41.0 bot continuation fix and tests.
+- Future work includes ~~the optional Typhoid Mary reminder~~, additional Sublime Epiphany options if the engine exposes them, and the engine-controlled choices listed in section 6. Keep the v0.41.0 bot continuation fix and tests.
 - The touch and mana browser test uses `effectSave(3, 16)` with Reign of Dragons. The human has one Mountain on the battlefield and another in hand. Playing the second creates one stack, and tapping a copy splits it.
 
 ## 1. Practice tab
@@ -106,7 +111,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 - ~~**"For each opponent, up to one target"** (Tri-Sentinel, Age of Ultron I, Kang Dynasty I and II): one `targetAsks` trigger per opponent, asked one after another, and each can be declined.~~
   - ~~The stack item's `ability.targetFilter.controller` is the opponent that ask is for.~~
   - ~~Put the opponent's name in the prompt ("Choose a creature P2 controls, or none").~~
-- **Typhoid Mary**: its "choose one" asks via `modeAsks` only if you discarded a card this turn. Otherwise the engine picks at random and logs "option N at random". Nothing to do beyond the existing mode UI, maybe a note in the card sheet.
+- ~~**Typhoid Mary**: its "choose one" asks via `modeAsks` only if you discarded a card this turn. Otherwise the engine picks at random and logs "option N at random". Nothing to do beyond the existing mode UI, maybe a note in the card sheet.~~
 - ~~**Black Market Connections**: "choose one or more" is offered as 7 `modeAsks` options, every non-empty combination of the three modes. A checkbox-style "select modes, then Confirm" UI fits the user's preferred pattern better than 7 long buttons. Map the chosen checkboxes to the option index (bit mask: mode 1 = 1, mode 2 = 2, mode 3 = 4, option index = mask − 1).~~
 
 ## 6. From v0.40.0 (PR #40: Revival Trance and Scions & Spellcraft at 100%)
