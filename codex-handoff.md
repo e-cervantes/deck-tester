@@ -51,7 +51,11 @@ The UI holds no rules. Read everything from `GameState` and `legalActions`, and 
 - **New state worth showing**: `GameObject.guarding` (Thancred: the guarded permanent is indestructible), soul counters on Reaper's Scythe (its `counters`), `stash` on Urianger (face-down exiled cards, show to its controller only), `jailedBy` (cards held until the monarch changes), `Player.mogCopyTurn` (Good King Mog: noncreature spells copy a token this turn).
 - **Engine picks to replace with choices later**: Celes's discard, Shadow and Rejoin, Tragic Arrogance, Gearhulk, Snort and Ruin Grinder's wheel, G'raha Tia's life payment, the Espers pick, Coin of Fate's opponent, Blue Mage's Cane copy, Dig Through Time's two cards.
 
-## 7. Testing rules (also in CLAUDE.md)
+## 7. Fixed in v0.41.0 (PR #41): the game stopped after an up-to choice
+- `confirmUpTo` and `confirmDivide` in `src/ui/Game.svelte` applied the choice and called `refresh()`, but never `advance()`. When a bot had to act next (for example after keeping a creature for a bot's Promise of Loyalty), the game stopped until the page was reloaded.
+- Both now `await refresh()` and then `void advance()`, like `act()`. Any new handler that calls `session.apply` directly must do the same. The browser test "goes on with the bots after an up-to choice is confirmed" covers it.
+
+## 8. Testing rules (also in CLAUDE.md)
 - E2E and other tests that play real decks use **only fully supported (100%) precons**. Never use generated decks or decks with flagged cards.
 - `effectSave(seed, actions)` in `tests/e2e/phone.e2e.ts` replays `ReignOfDragons_FDC` in all four seats. The current saves:
 
@@ -62,6 +66,7 @@ The UI holds no rules. Read everything from `GameState` and `legalActions`, and 
   | Defeat (human spells shown: 4) | 7 | 423 |
   | Strike arrow; reduced-motion life float | 1 | 114 |
   | Spell arrow (an opponent's Abrade aimed at our side) | 5 | 131 |
+  | Our up-to choice (a bot's Promise of Loyalty), then the bots act. Uses `CounterBlitzFinalFantasyX_FIC`, because Reign of Dragons never asks us an up-to choice | 3 | 722 |
 
 - Engine or card changes can shift these. When one breaks, find a new seed and action count for the same situation with a 100% deck. Don't switch to an unsupported deck or loosen the assertion.
   - Replay with the same loop as `effectSave`: bots, plus `makeBot(1, 31)` for the human.

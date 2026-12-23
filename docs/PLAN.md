@@ -518,3 +518,9 @@ Known approximations (engine picks where no choice UI exists yet):
 - Dig Through Time keeps the best two cards by a simple score. Archaeomancer's Map always puts a land onto the battlefield when it can.
 - Fandaniel's opponents sacrifice when the life loss would be 6 or more or lethal (they choose through the punish up-to ask).
 
+## Round 43 – Fix: the game stopped after confirming an up-to choice
+
+A shared bug report (Doom Prevails against Counter Blitz, Tramplesaurus Rex and Wretched Ranks) stopped on turn 27, right after the player chose the creature to keep for a bot's Promise of Loyalty. The engine was fine: replayed in Node, the bots carried on. The up-to and divide-damage sheets in `Game.svelte` applied the choice without restarting the bot loop. They now call `advance()` after `refresh()`, like every other action. A browser test with a seeded Counter Blitz game (seed 3, 722 actions) covers it.
+
+A search for more saves turned up an engine crash: a chosen token that is destroyed (Wakka destroying a Treasure) was named after it was gone. The names are now read before the choice is applied. A scenario test covers it.
+

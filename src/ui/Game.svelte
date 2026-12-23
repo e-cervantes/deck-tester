@@ -646,7 +646,7 @@
   let upToPicked = $state<number[]>([]);
   /** Divided damage being assigned on the divide sheet: target id (players are -(seat+1)) to damage. */
   let divideAlloc = $state<Record<number, number>>({});
-  function confirmDivide() {
+  async function confirmDivide() {
     const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0);
     divideAlloc = {};
     try {
@@ -654,11 +654,13 @@
     } catch {
       /* the choice changed under us */
     }
-    refresh();
+    // Like act(): the bots go on if they decide next (a Promise of Loyalty keep used to stop the game here).
+    await refresh();
+    void advance();
   }
     /** Flameblast Dragon: the X picked on the pay-X sheet (null: the engine's suggestion). */
   let payX = $state<number | null>(null);
-  function confirmUpTo(max: number) {
+  async function confirmUpTo(max: number) {
     const ids = upToPicked.slice(0, max);
     upToPicked = [];
     try {
@@ -667,7 +669,9 @@
     } catch {
       /* the choice changed under us */
     }
-    refresh();
+    // Like act(): the bots go on if they decide next (a Promise of Loyalty keep used to stop the game here).
+    await refresh();
+    void advance();
   }
   /** A trigger's "choose one" waiting on the mode sheet: the ticked option. */
   let triggerMode = $state<number | null>(null);

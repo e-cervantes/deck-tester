@@ -444,6 +444,21 @@ describe('Counter Blitz batch 3', () => {
     expect(s.objects[mate]!.counters).toBe(1);
   });
 
+  it('Wakka destroying an artifact token logs it without crashing (the token is gone at once)', () => {
+    let s = blankGame();
+    s.logging = true;
+    const w = give(s, 0, card('Wakka, Devoted Guardian'), 'battlefield', { ready: true });
+    const treasure = give(s, 1, { id: 'token:Treasure', name: 'Treasure', type: 'artifact', cost: { generic: 0 }, power: 0, toughness: 0 }, 'battlefield', { token: true });
+    s = act(s, { type: 'PassMain' });
+    s = act(s, { type: 'Attack', id: w, target: 1 });
+    s = act(s, { type: 'DoneAttacking' });
+    for (let n = 0; n < 30 && !s.upToAsks.length; n++) s = act(s, legalActions(s)[0]!);
+    s = act(s, { type: 'UpToChoice', id: treasure });
+    s = resolveAll(s);
+    expect(s.players[1]!.battlefield).not.toContain(treasure);
+    expect(s.log.some((l) => l.includes('destroys Treasure'))).toBe(true);
+  });
+
   it('Maester Seymour puts counters equal to its power on another creature, and monstrosity counts counters', () => {
     let s = blankGame();
     const ms = give(s, 0, card('Maester Seymour'), 'battlefield');
