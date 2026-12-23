@@ -4,9 +4,12 @@
  * Screenshots go to $E2E_SHOTS (default test-results/).
  */
 import { spawn, type ChildProcess, execSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { makeBot } from '../../src/ai';
+import { Session } from '../../src/ui/session';
 
 // Playwright and its browser are installed globally in this environment.
 // It is deliberately not a package dependency (a second copy would not match the installed browser),
@@ -132,7 +135,58 @@ afterAll(async () => {
   server?.kill();
 });
 
+// Play seeded practice games to a decision just before an effect, then resume in Chromium.
+function effectSave(seed: number, actions: number) {
+  const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
+  const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill('practice-R'), actions: [] }, read('cards'), read('decks'));
+  const human = makeBot(1, 31);
+  for (let i = 0; i < actions; i++) {
+    if (session.state.decider === 0) session.apply(session.autoAction() ?? human(session.state, session.legal()));
+    else session.botStep();
+  }
+  return JSON.stringify(session.toShared());
+}
+
 describe('phone portrait UI', () => {
+  // Seed 1 ends attacks against us on turn 8. Seed 2 resolves Unleash Fury on turn 12.
+  for (const [kind, seed, actions] of [['strike', 1, 45], ['spell', 2, 105]] as const) {
+    it(`draws a ${kind} arrow on the table and removes it after impact`, async () => {
+      const { ctx, page, errors } = await newContext({ speed: 'normal' });
+      await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(seed, actions));
+      await page.goto(URL);
+      // Hold the short SVG animation at impact for inspection, even on slow CI machines.
+      const pause = await page.addStyleTag({ content: '.effects .cue, .effects .arc, .effects .burst { animation-play-state: paused !important; animation-delay: -280ms !important; }' });
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      const cue = page.getByTestId(`fx-${kind}`).first();
+      await cue.locator('path[marker-end]').waitFor({ timeout: 5000 });
+      expect(await cue.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+
+      if (kind === 'strike') {
+        await page.getByTestId('my-life-float').first().waitFor({ timeout: 3000 });
+        expect(await page.locator('.mine .life-ring').count()).toBeGreaterThan(0);
+      }
+      await page.screenshot({ path: `${SHOTS}/fx-${kind}.png` });
+      await pause.evaluate((el: Element) => el.remove());
+      await cue.waitFor({ state: 'detached', timeout: 3000 });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  it('keeps damage readable without motion', async () => {
+    const { ctx, page } = await newContext({ speed: 'normal' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 45));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const delta = page.getByTestId('my-life-float').first();
+    await delta.waitFor({ timeout: 5000 });
+    expect(await delta.evaluate((el: Element) => getComputedStyle(el).animationName)).toBe('none');
+    expect(await page.getByTestId('fx-strike').count()).toBe(0);
+    expect(await page.getByTestId('turn-banner').isVisible()).toBe(false);
+    await ctx.close();
+  });
+
   it('shows the opening hand: one free mulligan, then cards go back', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
