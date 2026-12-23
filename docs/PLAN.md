@@ -451,3 +451,40 @@ Eshki Dragonclaw's Tarkir: Dragonstorm Commander deck: its 32 flagged cards now 
 - Mills: each milled card leaves the library, turns face up on the way (showing its name), darkens and sinks into the graveyard pill, which glows purple; a "Mill N" badge rises over the library.
 - At most five cards fly per player and move; the badge counts all of them. Nothing is shown during opening hands and mulligans, in replays, at instant speed or with reduced motion.
 - Display only: `libraryMoves(prev, next)` in src/ui/fx.ts reads which cards left each library for a hand or a graveyard. `playLibraryMoves` doesn't hold the game up (unlike destroy and exile effects).
+
+## Round 41 – Doom Prevails at 100% (engine and data only)
+
+Doom Prevails (Marvel Super Heroes Commander, Doctor Doom) has no unsupported card. Fully supported cards overall: 1,202 to 1,264 of 6,586. No UI file changed except one-line effect texts in src/ui/describe.ts; every choice reuses a kind the UI already shows (targets with Decline, "choose one" modes, up-to choices, discards).
+
+Engine additions:
+- Discards as events: `Player.discarded` (this turn's cards), `youDiscard` triggers (`landOnly`, `eachCard`: one per card).
+- Connive (`connive` effect, `connives` triggers). Syphon Mind. Mayhem (`CardDef.mayhem`, Cast `gy: 'mayhem'`).
+- Life as X (`xLife`: Toxic Deluge). `shrinkAll`, `notChosen` filters (Kindred Dominance), first noncreature spell each turn (`firstNoncreature`).
+- "For each opponent, up to one target ... that player controls" (`Trigger.perOpp`): one optional trigger per opponent, with `CardFilter.controller`. `CardFilter.or`.
+- Non-read-ahead Sagas whose chapters are all supported (`PLAIN_SAGAS`: Kang Dynasty, Age of Ultron).
+- Playing cards from other players' exile: `impulse.by`, `free`, `anyMana`, `handAfter`; a permanent cast or a land played that way enters under your control. `playFromExile` triggers (Klaw).
+- Free casts now (`castFree`): miracle {0} (Molecule Man), suspend with time counters (`Player.suspended`: Kang Prime, Doom's Time Platform), Lady Loki.
+- Unearth (Tri-Sentinel: exiled at end of turn or if it would leave). Temporary control until end of turn or the end of your next turn (`borrow`, `returnTurn2`). Goaded-damage triggers (Puppet Master). Combat damage aimed at the damaged player's permanents (`targetOfDamaged`: Stilt-Man).
+- Enchant opponent (Archnemesis: `enchantedPlayer`, `attackEnchanted`). Graveyard triggers when your commander enters or attacks (Endless Ranks of HYDRA). Convoke creatures remembered on the stack (Lethal Scheme). Flash for the next spell of a chosen type (Progenitor's Icon). `firstMain` triggers (first main phase only).
+- Short names like "Batroc" for "Batroc the Leaper" in rules text.
+
+Practice decks are removed. With ten precons at 100%, the generated Practice decks are no longer needed, and they reshuffled every time more cards became supported. Tests and the simulator now use fully supported precons:
+- the simulator's default pod: Calling All Angels, Keen Engineering, Wretched Ranks and Reign of Dragons;
+- the unit tests: the first four 100% decks;
+- the seeded browser tests: Reign of Dragons in all four seats.
+
+The deck list's Practice tab now only holds decks the player made (`kind: 'practice'`, `custom-` ids).
+
+Known approximations:
+- "You may exile" discard triggers (Moonstone, Containment Construct, Currency Converter) always exile.
+- Molecule Man's miracle always casts. Lady Loki always casts the card it finds.
+- Cards that can't be cast free right away go to their owner's hand: Auras, X spells, and spells with no legal target.
+- Glorious Purpose: the lands among the four go to your hand at once; spells not cast go there at end of turn.
+- Killmonger's victim sacrifices its cheapest artifact. Batroc's targets are creatures only.
+- Stilt-Man's "can't be sacrificed" is ignored.
+- Multikicker is shown as X (the number of times kicked).
+
+UI follow-ups (left for the UI work):
+- A "with mayhem" label for Cast `gy: 'mayhem'`.
+- The villainous choice reuses the punish up-to text ("sacrifice or take damage"); it should say "or lose 2 life and they draw two".
+- Suspended cards and their time counters (`Player.suspended`), and which player an Archnemesis enchants.

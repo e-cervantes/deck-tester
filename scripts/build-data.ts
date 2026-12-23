@@ -6,7 +6,6 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { deckCoverage, validateDeck, type CardLibrary, type DeckEntry } from '../src/data/library';
 import { convertDeck, type RawDeck } from '../src/data/mtgjson';
-import { generatePracticeDecks } from '../src/data/practice';
 
 const IN = 'data/cache/decks';
 const OUT = 'public/data';
@@ -36,8 +35,7 @@ for (const d of [...decks].sort((a, b) => Number(collector(a)) - Number(collecto
 for (const d of dropped) decks.splice(decks.indexOf(d), 1);
 if (dropped.length) console.log(`${dropped.length} duplicate decks left out: ${dropped.map((d) => d.id).join(', ')}`);
 
-const practice = generatePracticeDecks(lib);
-const all = [...practice, ...decks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name))];
+const all = [...decks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name))];
 
 let bad = 0;
 for (const d of all) {
@@ -59,7 +57,6 @@ const meta = {
   supportedCards,
   decks: all.length,
   precons: decks.length,
-  practice: practice.length,
   fullySupportedDecks: all.filter((d) => deckCoverage(d, lib).fully).length,
 };
 writeFileSync(`${OUT}/meta.json`, JSON.stringify(meta, null, 1));

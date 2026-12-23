@@ -135,10 +135,11 @@ afterAll(async () => {
   server?.kill();
 });
 
-// Play seeded practice games to a decision just before an effect, then resume in Chromium.
+// Play seeded games of a fully supported precon (all four seats) to a decision just before an effect, then resume in Chromium.
+const DECK = 'ReignOfDragons_FDC';
 function effectSave(seed: number, actions: number) {
   const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
-  const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill('practice-R'), actions: [] }, read('cards'), read('decks'));
+  const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill(DECK), actions: [] }, read('cards'), read('decks'));
   const human = makeBot(1, 31);
   for (let i = 0; i < actions; i++) {
     if (session.state.decider === 0) session.apply(session.autoAction() ?? human(session.state, session.legal()));
@@ -154,7 +155,7 @@ describe('desktop table', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(1, 230));
+    }, effectSave(18, 211));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const item = page.getByTestId('stack-item').first();
@@ -217,7 +218,7 @@ describe('desktop table', () => {
 });
 
 describe('phone portrait UI', () => {
-  for (const [result, seed, steps, spells] of [['Victory', 20, 442, 10], ['Defeat', 9, 372, 4]] as const) {
+  for (const [result, seed, steps, spells] of [['Victory', 11, 361, 9], ['Defeat', 7, 423, 4]] as const) {
     it(`shows a ${result} summary after resuming and resets the pod for a rematch`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
       // Resume one bot decision from the end of a real match.
@@ -240,7 +241,7 @@ describe('phone portrait UI', () => {
       await page.getByTestId('mulligan').waitFor();
       expect(await summary.count()).toBe(0);
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('deck-tester:current-game')!));
-      expect(saved.decks).toEqual(Array(4).fill('practice-R'));
+      expect(saved.decks).toEqual(Array(4).fill(DECK));
       expect(saved.seed).not.toBe(seed);
       expect(saved.actions).toEqual([]);
       expect(errors).toEqual([]);
@@ -303,8 +304,8 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
-  // Seed 1 ends attacks against us on turn 8. Seed 2 resolves Unleash Fury on turn 12.
-  for (const [kind, seed, actions] of [['strike', 1, 45], ['spell', 2, 105]] as const) {
+  // Seed 1 is just before attacks against us deal damage. Seed 5 resolves an opponent's Abrade aimed at our side.
+  for (const [kind, seed, actions] of [['strike', 1, 114], ['spell', 5, 131]] as const) {
     it(`draws a ${kind} arrow on the table and removes it after impact`, async () => {
       const { ctx, page, errors } = await newContext({ speed: 'normal' });
       await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(seed, actions));
@@ -331,7 +332,7 @@ describe('phone portrait UI', () => {
   it('keeps damage readable without motion', async () => {
     const { ctx, page } = await newContext({ speed: 'normal' });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 45));
+    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 114));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const delta = page.getByTestId('my-life-float').first();
@@ -541,8 +542,7 @@ describe('phone portrait UI', () => {
     expect(await picker.locator('.deck .chip.good').count()).toBe(0);
     const pcts = await picker.locator('.deck .chip.warn').evaluateAll((els: Element[]) => els.slice(0, 20).map((e: Element) => parseInt(e.textContent ?? '0', 10)));
     expect(pcts).toEqual([...pcts].sort((a, b) => b - a));
-    await picker.getByTestId('tab-practice').click();
-    expect(await picker.locator('.deck .chip.good').count()).toBeGreaterThan(0);
+    await picker.getByTestId('tab-full').click();
     // Picking a deck closes the list and shows it as yours.
     const name = ((await picker.locator('.deck b').nth(1).textContent()) ?? '').trim();
     await picker.locator('.deck').nth(1).click();
@@ -658,7 +658,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(1, 230));
+    }, effectSave(18, 211));
     await page.goto(URL);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await ctx.setOffline(true);

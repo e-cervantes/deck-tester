@@ -50,6 +50,10 @@ export interface CopyMods {
   addKeywords?: Keyword[];
   pt?: [number, number];
   creature?: boolean;
+  /** Not legendary (Spark Double, Living Laser's tokens). */
+  nonLegendary?: boolean;
+  /** Enters with an extra +1/+1 counter (Spark Double). */
+  plusCounter?: boolean;
 }
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
@@ -71,6 +75,12 @@ export interface CardFilter {
   notType?: CardType;
   /** The creature type or colour chosen as the source entered (Herald's Horn, banners). */
   chosen?: 'type' | 'color';
+  /** Not of the type chosen for the source (Kindred Dominance). */
+  notChosen?: boolean;
+  /** Controlled by this player (set when a trigger is queued: "that player controls"). */
+  controller?: number;
+  /** Matches any of these filters (on top of the other fields). */
+  or?: CardFilter[];
   tapped?: boolean;
   /** Not an artifact. */
   nonartifact?: boolean;
@@ -184,6 +194,10 @@ export type TargetSpec =
   | 'detour'
   /** A Human or an artifact an opponent controls (Opportunistic Dragon). */
   | 'oppHumanOrArtifact'
+  /** An artifact, creature or planeswalker (Bedevil). */
+  | 'artifactCreatureOrWalker'
+  /** A creature or planeswalker (Lethal Scheme). */
+  | 'creatureOrWalker'
   /** A creature with flying / without flying. */
   | 'flyingCreature'
   | 'nonflyingCreature';
@@ -227,7 +241,7 @@ export type Effect = XScaled &
       triggers?: Trigger[];
       activated?: Activated[];
     }
-  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
+  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean; /** Pumps the trigger's subject (granted melee). */ subject?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
@@ -326,7 +340,7 @@ export type Effect = XScaled &
   /** Prevent all combat damage this turn from creatures that are not of this subtype. */
   | { k: 'fogNon'; subtype: string }
   /** The engine picks one of these effect lists ("choose one" on a trigger). */
-  | { k: 'pickOne'; options: Effect[][]; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean }
+  | { k: 'pickOne'; options: Effect[][]; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean; /** One option at random, unless you discarded a card this turn (then you choose: Typhoid Mary). */ randomUnlessDiscarded?: boolean }
   /** For each creature your opponents control, make a 4/4 Beast that fights it. */
   | { k: 'predation' }
   /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
@@ -479,6 +493,60 @@ export type Effect = XScaled &
   | { k: 'damageByHand' }
   /** Goad the target until your next turn. */
   | { k: 'goad' }
+  /** Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). */
+  | { k: 'connive'; who: 'self' | 'target' | 'subject' }
+  /** Each other player discards a card; you draw a card for each card discarded this way (Syphon Mind). */
+  | { k: 'syphon' }
+  /** All creatures get -X/-X until end of turn (X from the spell). */
+  | { k: 'shrinkAll' }
+  /** The player who cast the triggering spell loses life equal to its mana value. */
+  | { k: 'loseSpellMv' }
+  /** Look at and exile the top card of each player's library; you may play them free for as long as they stay exiled. */
+  | { k: 'extractPower' }
+  /** Exile the top card of the damaged player's library; you may play it, spending any mana (Klaw). */
+  | { k: 'klaw' }
+  /** The discarded card (the subject) may be exiled: playable until the end of your next turn ('next'), this turn ('turn'), or kept with the source ('stash'). */
+  | { k: 'exileDiscarded'; until: 'next' | 'turn' | 'stash' }
+  /** Currency Converter: put a stashed card into its owner's graveyard; a land makes a Treasure, a nonland a 2/2 black Rogue. */
+  | { k: 'unstash' }
+  /** Glorious Purpose: +1/+1 counter on the subject and a plan counter here; the sixth sacrifices this and exiles four cards to cast free. */
+  | { k: 'plan' }
+  /** Lady Loki: exile the spell, then cards until a nonland card; damage each opponent by the mana value difference; cast that card free. */
+  | { k: 'ladyLoki' }
+  /** Miracle {0}: cast the drawn card (the subject) free if it is still in hand. */
+  | { k: 'miracle' }
+  /** Exile cards from the top until a nonland card; it gets two time counters and suspend (Kang Prime); or the target graveyard card (target). */
+  | { k: 'suspend'; target?: boolean }
+  /** Unearth: return this from your graveyard with haste; exile it at the next end step or if it would leave. */
+  | { k: 'unearth' }
+  /** Killmonger: +1/+0 for each artifact the defending player controls. */
+  | { k: 'pumpPerDefenderArtifact' }
+  /** The damaged player sacrifices an artifact of their choice. */
+  | { k: 'sacArtifact' }
+  /** Tap the target, goad it; until your next turn its combat damage to a player draws you a card (Kang Dynasty). */
+  | { k: 'dynasty' }
+  /** Villainous choice: the damaged player sacrifices a nontoken creature, or loses 2 life and you draw two cards. */
+  | { k: 'villainous' }
+  /** Draw a card for each other creature you control sharing a creature type with this; if you do, discard a card. */
+  | { k: 'titanDraw' }
+  /** The next spell of the chosen type you cast this turn can be cast as though it had flash. */
+  | { k: 'flashNext' }
+  /** Each creature that convoked this spell connives. */
+  | { k: 'conniveConvokers' }
+  /** Archnemesis: it enchants that player now (the attacking player, or the target). */
+  | { k: 'enchantPlayer' }
+  /** Gain control of the target until end of turn (`untilNext`: until the end of your next turn); untap it, haste, extra types. */
+  | { k: 'borrow'; untilNext?: boolean; untap?: boolean; haste?: boolean; addType?: string }
+  /** A goaded target that can't block this turn either (Puppet Master). */
+  | { k: 'goadNoBlock' }
+  /** Living Laser: a nonlegendary token copy, tapped and attacking, for each card you discarded this turn; exiled at the next end step. */
+  | { k: 'laserCopies' }
+  /** Loki: a nonlegendary Illusion token copy of the target, tapped and attacking; sacrificed (exiled) at the next end step. */
+  | { k: 'lokiCopy' }
+  /** Helmut Zemo: you may cast the target card from your graveyard this turn; it is exiled after; casting it gives the source a counter. */
+  | { k: 'zemo' }
+  /** Batroc: damage equal to its power to each of up to X creatures, X the times it was kicked (chosen). */
+  | { k: 'damageUpToKicked' }
   /** Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). */
   | { k: 'lookPut'; n: number; filter: CardFilter }
   /** A token copy of the target permanent, with changes (Will of the Temur). */
@@ -699,7 +767,19 @@ export type TriggerOn =
   /** The beginning of each of your main phases (Frontier Siege, Khans). */
   | 'mainStart'
   /** A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). */
-  | 'goadedAttacks';
+  | 'goadedAttacks'
+  /** You discard one or more cards (one trigger per discard event; `landOnly`: only if a land card was among them). */
+  | 'youDiscard'
+  /** A creature you control connives (the subject is that creature). */
+  | 'connives'
+  /** The beginning of your first (precombat) main phase only (Black Market Connections). */
+  | 'firstMain'
+  /** You play a card from exile (Klaw). */
+  | 'playFromExile'
+  /** One or more goaded creatures deal combat damage to one of your opponents (once per opponent). */
+  | 'goadedDamage'
+  /** You attack the player this Aura enchants (Archnemesis). */
+  | 'attackEnchanted';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -707,6 +787,22 @@ export interface Trigger extends Ability {
   spellMvCap?: boolean;
   /** Combat damage triggers with `once`: X is all the damage matching creatures dealt that player (Broodcaller Scourge). */
   sumDamage?: boolean;
+  /** youDiscard: only when at least one land card was discarded. */
+  landOnly?: boolean;
+  /** creatureAttacks: not the source itself ("other creatures you control have melee"). */
+  notSelf?: boolean;
+  /** cast: only the caster's first noncreature spell this turn (The Frightful Four). */
+  firstNoncreature?: boolean;
+  /** One copy of this trigger per opponent, each targeting only what that player controls, and each optional ("for each opponent, up to one target"). */
+  perOpp?: boolean;
+  /** youDiscard: one trigger for each card discarded (its subject), not one per discard. */
+  eachCard?: boolean;
+  /** combatDamage: the target must be controlled by the damaged player ("target ... that player controls"). */
+  targetOfDamaged?: boolean;
+  /** With fromGraveyard (Endless Ranks of HYDRA): when your commander enters or attacks. */
+  commanderOnly?: boolean;
+  /** The attack trigger caps its graveyard target's mana value at the source's power (Helmut Zemo). */
+  mvCapPower?: boolean;
   /** Limits creatureEtb, anyDies, dies and cast triggers to matching cards. */
   filter?: CardFilter;
   /** Counts the source itself too ("whenever ~ or another..."). */
@@ -954,7 +1050,7 @@ export interface CardDef {
   /** The engine picks one of these as it enters (Outpost Siege). */
   chooseMode?: string[];
   /** A Saga with read ahead: chapter abilities in order. */
-  saga?: Ability[];
+  saga?: (Ability & { perOpp?: boolean })[];
   /** Enters with this many counters. */
   entersWith?: number;
   /** You have hexproof. */
@@ -997,13 +1093,21 @@ export interface CardDef {
   /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
   enterAsCopy?: boolean;
   /** Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). */
-  copyOf?: { ownPower?: number; mods?: CopyMods };
+  copyOf?: { ownPower?: number; own?: boolean; mods?: CopyMods };
   /** The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. */
   omen?: CardDef;
   /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
   omenFace?: boolean;
   /** Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. */
   harmonize?: boolean;
+  /** Mayhem: castable from your graveyard for this cost if you discarded it this turn. */
+  mayhem?: Cost;
+  /** As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. */
+  xLife?: boolean;
+  /** Nonland cards in your hand have miracle {0} (Molecule Man). */
+  miracleZero?: boolean;
+  /** Enchant opponent (Archnemesis): cast targeting an opponent, it enchants that player. */
+  enchantOpponent?: boolean;
   /** Boast abilities you activate cost {1} less for each permanent of yours with this subtype. */
   boastDiscount?: string;
   /** Whenever a creature you control fights, it gets two +1/+1 counters at the next end step (Foe-Razer Regent). */
@@ -1130,6 +1234,16 @@ export interface GameObject {
   mustAttackP?: { turn: number; player: number };
   /** Opportunistic Dragon: muted while held (loses abilities, can't attack or block); undone when control returns. */
   heldMute?: boolean;
+  /** Archnemesis: the player this Aura enchants. */
+  enchantedPlayer?: number;
+  /** Unearthed: exiled at the next end step, or if it would leave the battlefield. */
+  unearthed?: boolean;
+  /** Temporary control: control goes back when this turn ends (Loki's Scepter, Stilt-Man). */
+  returnTurn2?: number;
+  /** Helmut Zemo: cast from the graveyard through this source (exiled after, the source gets a counter). */
+  zemoFrom?: number;
+  /** Cards exiled with this permanent (Currency Converter). */
+  stash?: number[];
   /** Hellkite Courser: goes back to the command zone at the next end step. */
   commandEnd?: boolean;
   /** Goaded: attacks each combat if able, a player other than `by` if able, until turn `until` starts. */
@@ -1149,7 +1263,16 @@ export interface GameObject {
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
   /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
-  impulse: { until: number; burn?: number; /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number; /** Spells only: a land can't be played (Dream Pillager). */ spellsOnly?: boolean } | undefined;
+  impulse: {
+    until: number;
+    burn?: number;
+    /** Exiled by this source (Furious Rise): playable until it exiles another. */ from?: number;
+    /** Spells only: a land can't be played (Dream Pillager). */ spellsOnly?: boolean;
+    /** Without paying its mana cost (Extract Power, Glorious Purpose). */ free?: boolean;
+    /** The player who may play it, when not its owner (Klaw, Extract Power). */ by?: number;
+    /** Mana of any type can be spent to cast it (Klaw). */ anyMana?: boolean;
+    /** Put into its owner's hand when the turn ends if it is still in exile (Glorious Purpose). */ handAfter?: boolean;
+  } | undefined;
   /** Creature types gained until end of turn. */
   tmpTypes: string[] | undefined;
   /** Base power and toughness until end of turn. */
@@ -1220,6 +1343,16 @@ export interface Player {
   pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step; /** Stays until end of turn (Savage Ventmaw). */ allTurn?: boolean };
   /** Cards drawn this turn. */
   drawsThisTurn: number;
+  /** Cards discarded this turn (mayhem, "if you discarded a card this turn"). */
+  discarded?: { turn: number; ids: number[] };
+  /** Noncreature spells cast this turn (The Frightful Four). */
+  noncreatureCast?: { turn: number; n: number };
+  /** Suspended cards this player owns (in exile) and their time counters. */
+  suspended?: { id: number; time: number }[];
+  /** Kang Dynasty: until that turn, combat damage to a player by these creatures draws this player a card. */
+  dynasty?: { until: number; ids: number[] };
+  /** Progenitor's Icon: the next spell of this creature type this turn has flash. */
+  flashType?: { turn: number; type: string };
   /** Times this player gained life this turn. */
   gainsThisTurn: number;
   /** Total life gained this turn. */
@@ -1286,6 +1419,8 @@ export interface StackItem {
   wardDue?: boolean;
   /** Ward was not paid: the spell or ability does nothing. */
   fizzle?: boolean;
+  /** Convoke: the creatures tapped to help cast it (Lethal Scheme: each connives). */
+  convokers?: number[];
   /** The object that set off a trigger (a creature that entered). */
   /** Cast triggers: the spell that was cast. */
   spell?: number;
@@ -1403,6 +1538,8 @@ export interface PendingUpTo {
   /** 'copy': changes the copy gets (name kept, extra types and keywords), and whether it lasts until end of turn only. */
   copyMods?: CopyMods;
   copyTemp?: boolean;
+  /** 'punish' (villainous choice): choosing nothing loses this much life instead of damage, and this player draws two cards. */
+  loseDrawFor?: number;
   /** 'fromTop': the cards looked at, which go to the bottom in a random order. */
   looked?: number[];
   /** 'vote': the players still to vote and the votes so far. */
@@ -1494,6 +1631,8 @@ export interface PendingDiscard {
   artifactEnds?: boolean;
   /** Each opponent takes damage equal to the discarded card's mana value (Summon: Kujata). */
   burnMv?: boolean;
+  /** Connive: a discarded nonland card puts a +1/+1 counter on this creature, then "connives" triggers fire. */
+  connive?: number;
 }
 
 export type Action =
@@ -1512,7 +1651,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

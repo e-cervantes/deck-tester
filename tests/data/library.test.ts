@@ -18,12 +18,10 @@ const decks: DeckEntry[] = haveData ? JSON.parse(readFileSync('public/data/decks
 const d = haveData ? describe : describe.skip;
 
 d('shipped data', () => {
-  it('has real precons and fully supported practice decks', () => {
-    const precons = decks.filter((x) => x.kind === 'precon');
-    const practice = decks.filter((x) => x.kind === 'practice');
-    expect(precons.length).toBeGreaterThan(150);
-    expect(practice.length).toBeGreaterThanOrEqual(8);
-    for (const p of practice) expect(deckCoverage(p, lib).fully).toBe(true);
+  it('ships only real precons, at least eight of them fully supported', () => {
+    expect(decks.every((x) => x.kind === 'precon')).toBe(true);
+    expect(decks.length).toBeGreaterThan(150);
+    expect(decks.filter((x) => deckCoverage(x, lib).fully).length).toBeGreaterThanOrEqual(8);
   });
 
   it('every deck has 100 cards, resolves in the library and respects colour identity', () => {
@@ -77,7 +75,7 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC', 'DraconicDestruction_SCD', 'TemurRoar_TDC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC', 'DraconicDestruction_SCD', 'TemurRoar_TDC', 'DoomPrevails_MSC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
     const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);
@@ -87,9 +85,9 @@ d('shipped data', () => {
     expect(['won', 'draw', 'timeout', 'stalled']).toContain(r.outcome);
   }, 30_000);
 
-  it('a pod of practice decks plays to a result with invariants intact', () => {
-    const practice = decks.filter((x) => x.kind === 'practice').slice(0, 4);
-    const built = practice.map((x) => buildDeck(x, lib));
+  it('a pod of fully supported precons plays to a result with invariants intact', () => {
+    const full = decks.filter((x) => deckCoverage(x, lib).fully).slice(0, 4);
+    const built = full.map((x) => buildDeck(x, lib));
     const cfg = { seed: 42, decks: built.map((b) => b.cards), commanders: built.map((b) => b.commander) };
     const r = runGame(cfg, [0, 1, 2, 3].map((i) => randomBot(i + 1)), { onStep: checkInvariants, maxTurns: 300 });
     expect(['won', 'draw', 'timeout']).toContain(r.outcome);

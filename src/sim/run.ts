@@ -5,13 +5,13 @@
  *                  [--workers N] [--max-turns N] [--json] [--list]
  *
  * Deck i plays seat (i + game) % 4, so every deck plays every seat equally
- * and seat bias cancels out. With no --decks it uses the first four practice
- * decks (or synthetic decks if the card data has not been built).
+ * and seat bias cancels out. With no --decks it uses four fully supported
+ * precons (or synthetic decks if the card data has not been built).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import type { DeckEntry } from '../data/library';
+import { deckCoverage, type CardLibrary, type DeckEntry } from '../data/library';
 import { emptyStats, mergeStats, wilson, type PodStats } from './pod';
 
 const argv = process.argv.slice(2);
@@ -27,17 +27,18 @@ const seed = Number(positional[1] ?? 1);
 const dataDir = flag('data') ?? 'public/data';
 const haveData = existsSync(`${dataDir}/decks.json`);
 const decks: DeckEntry[] = haveData ? JSON.parse(readFileSync(`${dataDir}/decks.json`, 'utf8')) : [];
+const lib: CardLibrary = haveData ? JSON.parse(readFileSync(`${dataDir}/cards.json`, 'utf8')) : {};
 
 if (bool('list')) {
   for (const d of decks) console.log(`${d.id.padEnd(40)} ${d.kind.padEnd(8)} ${d.name}`);
   process.exit(0);
 }
 
-/** A varied default pod: four practice decks in different colours, falling back to the first four. */
+/** A varied default pod: four fully supported precons in different colours, falling back to the first four fully supported. */
 function defaultPod(all: DeckEntry[]): string[] {
-  const practice = all.filter((d) => d.kind === 'practice').map((d) => d.id);
-  const preferred = ['practice-WU', 'practice-UB', 'practice-BR', 'practice-RG'].filter((id) => practice.includes(id));
-  return preferred.length === 4 ? preferred : practice.slice(0, 4);
+  const full = all.filter((d) => deckCoverage(d, lib).fully).map((d) => d.id);
+  const preferred = ['CallingAllAngels_FDC', 'KeenEngineering_FDC', 'WretchedRanks_FDC', 'ReignOfDragons_FDC'].filter((id) => full.includes(id));
+  return preferred.length === 4 ? preferred : full.slice(0, 4);
 }
 
 const ids: string[] | null = flag('decks')

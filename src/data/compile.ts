@@ -864,10 +864,14 @@ function normalizeLines(raw: RawCard): string[] {
   const text = raw.text ?? '';
   const shortName = raw.name.split(',')[0] as string;
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const names = [raw.name, shortName].filter((x, i, a) => x && a.indexOf(x) === i);
+  // "Batroc the Leaper" is called "Batroc" in its text.
+  const epithet = / the [A-Z]/.test(shortName) ? shortName.split(' the ')[0] as string : '';
+  const names = [raw.name, shortName, ...(epithet && new RegExp(`\\b${epithet}\\b(?! the)`).test(text) ? [epithet] : [])].filter((x, i, a) => x && a.indexOf(x) === i);
   const lines: string[] = [];
   for (let line of text.split('\n')) {
     line = line.replace(/\s*\([^)]*\)/g, '').replace(/\u2212/g, '-').trim();
+    // Regeneration doesn't exist in the engine, so "It can't be regenerated." changes nothing.
+    line = line.replace(/ (?:It|They) can't be regenerated\.$/, '');
     for (const n of names) line = line.replace(new RegExp(esc(n), 'g'), '~');
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
@@ -925,6 +929,9 @@ interface CostInfo {
 }
 
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+
+/** Sagas without read ahead whose chapters are all supported: they start at chapter I. */
+const PLAIN_SAGAS = new Set(['Kang Dynasty', 'Age of Ultron']);
 
 /** Omen halves (MTGJSON deck files carry only the creature face): cast from hand as a sorcery, then shuffled into the library. */
 const OMENS: Record<string, CardDef> = {
@@ -1107,7 +1114,7 @@ export function compileCard(raw: RawCard): Compiled {
   }
   // Creature Sagas (no read ahead) start at chapter I; other Sagas are supported only with read ahead.
   const creatureSaga = subtypes.includes('Saga') && types.includes('Creature');
-  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga))) {
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name)))) {
     issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))}`);
   }
 
@@ -1163,6 +1170,8 @@ export function compileCard(raw: RawCard): Compiled {
 
   const allLines = normalizeLines(raw);
   let havenDragons = false;
+  /** "{T}: Add one mana of any color. Spend this mana only to cast ..." next to a {C} ability. */
+  let anyForFilter: CardFilter | undefined;
   // Boast: the activated ability parsed from the line after "Boast — " gets the boast restriction.
   let boastFrom = -1;
   const markBoast = () => {
@@ -1438,6 +1447,293 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Doom Prevails, batch 2
+    if (/^nonland cards in your hand have miracle \{0\}\.?$/i.test(line)) {
+      def.miracleZero = true;
+      continue;
+    }
+    if (/^look at the top card of each player's library, then exile those cards face down\. you may play them without paying their mana costs for as long as they remain exiled\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'extractPower' }] };
+      continue;
+    }
+    if (/^whenever a creature you control connives, put a \+1\/\+1 counter on that creature and a plan counter on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'connives', effects: [{ k: 'plan' }] });
+      continue;
+    }
+    if (/^when the sixth plan counter is put on ~, sacrifice it\. if you do, exile the top four cards of your library\. you may cast any number of spells from among them without paying their mana costs\. put the rest into your hand\.?$/i.test(line) && triggers.some((t) => t.effects.some((e) => e.k === 'plan'))) {
+      continue; // part of the plan effect
+    }
+    if (/^whenever ~ attacks, you may cast target instant or sorcery card with mana value less than or equal to (?:his|her|its) power from your graveyard\. if that spell would be put into your graveyard, exile it instead\. if you cast a spell this way, put a \+1\/\+1 counter on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', target: 'ownGraveyardCard', targetFilter: { typeAny: ['instant', 'sorcery'] }, mayTarget: true, mvCapPower: true, effects: [{ k: 'zemo' }] });
+      continue;
+    }
+    if (/^I, II — for each opponent, tap up to one target creature that player controls\. goad those creatures\. until your next turn, whenever any of those creatures deals combat damage to a player, draw a card\.?$/i.test(line)) {
+      const ch = { target: 'creature' as const, perOpp: true, effects: [{ k: 'dynasty' as const }] };
+      (def.saga ??= []).push(ch, ch);
+      continue;
+    }
+    if (def.saga && /^target creature you control gets \+1\/\+1 until end of turn for each card in your hand and can't be blocked this turn\.?$/i.test(line)) {
+      def.saga.push({ target: 'ownCreature', effects: [{ k: 'pump', power: 0, toughness: 0, byX: 1, xFrom: { of: 'hand' }, keywords: ['unblockable'] }] });
+      continue;
+    }
+    if (PLAIN_SAGAS.has(raw.name) && /^for each opponent, destroy up to one target nonartifact creature that player controls\.?$/i.test(line)) {
+      (def.saga ??= []).push({ target: 'nonartifactCreature', perOpp: true, effects: [{ k: 'destroy' }] });
+      continue;
+    }
+    if (def.saga && /^for each opponent, you create a 2\/2 colorless Robot Villain artifact creature token\.?$/i.test(line)) {
+      def.saga.push({ effects: [{ k: 'token', n: 0, xFrom: { of: 'opponents' }, byX: 1, power: 2, toughness: 2, name: 'Robot Villain', artifact: true, subtypes: ['Robot', 'Villain'] }] });
+      continue;
+    }
+    if (def.saga && /^artifact creatures you control gain deathtouch until end of turn\. put a \+1\/\+1 counter on each of them\.?$/i.test(line)) {
+      def.saga.push({ effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['deathtouch'], filter: { artifact: true } }, { k: 'countersAll', filter: { artifact: true } }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, that player faces a villainous choice — they sacrifice a nontoken creature of their choice, or they lose 2 life and you draw two cards\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'villainous' }] });
+      continue;
+    }
+    if (/^whenever your commander enters or attacks, you may pay \{1\}\{B\}\. if you do, return ~ from your graveyard to your hand\.?$/i.test(line)) {
+      const back = { fromGraveyard: true, filter: { commander: true }, pay: { generic: 1, B: 1 }, effects: [{ k: 'toHandSelf' as const }] };
+      triggers.push({ on: 'creatureEtb', ...back }, { on: 'creatureAttacks', ...back });
+      continue;
+    }
+    if (/^whenever you play a card from exile, ~ gains indestructible until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'playFromExile', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['indestructible'] }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, look at the top card of that player's library, then exile it face down\. you may play it for as long as it remains exiled\. mana of any type can be spent to cast a spell this way\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'klaw' }] });
+      continue;
+    }
+    if (/^~ enters with a \+1\/\+1 counter on (?:him|her|it) for each time (?:he|she|it) was kicked\.?$/i.test(line) && def.xTimes === 2) {
+      def.xCounters = true;
+      continue;
+    }
+    if (/^when ~ enters, (?:he|she|it) deals damage equal to (?:his|her|its) power to each of up to X targets, where X is the number of times (?:he|she|it) was kicked\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'damageUpToKicked' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, (?:he|she|it) gets \+1\/\+0 until end of turn for each artifact defending player controls\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'pumpPerDefenderArtifact' }] });
+      continue;
+    }
+    if (/^whenever ~ deals combat damage to a player, that player sacrifices an artifact of their choice and you create a Treasure token\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'sacArtifact' }] });
+      continue;
+    }
+    if (/^whenever you cast your first instant, sorcery, or Villain spell each turn, exile it, then exile cards from the top of your library until you exile a nonland card\. ~ deals damage to each opponent equal to the difference between that spell's mana value and that nonland card's mana value\. you may cast that card without paying its mana cost\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', oncePerTurn: true, filter: { or: [{ type: 'instant' }, { type: 'sorcery' }, { subtype: 'Villain' }] }, effects: [{ k: 'ladyLoki' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, for each card you've discarded this turn, create a token that's a copy of ~, except the token isn't legendary\. the tokens enter tapped and attacking\. exile the tokens at the beginning of the next end step\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'laserCopies' }] });
+      continue;
+    }
+    if (/^when ~ enters, gain control of target creature until end of turn\. untap that creature\. until end of turn, it becomes a Villain in addition to its other types and gains haste\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'creature', effects: [{ k: 'borrow', untap: true, haste: true, addType: 'Villain' }] });
+      continue;
+    }
+    if (/^whenever you attack, goad target creature an opponent controls\. it can't block this turn\.?$/i.test(line)) {
+      triggers.push({ on: 'youAttack', target: 'opponentCreature', effects: [{ k: 'goadNoBlock' }] });
+      continue;
+    }
+    if (/^whenever one or more goaded creatures deal combat damage to one of your opponents, create a Treasure token\.?$/i.test(line)) {
+      triggers.push({ on: 'goadedDamage', effects: [{ k: 'treasure', n: 1 }] });
+      continue;
+    }
+    if (/^whenever one or more Villains you control deal combat damage to a player, gain control of target noncreature, nonland permanent that player controls until the end of your next turn\. it gains "~ can't be sacrificed" until the end of your next turn\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', once: true, filter: { subtype: 'Villain' }, targetOfDamaged: true, target: 'permanent', targetFilter: { typeAny: ['artifact', 'enchantment', 'planeswalker'] }, effects: [{ k: 'borrow', untilNext: true }] });
+      continue;
+    }
+    if (/^enchant opponent$/i.test(line)) {
+      def.enchantOpponent = true;
+      def.spell = { target: 'opponent', effects: [] };
+      continue;
+    }
+    if (/^whenever you attack enchanted player, that player loses 2 life\. you draw a card and gain 2 life\.?$/i.test(line)) {
+      triggers.push({ on: 'attackEnchanted', effects: [{ k: 'lose', n: 2, who: 'target' }, { k: 'draw', n: 1 }, { k: 'gain', n: 2 }] });
+      continue;
+    }
+    if (/^whenever a player attacks you, you may attach ~ to that player\.?$/i.test(line)) {
+      triggers.push({ on: 'oppAttacksYou', effects: [{ k: 'enchantPlayer' }] });
+      continue;
+    }
+    if ((m = /^(when ~ enters|whenever ~ attacks), exile cards from the top of your library until you exile a nonland card\. put two time counters on that card\. if it doesn't have suspend, it gains suspend\.?$/i.exec(line))) {
+      triggers.push({ on: /enters/i.test(m[1] as string) ? 'etb' : 'attacks', effects: [{ k: 'suspend' }] });
+      continue;
+    }
+    if (/^whenever you attack, exile target nonland card from your graveyard with two time counters on it\. if it doesn't have suspend, it gains suspend\.?$/i.test(line)) {
+      triggers.push({ on: 'youAttack', target: 'ownGraveyardCard', targetFilter: { notType: 'land' }, effects: [{ k: 'suspend', target: true }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, create a tapped and attacking token that's a copy of another target Villain you control, except it isn't legendary and it's an Illusion in addition to its other types\. sacrifice that token at the beginning of the next end step\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', target: 'otherOwnCreature', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'lokiCopy' }] });
+      continue;
+    }
+    if (/^whenever one or more Villains you control deal combat damage to a player, draw a card\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', once: true, filter: { subtype: 'Villain' }, effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, choose one at random\. if you discarded a card this turn, you choose one instead\.$/i.test(line)) {
+      const bullets: string[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*/, ''));
+      if (bullets.length === 3 && /create a treasure token/i.test(bullets[0] as string) && /draw a card/i.test(bullets[1] as string) && /each opponent loses 2 life and you gain 2 life/i.test(bullets[2] as string)) {
+        triggers.push({ on: 'attacks', effects: [{ k: 'pickOne', randomUnlessDiscarded: true, options: [[{ k: 'treasure', n: 1 }], [{ k: 'draw', n: 1 }], [{ k: 'lose', n: 2, who: 'eachOpp' }, { k: 'gain', n: 2 }]] }] });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^when ~ enters, for each opponent, ~ deals 3 damage to up to one target creature that player controls\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'creature', perOpp: true, effects: [{ k: 'damage', n: 3 }] });
+      continue;
+    }
+    if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(line))) {
+      activated.push({ tap: false, mana: parseManaCost(m[1] as string).cost, fromGraveyard: true, sorcery: true, effects: [{ k: 'unearth' }] });
+      continue;
+    }
+    if (/^at the beginning of your first main phase, choose one or more —$/i.test(line)) {
+      const bullets: string[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*(?:[^—]+ — )?/, ''));
+      const parts = bullets.map((b) =>
+        /^create a treasure token\. you lose 1 life\.?$/i.test(b) ? [{ k: 'treasure' as const, n: 1 }, { k: 'lose' as const, n: 1, who: 'you' as const }]
+        : /^draw a card\. you lose 2 life\.?$/i.test(b) ? [{ k: 'draw' as const, n: 1 }, { k: 'lose' as const, n: 2, who: 'you' as const }]
+        : /^create a 3\/2 colorless shapeshifter creature token with changeling\. you lose 3 life\.?$/i.test(b) ? [{ k: 'token' as const, n: 1, power: 3, toughness: 2, name: 'Shapeshifter', subtypes: ['Shapeshifter'], keywords: ['changeling' as const] }, { k: 'lose' as const, n: 3, who: 'you' as const }]
+        : null,
+      );
+      if (parts.length === 3 && parts.every((p) => p)) {
+        // "Choose one or more": every non-empty set of the three, as options.
+        const options: Effect[][] = [];
+        for (let mask = 1; mask < 8; mask++) options.push(parts.flatMap((p, i) => (mask & (1 << i) ? (p as Effect[]) : [])));
+        triggers.push({ on: 'firstMain', effects: [{ k: 'pickOne', options }] });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^destroy target creature or planeswalker\. each creature that convoked ~ connives\.?$/i.test(line)) {
+      def.spell = { target: 'creatureOrWalker', effects: [{ k: 'destroy' }, { k: 'conniveConvokers' }] };
+      continue;
+    }
+    if (/^whenever you discard a card, you may exile that card from your graveyard\.?$/i.test(line)) {
+      triggers.push({ on: 'youDiscard', eachCard: true, effects: [{ k: 'exileDiscarded', until: 'stash' }] });
+      continue;
+    }
+    if (/^whenever you discard a card, you may exile that card from your graveyard\. if you do, (?:until the end of your next turn, you may play that card|you may play that card this turn)\.?$/i.test(line)) {
+      triggers.push({ on: 'youDiscard', eachCard: true, effects: [{ k: 'exileDiscarded', until: /next turn/i.test(line) ? 'next' : 'turn' }] });
+      continue;
+    }
+    if (/^\{2\}, \{T\}: draw a card, then discard a card\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 2 }, effects: [{ k: 'draw', n: 1 }, { k: 'discard', n: 1 }] });
+      continue;
+    }
+    if (/^\{T\}: put a card exiled with ~ into its owner's graveyard\. if it's a land card, create a Treasure token\. if it's a nonland card, create a 2\/2 black Rogue creature token\.?$/i.test(line)) {
+      activated.push({ tap: true, effects: [{ k: 'unstash' }] });
+      continue;
+    }
+    if (/^\{T\}: the next spell of the chosen type you cast this turn can be cast as though it had flash\.?$/i.test(line)) {
+      activated.push({ tap: true, effects: [{ k: 'flashNext' }] });
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of a creature or planeswalker you control, except it enters with an additional \+1\/\+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.copyOf = { own: true, mods: { nonLegendary: true, plusCounter: true } };
+      continue;
+    }
+    if ((m = /^(when ~ enters|whenever ~ attacks), you may draw a card for each other creature you control that shares a creature type with it\. if you do, discard a card\.?$/i.exec(line))) {
+      triggers.push({ on: /enters/i.test(m[1] as string) ? 'etb' : 'attacks', effects: [{ k: 'titanDraw' }] });
+      continue;
+    }
+    if (/^\{T\}: add one mana of any color\. spend this mana only to cast a Villain spell or to activate an ability of a Villain source\.?$/i.test(line)) {
+      anyForFilter = { subtype: 'Villain' };
+      continue;
+    }
+    if (/^\{T\}: add one mana of any color\. spend this mana only to cast a creature spell of the chosen type(?: or activate an ability of a creature source of the chosen type)?\.?$/i.test(line)) {
+      anyForFilter = { type: 'creature', chosen: 'type' };
+      continue;
+    }
+    if (/^\{3\}, \{T\}: target Villain you control connives\. activate only as a sorcery\.?$/i.test(line)) {
+      activated.push({ tap: true, mana: { generic: 3 }, sorcery: true, target: 'ownCreature', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'connive', who: 'target' }] });
+      continue;
+    }
+    if (/^whenever you cast a spell with mana value 4 or greater, you may exile the top card of your library\. if you do, you may play that card until you exile another card with ~\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', filter: { minMv: 4 }, effects: [{ k: 'furiousRise' }] });
+      continue;
+    }
+    // Doom Prevails, batch 1
+    if (/^whenever you discard one or more land cards, each opponent loses (\d+) life\.?$/i.test(line)) {
+      triggers.push({ on: 'youDiscard', landOnly: true, effects: [{ k: 'lose', n: Number(/(\d+) life/.exec(line)![1]), who: 'eachOpp' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, target Villain you control gains menace until end of turn\. it connives\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'ownCreature', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['menace'] }, { k: 'connive', who: 'target' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, (?:he|she|it|~) connives\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'connive', who: 'self' }] });
+      continue;
+    }
+    if (/^whenever another Villain you control enters, ~ connives\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Villain' }, effects: [{ k: 'connive', who: 'self' }] });
+      continue;
+    }
+    if (/^whenever another Villain you control enters, you may have it connive\. do this only once each turn\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Villain' }, oncePerTurn: true, effects: [{ k: 'connive', who: 'subject' }] });
+      continue;
+    }
+    if (/^whenever a creature you control connives, put a \+1\/\+1 counter on each Villain you control\.?$/i.test(line)) {
+      triggers.push({ on: 'connives', effects: [{ k: 'countersAll', filter: { subtype: 'Villain' } }] });
+      continue;
+    }
+    if (/^whenever a creature you control connives, you may pay \{1\}\. if you do, create a 2\/2 colorless Robot Villain artifact creature token\.?$/i.test(line)) {
+      triggers.push({ on: 'connives', pay: { generic: 1 }, effects: [{ k: 'token', n: 1, power: 2, toughness: 2, name: 'Robot Villain', artifact: true, subtypes: ['Robot', 'Villain'] }] });
+      continue;
+    }
+    if ((m = /^mayhem ((?:\{[^}]+\})+)$/i.exec(line))) {
+      def.mayhem = parseManaCost(m[1] as string).cost;
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of a creature you control, except (?:his|her|its) name is ~\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.copyOf = { own: true, mods: { name: raw.name } };
+      continue;
+    }
+    if (/^destroy target artifact, creature, or planeswalker\.?$/i.test(line)) {
+      def.spell = { target: 'artifactCreatureOrWalker', effects: [{ k: 'destroy' }] };
+      continue;
+    }
+    if (/^each other player discards a card\. you draw a card for each card discarded this way\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'syphon' }] };
+      continue;
+    }
+    if (/^when ~ enters, return target Villain card from your graveyard to your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'ownGraveyardCard', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'regrow' }] });
+      continue;
+    }
+    if (/^for each opponent, you create a 2\/1 black Villain creature token with menace\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'token', n: 0, xFrom: { of: 'opponents' }, byX: 1, power: 2, toughness: 1, name: 'Villain', colors: ['B'], keywords: ['menace'], subtypes: ['Villain'] }] };
+      continue;
+    }
+    if (/^as an additional cost to cast ~, pay X life\.?$/i.test(line) && /^all creatures get -X\/-X until end of turn\.?$/i.test(allLines[li + 1] ?? '')) {
+      def.xCost = true;
+      def.xLife = true;
+      def.spell = { effects: [{ k: 'shrinkAll' }] };
+      li += 1;
+      continue;
+    }
+    if (/^choose a creature type\. destroy all creatures that aren't of the chosen type\.?$/i.test(line)) {
+      def.chooseType = 'type';
+      def.spell = { effects: [{ k: 'destroyAll', filter: { notChosen: true } }] };
+      continue;
+    }
+    if (/^whenever an opponent casts their first noncreature spell each turn, that player loses life equal to that spell's mana value\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', who: 'opp', firstNoncreature: true, effects: [{ k: 'loseSpellMv' }] });
+      continue;
+    }
+    if (/^~ can't be blocked\.?$/i.test(line)) {
+      keywords.add('unblockable');
+      continue;
+    }
+    if (/^other creatures you control have melee\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureAttacks', notSelf: true, effects: [{ k: 'pump', power: 0, toughness: 0, byX: 1, xFrom: { of: 'opponentsAttacked' }, subject: true }] });
       continue;
     }
     // Temur Roar, batch 2
@@ -2969,11 +3265,12 @@ export function compileCard(raw: RawCard): Compiled {
     else if (!def.basic && !issues.length) issues.push('mana ability');
   }
   if (mana && havenDragons) mana = { ...mana, anyFor: { subtype: 'Dragon' } };
+  if (mana && anyForFilter) mana = { ...mana, anyFor: anyForFilter };
   if (mana) def.mana = mana;
   if (type === 'artifact' && !mana && (raw.text ?? '').includes('Add ')) {
     // e.g. mana rocks with extra clauses: left flagged by the unmatched line already.
   }
-  if (subtypes.includes('Aura') && !def.attach) issues.push('Aura without a supported enchant line');
+  if (subtypes.includes('Aura') && !def.attach && !def.enchantOpponent) issues.push('Aura without a supported enchant line');
   if (subtypes.includes('Equipment') && !activated.some((a) => a.sorcery)) issues.push('Equipment without a supported equip cost');
   if (keywords.size) def.keywords = [...keywords];
   if (triggers.length) def.triggers = triggers;
@@ -2986,7 +3283,7 @@ export function compileCard(raw: RawCard): Compiled {
   if (def.dynamicPower) {
     for (let i = issues.length - 1; i >= 0; i--) if (/^power /.test(issues[i] as string)) issues.splice(i, 1);
   }
-  if (creatureSaga && def.saga) def.plainSaga = true;
+  if ((creatureSaga || PLAIN_SAGAS.has(raw.name)) && def.saga) def.plainSaga = true;
   // "Exile ... until ~ leaves the battlefield": the card returns what it holds when it leaves.
   if (JSON.stringify([def.triggers, def.saga, def.spell, activated]).includes('"exileHeld')) def.holdsExile = true;
   // A word read as a creature type that is really a colour, card type or state ("Attacking creatures",

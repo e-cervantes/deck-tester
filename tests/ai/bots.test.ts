@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeBot } from '../../src/ai';
-import { buildDeck, type CardLibrary, type DeckEntry } from '../../src/data/library';
+import { buildDeck, deckCoverage, type CardLibrary, type DeckEntry } from '../../src/data/library';
 import {
   applyAction,
   checkInvariants,
@@ -80,11 +80,11 @@ describe('heuristic bots', () => {
 });
 
 const have = existsSync('public/data/decks.json');
-(have ? describe : describe.skip)('bots on real practice decks', () => {
+(have ? describe : describe.skip)('bots on fully supported precons', () => {
   it('play a four-deck pod to a result', () => {
     const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
     const decks: DeckEntry[] = JSON.parse(readFileSync('public/data/decks.json', 'utf8'));
-    const pod = decks.filter((d) => d.kind === 'practice').slice(0, 4).map((d) => buildDeck(d, lib));
+    const pod = decks.filter((d) => deckCoverage(d, lib).fully).slice(0, 4).map((d) => buildDeck(d, lib));
     const cfg = { seed: 5, decks: pod.map((b) => b.cards), commanders: pod.map((b) => b.commander) };
     const r = runGame(cfg, [1, 1, 2, 2].map((l, i) => makeBot(l as 1 | 2, i)), { onStep: checkInvariants, maxTurns: 300 });
     expect(r.outcome).not.toBe('timeout');
