@@ -1,11 +1,17 @@
 # UI handoff (engine → UI)
 
-~~Strikethrough~~ marks completed mobile work through [PR #58](https://github.com/e-cervantes/deck-tester/pull/58). Test instructions and regression saves remain active.
+~~Strikethrough~~ marks completed mobile work through [PR #59](https://github.com/e-cervantes/deck-tester/pull/59). Test instructions and regression saves remain active.
 
 ## Open mobile work
 
 - **Waiting for engine data** — Show copy badges and discounted Equip costs.
 - **Waiting for engine choices** — Add the remaining Sublime Epiphany modes and player choices listed in sections 6, 9 and 10 when the engine exposes them.
+
+## ~~Phase 16 · Mobile graveyard and exile~~
+
+- ~~Tap a graveyard or exile count to browse that zone, newest first. Switch zones or search visible cards by name or type. Face-down cards stay anonymous and cannot be inspected.~~
+- ~~Close a card to return to the same zone, search and scroll position.~~
+- Doom Prevails seed 12 at action 476 covers six graveyard cards and one exiled card. Search for land, inspect Terramorphic Expanse and close it. Rotate offline and switch to exile.
 
 ## ~~Phase 15 · Mobile card inspection~~
 

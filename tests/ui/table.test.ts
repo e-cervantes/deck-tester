@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile } from '../../src/ui/table';
+import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -49,4 +49,13 @@ describe('mobile choice instructions', () => {
     for (const word of ['graveyard', 'tapped', '2 extra counters', 'haste', 'bottom', 'end step']) expect(text).toContain(word);
     expect(mobilePrompt({ what: 'counters' })).toBe('');
   });
+});
+
+it('searches visible zone names and types newest first without exposing hidden cards', () => {
+  const cards = [land(1), { ...land(2, 'Forest'), owner: 1, foretold: 3 }, land(3)];
+  const visible = (card: GameObject) => visibleExile(card, 0);
+  expect(zoneResults(cards, visible, '')).toEqual([cards[2], null, cards[0]]);
+  expect(zoneResults(cards, visible, ' forest ')).toEqual([]);
+  expect(zoneResults(cards, visible, ' LAND ')).toEqual([cards[2], cards[0]]);
+  expect(cards.map(c => c.id)).toEqual([1, 2, 3]);
 });
