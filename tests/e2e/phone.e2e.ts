@@ -256,6 +256,85 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  async function openHandChoice(save: string, name: string) {
+    const ctx = await newContext();
+    const { page } = ctx;
+    await page.addInitScript((game: string) => {
+      localStorage.setItem('deck-tester:current-game', game);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, save);
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    // Aim for the exposed left edge in the overlapping hand.
+    await page.locator(`.hand .can [data-name="${name}"]`).tap({ position: { x: 12, y: 32 }, timeout: 5000 });
+    await page.getByRole('dialog', { name, exact: true }).waitFor({ timeout: 4000 });
+    return ctx;
+  }
+
+  it('shows the Escalate mana and tracks the next target across skipped modes', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(1, 152, 'TramplesaurusRex_FDC'), 'Collective Resistance');
+    const options = page.getByTestId('mode-option');
+    const price = page.getByTestId('escalate-cost');
+    await options.nth(0).tap();
+    expect(await price.innerText()).toContain('No extra cost');
+    await options.nth(2).tap();
+    expect(await price.innerText()).toContain('+{G}');
+    await options.nth(1).tap();
+    expect(await price.innerText()).toContain('+{G}{G}');
+    expect(await page.getByTestId('cast-modes').isDisabled()).toBe(true);
+    await options.nth(1).tap();
+    await page.screenshot({ path: `${SHOTS}/escalate-mana.png` });
+    await page.getByTestId('cast-modes').first().tap();
+    expect(await actionAt(page, 152)).toMatchObject({ type: 'Cast', mode: 4 });
+    expect(await page.getByTestId('target-progress').innerText()).toContain('Target 2 of 2');
+    await page.getByTestId('pick-options').locator('button.primary').first().tap();
+    expect(await actionAt(page, 153)).toMatchObject({ type: 'PickTarget' });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('pays the Escalate tap cost after picking targets', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(33, 211, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
+    const options = page.getByTestId('mode-option');
+    await options.nth(0).tap();
+    await options.nth(1).tap();
+    await options.nth(2).tap();
+    expect(await page.getByTestId('escalate-cost').innerText()).toContain('Tap 2 creatures');
+    await page.setViewportSize({ width: 740, height: 360 });
+    await options.nth(2).tap();
+    expect(await page.getByTestId('escalate-cost').innerText()).toContain('Tap 1 creature');
+    await page.getByTestId('cast-modes').first().tap();
+    await page.getByTestId('pick-options').locator('button.primary').first().tap({ timeout: 4000 });
+    await page.getByRole('button', { name: 'Close', exact: true }).tap({ timeout: 4000 });
+    await page.locator('footer').getByRole('button', { name: 'Choose' }).tap({ timeout: 4000 });
+    await page.getByTestId('escalate-tap').first().tap({ timeout: 4000 });
+    expect(await actionAt(page, 213)).toMatchObject({ type: 'TapChoice' });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('labels basic landcycling and puts the chosen land in hand', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(3, 5, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
+    await page.getByRole('button', { name: /^Basic landcycling/ }).tap({ timeout: 4000 });
+    const land = page.getByTestId('search-options').locator('button.primary').first();
+    await land.waitFor({ timeout: 7000 });
+    const name = (await land.innerText()).split(' (')[0].trim();
+    const cards = page.locator(`.hand [data-name="${name}"]`);
+    const before = await cards.count();
+    await land.tap();
+    await expect.poll(() => cards.count()).toBe(before + 1);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('keeps Suspend distinct from cycling', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(8, 51, 'FederationFleet_TRC'), 'Chronomantic Escape');
+    await page.getByRole('button', { name: /^Suspend 3/ }).tap({ timeout: 4000 });
+    expect(await actionAt(page, 51)).toMatchObject({ type: 'Activate', id: 62 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows Station progress and taps the chosen pilot', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
@@ -284,6 +363,27 @@ describe('phone portrait UI', () => {
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const combat = page.getByTestId('combat');
     await combat.waitFor({ timeout: 5000 });
+    expect(await combat.innerText()).toContain('Menace needs 2 blockers');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 780 });
+      const bar = await combat.boundingBox();
+      const top = await page.locator('.opp-half').boundingBox();
+      const bottom = await page.locator('.my-half').boundingBox();
+      expect(bar.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(bottom.y + 1);
+      expect(await combat.locator('span').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await combat.tap();
+    const sheet = page.getByRole('dialog', { name: 'Combat review' });
+    await sheet.locator('summary').first().tap({ timeout: 3500 });
+    await page.screenshot({ path: `${SHOTS}/combat-review.png` });
+    await sheet.locator('.block-choice').first().tap();
+    expect(await actionAt(page, 126)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
+    expect(await combat.innerText()).toContain('Menace needs 1 more blocker');
+    await page.screenshot({ path: `${SHOTS}/combat-menace.png` });
+    await combat.tap();
+    await sheet.getByRole('button', { name: 'Undo block' }).tap();
+    expect(await actionAt(page, 127)).toMatchObject({ type: 'Unblock', blocker: 100 });
     expect(await combat.innerText()).toContain('Menace needs 2 blockers');
     expect(errors).toEqual([]);
     await ctx.close();
@@ -322,6 +422,10 @@ describe('phone portrait UI', () => {
     const items = stack.getByTestId('stack-item');
     await items.first().waitFor({ timeout: 5000 });
     expect(await items.count()).toBe(4);
+    await stack.getByRole('button', { name: 'Review combat' }).tap({ timeout: 4000 });
+    const review = page.getByRole('dialog', { name: 'Combat review' });
+    expect(await review.locator('.matchup').count()).toBeGreaterThan(1);
+    await review.getByRole('button', { name: 'Close' }).tap();
     for (const [width, height] of [[384, 640], [740, 360]] as const) {
       await page.setViewportSize({ width, height });
       await items.first().scrollIntoViewIfNeeded();
@@ -464,7 +568,8 @@ describe('phone portrait UI', () => {
     it(`mobile drag handles ${name} and cancels off target`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
       await page.addInitScript((save: string) => {
-        localStorage.setItem('deck-tester:current-game', save);
+        // Seed once so reloading tests the app's own saved declaration.
+        if (!localStorage.getItem('deck-tester:current-game')) localStorage.setItem('deck-tester:current-game', save);
         localStorage.setItem('deck-tester:images', 'off');
       }, effectSave(seed, step));
       await page.goto(URL);
@@ -497,6 +602,30 @@ describe('phone portrait UI', () => {
         expect(await page.getByRole('dialog').count()).toBe(0);
       }
       await expect.poll(saved, { timeout: 4000 }).toMatchObject(expected);
+      if (name === 'attack' || name === 'block') {
+        const review = page.getByTestId('combat');
+        await page.getByRole('button', { name: name === 'attack' ? 'Done attacking' : 'Done blocking' }).waitFor({ timeout: 4000 });
+        await page.screenshot({ path: `${SHOTS}/review-${name}.png` });
+        await review.tap({ timeout: 4000 });
+        const dialog = page.getByRole('dialog', { name: 'Combat review' });
+        if (name === 'attack') {
+          await dialog.waitFor({ timeout: 4000 });
+          expect(await dialog.locator('.pt').innerText()).toBe('1/1');
+        }
+        await dialog.getByRole('button', { name: `Undo ${name}` }).tap({ timeout: 4000 });
+        expect(await actionAt(page, step + 1)).toMatchObject({ type: name === 'attack' ? 'Unattack' : 'Unblock' });
+        if (name === 'attack') {
+          await page.getByRole('button', { name: 'All attack' }).tap();
+          await page.getByRole('button', { name: /^Attack Bot 1/ }).tap();
+          expect(await actionAt(page, step + 2)).toMatchObject(expected);
+          await page.reload();
+          await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+          await review.waitFor({ timeout: 4000 });
+          await page.screenshot({ path: `${SHOTS}/combat-landscape.png` });
+          await page.getByRole('button', { name: 'Done attacking' }).tap({ timeout: 4000 });
+          expect(await actionAt(page, step + 3)).toMatchObject({ type: 'DoneAttacking' });
+        }
+      }
       expect(errors).toEqual([]);
       await ctx.close();
     });

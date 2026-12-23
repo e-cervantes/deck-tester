@@ -31,7 +31,7 @@ export const NOTES: Record<string, MechanicNote> = {
   "basic landcycling": {
     rules:
       "{cost}, discard this card: search your library for a basic land card and put it into your hand.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
     engine: ["a:cycling", "e:ramp"],
   },
   "battle cry": {
@@ -78,7 +78,7 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   cycling: {
     rules: "{cost}, discard this card: draw a card.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). A land with cycling can still be played as a land.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). A land with cycling can still be played as a land.',
     engine: ["a:cycling", "e:draw"],
   },
   deathtouch: {
@@ -123,7 +123,7 @@ export const NOTES: Record<string, MechanicNote> = {
   escalate: {
     rules:
       "Choose any number of modes; pay the escalate cost for each mode beyond the first.",
-    app: 'Tick the modes in the card sheet, then Cast with the first target. The other modes\' targets are picked right after casting ("target enchantment (mode 2)"). Escalate by tapping then asks which creatures to tap.',
+    app: 'Tick modes to see the extra mana or tap cost on mobile, then cast with the first target. The other modes\' targets are picked right after casting ("target enchantment (mode 2)"). If a tap payment needs a choice, select the creatures after targeting.',
     engine: ["e:modeTarget"],
   },
   evolve: {
@@ -221,7 +221,7 @@ export const NOTES: Record<string, MechanicNote> = {
   landcycling: {
     rules:
       "The cycling abilities that search for a land card (basic landcycling, plainscycling...) instead of drawing.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
     engine: ["a:cycling", "e:ramp"],
   },
   lifelink: {
@@ -255,7 +255,7 @@ export const NOTES: Record<string, MechanicNote> = {
   mountaincycling: {
     rules:
       "{cost}, discard this card: search your library for a Mountain card and put it into your hand.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
     engine: ["a:cycling", "e:ramp"],
   },
   multikicker: {
@@ -295,7 +295,7 @@ export const NOTES: Record<string, MechanicNote> = {
   plainscycling: {
     rules:
       "{cost}, discard this card: search your library for a Plains card and put it into your hand.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
     engine: ["a:cycling", "e:ramp"],
   },
   protection: {
@@ -365,7 +365,7 @@ export const NOTES: Record<string, MechanicNote> = {
   typecycling: {
     rules:
       "{cost}, discard this card: search your library for a card of the named type (a land type here) and put it into your hand.",
-    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
     engine: ["a:cycling", "e:ramp"],
   },
   undying: {

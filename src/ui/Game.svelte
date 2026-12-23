@@ -36,7 +36,7 @@
   import ManaDisplay from './ManaDisplay.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
-  import { abilityText, costText, rulesSummary, targetLabel } from './describe';
+  import { abilityText, costText, cyclingText, escalateText, rulesSummary, targetLabel } from './describe';
   import { objectStatus } from './status';
   import { HUMAN, type Session } from './session';
   import Sheet from './Sheet.svelte';
@@ -64,7 +64,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'combat' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -95,6 +95,13 @@
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
   /** Creatures I must choose to tap for a cost (Sephara). */
   const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
+  const tapPayment = $derived.by(() => {
+    if (desktop || !myTapAsk) return null;
+    const item = gs.stack.at(-1);
+    const choices = legal.filter(a => a.type === 'TapChoice');
+    return item?.ability.tapCost && choices.length ? { item, choices, remaining: myTapAsk.n } : null;
+  });
+  let tapHidden = $state<number | null>(null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
@@ -404,6 +411,10 @@
       let n = 0;
       while (!dead && session.state.status === 'playing') {
         const auto = session.autoAction();
+        // On mobile let the player review the last reversible declaration,
+        // including after reloading. Empty combat steps still pass automatically.
+        if (!desktop && (auto?.type === 'DoneAttacking' || auto?.type === 'DoneBlocking') &&
+            undoActions(session.state, HUMAN).length) break;
         if (auto) {
           session.apply(auto);
           await refresh();
@@ -503,8 +514,9 @@
         if (!desktop && ab?.fromHand) {
           const cost = costText(ab.mana ?? { generic: 0 });
           if (ab.suspend) return `Suspend ${ab.suspend} · ${cost} · Exile this card`;
+          if (ab.cycling) return cyclingText(ab);
           if (ab.target) return `Discard this card · ${cost} · ${abilityText(ab)}${t}`;
-          return `Cycle · ${cost} · Discard this card`;
+          return `Discard this card · ${cost} · ${abilityText(ab)}`;
         }
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
@@ -624,17 +636,16 @@
     refresh();
   }
 
-  function attackAll(target: number) {
+  async function attackAll(target: number) {
     sheet = null;
-    const ids = [...new Set(legal.filter((a) => a.type === 'Attack').map((a) => (a as Extract<Action, { type: 'Attack' }>).id))];
-    for (const id of ids) {
-      try {
-        session.apply({ type: 'Attack', id, target });
-      } catch {
-        /* a creature that cannot attack is simply skipped */
-      }
+    // An earlier attack can spend mana needed to attack this defender.
+    for (const choice of attackAvailable) {
+      if (choice.target !== target) continue;
+      const current = session.legal().find(a => a.type === 'Attack' && a.id === choice.id && a.target === target);
+      if (current) session.apply(current);
     }
-    refresh();
+    await refresh();
+    if (!desktop) void advance();
   }
 
   /** The bullets picked so far for a "choose two" spell on the open card sheet. */
@@ -909,18 +920,37 @@
     const blk = c.blocks.find((b) => b.blocker === o.id);
     return blk ? `🛡 ${short(obj(blk.attacker))}` : '';
   }
+  const matchups = $derived.by(() => {
+    const c = gs.combat;
+    if (desktop || !c) return [];
+    return c.attackers.map(a => {
+      const blocks = c.blocks.filter(b => b.attacker === a.id);
+      const menace = gs.step === 'blockers' && c.pendingDefenders[0] === HUMAN && a.target === HUMAN &&
+        hasKeyword(obj(a.id), 'menace') && blocks.length < 2;
+      return {
+        ...a, blocks,
+        warning: menace ? (blocks.length ? 'Menace needs 1 more blocker' : 'Menace needs 2 blockers') : '',
+        options: legal.filter((x): x is Extract<Action, { type: 'Block' }> => x.type === 'Block' && x.attacker === a.id),
+      };
+    });
+  });
+  // Clear a review opened while bots were acting when their combat ends.
+  $effect(() => {
+    if (sheet?.kind === 'combat' && !matchups.length) sheet = null;
+  });
+  const combatHint = $derived(matchups.find(m => m.warning && m.blocks.length)?.warning ||
+    matchups.find(m => m.warning)?.warning ||
+    (gs.combat?.blocks.length ? `${gs.combat.blocks.length} blocking` :
+      [...new Set(matchups.map(m => names[m.target]))].join(', ')));
+
   const combatLines = $derived.by(() => {
     const c = gs.combat;
-    if (!c || c.attackers.length === 0) return [] as string[];
+    if (!desktop || !c || c.attackers.length === 0) return [] as string[];
     const lines: string[] = [];
     const byTarget = new Map<number, Map<string, number>>();
     for (const a of c.attackers) {
       const o = obj(a.id);
-      let label = `${short(o)} ${creatureStats(gs, o).join('/')}`;
-      if (!desktop && gs.step === 'blockers' && a.target === HUMAN && hasKeyword(o, 'menace')) {
-        const count = c.blocks.filter(b => b.attacker === a.id).length;
-        if (count < 2) label += count ? ' · Menace needs 1 more blocker' : ' · Menace needs 2 blockers';
-      }
+      const label = `${short(o)} ${creatureStats(gs, o).join('/')}`;
       const m = byTarget.get(a.target) ?? new Map<string, number>();
       m.set(label, (m.get(label) ?? 0) + 1);
       byTarget.set(a.target, m);
@@ -1095,9 +1125,25 @@
   </div>
 {/snippet}
 
+{#snippet combatCard(o: GameObject, label: string)}
+  {const stats = $derived(creatureStats(gs, o))}
+  <CardTile def={o.def} creature power={stats[0]} toughness={stats[1]} size="xs" {showImages} onclick={() => tapCard(o.id)} />
+  <div class="grow">
+    <span class="small">{label}</span>
+    <b>{o.def.name} · {stats.join('/')}</b>
+    {#if o.damage}<small class="warning">{o.damage} damage marked</small>{/if}
+  </div>
+{/snippet}
+
 {#snippet stackPanel()}
   <aside class="stackbox" data-testid="stack">
+    {#if matchups.length}
+      <button class="stacktitle fight-count" aria-label="Review combat" onclick={() => sheet = { kind: 'combat' }}>
+        Stack {gs.stack.length}<span>⚔ {matchups.length} ›</span>
+      </button>
+    {:else}
     <div class="stacktitle">Stack{#if desktop || gs.stack.length > 1}<span class="chip">{gs.stack.length}</span>{/if}</div>
+    {/if}
     {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
     {#each [...gs.stack].reverse() as item (item.id)}
       {@const src = gs.objects[item.objectId ?? item.source]}
@@ -1188,7 +1234,7 @@
   </header>
   {/if}
 
-  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} class:pending={!desktop && (gs.stack.length > 0 || matchups.length > 0)} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
@@ -1225,6 +1271,12 @@
 
     {#if !desktop && gs.stack.length}
       {@render stackPanel()}
+    {:else if matchups.length}
+      <button class="combat-review" data-testid="combat" onclick={() => sheet = { kind: 'combat' }}>
+        <b>⚔ {matchups.length} attacking</b>
+        <span class="ellipsis" class:warning={matchups.some(m => m.warning)}>{combatHint}</span>
+        <strong>Review ›</strong>
+      </button>
     {:else if !desktop && landShow.length}
       <div class="land-notice" role="status">
         {#each landShow as l (l.key)}
@@ -1256,7 +1308,7 @@
     {/if}
     <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
-        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
+        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu' || (!desktop && a.type === 'Activate')) && a.id === id)}
         {const offset = $derived(handOffset(i, me.hand.length))}
         <span class="slot" class:can class:inspecting={peekId === id} style:--angle={offset.angle + 'deg'} style:--drop={offset.drop + 'px'} data-peek={id} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
@@ -1314,6 +1366,9 @@
     {:else if myHoldAsk}
       <b class="result discardask" data-testid="hold-prompt">{obj(myHoldAsk.source).def.name}: exile a permanent of {names[myHoldAsk.from]}</b>
       <button class="primary orb" onclick={() => (holdHidden = null)} data-testid="primary-hold">Choose</button>
+    {:else if tapPayment}
+      <b class="result discardask" data-testid="tap-prompt">Escalate · Tap {tapPayment.remaining} more</b>
+      <button class="primary orb" onclick={() => tapHidden = null}>Choose</button>
     {:else if myTapAsk}
       <b class="result discardask" data-testid="tap-prompt">Tap {myTapAsk.n} more creature{myTapAsk.n > 1 ? 's' : ''} for the cost: tap one of yours</b>
     {:else if mySacrifice}
@@ -1552,6 +1607,12 @@
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
+    {#if !desktop && myPickAsk.item.ability.extraTargets && myPickAsk.item.target}
+      <div class="choice-summary" data-testid="target-progress">
+        <b>Target {(myPickAsk.item.picks?.length ?? 0) + 2} of {myPickAsk.item.ability.extraTargets.length + 1}</b>
+        <span>First target · {targetLabel(gs, names, myPickAsk.item.target)}</span>
+      </div>
+    {/if}
     {#if myPickAsk.item.picks?.length}
       <p class="dim small">Chosen: {myPickAsk.item.picks.map((id) => obj(id).def.name).join(', ')}</p>
     {/if}
@@ -1568,6 +1629,17 @@
     {#if myPickAsk.optional}
       <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">None</button>
     {/if}
+  </Sheet>
+{:else if tapPayment && tapHidden !== tapPayment.item.id}
+  <Sheet title={`${tapPayment.item.sourceName} — Escalate`} onClose={() => tapHidden = tapPayment.item.id}>
+    <p>Choose {tapPayment.remaining} more creature{tapPayment.remaining === 1 ? '' : 's'} to tap for this spell.</p>
+    {#each tapPayment.choices as a (a.id)}
+      {const creature = $derived(obj(a.id))}
+      <div class="holdrow">
+        <CardTile def={creature.def} size="sm" creature power={creatureStats(gs, creature)[0]} toughness={creatureStats(gs, creature)[1]} {showImages} onclick={() => preview(a.id, () => tapHidden = tapPayment.item.id, () => tapHidden = null)} />
+        <button class="primary grow" data-testid="escalate-tap" onclick={() => act(a)}>Tap {creature.def.name} · {creatureStats(gs, creature).join('/')}</button>
+      </div>
+    {/each}
   </Sheet>
 {:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
   <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
@@ -1740,13 +1812,30 @@
           </button>
         {/each}
       </div>
+      {#if !desktop && o.def.spell?.escalate}
+        {const option = $derived(idx === null ? undefined : modeOptions(o.def.spell)[idx])}
+        <div class="choice-summary" aria-live="polite" data-testid="escalate-cost">
+          <b>{pickedModes.length} selected · Escalate</b>
+          <strong>{escalateText(option)}</strong>
+          {#if pickedModes.length && !chosen.length}
+            <span>This combination is unavailable. Change your selection.</span>
+          {:else if option?.extraTargets?.length}
+            <span>After casting · {option.extraTargets.map(t => t.kind).join(' → ')}</span>
+          {/if}
+        </div>
+      {/if}
       {#if need > 0}
         <button class="primary" disabled data-testid="cast-modes">{pick === 1 ? 'Choose an option' : `Choose ${need} more`}</button>
       {:else if !chosen.length}
         <button class="primary" disabled data-testid="cast-modes">Can't cast {pickedModes.length > 1 ? 'these' : 'this'} right now</button>
       {:else}
         {#each chosen as a}
-          <button class="primary" onclick={() => act(a)} data-testid="cast-modes">Cast{a.target ? ` → ${targetLabel(gs, names, a.target)}` : ''}</button>
+          <button class="primary" onclick={() => act(a)} data-testid="cast-modes">
+            Cast{a.target ? ` → ${targetLabel(gs, names, a.target)}` : ''}
+            {#if !desktop && pick === 'any' && a.target?.t === 'object'}
+              <span class="small">({names[obj(a.target.id).owner]})</span>
+            {/if}
+          </button>
         {/each}
       {/if}
     {/if}
@@ -1806,8 +1895,40 @@
       {/each}
     </div>
   </Sheet>
+{:else if sheet?.kind === 'combat' && matchups.length}
+  <Sheet title="Combat review" onClose={() => (sheet = null)}>
+    {#each matchups as m (m.id)}
+      <div class="matchup">
+        <div class="fighter">
+          {@render combatCard(obj(m.id), `${names[gs.active]} → ${names[m.target]}${m.taxed ? ' · Attack tax paid' : ''}`)}
+          {#each undo.filter(a => a.type === 'Unattack' && a.id === m.id) as action}
+            <button onclick={() => act(action)}>Undo attack</button>
+          {/each}
+        </div>
+        {#each m.blocks as b (b.blocker)}
+          <div class="fighter defender">
+            {@render combatCard(obj(b.blocker), b.taxed ? 'Blocking · Block tax paid' : 'Blocking')}
+            {#each undo.filter(a => a.type === 'Unblock' && a.blocker === b.blocker) as action}
+              <button onclick={() => act(action)}>Undo block</button>
+            {/each}
+          </div>
+        {/each}
+        {#if m.warning}<strong class="warning">{m.warning}</strong>{/if}
+        {#if m.options.length}
+          <details>
+            <summary>Choose blocker ({m.options.length})</summary>
+            {#each m.options as action (action.blocker)}
+              <button class="block-choice" onclick={() => act(action)}>{obj(action.blocker).def.name} · {creatureStats(gs, obj(action.blocker)).join('/')}</button>
+            {/each}
+          </details>
+        {/if}
+      </div>
+    {/each}
+    <button class="primary" onclick={() => sheet = null}>Back to battlefield</button>
+  </Sheet>
 {:else if sheet?.kind === 'attackAll'}
   <Sheet title="Attack with everything" onClose={() => (sheet = null)}>
+    {#if !desktop}<p class="small dim">Choose a defender. You can review attacks before finishing. Attacks that pay a tax can’t be undone.</p>{/if}
     {#each attackTargets as t}
       <button class="primary" onclick={() => attackAll(t)}>Attack {names[t]} ({(gs.players[t] as Player).life} life)</button>
     {/each}
@@ -2013,6 +2134,14 @@
   .xpick button:disabled { opacity: 0.35; }
   .xpick b { min-width: 28px; text-align: center; font-size: 22px; }
   .modepick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .choice-summary {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+    padding: 10px 12px; background: linear-gradient(110deg, #282332, #122033);
+    border: 1px solid #d9b37375; border-radius: 12px; font-size: 13px;
+  }
+  .choice-summary b { color: var(--gold); }
+  .choice-summary strong { color: #b6f2dc; font-size: 15px; }
+  .choice-summary span { flex-basis: 100%; color: #d2def0; line-height: 1.4; }
   .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
   .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
   .modeopt:disabled { opacity: 0.45; }
@@ -2168,6 +2297,30 @@
   /* The opponent's half mirrors ours: their creatures sit next to the middle of the table. */
   .opp-half .rows { flex-direction: column-reverse; }
   .row.support { flex: 1; }
+  .combat-review {
+    grid-row: 2; z-index: 3; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
+    gap: 8px; padding: 0 10px; font-size: 12px; border: 1px solid #bf795a; border-radius: 12px;
+    background: linear-gradient(110deg, #4c221eff, #191e33 60%); box-shadow: inset 0 1px #ffdbac40, 0 3px 12px #080e2080;
+  }
+  .combat-review b, .combat-review strong { flex: none; color: #ffe1ae; }
+  .combat-review span { flex: 1; min-width: 0; }
+  @media (max-width: 374px) {
+    .combat-review { padding: 0 7px; gap: 4px; font-size: 11px; }
+    .combat-review .warning { white-space: normal; line-height: 1.2; }
+  }
+  .fight-count { padding: 0 4px; font-size: 11px; }
+  .fight-count span { display: block; color: #ffbd99; }
+  .matchup { padding: 10px; border-radius: 12px; border: 1px solid #db97665e; background: linear-gradient(130deg, #582b263d, #101929); }
+  .fighter { display: flex; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+  .fighter b { display: block; }
+  .fighter span { color: #ffd49e; }
+  .fighter > button { padding-inline: 8px; flex: none; }
+  .defender { margin: 8px 0 0 10px; border-left: 2px solid #6cc7dd; padding-left: 8px; }
+  .defender span, .matchup summary { color: #a6eaff; }
+  .warning { color: #ffca8c; }
+  .matchup strong { display: block; margin-top: 8px; font-size: 13px; }
+  .matchup summary { line-height: 44px; font-size: 14px; }
+  .block-choice { width: 100%; margin-top: 4px; text-align: left; }
   .combatbar { position: absolute; left: var(--edge); right: var(--edge); top: 2px; z-index: 6; pointer-events: none; padding: 4px 8px; border-radius: 10px; background: #2a0f0fd9; border: 1px solid #b34a38; font-size: 11px; line-height: 1.35; }
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
