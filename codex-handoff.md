@@ -1,5 +1,11 @@
 # UI handoff (engine → UI)
 
+## Phase 13 · Mobile battlefield polish
+
+- Creatures and planeswalkers, artifacts and enchantments, and lands keep separate rows and full 5:7 printings. Crowded rows scroll horizontally with a position indicator. Short landscape screens retain the row switcher.
+- The upper markers show stacked copies, shields, commander status and a curved arrow for tapped cards. The lower strip keeps counters and current stats apart. Station progress moves with its card. Accessible card names include the visible state.
+- The crowded phone regression uses `effectSave(9, 515, 'CounterBlitzFinalFantasyX_FIC')`. Check Rampant Rejuvenator’s +4 and 4/4 separately, then swipe to Tireless Tracker. Reign of Dragons seed 18 at action 211 covers all three rows and rotation.
+
 ## Phase 12 · Mobile spell choices
 
 Section 12’s UI requests are covered in v0.54.0. Mobile hand highlights include legal hand activations. Cycling describes the draw, landcycling names the search, and Suspend keeps its separate exile action. Changeling already appears as “Every creature type” in status.

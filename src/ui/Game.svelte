@@ -815,6 +815,35 @@
     return card && (!inExile(card) || canSee(card)) ? card : null;
   });
 
+  /** Paint a scrollbar inside the row padding without taking height from cards. */
+  function trackLane(row: HTMLElement) {
+    function update() {
+      const overflow = row.scrollWidth - row.clientWidth;
+      if (overflow <= 1) {
+        row.style.removeProperty('--thumb');
+        row.style.removeProperty('--offset');
+        return;
+      }
+      row.style.setProperty('--thumb', `${100 * row.clientWidth / row.scrollWidth}%`);
+      row.style.setProperty('--offset', `${100 * Math.min(1, Math.max(0, row.scrollLeft / overflow))}%`);
+    }
+    const sizes = new ResizeObserver(update);
+    function observeTiles() {
+      sizes.disconnect();
+      sizes.observe(row);
+      for (const child of row.children) sizes.observe(child);
+    }
+    const changes = new MutationObserver(observeTiles);
+    changes.observe(row, { childList: true });
+    observeTiles();
+    row.addEventListener('scroll', update, { passive: true });
+    return () => {
+      sizes.disconnect();
+      changes.disconnect();
+      row.removeEventListener('scroll', update);
+    };
+  }
+
   const fieldCreature = (o: GameObject) => desktop ? isCreatureObj(o) : isCreature(o);
   const sheetOnField = $derived(sheetCard && gs.players.some(p => p.battlefield.includes(sheetCard!.id)));
   const sheetCreature = $derived(sheetCard && (sheetOnField ? fieldCreature(sheetCard) : isCreatureObj(sheetCard)));
@@ -866,7 +895,7 @@
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
-      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
       if (hit) {
         hit.n++;
@@ -885,7 +914,7 @@
   // Reserve space for the visible edges of stacked cards and the gaps between tiles.
   function laneStyle(list: Stack[], extra = 0) {
     const count = list.length + extra;
-    const gap = count >= 5 ? 5 : count >= 3 ? 8 : 12;
+    const gap = count >= 5 ? 8 : count >= 3 ? 10 : 12;
     const edges = list.filter(st => st.n > 1).length * 6;
     return `--tiles:${Math.max(count, 1)}; --gap:${gap}px; --reserved:${edges + Math.max(0, count - 1) * gap}px`;
   }
@@ -1056,10 +1085,7 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      {#if !desktop && (o.def.station || o.charge !== undefined)}
-        <span class="charge" data-testid="charge">{o.charge ?? 0}{o.def.station ? '/' + o.def.station.at : ''}</span>
-      {/if}
-      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => {
@@ -1081,10 +1107,10 @@
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
   {const player = $derived(gs.players[b.seat]!)}
   <div class="rows">
-    <div class="row crit" data-lane="crit" style={desktop ? undefined : laneStyle(b.crit)} class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
+    <div class="row crit" data-lane="crit" {@attach desktop ? undefined : trackLane} style={desktop ? undefined : laneStyle(b.crit)} class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" data-lane="support" style={desktop ? undefined : laneStyle(b.support, b.foretold.length)} class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
+    <div class="row support" data-lane="support" {@attach desktop ? undefined : trackLane} style={desktop ? undefined : laneStyle(b.support, b.foretold.length)} class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
       aria-label={desktop ? 'Lands, artifacts and enchantments' : 'Artifacts and enchantments'}
       data-testid={`${prefix}-${desktop ? 'resources' : 'support'}`}>
       {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
@@ -1098,7 +1124,7 @@
       {/each}
     </div>
     {#if !desktop && b.lands.length}
-      <div class="row lands" data-lane="lands" style={laneStyle(b.lands)} aria-label="Lands" data-testid={`${prefix}-resources`}>
+      <div class="row lands" data-lane="lands" {@attach desktop ? undefined : trackLane} style={laneStyle(b.lands)} aria-label="Lands" data-testid={`${prefix}-resources`}>
         {@render tiles(b.lands, 'sm')}
       </div>
     {/if}
@@ -2257,13 +2283,18 @@
   }
   .game:not(.desktop) .rows .row {
     container-type: size; flex: 1 0 49px; gap: var(--gap); justify-content: safe center;
-    padding-inline: 5px; scrollbar-width: none;
+    padding-inline: 7px; scrollbar-width: none; scroll-padding-inline: 7px;
+    scroll-snap-type: x proximity; overscroll-behavior-inline: contain;
+    background: linear-gradient(90deg, transparent, #f1d59aaf 8% 92%, transparent)
+      var(--offset, 0%) bottom / var(--thumb, 0%) 2px no-repeat,
+      linear-gradient(90deg, transparent, #f5d59842 25% 75%, transparent) top / var(--divider, 0%) 1px no-repeat;
   }
+  .game:not(.desktop) .rows .host { scroll-snap-align: start; }
   .game:not(.desktop) .rows .row::-webkit-scrollbar { display: none; }
   .game:not(.desktop) .rows .row:not(.vacant) ~ .row:not(.vacant) {
-    background: linear-gradient(90deg, transparent, #f5d59854, transparent) top / 100% 1px no-repeat;
+    --divider: 100%;
   }
-  .game:not(.desktop) .opp-half .rows .row { background-position: bottom; }
+  .game:not(.desktop) .opp-half .rows .row { background-position: var(--offset, 0%) top, bottom; }
   @media (orientation: landscape) and (max-height: 520px) {
     .game:not(.desktop) .rows { scroll-snap-type: y mandatory; }
     .game:not(.desktop) .rows .row { flex-basis: 100%; scroll-snap-align: start; }
@@ -2289,8 +2320,6 @@
   }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
-  .host > .charge { position: absolute; top: calc(var(--att) * 9px); left: 0; z-index: 2; pointer-events: none;
-    background: #101a2c; color: #ffdf93; border: 1px solid #b69353; border-radius: 4px; padding: 1px 3px; font: bold 11px/1.2 system-ui; }
   .host > :global(.tile) { position: relative; z-index: 1; }
   .attached { position: absolute; left: calc(4px + var(--i) * 3px); top: calc(var(--i) * 9px); z-index: 0; opacity: 0.95; }
   .attached :global(.tile) { filter: brightness(0.85); }
