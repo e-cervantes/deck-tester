@@ -301,8 +301,8 @@ export const NOTES: Record<string, MechanicNote> = {
   protection: {
     rules:
       "Protection from X: can't be blocked, targeted, dealt damage or enchanted/equipped by anything X.",
-    app: AUTO,
-    engine: ["f:protection"],
+    app: "Automatic: spells and abilities of that colour can't target it, its creatures can't block it, their damage (combat, fights, sweepers, burn) is prevented, and an Aura or Equipment of that colour falls off. Borg Incursion asks the colour as a mode when cast.",
+    engine: ["f:protection", "e:protectAll"],
   },
   prowess: {
     rules:
@@ -388,8 +388,8 @@ export const NOTES: Record<string, MechanicNote> = {
   ward: {
     rules:
       "Whenever it becomes the target of an opponent's spell or ability, counter it unless that player pays the ward cost.",
-    app: "Automatic: an opponent's targeting action already includes the ward cost.",
-    engine: ["f:ward"],
+    app: "A ward trigger goes on the stack above the spell or ability. When it resolves, the targeting player chooses Pay or Don't pay in the ward sheet (`ward` up-to ask); not paying counters it. Warded permanents are always legal targets; bots avoid ones they can't pay for.",
+    engine: ["f:ward", "e:ward"],
   },
 
   // ---- Keyword actions ----

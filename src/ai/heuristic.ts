@@ -20,6 +20,7 @@ import {
   isArtifact,
   matches,
   modeOptions,
+  wardPayable,
   type Action,
   type CardDef,
   type GameObject,
@@ -126,6 +127,13 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
     const me = s.decider;
     // Discards: the engine lists its own (least useful) pick first.
     if (s.mulligan || s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return actions[0] as Action;
+    // Spells and abilities aimed at a warded permanent the bot can't pay for would only be countered.
+    const wardSafe = actions.filter((a) => {
+      const tg = a.type === 'Cast' || a.type === 'Activate' ? a.target : undefined;
+      const o = tg?.t === 'object' ? s.objects[tg.id] : undefined;
+      return !o || wardPayable(s, o, me);
+    });
+    if (wardSafe.length) actions = wardSafe;
     if (s.stack.length > 0) return respond(s, actions, me, level);
     switch (s.step) {
       case 'main1':

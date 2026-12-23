@@ -171,4 +171,8 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - The phone needs a way to aim at a planeswalker tile, for example by dragging onto it. Today the portrait drop always picks the player attack.
   - `Combat.attackers[i].pw` marks the attacked planeswalker for the combat view.
   - Sarkhan, the Dragonspeaker (Reign of Dragons) is the planeswalker on a 100% deck.
+- **Ward** (`what: 'ward'` up-to ask): the targeting player sees `xCost` (mana) and/or `wardLife`, and `wardItem` (the stack item that would be countered).
+  - I added a minimal sheet ("Pay {cost}" / "Don't pay", testids `ward-pay` and `ward-decline`); please restyle it.
+  - Warded permanents are now always offered as targets.
+- **Borg Incursion** is now five modes (one per colour) on the existing mode sheet.
 

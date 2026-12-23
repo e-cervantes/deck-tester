@@ -893,6 +893,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     o.tmpTypes = undefined;
     o.tmpBase = undefined;
     o.exileEnd = false;
+    o.tmpProtection = undefined;
     o.mirror = false;
     o.crewed = false;
     o.grantTypes = undefined;
@@ -1316,10 +1317,13 @@ export function attackedThisTurn(s: GameState, o: GameObject): boolean {
 function fight(s: GameState, a: GameObject, b: GameObject): void {
   const ap = Math.max(0, creatureStats(s, a)[0]);
   const bp = Math.max(0, creatureStats(s, b)[0]);
-  b.damage += ap;
-  a.damage += bp;
-  if (ap > 0 && hasKeyword(a, 'deathtouch')) b.deathtouched = true;
-  if (bp > 0 && hasKeyword(b, 'deathtouch')) a.deathtouched = true;
+  // Protection prevents the damage from a creature of the protected colour.
+  const toB = protectedFrom(b, a, s) ? 0 : ap;
+  const toA = protectedFrom(a, b, s) ? 0 : bp;
+  b.damage += toB;
+  a.damage += toA;
+  if (toB > 0 && hasKeyword(a, 'deathtouch')) b.deathtouched = true;
+  if (toA > 0 && hasKeyword(b, 'deathtouch')) a.deathtouched = true;
   for (const c of [a, b]) {
     const bonus = player(s, c.owner).battlefield.filter((id) => obj(s, id).def.fightBonus).length;
     if (bonus) c.endCounters = (c.endCounters ?? 0) + 2 * bonus;
@@ -1661,14 +1665,21 @@ function shielded(o: GameObject, controller: number): boolean {
 /** Protection from a colour the source has. */
 function protectedFrom(o: GameObject, src: GameObject | undefined, s?: GameState): boolean {
   if (!src) return false;
-  const pr = o.def.protection;
-  if (pr && (src.def.colors ?? []).some((c) => pr.includes(c))) return true;
+  const pr = [...(o.def.protection ?? []), ...(o.tmpProtection ?? [])];
+  if (pr.length && (src.def.colors ?? []).some((c) => pr.includes(c))) return true;
   if (!s || !isCreature(o)) return false;
   for (const a of attachmentsOf(s, o)) {
     const g = a.def.grants?.protection;
     if (g && (src.def.colors ?? []).some((c) => g.includes(c))) return true;
   }
   return false;
+}
+
+/** Every colour this permanent has protection from: printed, until end of turn, and from its Auras and Equipment. */
+function protectionColors(s: GameState, o: GameObject): Color[] {
+  const out = [...(o.def.protection ?? []), ...(o.tmpProtection ?? [])];
+  for (const a of attachmentsOf(s, o)) out.push(...(a.def.grants?.protection ?? []));
+  return [...new Set(out)];
 }
 
 /** Auras and Equipment attached to this object. */
@@ -1688,9 +1699,22 @@ function wardOf(s: GameState, o: GameObject): number {
     for (const id of player(s, o.owner).battlefield) {
       const g = obj(s, id).def.wardOthers;
       if (g && id !== o.id) w = Math.max(w, g);
+      const c = obj(s, id).def.wardArtifactCreatures;
+      if (c && isCreature(o)) w = Math.max(w, c);
     }
   }
   return w;
+}
+
+/** The ward ask's cost can be paid: the mana, and life only while the payer has at least that much. */
+function wardCanPay(s: GameState, a: PendingUpTo): boolean {
+  if (a.wardLife && player(s, a.player).life < a.wardLife) return false;
+  return !a.xCost || findPayment(s, a.player, a.xCost) !== null;
+}
+
+/** Whether `controller` could pay this permanent's ward right now (bots avoid targets they can't pay for). */
+export function wardPayable(s: GameState, o: GameObject, controller: number): boolean {
+  return wardOk(s, o, controller);
 }
 
 function wardOk(s: GameState, o: GameObject, controller: number): boolean {
@@ -1701,11 +1725,14 @@ function wardOk(s: GameState, o: GameObject, controller: number): boolean {
 }
 
 export function enumTargets(s: GameState, spec: TargetSpec, controller: number, source?: number, checkWard = true, filter?: CardFilter): Target[] {
-  let out = rawTargets(s, spec, controller, source, checkWard);
+  // Warded permanents are legal targets (ward is a trigger); with `checkWard`, the ones the controller can't pay for come last.
+  let out = rawTargets(s, spec, controller, source, false);
   const src = source !== undefined ? s.objects[source] : undefined;
   if (src?.def.colors?.length) out = out.filter((t) => t.t !== 'object' || !protectedFrom(obj(s, t.id), src, s));
-  if (!filter) return out;
-  return out.filter((t) => t.t !== 'object' || matches(s, obj(s, t.id), filter, src));
+  if (filter) out = out.filter((t) => t.t !== 'object' || matches(s, obj(s, t.id), filter, src));
+  if (!checkWard) return out;
+  const payable = (t: Target) => t.t !== 'object' || wardOk(s, obj(s, t.id), controller);
+  return [...out.filter(payable), ...out.filter((t) => !payable(t))];
 }
 
 function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: number | undefined, checkWard: boolean): Target[] {
@@ -2500,6 +2527,7 @@ function endTurn(s: GameState): void {
     o.tmpTypes = undefined;
     o.tmpBase = undefined;
     if (o.animated) o.animated = undefined;
+    if (o.tmpProtection) o.tmpProtection = undefined;
     if (o.mirror) {
       o.mirror = false;
       if (o.baseDef) {
@@ -2994,7 +3022,7 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
           if (m.extraTargets?.some((x) => !modeTargetChoices(s, p.id, x).length)) return;
           if (!pays(mode)) return;
           if (m.target) {
-            for (const t of enumTargets(s, m.target, p.id, undefined, true, m.targetFilter)) out.push(castAction(id, t, x, mode, gy, v));
+            for (const t of enumTargets(s, m.target, p.id, id, true, m.targetFilter)) out.push(castAction(id, t, x, mode, gy, v));
           } else out.push(castAction(id, undefined, x, mode, gy, v));
         });
         continue;
@@ -3004,7 +3032,7 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
       if (spec) {
         const biters = def.spell?.effects.some((e) => e.k === 'bite' || e.k === 'throneFight') || def.spell?.modes?.some((m) => m.effects.some((e) => e.k === 'bite')) ? biterOptions(s, p) : [undefined];
         if (!biters.length) continue;
-        for (const t of enumTargets(s, spec, p.id, undefined, true, def.spell?.targetFilter)) {
+        for (const t of enumTargets(s, spec, p.id, id, true, def.spell?.targetFilter)) {
           for (const w of biters) {
             const a = castAction(id, t, x, undefined, gy, v) as Extract<Action, { type: 'Cast' }>;
             if (w !== undefined) a.with = w;
@@ -3402,9 +3430,15 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   return out;
 }
 
-/** Ward: pay the extra mana when targeting; if it cannot be paid the spell or ability does nothing. */
-function payWard(s: GameState, controller: number, target: Target | null): boolean {
-  if (!target || target.t !== 'object') return true;
+/**
+ * A spell or ability targeted a permanent: Dragon-targeted damage happens now, and ward triggers.
+ * Ward (an opponent's spell or ability targeting it): a trigger of the warded permanent's controller goes on the stack
+ * above the item; when it resolves, the item's controller pays the ward cost or the item is countered.
+ */
+function wardTrigger(s: GameState, item: StackItem): void {
+  const target = item.target;
+  if (!target || target.t !== 'object') return;
+  const controller = item.controller;
   const o = s.objects[target.id];
   if (o && o.owner !== controller && subs(o).includes('Dragon') && isCreature(o)) {
     for (const sid of player(s, o.owner).battlefield) {
@@ -3412,17 +3446,9 @@ function payWard(s: GameState, controller: number, target: Target | null): boole
       if (n) damagePlayer(s, controller, n);
     }
   }
-  const ward = o ? wardOf(s, o) : 0;
-  if (!o || o.owner === controller || (!ward && !o.def.wardLife)) return true;
-  if (o.def.wardLife) {
-    if (player(s, controller).life <= o.def.wardLife) return false;
-    player(s, controller).life -= o.def.wardLife;
-  }
-  if (!ward) return true;
-  const pay = findPayment(s, controller, { generic: ward });
-  if (!pay) return false;
-  tapForMana(s, pay);
-  return true;
+  if (!o || o.owner === controller || !onBattlefield(s, o)) return;
+  if (!wardOf(s, o) && !o.def.wardLife) return;
+  queueTrigger(s, o, o.owner, { on: 'etb', effects: [{ k: 'ward' }] }, undefined, undefined, item.id);
 }
 
 /** Total tax a defending player's permanents put on each creature attacking them. */
@@ -3475,6 +3501,10 @@ export function legalActions(s: GameState): Action[] {
     if (a.what === 'vote') {
       const pick = stampedeVote(s, a.player, a.caster ?? a.player);
       return [{ type: 'UpToChoice', x: pick }, { type: 'UpToChoice', x: 1 - pick }];
+    }
+    if (a.what === 'ward') {
+      // Pay the ward cost (the engine's pick when it can), or let the spell or ability be countered.
+      return wardCanPay(s, a) ? [{ type: 'UpToChoice', x: 1 }, { type: 'UpToChoice' }] : [{ type: 'UpToChoice' }];
     }
     if (a.what === 'payX') {
       // Each X that can be paid, the engine's pick first; then paying nothing.
@@ -3884,7 +3914,7 @@ export function applyAction(
       });
       if (zone === 'exile') fireOn(s, p.id, 'playFromExile');
       if (zemo !== undefined && s.objects[zemo] && onBattlefield(s, s.objects[zemo] as GameObject) && (s.objects[zemo] as GameObject).def.triggers?.some((t) => t.mvCapPower)) addCounters(s, s.objects[zemo] as GameObject, 1, p.id);
-      if (!payWard(s, p.id, action.target ?? null)) (s.stack[s.stack.length - 1] as StackItem).fizzle = true;
+      wardTrigger(s, s.stack[s.stack.length - 1] as StackItem);
       // "One or more" modes: escalate by tapping creatures, and the other modes' targets, chosen now.
       {
         const top = s.stack[s.stack.length - 1] as StackItem;
@@ -4058,8 +4088,8 @@ export function applyAction(
         item.x = passCounters;
         if (passGear !== undefined) item.subject = passGear;
       }
-      if (!payWard(s, p.id, item.target)) item.fizzle = true;
       s.stack.push(item);
+      wardTrigger(s, item);
       s.passes = 0;
       s.decider = p.id;
       log(s, `activates ${o.def.name}`);
@@ -4178,6 +4208,24 @@ export function applyAction(
           }
         } else log(s, `pays nothing for ${a.sourceName}`);
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'ward') {
+        s.upToAsks.shift();
+        const payer = player(s, a.player);
+        const i = s.stack.findIndex((x) => x.id === a.wardItem);
+        if (i < 0) break;
+        const name = (s.stack[i] as StackItem).sourceName;
+        if (action.x === 1) {
+          if (a.wardLife) loseLife(s, payer.id, a.wardLife);
+          if (a.xCost) tapForMana(s, findPayment(s, payer.id, a.xCost) as number[]);
+          log(s, `pays the ward cost of ${a.sourceName} for ${name}`);
+          break;
+        }
+        if (removed0(s, i).uncounterable) break;
+        const [removed] = s.stack.splice(i, 1) as [StackItem];
+        if (removed.kind === 'spell') place(s, removed.objectId as number, 'graveyard', 'stack');
+        log(s, `${name} is countered by ward (${a.sourceName})`);
         break;
       }
       if (a.what === 'divide') {
@@ -4537,7 +4585,7 @@ export function applyAction(
       const item = s.stack.find((i) => i.id === action.item) as StackItem;
       item.target = action.target;
       item.wardDue = undefined;
-      if (!payWard(s, item.controller, action.target)) item.fizzle = true;
+      wardTrigger(s, item);
       s.targetAsks.shift();
       s.decider = s.active;
       log(s, `chooses a target for ${item.sourceName}`);
@@ -5208,6 +5256,8 @@ function redirectOf(s: GameState, id: number): GameObject | undefined {
 
 /** Non-combat damage to a permanent from a source: Thor, Heroic Sacrifice, Panther Habit and Hawkeye's memory. */
 function hurtObject(s: GameState, t: GameObject, n: number, srcId: number | undefined, from: number): void {
+  // Protection: damage from a source of the protected colour is prevented.
+  if (srcId !== undefined && protectedFrom(t, s.objects[srcId], s)) return;
   if (from !== t.owner) n += thorOf(s, from, srcId);
   const r = redirectOf(s, t.owner);
   if (r && r.id !== t.id && isCreature(t)) t = r;
@@ -5658,7 +5708,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'sweep': {
         for (const c of battlefieldCreatures(s)) {
           if (!matches(s, c, e.filter) || (e.other && c.id === item.source) || (e.oppTap && c.owner === me.id)) continue;
-          c.damage += e.n;
+          if (!protectedFrom(c, s.objects[item.source], s)) c.damage += e.n;
           if (e.oppTap) c.tapped = true;
         }
         if (e.opponents) for (const q of s.players) if (q.id !== me.id) damagePlayer(s, q.id, e.n);
@@ -5999,7 +6049,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
             keywords: e.keywords,
             colors: e.colors ?? [],
             ...(e.legendary ? { legendary: true } : {}),
-            ...(e.subtypes ? { typeLine: `Token Creature — ${e.subtypes.join(' ')}` } : {}),
+            ...(e.subtypes ? { typeLine: `Token ${e.artifact ? 'Artifact ' : ''}Creature — ${e.subtypes.join(' ')}` } : {}),
             ...(e.triggers ? { triggers: e.triggers } : {}),
             ...(e.activated ? { activated: e.activated } : {}),
           };
@@ -6021,6 +6071,17 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'counters': {
         const o = tObj ?? selfOnField(s, item);
         if (o) addCounters(s, o, e.n);
+        break;
+      }
+      case 'ward': {
+        // The targeting item is still on the stack: its controller chooses to pay or have it countered.
+        const it = s.stack.find((x) => x.id === item.x);
+        const src = s.objects[item.source];
+        if (!it || !src) break;
+        const mana = onBattlefield(s, src) ? wardOf(s, src) : (src.def.ward ?? 0);
+        const life = src.def.wardLife;
+        if (!mana && !life) break;
+        s.upToAsks.push({ player: it.controller, sourceName: item.sourceName, what: 'ward', wardItem: it.id, ...(mana ? { xCost: { generic: mana } } : {}), ...(life ? { wardLife: life } : {}), best: [], candidates: [], max: 1, n: 0, chosen: [] });
         break;
       }
       case 'counter': {
@@ -7644,6 +7705,18 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const share: Keyword[] = ['flying', 'firstStrike', 'doubleStrike', 'trample', 'vigilance', 'islandwalk', 'nonbasicLandwalk'];
         const have = share.filter((k) => mine.some((c) => hasKeyword(c, k)));
         for (const c of mine) c.tempKeywords = [...c.tempKeywords, ...have.filter((k) => !hasKeyword(c, k))];
+        // Protection is shared too.
+        const prot = [...new Set(mine.flatMap((c) => protectionColors(s, c)))];
+        if (prot.length) for (const c of mine) c.tmpProtection = [...new Set([...(c.tmpProtection ?? []), ...prot])];
+        break;
+      }
+      case 'protectAll': {
+        for (const id of me.battlefield) {
+          const c = obj(s, id);
+          if (!isCreature(c) || (e.filter && !matches(s, c, e.filter))) continue;
+          c.tmpProtection = [...new Set([...(c.tmpProtection ?? []), e.color])];
+        }
+        log(s, `creatures gain protection from ${e.color} until end of turn`);
         break;
       }
       case 'animosity': {
@@ -9793,7 +9866,8 @@ function sba(s: GameState): void {
         if (o.attachedTo !== undefined) {
           const host = s.objects[o.attachedTo];
           // What is a creature right now: an animated artifact or a crewed Vehicle counts, and loses its Equipment when that ends.
-          const ok = !!host && isCreature(host) && player(s, host.owner).battlefield.includes(host.id);
+          // Protection: an Aura or Equipment of the protected colour can't stay attached.
+          const ok = !!host && isCreature(host) && player(s, host.owner).battlefield.includes(host.id) && !protectedFrom(host, o, s);
           if (!ok) {
             if (o.def.attach) {
               const died = !host || player(s, host.owner).graveyard.includes(host.id);
@@ -9919,8 +9993,9 @@ function flushPending(s: GameState): void {
       ...(t.subject !== undefined ? { subject: t.subject } : {}),
       ...(t.x !== undefined ? { x: t.x } : {}),
       ...(t.spell !== undefined ? { spell: t.spell } : {}),
-      ...(ask ? { wardDue: true } : payWard(s, t.controller, target) ? {} : { fizzle: true }),
+      ...(ask ? { wardDue: true } : {}),
     });
+    if (!ask) wardTrigger(s, s.stack[s.stack.length - 1] as StackItem);
     if (ask) s.targetAsks.push((s.stack[s.stack.length - 1] as StackItem).id);
     // "Choose one" is chosen as the trigger goes on the stack.
     const po = pickOneOf(t.ability);

@@ -37,10 +37,8 @@ function finishCombat(s: GameState, blocks: Action[] = []): GameState {
   for (
     let n = 0;
     n < 60 &&
-    (s.step === "attackers" ||
-      s.step === "blockers" ||
-      s.step === "damage" ||
-      s.stack.length);
+    (["attackers", "blockers", "damage"].includes(s.step as string) ||
+      s.stack.length > 0);
     n++
   ) {
     const acts = legalActions(s);

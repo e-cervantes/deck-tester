@@ -1518,6 +1518,16 @@
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 0 })} data-testid="vote-wild">Vote wild</button>
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="vote-free">Vote free</button>
   </Sheet>
+{:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
+  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
+  {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
+  <Sheet title={`${myUpTo.sourceName} — ward`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">{myUpTo.sourceName} has ward. Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
+    {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
+      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">Pay {wardCost}</button>
+    {/if}
+    <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="ward-decline">Don't pay</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
   <Sheet title={`${myUpTo.sourceName} — pay {X}{R}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>

@@ -1550,8 +1550,9 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Create two 1\/1 colorless Borg artifact creature tokens, then artifact creatures you control gain protection from the color of your choice until end of turn\.?$/i.test(line)) {
-      // Protection from a colour is not given here (docs/PLAN.md).
-      def.spell = { effects: [{ k: 'token', n: 2, power: 1, toughness: 1, name: 'Borg', colors: [], artifact: true, subtypes: ['Borg'] }] };
+      // The colour is chosen as a mode when casting (one mode per colour).
+      const borg: Effect = { k: 'token', n: 2, power: 1, toughness: 1, name: 'Borg', colors: [], artifact: true, subtypes: ['Borg'] };
+      def.spell = { effects: [], modes: (['W', 'U', 'B', 'R', 'G'] as Color[]).map((color) => ({ effects: [borg, { k: 'protectAll', color, filter: { artifact: true } }] })) };
       continue;
     }
     if (/^Artifacts you control gain hexproof and indestructible until end of turn\.?$/i.test(line)) {
@@ -1652,8 +1653,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Artifact creatures you control have flying, double strike, vigilance, menace, lifelink, and ward \{2\}\.?$/i.test(line)) {
-      // Ward {2} is not granted here (docs/PLAN.md).
       def.anthem = { power: 0, toughness: 0, keywords: ['flying', 'doubleStrike', 'vigilance', 'menace', 'lifelink'], filter: { artifact: true } };
+      def.wardArtifactCreatures = 2;
       continue;
     }
     if (/^\{T\}: Choose a color\. Add one mana of that color for each charge counter on ~\.(?: Spend this mana only to cast your commander\.)?$/i.test(line)) {

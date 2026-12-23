@@ -265,6 +265,8 @@ export type Effect = XScaled &
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean; /** Pumps the trigger's subject (granted melee). */ subject?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
+  /** Ward: the targeting player pays (the up-to ask 'ward') or the stack item whose id is the trigger's `x` is countered. */
+  | { k: 'ward' }
   | { k: 'bounce' }
   | { k: 'reanimate'; counterIf?: { subtype: string; n: number }; tapped?: boolean; /** Under your control, from any graveyard; `loseMv`: you lose life equal to its mana value. */ mine?: boolean; loseMv?: boolean }
   /** Attach the source (an Equipment) to the target creature. */
@@ -283,6 +285,8 @@ export type Effect = XScaled &
   | { k: 'mill'; n: number }
   | { k: 'exileGraveyard' }
   /** Your creatures get +power/+toughness and keywords until end of turn. */
+  /** Your creatures matching the filter gain protection from this colour until end of turn (Borg Incursion). */
+  | { k: 'protectAll'; color: Color; filter?: CardFilter }
   | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean; /** Not the source itself. */ others?: boolean }
   /** Your strongest creature deals damage equal to its power to the target. */
   | { k: 'bite'; trampleExcess?: boolean }
@@ -1780,6 +1784,8 @@ export interface CardDef {
   dynamicPower?: Count;
   /** Other artifacts you control have ward {n}. */
   wardOthers?: number;
+  /** One, Borg Evolved: artifact creatures you control (this one included) have ward {n}. */
+  wardArtifactCreatures?: number;
   /** A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. */
   plainSaga?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
@@ -1793,6 +1799,8 @@ export interface CardDef {
 
 /** One physical card (or token) in a game. Zones hold object ids, never the objects themselves. */
 export interface GameObject {
+  /** Protection from these colours until end of turn (Borg Incursion, Concerted Effort). */
+  tmpProtection?: Color[];
   id: number;
   def: CardDef;
   owner: number;
@@ -2273,11 +2281,14 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
   zoneOf?: number;
+  /** 'ward': the spell or ability countered unless its controller pays `xCost` (mana) or `wardLife` life. */
+  wardItem?: number;
+  wardLife?: number;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */
   xCost?: Cost;
   xBest?: number;

@@ -643,7 +643,7 @@ Two engine bugs from `claude-handoff.md`:
   - `zoneOf` is set only when every card has the same owner.
 - Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
 
-## Round 49 – Core rules: legend rule and attacking planeswalkers
+## Round 49 – Core rules: legend rule, attacking planeswalkers, protection and ward
 
 - **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
   - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
@@ -655,5 +655,16 @@ Two engine bugs from `claude-handoff.md`:
   - Unblocked or trampling damage to a planeswalker removes that much loyalty. Lifelink still gains life. The player loses no life, takes no commander damage and fires no "combat damage to a player" triggers.
   - If the planeswalker is gone by the damage step, the attacker deals no damage.
   - Bots that can't kill the defending player send their smallest safe attacker that can finish one of that player's planeswalkers. When blocking, they don't count attacks on their planeswalkers as damage to their life.
-  - UI touch: an attack action's label names the planeswalker.
+  - UI touch: an attack action's label names the planeswalker.- **Ward is a trigger.** When an opponent's spell or ability targets a warded permanent, a ward trigger of its controller goes on the stack above it (`wardTrigger`, effect `ward`, with the targeting item's id in `x`).
+  - When it resolves, the targeting player gets the `ward` up-to ask: Pay (`x: 1`, the mana and/or life), or Don't pay, which counters the spell or ability. A spell that can't be countered still resolves.
+  - Life can be paid only while you have at least that much.
+  - Warded permanents are now always legal targets. Before, the ones you couldn't pay for were hidden. Targets you can't pay for are listed last, so the engine's own picks avoid them, and bots drop such plays when they have another.
+  - One, Borg Evolved now gives artifact creatures ward {2} (`wardArtifactCreatures`).
+  - UI touch: a ward sheet with "Pay {cost}" and "Don't pay".
+- **Protection** now also covers:
+  - targeting by spells (cast spells passed no source to the target list, so only abilities were stopped);
+  - noncombat damage through `hurtObject`, sweepers and fights;
+  - Auras and Equipment of the protected colour, which fall off;
+  - protection until end of turn (`GameObject.tmpProtection`): Borg Incursion asks its colour as one of five modes when cast; Concerted Effort shares protection.
+- **Fix:** token creatures with subtypes lost "Artifact" from their type line, so Borg tokens weren't artifacts (artifact counts, One's anthem, Borg Incursion).
 
