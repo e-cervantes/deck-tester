@@ -1,5 +1,11 @@
 # UI handoff (engine → UI)
 
+## Phase 14 · Mobile combat feedback
+
+- Gold trails point from visible attackers to defending seats. Cyan lines connect visible blockers (circle) to attackers (diamond). Tap Review for all matchups, including cards off screen.
+- Damage numbers show the increase in marked damage on surviving combatants. Instant speed and reduced motion keep static block lines and skip trails and damage popups. Replays omit these effects.
+- Reign of Dragons seed 2 at action 131 covers the attack, block, rotation and one damage to Dragonlord’s Servant. The Menace phone test covers undo with instant speed.
+
 ## Phase 13 · Mobile battlefield polish
 
 - Creatures and planeswalkers, artifacts and enchantments, and lands keep separate rows and full 5:7 printings. Crowded rows scroll horizontally with a position indicator. Short landscape screens retain the row switcher.

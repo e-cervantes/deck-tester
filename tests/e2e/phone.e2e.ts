@@ -354,6 +354,47 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('connects a mobile block across rotation and shows surviving creature damage', async () => {
+    const { ctx, page, errors } = await newContext({ speed: 'normal' });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(2, 131));
+    await page.goto(URL);
+    const pause = await page.addStyleTag({ content: '[data-testid=attack-trail] { animation-play-state: paused !important; animation-delay: -300ms !important; }' });
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const attack = page.getByTestId('attack-trail');
+    await attack.waitFor({ timeout: 5000 });
+    expect(await attack.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+    await page.screenshot({ path: `${SHOTS}/attack-trail.png` });
+    await pause.evaluate((el: Element) => el.remove());
+    await page.getByTestId('combat').tap();
+    const review = page.getByRole('dialog', { name: 'Combat review' });
+    await review.locator('summary').tap();
+    await review.locator('.block-choice').tap();
+    const link = page.getByTestId('block-link');
+    await link.waitFor({ timeout: 4000 });
+    expect(await link.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+    expect(await attack.count()).toBe(0);
+    for (const [width, height] of [[390, 780], [740, 360], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => link.evaluate((el: Element) => {
+        const start = el.querySelector('circle')!.getBoundingClientRect();
+        const blocker = document.querySelector('[data-oids~="11"] .battlefield')!.getBoundingClientRect();
+        return Math.abs(start.left + start.width / 2 - blocker.left - blocker.width / 2);
+      })).toBeLessThan(2);
+      await page.screenshot({ path: `${SHOTS}/block-link-${width}.png` });
+    }
+    await page.getByRole('button', { name: 'Done blocking' }).tap();
+    const hit = page.locator('[data-oids~="249"]').getByTestId('combat-damage');
+    await hit.waitFor({ timeout: 6000 });
+    expect(await hit.innerText()).toBe('−1');
+    await hit.waitFor({ state: 'detached', timeout: 3000 });
+    expect(await link.count()).toBe(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('warns about Menace before declaring blockers', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
@@ -380,10 +421,14 @@ describe('phone portrait UI', () => {
     await sheet.locator('.block-choice').first().tap();
     expect(await actionAt(page, 126)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
     expect(await combat.innerText()).toContain('Menace needs 1 more blocker');
+    const link = page.getByTestId('block-link');
+    await link.waitFor({ timeout: 4000 });
+    expect(await link.evaluate((el: Element) => getComputedStyle(el).animationName)).toBe('none');
     await page.screenshot({ path: `${SHOTS}/combat-menace.png` });
     await combat.tap();
     await sheet.getByRole('button', { name: 'Undo block' }).tap();
     expect(await actionAt(page, 127)).toMatchObject({ type: 'Unblock', blocker: 100 });
+    await link.waitFor({ state: 'detached', timeout: 3000 });
     expect(await combat.innerText()).toContain('Menace needs 2 blockers');
     expect(errors).toEqual([]);
     await ctx.close();
@@ -909,6 +954,8 @@ describe('phone portrait UI', () => {
     await delta.waitFor({ timeout: 5000 });
     expect(await delta.evaluate((el: Element) => getComputedStyle(el).animationName)).toBe('none');
     expect(await page.getByTestId('fx-strike').count()).toBe(0);
+    expect(await page.getByTestId('attack-trail').count()).toBe(0);
+    expect(await page.getByTestId('combat-damage').count()).toBe(0);
     expect(await page.getByTestId('turn-banner').isVisible()).toBe(false);
     await ctx.close();
   });

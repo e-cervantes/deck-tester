@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, type Action, type GameState } from '../../src/engine';
-import { resolvedSpell, isWipe, leavingPermanents, libraryMoves, wipeColor } from '../../src/ui/fx';
+import { combatMarks, resolvedSpell, isWipe, leavingPermanents, libraryMoves, wipeColor } from '../../src/ui/fx';
 import { blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 const castAll = (s: GameState, id: number, pick: (a: Action) => boolean = () => true) => resolveAll(applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id && pick(a))));
@@ -93,5 +93,32 @@ describe('spell effects', () => {
     const id = give(s, 0, creature('Scout', 1, 1, { cost: { generic: 0 } }), 'hand');
     const pending = applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id));
     expect(resolvedSpell(pending, resolveAll(pending))?.source).toBe(id);
+  });
+});
+
+describe('mobile combat damage feedback', () => {
+  function declare(toughness: number) {
+    let s = blankGame();
+    const attacker = give(s, 0, creature('Attacker', 2, 5), 'battlefield');
+    const blocker = give(s, 1, creature('Blocker', 1, toughness), 'battlefield');
+    s.objects[attacker]!.damage = 1;
+    s = applyAction(s, { type: 'PassMain' });
+    s = applyAction(s, { type: 'Attack', id: attacker, target: 1 });
+    s = applyAction(s, { type: 'DoneAttacking' });
+    const before = applyAction(s, { type: 'Block', blocker, attacker });
+    const after = applyAction(before, { type: 'DoneBlocking' });
+    return { attacker, blocker, before, after };
+  }
+
+  it('reports only newly marked damage and waits for combat to resolve', () => {
+    const { attacker, blocker, before, after } = declare(4);
+    expect(combatMarks(before, before).size).toBe(0);
+    expect(combatMarks(before, after)).toEqual(new Map([[attacker, 1], [blocker, 2]]));
+    expect(combatMarks(after, after).size).toBe(0);
+  });
+
+  it('leaves defeated creatures to the existing departure animation', () => {
+    const { attacker, before, after } = declare(1);
+    expect(combatMarks(before, after)).toEqual(new Map([[attacker, 1]]));
   });
 });
