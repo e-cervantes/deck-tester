@@ -282,6 +282,27 @@ describe('phone portrait UI', () => {
     const combat = page.getByTestId('combat');
     await combat.waitFor({ timeout: 5000 });
     expect(await combat.innerText()).toContain('Menace needs 2 blockers');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 780 });
+      const bar = await combat.boundingBox();
+      const top = await page.locator('.opp-half').boundingBox();
+      const bottom = await page.locator('.my-half').boundingBox();
+      expect(bar.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(bottom.y + 1);
+      expect(await combat.locator('span').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await combat.tap();
+    const sheet = page.getByRole('dialog', { name: 'Combat review' });
+    await sheet.locator('summary').first().tap({ timeout: 3500 });
+    await page.screenshot({ path: `${SHOTS}/combat-review.png` });
+    await sheet.locator('.block-choice').first().tap();
+    expect(await actionAt(page, 126)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
+    expect(await combat.innerText()).toContain('Menace needs 1 more blocker');
+    await page.screenshot({ path: `${SHOTS}/combat-menace.png` });
+    await combat.tap();
+    await sheet.getByRole('button', { name: 'Undo block' }).tap();
+    expect(await actionAt(page, 127)).toMatchObject({ type: 'Unblock', blocker: 100 });
+    expect(await combat.innerText()).toContain('Menace needs 2 blockers');
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -319,6 +340,10 @@ describe('phone portrait UI', () => {
     const items = stack.getByTestId('stack-item');
     await items.first().waitFor({ timeout: 5000 });
     expect(await items.count()).toBe(4);
+    await stack.getByRole('button', { name: 'Review combat' }).tap({ timeout: 4000 });
+    const review = page.getByRole('dialog', { name: 'Combat review' });
+    expect(await review.locator('.matchup').count()).toBeGreaterThan(1);
+    await review.getByRole('button', { name: 'Close' }).tap();
     for (const [width, height] of [[384, 640], [740, 360]] as const) {
       await page.setViewportSize({ width, height });
       await items.first().scrollIntoViewIfNeeded();
@@ -461,7 +486,8 @@ describe('phone portrait UI', () => {
     it(`mobile drag handles ${name} and cancels off target`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
       await page.addInitScript((save: string) => {
-        localStorage.setItem('deck-tester:current-game', save);
+        // Seed once so reloading tests the app's own saved declaration.
+        if (!localStorage.getItem('deck-tester:current-game')) localStorage.setItem('deck-tester:current-game', save);
         localStorage.setItem('deck-tester:images', 'off');
       }, effectSave(seed, step));
       await page.goto(URL);
@@ -494,6 +520,30 @@ describe('phone portrait UI', () => {
         expect(await page.getByRole('dialog').count()).toBe(0);
       }
       await expect.poll(saved, { timeout: 4000 }).toMatchObject(expected);
+      if (name === 'attack' || name === 'block') {
+        const review = page.getByTestId('combat');
+        await page.getByRole('button', { name: name === 'attack' ? 'Done attacking' : 'Done blocking' }).waitFor({ timeout: 4000 });
+        await page.screenshot({ path: `${SHOTS}/review-${name}.png` });
+        await review.tap({ timeout: 4000 });
+        const dialog = page.getByRole('dialog', { name: 'Combat review' });
+        if (name === 'attack') {
+          await dialog.waitFor({ timeout: 4000 });
+          expect(await dialog.locator('.pt').innerText()).toBe('1/1');
+        }
+        await dialog.getByRole('button', { name: `Undo ${name}` }).tap({ timeout: 4000 });
+        expect(await actionAt(page, step + 1)).toMatchObject({ type: name === 'attack' ? 'Unattack' : 'Unblock' });
+        if (name === 'attack') {
+          await page.getByRole('button', { name: 'All attack' }).tap();
+          await page.getByRole('button', { name: /^Attack Bot 1/ }).tap();
+          expect(await actionAt(page, step + 2)).toMatchObject(expected);
+          await page.reload();
+          await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+          await review.waitFor({ timeout: 4000 });
+          await page.screenshot({ path: `${SHOTS}/combat-landscape.png` });
+          await page.getByRole('button', { name: 'Done attacking' }).tap({ timeout: 4000 });
+          expect(await actionAt(page, step + 3)).toMatchObject({ type: 'DoneAttacking' });
+        }
+      }
       expect(errors).toEqual([]);
       await ctx.close();
     });

@@ -1,6 +1,13 @@
 # UI handoff (engine → UI)
 
-## Current review · v0.51.0
+## Phase 11 · Mobile combat review
+
+- The center strip summarizes attacks without covering battlefield cards. Tap Review to see each attacker, defender and assigned blockers. While spells or triggers are pending, tap the attack count beside the stack.
+- Individual attacks, All attack and blocks now wait for Done attacking or Done blocking while the engine offers undo. Reloading preserves that decision. Steps without a choice still pass automatically.
+- The review sheet uses legal Block actions and the engine’s undo list. A single blocker against Menace gets a warning. The UI never estimates damage or bypasses costs.
+- Regression saves use Reign of Dragons seed 2 at actions 50 and 131 for the last attacker and blocker. Wretched Ranks seed 2 at action 126 covers Menace. Draconic Destruction seed 2 at action 364 covers simultaneous combat and stack review.
+
+## Review · v0.51.0
 
 Codex owns mobile browser UI, UX and browser tests. Claude owns engine rules, card data, bot decisions and engine tests. See [the engine handoff](claude-handoff.md) for requests from Codex. Keep the static PWA offline-capable. Use engine state, queries and legal actions for all decisions.
 
@@ -12,7 +19,7 @@ Codex owns mobile browser UI, UX and browser tests. Claude owns engine rules, ca
 | Section 9 | Most status and cast labels shipped in #46. Copy badges and accurate discounted Equip prices await engine data. |
 | Section 10 | Mobile now shows Station actions and progress, current creature status, counters, linked counts, delayed moves and player effects. The choice sheet names the new effects and identifies graveyard and exile candidates. Suspend and targeted discard actions have distinct labels. |
 
-**Open mobile work.** Review “Attack with everything” against individual attack confirmation. The bulk action still allows cancellation before Done attacking. Preserve that opportunity until both paths have a consistent confirmation design. Add mobile controls when Claude returns new engine choices. Keep hidden information private.
+**Open mobile work.** Add mobile controls when Claude returns new engine choices. Keep hidden information private.
 
 **Phone regression saves.** Use `effectSave(2, 119, 'FederationFleet_TRC')` for U.S.S. Stargazer and `effectSave(2, 126, 'WretchedRanks_FDC')` for God-Eternal Bontu attacking with Menace. Both use the same precon in all four seats.
 
