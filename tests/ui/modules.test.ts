@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { deckCoverage, type CardLibrary, type DeckEntry } from '../../src/data/library';
 import { replayGame } from '../../src/engine';
-import { abilityText, rulesSummary } from '../../src/ui/describe';
+import { abilityText, cyclingText, escalateText, rulesSummary } from '../../src/ui/describe';
 import { ImageCache, imageUrl, pickToken, tokenKey, tokenSearchUrl } from '../../src/ui/images';
 import { deckStats } from '../../src/ui/collection';
 import { Session, configFor } from '../../src/ui/session';
@@ -208,5 +208,21 @@ describe('describe', () => {
     expect(abilityText({ effects: [{ k: 'pumpAll', power: 2, toughness: 1 }] })).toBe('your creatures get +2/+1 until end of turn');
     const lord = { anthem: { power: 1, toughness: 1, filter: { subtype: 'Zombie' }, other: true } } as unknown as Parameters<typeof rulesSummary>[0];
     expect(rulesSummary(lord)).toContain('Other Zombies you control get +1/+1');
+  });
+});
+
+describe('mobile costs and effects', () => {
+  it('uses the selected option’s combined cost', () => {
+    expect(escalateText({ effects: [], extraCost: { generic: 0, G: 2 } })).toBe('+{G}{G}');
+    expect(escalateText({ effects: [], tapCost: 2 })).toBe('Tap 2 creatures');
+    expect(escalateText({ effects: [] })).toBe('No extra cost');
+  });
+
+  it('distinguishes a typed land search from a draw with an additional effect', () => {
+    const cycling = { tap: false, cycling: true, fromHand: true, mana: { generic: 2 } };
+    expect(cyclingText({ ...cycling, effects: [{ k: 'ramp', n: 0, tapped: false, toHand: 1, types: ['Plains'] }] }))
+      .toContain('Plainscycling · 2');
+    expect(cyclingText({ ...cycling, effects: [{ k: 'draw', n: 1 }, { k: 'destroyArtEnch' }] }))
+      .toBe('Cycle · 2 · Discard to draw a card · destroy all artifacts and enchantments');
   });
 });

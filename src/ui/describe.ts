@@ -1,4 +1,4 @@
-import type { Ability, CardDef, Cost, Effect, GameObject, GameState, Target } from '../engine';
+import type { Ability, Activated, CardDef, Cost, Effect, GameObject, GameState, Target } from '../engine';
 
 export const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' } as const;
 
@@ -8,6 +8,24 @@ export function costText(c: Cost): string {
   if (c.generic) parts.push(`${c.generic}`);
   for (const k of ['W', 'U', 'B', 'R', 'G'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
   return parts.join(' ') || '0';
+}
+
+/** Read the combined option from modeOptions, including repeated costs. */
+export function escalateText(option: Ability | undefined): string {
+  if (option?.extraCost) return '+' + costText(option.extraCost).split(' ').map(symbol => `{${symbol}}`).join('');
+  if (option?.tapCost) return `Tap ${option.tapCost} creature${option.tapCost === 1 ? '' : 's'}`;
+  return 'No extra cost';
+}
+
+export function cyclingText(ab: Activated): string {
+  const cost = costText(ab.mana ?? { generic: 0 });
+  const land = ab.effects.find(e => e.k === 'ramp');
+  if (land) {
+    const kind = land.types?.[0] ? `${land.types[0]}cycling` : 'Basic landcycling';
+    return `${kind} · ${cost} · Discard to search for a land to put into your hand`;
+  }
+  const extra = ab.effects.filter(e => e.k !== 'draw');
+  return `Cycle · ${cost} · Discard to draw a card${extra.length ? ' · ' + abilityText({ effects: extra }) : ''}`;
 }
 
 /** "Up to N" counts that are X (byX) read as X, not as their base of 0. */

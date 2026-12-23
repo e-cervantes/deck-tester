@@ -36,7 +36,7 @@
   import ManaDisplay from './ManaDisplay.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
-  import { abilityText, costText, rulesSummary, targetLabel } from './describe';
+  import { abilityText, costText, cyclingText, escalateText, rulesSummary, targetLabel } from './describe';
   import { objectStatus } from './status';
   import { HUMAN, type Session } from './session';
   import Sheet from './Sheet.svelte';
@@ -95,6 +95,13 @@
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
   /** Creatures I must choose to tap for a cost (Sephara). */
   const myTapAsk = $derived(myTurn && gs.tapAsks.length ? gs.tapAsks[0]! : null);
+  const tapPayment = $derived.by(() => {
+    if (desktop || !myTapAsk) return null;
+    const item = gs.stack.at(-1);
+    const choices = legal.filter(a => a.type === 'TapChoice');
+    return item?.ability.tapCost && choices.length ? { item, choices, remaining: myTapAsk.n } : null;
+  });
+  let tapHidden = $state<number | null>(null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
@@ -507,8 +514,9 @@
         if (!desktop && ab?.fromHand) {
           const cost = costText(ab.mana ?? { generic: 0 });
           if (ab.suspend) return `Suspend ${ab.suspend} · ${cost} · Exile this card`;
+          if (ab.cycling) return cyclingText(ab);
           if (ab.target) return `Discard this card · ${cost} · ${abilityText(ab)}${t}`;
-          return `Cycle · ${cost} · Discard this card`;
+          return `Discard this card · ${cost} · ${abilityText(ab)}`;
         }
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
@@ -1300,7 +1308,7 @@
     {/if}
     <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
-        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
+        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu' || (!desktop && a.type === 'Activate')) && a.id === id)}
         {const offset = $derived(handOffset(i, me.hand.length))}
         <span class="slot" class:can class:inspecting={peekId === id} style:--angle={offset.angle + 'deg'} style:--drop={offset.drop + 'px'} data-peek={id} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
@@ -1358,6 +1366,9 @@
     {:else if myHoldAsk}
       <b class="result discardask" data-testid="hold-prompt">{obj(myHoldAsk.source).def.name}: exile a permanent of {names[myHoldAsk.from]}</b>
       <button class="primary orb" onclick={() => (holdHidden = null)} data-testid="primary-hold">Choose</button>
+    {:else if tapPayment}
+      <b class="result discardask" data-testid="tap-prompt">Escalate · Tap {tapPayment.remaining} more</b>
+      <button class="primary orb" onclick={() => tapHidden = null}>Choose</button>
     {:else if myTapAsk}
       <b class="result discardask" data-testid="tap-prompt">Tap {myTapAsk.n} more creature{myTapAsk.n > 1 ? 's' : ''} for the cost: tap one of yours</b>
     {:else if mySacrifice}
@@ -1596,6 +1607,12 @@
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
+    {#if !desktop && myPickAsk.item.ability.extraTargets && myPickAsk.item.target}
+      <div class="choice-summary" data-testid="target-progress">
+        <b>Target {(myPickAsk.item.picks?.length ?? 0) + 2} of {myPickAsk.item.ability.extraTargets.length + 1}</b>
+        <span>First target · {targetLabel(gs, names, myPickAsk.item.target)}</span>
+      </div>
+    {/if}
     {#if myPickAsk.item.picks?.length}
       <p class="dim small">Chosen: {myPickAsk.item.picks.map((id) => obj(id).def.name).join(', ')}</p>
     {/if}
@@ -1612,6 +1629,17 @@
     {#if myPickAsk.optional}
       <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">None</button>
     {/if}
+  </Sheet>
+{:else if tapPayment && tapHidden !== tapPayment.item.id}
+  <Sheet title={`${tapPayment.item.sourceName} — Escalate`} onClose={() => tapHidden = tapPayment.item.id}>
+    <p>Choose {tapPayment.remaining} more creature{tapPayment.remaining === 1 ? '' : 's'} to tap for this spell.</p>
+    {#each tapPayment.choices as a (a.id)}
+      {const creature = $derived(obj(a.id))}
+      <div class="holdrow">
+        <CardTile def={creature.def} size="sm" creature power={creatureStats(gs, creature)[0]} toughness={creatureStats(gs, creature)[1]} {showImages} onclick={() => preview(a.id, () => tapHidden = tapPayment.item.id, () => tapHidden = null)} />
+        <button class="primary grow" data-testid="escalate-tap" onclick={() => act(a)}>Tap {creature.def.name} · {creatureStats(gs, creature).join('/')}</button>
+      </div>
+    {/each}
   </Sheet>
 {:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
   <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
@@ -1784,13 +1812,30 @@
           </button>
         {/each}
       </div>
+      {#if !desktop && o.def.spell?.escalate}
+        {const option = $derived(idx === null ? undefined : modeOptions(o.def.spell)[idx])}
+        <div class="choice-summary" aria-live="polite" data-testid="escalate-cost">
+          <b>{pickedModes.length} selected · Escalate</b>
+          <strong>{escalateText(option)}</strong>
+          {#if pickedModes.length && !chosen.length}
+            <span>This combination is unavailable. Change your selection.</span>
+          {:else if option?.extraTargets?.length}
+            <span>After casting · {option.extraTargets.map(t => t.kind).join(' → ')}</span>
+          {/if}
+        </div>
+      {/if}
       {#if need > 0}
         <button class="primary" disabled data-testid="cast-modes">{pick === 1 ? 'Choose an option' : `Choose ${need} more`}</button>
       {:else if !chosen.length}
         <button class="primary" disabled data-testid="cast-modes">Can't cast {pickedModes.length > 1 ? 'these' : 'this'} right now</button>
       {:else}
         {#each chosen as a}
-          <button class="primary" onclick={() => act(a)} data-testid="cast-modes">Cast{a.target ? ` → ${targetLabel(gs, names, a.target)}` : ''}</button>
+          <button class="primary" onclick={() => act(a)} data-testid="cast-modes">
+            Cast{a.target ? ` → ${targetLabel(gs, names, a.target)}` : ''}
+            {#if !desktop && pick === 'any' && a.target?.t === 'object'}
+              <span class="small">({names[obj(a.target.id).owner]})</span>
+            {/if}
+          </button>
         {/each}
       {/if}
     {/if}
@@ -2089,6 +2134,14 @@
   .xpick button:disabled { opacity: 0.35; }
   .xpick b { min-width: 28px; text-align: center; font-size: 22px; }
   .modepick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .choice-summary {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+    padding: 10px 12px; background: linear-gradient(110deg, #282332, #122033);
+    border: 1px solid #d9b37375; border-radius: 12px; font-size: 13px;
+  }
+  .choice-summary b { color: var(--gold); }
+  .choice-summary strong { color: #b6f2dc; font-size: 15px; }
+  .choice-summary span { flex-basis: 100%; color: #d2def0; line-height: 1.4; }
   .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
   .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
   .modeopt:disabled { opacity: 0.45; }
