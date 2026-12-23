@@ -524,3 +524,31 @@ A shared bug report (Doom Prevails against Counter Blitz, Tramplesaurus Rex and 
 
 A search for more saves turned up an engine crash: a chosen token that is destroyed (Wakka destroying a Treasure) was named after it was gone. The names are now read before the choice is applied. A scenario test covers it.
 
+## Round 44 – Wakanda Forever, Avengers Assemble and The Fantastic Four at 100% (engine and data only)
+
+All four Marvel Super Heroes Commander decks are now fully supported: Wakanda Forever (Black Panther), Avengers Assemble (Captain America) and The Fantastic Four (Mister Fantastic) join Doom Prevails. Fully supported cards overall: 1,380 to 1,548 of 6,586; fully supported precons: 12 to 15. No previously supported card's data changed. No UI file changed except one-line effect texts in src/ui/describe.ts.
+
+Wakanda Forever (artifacts, monarch, Vibranium):
+- Vibranium tokens (`vibranium`, attached with `attachToken`), the monarch guard (Ramonda: `monarchGuard`), attackers need N creatures (`attackNeedsCreatures`), damage from opponents prevented (`preventFromOpp`), Divine Visitation, lands played from the graveyard (`landsFromGy`), cost reduced by an artifact's mana value, monstrous keywords, fast lands (`entersTappedOver`).
+- Character cards: T'Challa, Okoye, Shuri, M'Baku, Dora Milaje, Panther Habit, Heart-Shaped Herb, Spear, Kimoyo (each mode once: `modesUsed`), Conduit (cast from the graveyard, no other spells that turn), Fight for the Throne, Wakanda Forever!, Martial Coup.
+- Trigger conditions: an opponent controls more lands, no monarch, commander attacks, attackers at you, attacks the monarch, the permanent was cast (`wasCast`).
+
+Avengers Assemble (Heroes and combat damage):
+- Thor's bonus damage, damage redirection (`Player.redirect`), `hitBy` (who damaged a creature this turn), She-Hulk's counters per blocker, creatures only haste creatures can block, Love's counters on combat damage.
+- Cost reduction once you've been attacked (`reduceAttacked`), flash while tapped or after an opponent casts, untap on the first tap each turn, hand activations (cycling: `Activated.fromHand`), Hero-only mana (`legendColors`), counters copied between creatures, Captain Marvel and Jocasta copies.
+- Character cards: Hawkeye, Falcon, Hercules, Winter Soldier, War Machine, Wasp, Living Legend, Photon, Shang-Chi, Black Widow, Vision, Scarlet Witch, Quicksilver, Hulkbuster, West Coast Avengers, Heroic Sacrifice, Arcane Denial, Raise the Palisade, Dismantling Wave, Gift of Immortality, Avengers Tower, Quinjet.
+
+The Fantastic Four (noncreature spells):
+- "If you've cast a noncreature spell this turn" at the beginning of combat (`noncreatureCast`), the first and fourth noncreature spell each turn, an opponent's Nth spell each turn (`casterSpellN`).
+- Copies of instants and sorceries: `copySpell` now copies them too (Cosmic Crucible, Galvanic Iteration). The copy is put on the stack as an ability with the spell's effects and targets.
+- Copy a triggered ability (`copyTrigger`), legendary creature triggers twice (Annie Joins Up), cascade, flashback paid partly in life, cast from the graveyard by discarding (Dragon Man), an additional cost of sacrificing a legendary creature, spells that go to the bottom of the library or to exile when they resolve (`resolveTo`).
+- Galactus attacks the opponent with the most life, Silver Surfer forces attacks, Black Bolt punishes being targeted (`lethalVoice`), Willie Lumpkin, Negative Zone Portal, Mirage Mirror, Chromatic Lantern, Taunt from the Rampart, Seize the Day (an extra combat after the second main phase: `GameState.combatAfterMain`), Fabled Passage untaps with four lands, Genesis Ultimatum, Expressive Iteration, Bovine Intervention, Power Pack, Human Torch, The Thing, Fantasticar.
+
+Fixes:
+- Two scry or surveil asks of the same player queued together showed the same cards; the second crashed when the first had moved them ("Object not in expected zone", also on the base branch). Later asks now look at the current top of the library.
+- New object fields are declared in `newObject` so every object keeps one shape. With two more sparse fields, `cloneState` got 3x slower (too many object shapes for V8's inline cache). Keep new per-object fields either declared there or rare.
+
+Known approximations (engine picks where no choice UI exists yet):
+- Wakanda: Scourglass only in the first main phase, Heart-Shaped Herb's creature, Wakanda Forever!'s permanents, T'Chaka's pick, Fight for the Throne gives the monarch only if the creature dies at once, Ancestral Communion's copy, Loyal Retainers at sorcery speed.
+- Avengers: Quinjet's regrow, Photon's colour, Scarlet Witch's card, West Coast Expansion's Hero, Heroic Sacrifice's counters, Arcane Denial always draws two, Raise the Palisade's type, Speed's payment, Living Legend counts only attacks, Avengers Tower's Hero mana is not for abilities, Captain Marvel always copies.
+- Fantastic Four: Invisible Force Field's four permanents, Ultimate Nullification's sacrificed legend, Galactus's opponent among ties, Willie Lumpkin's opponent always draws, Power Pack always casts, the copies keep their original targets, mana "in any combination of colours" follows the cards in hand, Mister Fantastic copies the top triggered ability of yours, Council of Reeds' legend-rule line does nothing (no legend rule).

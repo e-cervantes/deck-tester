@@ -75,7 +75,7 @@ d('shipped data', () => {
     expect(() => applyAction(s, legalActions(s)[0]!)).not.toThrow();
   });
 
-  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC', 'DraconicDestruction_SCD', 'TemurRoar_TDC', 'DoomPrevails_MSC', 'RevivalTranceFinalFantasyVi_FIC', 'ScionsSpellcraftFinalFantasyXiv_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
+  it.each(['KeenEngineering_FDC', 'WretchedRanks_FDC', 'CallingAllAngels_FDC', 'TramplesaurusRex_FDC', 'ReignOfDragons_FDC', 'LimitBreakFinalFantasyVii_FIC', 'CounterBlitzFinalFantasyX_FIC', 'DraconicDestruction_SCD', 'TemurRoar_TDC', 'DoomPrevails_MSC', 'WakandaForever_MSC', 'AvengersAssemble_MSC', 'TheFantasticFour_MSC', 'RevivalTranceFinalFantasyVi_FIC', 'ScionsSpellcraftFinalFantasyXiv_FIC'])('%s has no unsupported cards, and the deck plays a game', (id) => {
     const entry = decks.find((x) => x.id === id)!;
     const b = buildDeck(entry, lib);
     expect(b.missing).toEqual([]);
