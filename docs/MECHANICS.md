@@ -286,7 +286,7 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
 - **Passing:** `PassPriority` ("Pass priority"), `PassMain` ("To combat" in main 1, "End turn" in main 2, "Extra combat" when another combat follows), `DoneAttacking` ("Done attacking" / "Skip attack"), `DoneBlocking` ("Done blocking", or "No ninjutsu" on your own turn). It is the footer's `primary` button.
 - **Auto-pass** (`Session.autoAction`), and nothing else is skipped for the human:
   - passing priority when that is the only action, unless an opponent's spell targets something or aims at you or yours (the player sees it first);
-  - "Done blocking" or "Done attacking" when it is the only action.
+  - "Done blocking" or "Done attacking" when it is the only action. On mobile, the game waits for confirmation while the engine offers an undo, including after a reload.
 - **Hand size:** at cleanup the active player discards down to seven (a discard choice, section 5).
 - **Mana pool:** mana tapped by hand (`TapMana`) stays in `Player.pool` until the step changes; costs spend it first.
 
@@ -309,7 +309,7 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
 - **`Foretell`:** pay {2}, exile it face down; cast it later for its foretell cost.
 - **`Ninjutsu`:** after blocks, swap an unblocked attacker for a ninja in hand.
 - **`TapMana`:** manual mana, not in `legalActions`; `manaActions` lists it (the land sheet, `my-mana`).
-- **`Unattack` / `Unblock`:** take an attack or block back while declaring, not in `legalActions`; `undoActions` lists them ("Cancel attacks").
+- **`Unattack` / `Unblock`:** take an attack or block back while declaring, not in `legalActions`; `undoActions` lists them ("Cancel attacks"). On mobile, tap Review between the battlefields to undo one declaration or choose a legal blocker. When the stack is open, tap the attack count beside it to inspect combat.
 
 ## 4. Targets
 
