@@ -473,7 +473,16 @@ function declareAttackers(s: GameState, actions: Action[], me: number, level: Bo
   });
   const next = mayAttack[0];
   if (!next) return done;
-  return attacks.find((a) => a.id === next.id && a.target === target) ?? done;
+  // Short of lethal on the player, the smallest safe attacker that can finish one of their planeswalkers attacks it instead.
+  if (totalPower < defender.life) {
+    const already = new Map<number, number>();
+    for (const a of s.combat?.attackers ?? []) if (a.pw !== undefined) already.set(a.pw, (already.get(a.pw) ?? 0) + power(s, obj(s, a.id)));
+    for (const atk of [...mayAttack].reverse()) {
+      const hit = attacks.find((a) => a.id === atk.id && a.target === target && a.pw !== undefined && power(s, atk) + (already.get(a.pw) ?? 0) >= obj(s, a.pw).loyalty && (already.get(a.pw) ?? 0) < obj(s, a.pw).loyalty);
+      if (hit) return hit;
+    }
+  }
+  return attacks.find((a) => a.id === next.id && a.target === target && a.pw === undefined) ?? done;
 }
 
 function chooseAttackTarget(s: GameState, me: number, level: BotLevel, totalPower: number): number | null {
@@ -512,7 +521,8 @@ function declareBlockers(s: GameState, actions: Action[], me: number): Action {
 
   const alreadyBlocked = new Set(combat.blocks.map((b) => b.attacker));
   const attackers = combat.attackers.filter((a) => a.target === me).map((a) => obj(s, a.id));
-  const unblockedDamage = attackers.filter((a) => !alreadyBlocked.has(a.id)).reduce((n, a) => n + power(s, a), 0);
+  const atPw = new Set(combat.attackers.filter((a) => a.target === me && a.pw !== undefined).map((a) => a.id));
+  const unblockedDamage = attackers.filter((a) => !alreadyBlocked.has(a.id) && !atPw.has(a.id)).reduce((n, a) => n + power(s, a), 0);
   const cmdDanger = (a: GameObject) => a.isCommander && (p.commanderDamage[a.id] ?? 0) + power(s, a) >= 21;
   const lethal = unblockedDamage >= p.life;
   // Aetherize-style instants: when the attack would be lethal or nearly so, send the attackers home.

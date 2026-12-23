@@ -3437,6 +3437,14 @@ function attackTaxOn(s: GameState, defender: number): number {
   return n;
 }
 
+/** The planeswalkers of this player a creature can attack (not animated ones, which are creatures, nor phased out). */
+function attackablePlaneswalkers(s: GameState, q: Player): number[] {
+  return q.battlefield.filter((id) => {
+    const o = obj(s, id);
+    return o.def.type === 'planeswalker' && !o.animated && o.phasedUntil === undefined && o.loyalty > 0;
+  });
+}
+
 /** Rhonas: can't attack or block unless you control another creature with power 4 or greater. */
 function bigAllyOk(s: GameState, p: Player, o: GameObject): boolean {
   if (!o.def.needsBigAlly) return true;
@@ -3628,6 +3636,8 @@ export function legalActions(s: GameState): Action[] {
           const tax = attackTaxOn(s, t.id);
           if (tax > 0 && !findPayment(s, p.id, { generic: tax })) continue;
           out.push({ type: 'Attack', id, target: t.id });
+          // Or one of that player's planeswalkers (after the player, so "attack this player" stays the first match).
+          for (const pw of attackablePlaneswalkers(s, t)) out.push({ type: 'Attack', id, target: t.id, pw });
           if (hasKeyword(o, 'mustAttack') || goad || must !== undefined) forced = true;
         }
       }
@@ -4593,7 +4603,7 @@ export function applyAction(
       if (tapped) becameTapped(s, o);
       if (tapped) firstTapUntap(s, o);
       player(s, action.target).attackedSince = true;
-      (s.combat as NonNullable<typeof s.combat>).attackers.push({ id: action.id, target: action.target, ...(tapped ? { tapped: true } : {}), ...(tax > 0 ? { taxed: true } : {}) });
+      (s.combat as NonNullable<typeof s.combat>).attackers.push({ id: action.id, target: action.target, ...(action.pw !== undefined ? { pw: action.pw } : {}), ...(tapped ? { tapped: true } : {}), ...(tax > 0 ? { taxed: true } : {}) });
       break;
     }
     case 'Unattack': {
@@ -9356,6 +9366,8 @@ function resolveCombat(s: GameState): void {
     const onField = (id: number) => player(s, obj(s, id).owner).battlefield.includes(id);
     const hits: { target: number; n: number; dt: boolean; source: GameObject }[] = [];
     const faces: { player: number; n: number; source: GameObject }[] = [];
+    // Combat damage to an attacked planeswalker removes that much loyalty (no damage to its controller).
+    const pwHits: { pw: number; n: number; source: GameObject }[] = [];
 
     for (const atk of combat.attackers) {
       if (!onField(atk.id)) continue;
@@ -9368,7 +9380,8 @@ function resolveCombat(s: GameState): void {
         .filter((b) => b.attacker === atk.id && onField(b.blocker))
         .map((b) => obj(s, b.blocker));
       if (!combat.blocked.includes(atk.id)) {
-        faces.push({ player: atk.target, n: power, source: a });
+        if (atk.pw !== undefined) pwHits.push({ pw: atk.pw, n: power, source: a });
+        else faces.push({ player: atk.target, n: power, source: a });
         continue;
       }
       const trample = hasKeyword(a, 'trample');
@@ -9380,7 +9393,10 @@ function resolveCombat(s: GameState): void {
         if (assign > 0) hits.push({ target: b.id, n: assign, dt, source: a });
         remaining -= assign;
       });
-      if (trample && remaining > 0) faces.push({ player: atk.target, n: remaining, source: a });
+      if (trample && remaining > 0) {
+        if (atk.pw !== undefined) pwHits.push({ pw: atk.pw, n: remaining, source: a });
+        else faces.push({ player: atk.target, n: remaining, source: a });
+      }
     }
 
     for (const b of combat.blocks) {
@@ -9413,6 +9429,15 @@ function resolveCombat(s: GameState): void {
       t.damage += n;
       if (h.dt) t.deathtouched = true;
       if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
+    }
+    for (const h of pwHits) {
+      const pw = s.objects[h.pw];
+      // A planeswalker that left the battlefield (or stopped being one) takes no damage; the attacker still attacked.
+      if (!pw || !onBattlefield(s, pw) || pw.def.type !== 'planeswalker' || pw.animated || fogged(h.source) || pw.def.preventCombat || protectedFrom(pw, h.source, s)) continue;
+      pw.loyalty -= h.n;
+      pw.hitBy = { turn: s.turn, ids: [...(pw.hitBy?.turn === s.turn ? pw.hitBy.ids : []), h.source.id] };
+      if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
+      log(s, `${pw.def.name} takes ${h.n} (loyalty ${pw.loyalty})`);
     }
     for (const f of faces) {
       if (fogged(f.source) || player(s, f.player).preventDamageTurn === s.turn) continue;

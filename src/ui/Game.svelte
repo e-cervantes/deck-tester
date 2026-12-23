@@ -531,7 +531,7 @@
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'DeclineTarget': return 'Choose no target';
-      case 'Attack': return `Attack ${names[a.target]}`;
+      case 'Attack': return a.pw !== undefined && gs.objects[a.pw] ? `Attack ${obj(a.pw).def.name} (${names[a.target]}'s planeswalker)` : `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';

@@ -2102,7 +2102,8 @@ export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
 
 export interface Combat {
   /** `tapped`: attacking tapped it; `taxed`: an attack tax was paid (such an attack cannot be cancelled). */
-  attackers: { id: number; target: number; tapped?: boolean; taxed?: boolean }[];
+  /** `target` is the defending player; `pw` is set when the creature attacks a planeswalker that player controls. */
+  attackers: { id: number; target: number; pw?: number; tapped?: boolean; taxed?: boolean }[];
   /** `taxed`: a block tax was paid (such a block cannot be cancelled). */
   blocks: { blocker: number; attacker: number; taxed?: boolean; /** Extraction Integrant already shrank this blocker. */ shrunk?: boolean }[];
   /** Attackers that were declared blocked (stay blocked if the blocker dies). */
@@ -2415,7 +2416,7 @@ export type Action =
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
-  | { type: 'Attack'; id: number; target: number }
+  | { type: 'Attack'; id: number; target: number; /** Attack this planeswalker of the target player instead of the player. */ pw?: number }
   | { type: 'DoneAttacking' }
   | { type: 'Block'; blocker: number; attacker: number }
   | { type: 'DoneBlocking' }

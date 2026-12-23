@@ -793,8 +793,7 @@ export const CONCEPTS: Concept[] = [
     test: /planeswalker|emblem/i,
     rules:
       "Permanents with loyalty abilities; emblems are permanent effects in the command zone.",
-    app: "Loyalty abilities are Activate actions. Planeswalkers can't be attacked in this engine.",
-    status: "partial",
+    app: "Loyalty abilities are Activate actions. Creatures can attack an opponent's planeswalker (an `Attack` action with `pw`, listed after the one for its player); its combat damage removes loyalty and the planeswalker's controller can block.",
   },
   {
     group: "Card types",

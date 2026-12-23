@@ -167,4 +167,8 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - I made a small change in `Game.svelte`: the button is disabled until a card is ticked, and `mobilePrompt` has the text, also used on desktop.
   - The title still says "choose up to 1"; "choose one to keep" would read better.
   - It can come up in any step (copies of a commander, myriad tokens of a legend).
+- **Attacking planeswalkers:** `legalActions` now also offers `{ type: 'Attack', id, target: player, pw: planeswalkerId }` for each untapped attacker and each opponent's planeswalker, listed after the plain attack on that player.
+  - The phone needs a way to aim at a planeswalker tile, for example by dragging onto it. Today the portrait drop always picks the player attack.
+  - `Combat.attackers[i].pw` marks the attacked planeswalker for the combat view.
+  - Sarkhan, the Dragonspeaker (Reign of Dragons) is the planeswalker on a 100% deck.
 

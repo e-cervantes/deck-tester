@@ -643,7 +643,7 @@ Two engine bugs from `claude-handoff.md`:
   - `zoneOf` is set only when every card has the same owner.
 - Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
 
-## Round 49 – Core rules: legend rule
+## Round 49 – Core rules: legend rule and attacking planeswalkers
 
 - **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
   - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
@@ -651,5 +651,9 @@ Two engine bugs from `claude-handoff.md`:
   - With two names doubled, they are asked one after the other.
 - **Exemptions** (`CardDef.noLegendRule`): Council of Reeds (your creatures), Cadric (tokens), The Master, Multiplied (creature tokens), Sliver Gravemother (Slivers).
 - Tests that held two copies of a legendary card now use a nonlegendary copy (H.E.R.B.I.E.) or another Equipment (Sword of the Animist).
-- UI touch: the up-to sheet shows the legend-rule text and its button stays disabled until a card is ticked, as for a vow.
+- UI touch: the up-to sheet shows the legend-rule text and its button stays disabled until a card is ticked, as for a vow.- **Attacking planeswalkers:** `Attack` takes an optional `pw`, a planeswalker controlled by the target player. `target` stays the defending player, so attack triggers, attack taxes, goad, vows and "attacks you" triggers work unchanged. The planeswalker attack is listed after the player attack, so existing screens that pick the first match still attack the player.
+  - Unblocked or trampling damage to a planeswalker removes that much loyalty. Lifelink still gains life. The player loses no life, takes no commander damage and fires no "combat damage to a player" triggers.
+  - If the planeswalker is gone by the damage step, the attacker deals no damage.
+  - Bots that can't kill the defending player send their smallest safe attacker that can finish one of that player's planeswalkers. When blocking, they don't count attacks on their planeswalkers as damage to their life.
+  - UI touch: an attack action's label names the planeswalker.
 
