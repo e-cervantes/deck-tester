@@ -31,7 +31,7 @@ export const NOTES: Record<string, MechanicNote> = {
   "basic landcycling": {
     rules:
       "{cost}, discard this card: search your library for a basic land card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   "battle cry": {
@@ -78,7 +78,7 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   cycling: {
     rules: "{cost}, discard this card: draw a card.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). A land with cycling can still be played as a land.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). A land with cycling can still be played as a land.",
     engine: ["a:cycling", "e:draw"],
   },
   deathtouch: {
@@ -221,7 +221,7 @@ export const NOTES: Record<string, MechanicNote> = {
   landcycling: {
     rules:
       "The cycling abilities that search for a land card (basic landcycling, plainscycling...) instead of drawing.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   lifelink: {
@@ -255,7 +255,7 @@ export const NOTES: Record<string, MechanicNote> = {
   mountaincycling: {
     rules:
       "{cost}, discard this card: search your library for a Mountain card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   multikicker: {
@@ -295,7 +295,7 @@ export const NOTES: Record<string, MechanicNote> = {
   plainscycling: {
     rules:
       "{cost}, discard this card: search your library for a Plains card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   protection: {
@@ -365,7 +365,7 @@ export const NOTES: Record<string, MechanicNote> = {
   typecycling: {
     rules:
       "{cost}, discard this card: search your library for a card of the named type (a land type here) and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   undying: {
