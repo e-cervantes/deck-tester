@@ -17,11 +17,9 @@
     pickOneOf,
     explainUnavailable,
     hasKeyword,
-    manaAvailable,
     manaActions,
     xActions,
     undoActions,
-    poolOf,
     replayGame,
     type Action,
     type GameObject,
@@ -29,7 +27,8 @@
     type GameState,
     type Player,
   } from '../engine';
-  import CommanderArt from './CommanderArt.svelte';
+  import CommanderSeal from './CommanderSeal.svelte';
+  import ManaDisplay from './ManaDisplay.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
   import { abilityText, costText, rulesSummary, targetLabel } from './describe';
@@ -59,7 +58,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -785,11 +784,12 @@
   });
 
   const PHASES = [
-    { k: 'main1', label: 'Main', icon: '◆' },
-    { k: 'attackers', label: 'Attack', icon: '⚔' },
-    { k: 'blockers', label: 'Block', icon: '🛡' },
-    { k: 'main2', label: 'Main 2', icon: '◇' },
+    { k: 'main1', label: 'Main 1', icon: 'M12 2 21 12 12 22 3 12Z M12 7V17', help: 'Play a land or cast spells before combat.' },
+    { k: 'attackers', label: 'Attack', icon: 'M4 20 20 4M15 4H20V9M4 14 10 20M4 4 20 20M9 4H4V9M14 20 20 14', help: 'Choose attackers and who they attack.' },
+    { k: 'blockers', label: 'Block', icon: 'M12 2 21 6V11Q21 18 12 22Q3 18 3 11V6ZM12 6V17', help: 'Defenders assign blockers before combat damage.' },
+    { k: 'main2', label: 'Main 2', icon: 'M12 2 21 12 12 22 3 12Z M10 9V15M14 9V15', help: 'Make remaining plays before ending the turn.' },
   ] as const;
+  const phase = $derived(PHASES.find(ph => ph.k === gs.step)!);
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
 
@@ -843,7 +843,6 @@
     }
     return out;
   }
-  const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
 
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
@@ -853,8 +852,6 @@
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
       lands: landStacks(all.filter((o) => o.def.type === 'land'), id =>
         attachments.has(id) || held.has(id) || stackTargets.has(id)),
-      mana: manaAvailable(gs, p.id),
-      pool: poolOf(gs, p),
       seat: p.id,
       command: p.command.map(obj),
       /** Foretold cards: exiled face down, shown with the permanents so they are easy to find and cast. */
@@ -993,17 +990,9 @@
     </div>
   </div>
   <div class="leftcol">
-    <div class="manabar" aria-label="Untapped mana" data-testid={`${prefix}-mana`}>
-      {#if player.flashType?.turn === gs.turn}<span class="turn-effect">Flash · {player.flashType.type}</span>{/if}
-      {#if player.mogCopyTurn === gs.turn}<span class="turn-effect">Noncreature spells copy a token</span>{/if}
-      <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
-      {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
-      {#if MANA_ORDER.some((c) => b.pool[c])}
-        <span class="pool" data-testid={mine ? 'my-pool' : undefined} title="Mana in your pool (spent first, empties when the step ends)">Pool
-          {#each MANA_ORDER as c}{#if b.pool[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`}>{c}{b.pool[c]}</span>{/if}{/each}
-        </span>
-      {/if}
-    </div>
+    <ManaDisplay {gs} {player} {prefix} onOpen={() => (sheet = { kind: 'mana', zone: b.seat })} />
+    {#if player.flashType?.turn === gs.turn}<span class="turn-effect">Flash · {player.flashType.type}</span>{/if}
+    {#if player.mogCopyTurn === gs.turn}<span class="turn-effect">Noncreature spells copy a token</span>{/if}
     {#if b.command.length}
       <div class="cmdzone" aria-label="Command zone" data-testid={`${prefix}-command`}>
         {#each b.command as o (o.id)}
@@ -1057,14 +1046,15 @@
     <header class="opponents">
       {#each oppSeats as p (p.id)}
         <div class="opponent" class:active={p.id === gs.active} class:out={p.eliminated}>
-          <span class="avatar" data-testid={`opp-${p.id}`}>
-            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+          <button class="avatar" data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life, player details`}
+            onclick={() => (sheet = { kind: 'seat', zone: p.id })}>
+            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
             <b class="portrait-label" data-testid={`opp-${p.id}-life`}>{p.life}</b>
             {#each floatsFor(p.id) as f (f.key)}
               <span class="life-ring" class:gain={f.n > 0}></span>
               <span class="lifefloat" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>
             {/each}
-          </span>
+          </button>
           <div class="seat-info">
             <b>{names[p.id]}{p.monarch ? ' ♛' : ''}{p.eliminated ? ' · Out' : p.id === gs.active ? ' · Active' : ''}</b>
             <span class="ellipsis" title={deckNames[p.id]}>{deckNames[p.id]}</span>
@@ -1081,8 +1071,8 @@
       {#each oppSeats as p (p.id)}
         <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
           onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
-          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>
-            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+          <span class="avatar">
+            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
             <span class="portrait-label">{p.life}</span>
             {#each floatsFor(p.id) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
           </span>
@@ -1094,9 +1084,10 @@
       <div class="backs" data-testid="opp-hand">
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
-      <div class="lifebadge" data-testid="opp-life">{oppP.life}
+      <button class="lifebadge" data-testid="opp-life" aria-label={`${names[oppId]}, ${oppP.life} life, player details`}
+        onclick={() => (sheet = { kind: 'seat', zone: oppId })}>{oppP.life}
         {#each centerFloats(oppId) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
-      </div>
+      </button>
     </div>
     <div class="topright">
       <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
@@ -1155,15 +1146,17 @@
 
   <section class="me">
     <div class="mybadges">
-      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>
-        {#if showImages}<CommanderArt id={session.cfg.commanders?.[HUMAN]?.scryfallId} identity={me.identity} />{/if}
-        <span class="portrait-label">You{#if me.monarch} ♛{/if}</span>
-      </span>
+      <button class="avatar me-avatar" aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
+        <CommanderSeal player={me} commander={session.cfg.commanders?.[HUMAN]} {showImages} active={gs.active === HUMAN} />
+        <span class="lifebadge mine" data-testid="my-life">{me.life}
+          {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+        </span>
+        {#if Object.keys(me.commanderDamage).length}
+          <span class="cmdr" title="Highest commander damage">{Math.max(...Object.values(me.commanderDamage))}/21</span>
+        {/if}
+      </button>
       <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
-    {#each Object.entries(me.commanderDamage) as [id, n]}
-      <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
-    {/each}
     {#if outside.length}
       <div class="outside" data-testid="outside" aria-label="Exile and graveyard">
         {#each outside as extra (extra.o.id)}
@@ -1179,9 +1172,6 @@
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
-    <div class="lifebadge mine" data-testid="my-life" aria-label="Your life">{me.life}
-      {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
-    </div>
   </section>
 
   {#if touchCard && !desktop}
@@ -1196,15 +1186,17 @@
   {/if}
 
   <footer class="actions">
-    <div class="phases" aria-label="Turn phase">
-      <span class="turn">T{gs.turn} · {names[gs.active]}</span>
+    <button class="phases" data-testid="phase-track" onclick={() => (sheet = { kind: 'phases' })}
+      aria-label={`Turn ${gs.turn}, ${names[gs.active]}, ${phase.label}. Show turn phases`}>
+      <span class="turn">T{gs.turn} · {names[gs.active]} <b>{phase.label}</b></span>
       <span class="pips">
         {#each PHASES as ph}
-          <span class="pip" title={ph.label} class:on={gs.step === ph.k && gs.stack.length === 0} class:mine={gs.active === HUMAN}>{ph.icon}</span>
+          <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === HUMAN} aria-current={gs.step === ph.k ? 'step' : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg>
+          </span>
         {/each}
-        {#if gs.stack.length}<span class="pip on stackpip" title="Stack">≡</span>{/if}
       </span>
-    </div>
+    </button>
     {#if replay}
       <input type="range" min="0" max={session.actions.length} value={step} oninput={(e) => seek(Number(e.currentTarget.value))} aria-label="Replay position" />
       <button onclick={onExit}>Close</button>
@@ -1257,7 +1249,7 @@
       {:else if gs.step === 'attackers' && attackAvailable.length}
         <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
       {/if}
-      <button class="primary orb" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
+      <button class="primary orb" data-step={primary.a.type === 'PassPriority' ? 'priority' : gs.step} onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
     {:else}
       <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
@@ -1719,6 +1711,44 @@
     </div>
     {/if}
   </Sheet>
+{:else if sheet?.kind === 'mana' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  <Sheet title={`${names[seat]} · Mana`} onClose={() => (sheet = null)}>
+    <ManaDisplay {gs} player={gs.players[seat]!} prefix="details" details actions={seat === HUMAN ? manual : []} onTap={act} />
+  </Sheet>
+{:else if sheet?.kind === 'seat' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  {const player = $derived(gs.players[seat]!)}
+  {const commander = $derived(session.cfg.commanders?.[seat])}
+  <Sheet title={`${names[seat]} · ${player.life} life`} onClose={() => (sheet = null)}>
+    <div class="profile" data-testid="seat-details">
+      <span class="avatar"><CommanderSeal {player} {commander} {showImages} active={gs.active === seat} /></span>
+      <div class="grow">
+        <b class="display">{commander?.name ?? deckNames[seat]}</b>
+        <div class="small dim">{deckNames[seat]}{player.monarch ? ' · Monarch' : ''}{player.eliminated ? ' · Out' : gs.active === seat ? ' · Active' : ''}</div>
+        <div class="small">Hand {player.hand.length} · Library {player.library.length} · Graveyard {player.graveyard.length}</div>
+      </div>
+    </div>
+    <b>Commander damage received</b>
+    {#each Object.entries(player.commanderDamage) as [id, damage]}
+      <div class="damage-line">
+        <span>{obj(Number(id)).def.name}</span><b>{damage}/21</b>
+        <progress max="21" value={damage} aria-label={obj(Number(id)).def.name}></progress>
+      </div>
+    {:else}
+      <span class="dim small">No commander damage taken.</span>
+    {/each}
+  </Sheet>
+{:else if sheet?.kind === 'phases'}
+  <Sheet title={`Turn ${gs.turn} · ${names[gs.active]}`} onClose={() => (sheet = null)}>
+    {#if gs.stack.length}<p class="small">Stack · {gs.stack.length} pending. The step stays active while players respond.</p>{/if}
+    {#each PHASES as ph}
+      <div class="phase-row" class:current={gs.step === ph.k}>
+        <span class="pip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg></span>
+        <div><b>{ph.label}{gs.step === ph.k ? ' · Now' : ''}</b><div class="small">{ph.help}</div></div>
+      </div>
+    {/each}
+  </Sheet>
 {:else if sheet?.kind === 'menu'}
   <Sheet title="Menu" onClose={() => (sheet = null)}>
     <div class="row">
@@ -1797,6 +1827,7 @@
   .back::after { content: "✧"; display: grid; height: 100%; place-items: center; color: #dfbc77; }
   .game .pile { padding: 0; width: 34px; }
   .game .lifebadge {
+    padding: 0; min-height: 0;
     background: radial-gradient(ellipse at top, #344656, #0a101a 80%);
     box-shadow: 0 3px 6px #000c, inset 0 0 0 2px #060c16, 0 0 15px #68dbec55;
     border-color: #edce8f; font-family: Georgia, serif; font-size: 24px;
@@ -1806,22 +1837,20 @@
     .top .icon { min-width: 34px; }
     .top .oppname { max-width: 95px; }
   }
-  .game:not(.desktop) .lifebadge.mine { left: calc(var(--edge) + 25px); bottom: 1px; }
-  .game:not(.desktop) .me-avatar { margin-bottom: 23px; }
   .game:not(.desktop) .mypile { margin-bottom: 6px; }
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
   .top { grid-area: top; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
   .seats { display: flex; gap: 2px; }
-  .seat { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.7; }
-  .seat .avatar { width: 32px; height: 32px; font-size: 13px; border-width: 2px; }
+  .seat { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.86; }
+  .seat .avatar { width: 38px; height: 38px; }
+  .seat.focus .seatname { color: #ffda8c; border-bottom: 2px solid currentColor; }
+  .seat.focus .portrait-label { border-color: #ffd587; }
   .seatname { font-size: 9px; max-width: 46px; color: var(--dim); }
   .seat.focus { opacity: 1; }
-  .seat.focus .avatar { width: 38px; height: 38px; box-shadow: 0 0 10px #e8c36a99; }
-  .seat.active .avatar { border-style: dashed; }
   .seat.out { opacity: 0.3; }
-  .avatar { position: relative; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 35% 30%, #5b4a7a, #1d1630); border: 3px solid var(--ring, var(--gold)); }
+  .avatar { position: relative; display: block; padding: 0; border: 0; background: none; flex: none; min-height: 0; border-radius: 50%; }
   .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: hidden; }
   .backs { display: flex; justify-content: center; height: 100%; padding-top: 0; transform: translateY(-10px); }
   .back { width: 22px; height: 32px; margin-left: -13px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
@@ -1901,8 +1930,7 @@
     background: linear-gradient(90deg, transparent, #f7cb84aa 12%, transparent 47% 53%, #f7cb84aa 88%, transparent);
   }
   .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
-  .turn-effect { color: #ffe1ac; background: #141929; border-radius: 4px; padding: 2px; overflow-wrap: anywhere; }
-  .field .manabar { text-shadow: 0 1px 3px #000; }
+  .turn-effect { font-size: 9px; color: #ffe1ac; background: #141929; border-radius: 4px; padding: 2px; overflow-wrap: anywhere; }
   .field .cmdzone { justify-content: center; border: 1px solid #dabe7e88; background: #09122299; }
   .field .zones button {
     background: linear-gradient(#1c303def, #09111cf5); border: 1px solid #b69d7080;
@@ -1976,9 +2004,6 @@
   .landview { display: flex; flex-wrap: wrap; gap: 8px; }
   .landcell { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
   .tapbtn { min-height: 30px; padding: 0 8px; width: 100%; }
-  .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
-  .manatotal { color: var(--gold); }
-  .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
   .zones { position: absolute; right: 4px; bottom: 3px; display: flex; gap: 4px; z-index: 2; }
   .zones button { min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; }
   .foretold { position: relative; display: inline-block; flex: none; }
@@ -1996,16 +2021,26 @@
   .stackbox .fx { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: #b9c7dc; font-size: 11px; line-height: 1.3; }
   .stackbox :global(.countered) { position: relative; }
   .stackbox :global(.countered)::after { content: 'Countered'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); padding: 1px 6px; border: 2px solid #ff6b5b; border-radius: 4px; color: #ff6b5b; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
-  .pool { display: inline-flex; gap: 2px; align-items: center; padding: 0 3px; border-radius: 6px; background: #ffffff1a; }
   .stackbox.ghostbox { top: auto; bottom: 2px; transform: translateX(-50%); background: transparent; border: 0; box-shadow: none; pointer-events: none; text-align: center; }
 
   .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
   .mybadges { position: absolute; left: var(--edge); bottom: 6px; z-index: 4; display: flex; align-items: flex-end; gap: 6px; }
-  .portrait-label { position: relative; border-radius: 50%; padding: 1px 3px; background: #070a10a6; text-shadow: 0 1px 2px black; }
-  .me-avatar { width: 50px; height: 50px; font-size: 11px; }
+  .portrait-label {
+    position: absolute; bottom: -5px; left: 50%; translate: -50%; padding: 0 5px;
+    min-width: 29px; font: 700 14px/16px Georgia, serif; border: 1px solid #968975;
+    color: white; border-radius: 8px 8px 12px 12px; background: linear-gradient(#293549, #070914);
+    box-shadow: 0 2px 4px #000a; text-align: center;
+  }
+  .me-avatar { width: 52px; height: 52px; margin-bottom: 14px; }
+  .profile, .phase-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: #ffffff07; }
+  .profile .avatar { width: 64px; height: 64px; }
+  .profile b, .phase-row.current b { color: var(--gold); }
+  .phase-row.current { box-shadow: inset 0 0 0 1px var(--gold); background: #bf88371c; }
+  .damage-line { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  .damage-line progress { width: 100%; grid-column: 1/-1; accent-color: #f79d61; }
   .mypile { width: 34px; height: 46px; border: 1px solid #0008; padding: 0; min-height: 0; flex-direction: column; line-height: 1.1; }
   .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }
-  .cmdr { position: absolute; left: calc(var(--edge) + 100px); top: -2px; z-index: 4; }
+  .cmdr { position: absolute; top: 1px; right: -15px; padding: 1px 4px; background: #631e14; color: white; border-radius: 8px; font-size: 10px; }
   .lifefloat { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); font-size: 16px; font-weight: 900; color: #ff5b4a; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; white-space: nowrap; z-index: 9; animation: lifefloat 1.5s ease-out forwards; }
   .lifefloat.big { font-size: 24px; }
   .lifefloat.gain { color: #6ee08a; }
@@ -2015,14 +2050,12 @@
     70% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
     100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
   }
-  .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
+  .game .lifebadge.mine { top: auto; bottom: -15px; height: 29px; width: auto; min-width: 46px; padding: 0 5px; font-size: 21px; }
   .outside {
     position: absolute; left: var(--edge); top: 0; width: 90px; overflow-x: auto;
     display: flex; padding: 3px; gap: 6px; z-index: 5; scrollbar-width: thin;
   }
   .outside :global(.tile) { width: 52px; height: 44px; }
-  .desktop .me:has(.outside) .mybadges { bottom: 6px; }
-  .desktop .me:has(.outside) .me-avatar { margin-bottom: 20px; }
   @media (max-height: 520px) and (orientation: landscape) {
     .game .me:has(.outside) .hand { margin-left: 190px; }
     .outside { left: 102px; top: 16px; }
@@ -2057,26 +2090,47 @@
   @media (hover: hover) { .slot:hover { margin-bottom: 22px; z-index: 5; } }
 
   .actions { grid-area: actions; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 4px max(10px, env(safe-area-inset-right)) 4px var(--edge); z-index: 5; }
-  .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .turn { font-size: 11px; font-weight: 650; text-shadow: 0 1px 3px #000; color: #ffe2ae; white-space: nowrap; }
-  .pips { display: flex; gap: 4px; align-items: center; }
-  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #0b1422da; color: #b2c6dc; border: 1px solid #b69d7066; border-radius: 50%; }
-  .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
-  .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
-  .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
+  .phases {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: transparent; border: 0; padding: 0; min-width: 0;
+  }
+  .turn { font-size: 10px; font-weight: 600; color: #dae7ee; white-space: nowrap; }
+  .turn b { color: #ffdb9c; margin-left: 3px; }
+  .pips { display: flex; gap: 5px; align-items: center; background: linear-gradient(transparent 47%, #a48455 48% 52%, transparent 53%); }
+  .pip {
+    flex: none; width: 22px; height: 22px; display: grid; place-items: center; color: #b3c3d5; border-radius: 50%;
+    background: #101829; border: 1px solid #7c6f58;
+  }
+  .pip svg { width: 72%; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .pip.on { background: radial-gradient(#ba6033, #682828); color: white; border-color: #ffc283; box-shadow: 0 0 8px #e37347ad; }
+  .pip.on.mine { background: radial-gradient(#319cbe, #153c72); border-color: #aff5ff; box-shadow: 0 0 10px #6fdefdb8; }
   .orb { width: 128px; flex: none; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
   .actions .orb:enabled {
     background: linear-gradient(#ffb65a, #d9501c 52%, #972a17);
     border-color: #ffda98; box-shadow: inset 0 0 0 2px #953815, 0 2px 5px #000b, 0 0 16px #ff903f88;
     text-shadow: 0 1px 3px #391208;
   }
+  .actions .orb[data-step="priority"]:enabled, .actions .orb[data-step="blockers"]:enabled {
+    background: linear-gradient(#38bfd4, #176a98 55%, #143868); border-color: #aff9ff;
+    box-shadow: inset 0 0 0 2px #194b71, 0 0 16px #37bcfa77;
+  }
+  .actions .orb[data-step="main2"]:enabled {
+    background: linear-gradient(#ffdc94, #e0a24d); border-color: #ffedbf; color: #371e0b;
+    text-shadow: none; box-shadow: inset 0 0 0 2px #aa6f2a, 0 0 14px #f1b45460;
+  }
   .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
-  .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
+  .secondary { min-height: 34px; padding: 0 5px; font-size: 12px; border-radius: 99px; }
   .actions input { width: 100%; padding: 0; }
   .result { font-size: 14px; text-align: center; }
   .discardask { grid-column: 2 / -1; font-size: 13px; color: var(--gold, #e6c15e); }
   .actions button { min-height: 40px; }
   .actions .orb { min-height: 46px; }
+  @media (max-width: 374px) {
+    .actions:has(.secondary) { gap: 4px; }
+    .actions:has(.secondary) .orb { width: 105px; font-size: 13px; }
+    .actions:has(.secondary) .pips { gap: 2px; }
+    .secondary { max-width: 74px; white-space: normal; }
+  }
   .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
   .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
   .now { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; border: 1px solid var(--line); }
@@ -2113,6 +2167,10 @@
       grid-template-rows: 58px minmax(0, 1fr) 86px;
       grid-template-areas: 'top top' 'field actions' 'me actions';
     }
+    .seat .avatar { width: 32px; height: 32px; }
+    .game:not(.desktop) .leftcol { flex-direction: row; width: 126px; align-items: center; gap: 6px; }
+    .game:not(.desktop) .leftcol .cmdzone { flex: none; width: 54px; }
+    .turn-effect { display: block; min-width: 48px; }
     .top { grid-template-columns: 150px minmax(0, 1fr) 190px; }
     .oppcenter { overflow: visible; }
     .back { width: 30px; height: 42px; margin-left: -12px; }
@@ -2171,9 +2229,9 @@
     display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px;
     background: #0a0d17b0; border: 1px solid #ffffff19; border-radius: 12px 12px 0 0;
   }
-  .opponent .avatar { width: 42px; height: 42px; font-size: 17px; border: 2px solid #8c94a8; }
+  .opponent .avatar { width: 44px; height: 44px; }
+  .opponent .portrait-label { font-size: 16px; line-height: 18px; }
   .opponent.active { border-color: #dcb47194; background: linear-gradient(115deg, #604125a8, #131521); color: #ffe2a6; }
-  .opponent.active .avatar { border-color: var(--gold); box-shadow: 0 0 12px #e6bd6344; }
   .opponent.out { opacity: .48; }
   .seat-info { flex: 1; min-width: 0; display: grid; font-size: 12px; }
   .seat-info b { font-size: 13px; }
@@ -2194,7 +2252,7 @@
   .desktop .turn { font-size: 13px; }
   .desktop .pip { width: 28px; height: 28px; }
   .desktop .orb { width: 154px; }
-  .desktop .mybadges { bottom: 28px; }
+  .desktop .mybadges { bottom: 5px; }
   .desktop .hand {
     min-width: 0; overflow-x: auto; margin: 0 16px 0 112px; padding: 0 8px;
     justify-content: safe center; scrollbar-width: thin;
@@ -2202,7 +2260,6 @@
   .desktop .slot { margin-left: 0; margin-right: 8px; }
   .desktop .slot :global(.tile) { width: clamp(62px, calc(12.85vh - 28px), 110px); height: auto; aspect-ratio: 5 / 7; }
   .desktop .slot:focus-within, .desktop .slot:hover { margin-bottom: 25px; outline: 2px solid var(--gold); }
-  .desktop .lifebadge.mine { left: 38px; bottom: 10px; }
   .desktop .mull { width: min(890px, 90vw); padding: 24px; }
   .desktop .mullcards { gap: 12px; }
   .desktop .mullcards :global(.tile) { width: 102px; height: 143px; }

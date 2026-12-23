@@ -178,6 +178,10 @@ describe('desktop table', () => {
       }
       await page.screenshot({ path: `${SHOTS}/table-${width}.png` });
     }
+    await page.getByTestId('opp-2').click();
+    await page.getByRole('dialog', { name: /Bot 2/ }).waitFor();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    expect(await page.getByTestId('primary').getAttribute('data-step')).toBe('priority');
     await page.getByTestId('opp-2-graveyard').click();
     await page.getByRole('dialog', { name: /Bot 2.*graveyard/ }).waitFor();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -241,6 +245,50 @@ describe('desktop table', () => {
 });
 
 describe('phone portrait UI', () => {
+  it('opens commander details and phase help, then taps an available mana source offline', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 16));
+    await page.goto(URL);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const close = () => page.getByRole('button', { name: 'Close', exact: true }).tap();
+    const track = page.getByTestId('phase-track');
+    await track.waitFor();
+    expect(await track.locator('[aria-current=step]').getAttribute('title')).toBe('Main 1');
+    await track.tap();
+    await page.getByText('Main 1 · Now', { exact: true }).waitFor();
+    await close();
+    await page.getByTestId('my-life').tap();
+    expect(await page.getByTestId('seat-details').textContent()).toContain('Lathliss');
+    await page.getByText('No commander damage taken.').waitFor();
+    await close();
+    await page.getByTestId('opp-2').tap();
+    await page.getByTestId('opp-life').tap();
+    expect(await page.getByRole('dialog', { name: /Bot 2/ }).count()).toBe(1);
+    await close();
+    await page.getByTestId('opp-mana').tap();
+    expect(await page.getByRole('dialog').getByRole('button', { name: /^Tap / }).count()).toBe(0);
+    await close();
+    await page.getByTestId('my-mana').tap();
+    expect(await page.getByTestId('available-total').textContent()).toBe('1');
+    expect(await page.getByTestId('pool-total').textContent()).toBe('0');
+    await page.screenshot({ path: `${SHOTS}/mana-panel.png` });
+    await page.getByRole('button', { name: 'Tap Mountain for Red' }).tap();
+    await page.getByTestId('my-pool').waitFor();
+    await page.getByTestId('my-mana').tap();
+    expect(await page.getByTestId('available-total').textContent()).toBe('0');
+    expect(await page.getByTestId('pool-total').textContent()).toBe('1');
+    await close();
+    await page.screenshot({ path: `${SHOTS}/commander-hud.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('fans the hand, inspects by touch and plays and taps a stacked land', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
     await page.addInitScript((save: string) => {

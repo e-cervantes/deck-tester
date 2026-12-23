@@ -18,6 +18,10 @@ All six phases of the plan are built. The honest summary of what that means:
 
 Astral Court is the default playmat. Its stone surface and brass inlay are available offline. Existing playmat choices are preserved. On phones, rotate to use the landscape controls. Pending spells appear between the two sides of the battlefield.
 
+Tap your portrait or the selected opponent’s life total to see commander damage and zone counts. On desktop, click an opponent’s portrait. The phase tracker opens a guide to the current turn.
+
+Tap the diamond mana counter to see untapped sources and pooled mana. You can tap your own sources for specific colors. Opponent panels are read-only. Unspent mana leaves the pool when the step changes.
+
 Tap a land in your hand during your main phase and choose **Play as land**. Lands sit alongside artifacts and enchantments behind your creatures. Matching basics stack by tap state. Tap a stack to see each land and its mana buttons. Swipe along crowded rows to see more cards.
 
 On a phone, hold a card to inspect it and slide across the hand to compare cards. Release to dismiss the preview. A quick tap opens the card’s actions. Available exile and graveyard plays appear beside your hand.
