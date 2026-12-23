@@ -552,3 +552,27 @@ Known approximations (engine picks where no choice UI exists yet):
 - Wakanda: Scourglass only in the first main phase, Heart-Shaped Herb's creature, Wakanda Forever!'s permanents, T'Chaka's pick, Fight for the Throne gives the monarch only if the creature dies at once, Ancestral Communion's copy, Loyal Retainers at sorcery speed.
 - Avengers: Quinjet's regrow, Photon's colour, Scarlet Witch's card, West Coast Expansion's Hero, Heroic Sacrifice's counters, Arcane Denial always draws two, Raise the Palisade's type, Speed's payment, Living Legend counts only attacks, Avengers Tower's Hero mana is not for abilities, Captain Marvel always copies.
 - Fantastic Four: Invisible Force Field's four permanents, Ultimate Nullification's sacrificed legend, Galactus's opponent among ties, Willie Lumpkin's opponent always draws, Power Pack always casts, the copies keep their original targets, mana "in any combination of colours" follows the cards in hand, Mister Fantastic copies the top triggered ability of yours, Council of Reeds' legend-rule line does nothing (no legend rule).
+
+## Round 45 – Star Trek: Federation Fleet, Klingon Fury, Landing Party and We Are the Borg at 100% (engine and data only)
+
+All four Star Trek Commander decks are now fully supported. 19 precons are at 100% (15 before). Fully supported cards overall: 1,548 to 1,736 of 6,586.
+
+New mechanics:
+- Station and charge counters. A Spacecraft is an artifact until it has as many charge counters as its threshold (`CardDef.station.at`), then an artifact creature. "Station" taps another creature and puts charge counters equal to its power on the ship (`Activated.station`, the tapped creature travels in the `crew` field of `Activate`). Abilities and keywords after "N+ |" work only at that many charge counters (`cond.charge` on triggers, activated abilities and anthems). `GameObject.charge` holds the counters; Optimization Annex adds one more each time (`chargeBonus`).
+- Assimilate: the card goes onto the battlefield under your control (from any zone) with a +1/+1 counter, as a Borg artifact creature. Cards it is linked to are kept in `GameObject.linked`.
+- "Opponents you attacked this turn" is remembered for the whole turn (`Player.attacked.opps`), so it works after combat too (Own the Day). Melee for all your creatures, battle cry and squad (`{X}{X}`, like multikicker) are in.
+- Differently named lands (`namedLands` count), creature cards that died this turn (`Player.diedIds`), returns at the next end step (`GameState.returns`, Temporal Tribulation, Chief Kyle, Balance of Terror, The Guardian of Forever), a creature that goes to the bottom of its library at the end step (`GameState.bottoms`, U.S.S. Farragut).
+- Draw replacements and doubling: Alhammarret's Archive (double life and draws), Howling Mine, The Immortal Sun, Pavel Chekov (reveal until a land or nonland card), Ancient Greenwarden (landfall triggers twice), Augur of Autumn (lands and creatures from the top).
+- "Becomes tapped" triggers (Lieutenant Sulu), goad that lasts while the source stays (Kang, Koloth's Tribbles), Right of Vengeance, Grilka, Extraction Integrant's blocker shrink, Unwinding Clock, Võx's undaunted, Ambulatory Reactor's mana, protection from Equipment (Sword of Light and Shadow), suspend from the hand (Chronomantic Escape), and {X}{X}{X} costs (Astral Cornucopia).
+- New up-to choices: goad, exile, untap, tap, assimilate, and "you may sacrifice; if you do" (Kor, The Promise of Kahless). Enter as a copy can now pick creature cards in graveyards (Ezri Dax: died this turn; Voq: any graveyard). Putting cards from the hand onto the battlefield can enter tapped or with extra counters (Lt. Arex, Chief Montgomery Scott).
+- Cryptic Command: "choose two" with targets is offered as the five pairs of modes that need at most one target.
+
+Fixes:
+- The coverage test picked the first precon, which is now a fully supported deck; it now picks the first one that isn't.
+- Scute Swarm stops copying itself at 32 copies. Its copies double with every land, and a simulated game ran out of time with thousands of them.
+
+Known approximations (engine picks where no choice UI exists yet):
+- Federation Fleet: Tuvok's attack reselection never applies (no window in the declare attackers step); Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
+- Klingon Fury: Merciful Mandate never ends combat; Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; Concerted Effort shares keywords but not protection; The Promise of Kahless and Kor take the player's pick.
+- Landing Party: Captain Kirk's search, Commander Spock's free cast (cast when it can), Uhura's spell, Brainstorm's two cards, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
+- We Are the Borg: Borg Incursion gives no protection; One gives no ward; Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Bitter Triumph discards a spare land or pays the life; Gift of Perfection's card; Disallow counters spells only.
