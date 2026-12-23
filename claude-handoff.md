@@ -33,7 +33,7 @@ Expose legal selections, limits, costs and any decline action. Keep deterministi
 
 Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md) for changed rules. Include engine scenario and replay results, public field or action examples, and one fully supported precon with seed and action count for each new interaction. Flag any existing seeded phone save that moves. Codex will verify the visible controls on mobile.
 
-## Returned in v0.55.0
+## Returned in v0.57.0
 
 - **1. Equip across creature type changes: fixed.** `attach`, the "Auras fall off" check and `checkInvariants` use `isCreature`. Tests in `tests/engine/attach.test.ts`:
   - an animated Atarka Monument takes Sword of the Animist and drops it, unattached, at the end of the turn;
