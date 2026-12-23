@@ -436,7 +436,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 |---|---|---|---|
 | `adapt` | adapt 3. Adapt n: n +1/+1 counters if the source has none. | — | Incubation Druid |
 | `addMovedCounter` | move a counter onto it. The counter removed for this ability's cost goes on the target (Nesting Grounds, Rikku). | — | Nesting Grounds, Rikku, Resourceful Guardian |
-| `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Frontier Siege, Savage Ventmaw |
+| `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Frontier Siege, Hulking Raptor, Savage Ventmaw |
 | `addPoolAny` | add 1 mana of any color. Add one mana of the colour you need most. | — | Relic of Legends |
 | `adventureFromGy` | cast it from the graveyard as an Adventure until the end of your next turn. Hildibrand: castable from the graveyard as its Adventure until the end of your next turn. | — | Hildibrand Manderville // Gentleman's Rise |
 | `aerith` | return it to your hand (to the battlefield if you gained 7 or more life this turn). Return the target creature card to hand, or to the battlefield if you gained 7 or more life this turn. | — | Aerith, Last Ancient |
@@ -907,7 +907,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `equippedAttacks` | The creature this Equipment is attached to attacks. | Adaptive Omnitool, Blue Mage's Cane, Conformer Shuriken (+9) |
 | `equippedDies` | The creature this Equipment is attached to dies. | Gift of Immortality, Skullclamp |
 | `etb` | — | Alisaie Leveilleur, Alphinaud Leveilleur, Angel of Finality (+270) |
-| `firstMain` | The beginning of your first (precombat) main phase only (Black Market Connections). | Black Market Connections, Cosmic Crucible, Võx, Child of the Collective |
+| `firstMain` | The beginning of your first (precombat) main phase only (Black Market Connections). | Black Market Connections, Cosmic Crucible, Hulking Raptor (+1) |
 | `goadedAttackOnce` | One or more goaded creatures attack (any controller's; once per combat). | Kang, Suspicious Captain |
 | `goadedAttacks` | A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). | Vengeful Ancestor |
 | `goadedDamage` | One or more goaded creatures deal combat damage to one of your opponents (once per opponent). | Puppet Master, String Puller |
@@ -940,7 +940,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `youGainLife` | You gain life. | Christine Chapel, Combat Medic, Exemplar of Light, Vanguard Seraph (+7) |
 | `youSacrifice` | You sacrifice a permanent (matching the filter). | Tireless Tracker, Captain Lannery Storm, Graf Mole (+1) |
 
-## 11. Static and card-level abilities (143)
+## 11. Static and card-level abilities (144)
 
 Fields of a card definition (`CardDef`) that give it a rule of its own: costs, replacement effects, restrictions, alternative ways to cast.
 
@@ -1022,6 +1022,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `improvise` | Artifacts you control can help pay this spell's generic cost (Improvise). | Kappa Cannoneer, Maverick Thopterist, Reverse Engineer (+1) |
 | `improviseOthers` | Nonartifact spells you cast have improvise (Inspiring Statuary). | Inspiring Statuary |
 | `jewel` | Whenever one or more creatures attack you unblocked, their controller draws three and gains control of it (Coveted Jewel). | Coveted Jewel |
+| `keepRedMana` | Leyline Tyrant: you don't lose unspent red mana as steps and phases end. | Leyline Tyrant |
 | `keywordsIf` | Keywords while you have cast at least `noncreatureSpells` noncreature spells this turn (Lyse Hext). | Lyse Hext |
 | `kicker` | Kicker cost: an optional extra cost when casting. | Blood-Sport Champion, Josu Vess, Lich Knight, Rite of Replication (+2) |
 | `landsFromGy` | Its controller may play lands from their graveyard (Conduit of Worlds). | Ancient Greenwarden, Conduit of Worlds, Perennial Behemoth (+1) |
@@ -1042,9 +1043,9 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `needsBigAlly` | Can't attack or block unless you control another creature with power 4 or greater. | Rhonas the Indomitable |
 | `ninjutsu` | Ninjutsu: return an unblocked attacker you control to hand to put this onto the battlefield attacking. | Yuffie, Materia Hunter, Ninja of the Deep Hours |
 | `noCastBefore` | Cannot be cast during your first n-1 turns. | Serra Avenger |
-| `noLegendRule` | Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. | Council of Reeds |
+| `noLegendRule` | — | Council of Reeds |
 | `noMaxHand` | You have no maximum hand size. | Reliquary Tower, Thought Vessel, Morska, Undersea Sleuth (+1) |
-| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Duplicant (+8) |
+| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Duplicant (+7) |
 | `omen` | The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. | Hildibrand Manderville // Gentleman's Rise, Hypnotic Sprite // Mesmeric Glare, Murderous Rider // Swift End (+2) |
 | `omenFace` | This definition is an omen half being cast: the card goes back to its own face and into the library. | — |
 | `onDragonTargeted` | A Dragon you control that an opponent's spell or ability targets: that player takes this much damage. | Thunderbreak Regent |

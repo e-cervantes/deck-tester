@@ -1559,6 +1559,8 @@ export interface CardDef {
   /** The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). */
   chosenIsType?: boolean;
   /** Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. */
+  /** Leyline Tyrant: you don't lose unspent red mana as steps and phases end. */
+  keepRedMana?: boolean;
   noLegendRule?: { creature?: boolean; token?: boolean; subtype?: string };
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;

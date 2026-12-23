@@ -4779,7 +4779,11 @@ export function compileCard(raw: RawCard): Compiled {
       triggers.push({ on: 'creatureEtb', filter: { subtype: 'Dragon' }, effects: [{ k: 'bounceSelf' }] });
       continue;
     }
-    if (/^you don't lose unspent red mana as steps and phases end\.?$/i.test(line) || /^you may look at the top card of your library any time\.?$/i.test(line)) {
+    if (/^you don't lose unspent red mana as steps and phases end\.?$/i.test(line)) {
+      def.keepRedMana = true;
+      continue;
+    }
+    if (/^you may look at the top card of your library any time\.?$/i.test(line)) {
       (def.notes ??= []).push(line);
       continue;
     }
@@ -5004,7 +5008,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^at the beginning of your first main phase, add \{G\}\{G\}\.?$/i.test(line)) {
-      mana = { colors: ['G'], amount: 2, noSick: true };
+      // The mana goes to the pool (it empties as the main phase ends).
+      triggers.push({ on: 'firstMain', effects: [{ k: 'addPool', mana: { G: 2 } }] });
       continue;
     }
     if (/^you may play an additional land on each of your turns\.?$/i.test(line)) {

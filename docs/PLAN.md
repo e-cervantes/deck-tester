@@ -643,7 +643,7 @@ Two engine bugs from `claude-handoff.md`:
   - `zoneOf` is set only when every card has the same owner.
 - Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
 
-## Round 49 – Core rules: legend rule, attacking planeswalkers, protection and ward
+## Round 49 – Core rules: legend rule, attacking planeswalkers, protection, ward and the mana pool
 
 - **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
   - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
@@ -666,5 +666,10 @@ Two engine bugs from `claude-handoff.md`:
   - noncombat damage through `hurtObject`, sweepers and fights;
   - Auras and Equipment of the protected colour, which fall off;
   - protection until end of turn (`GameObject.tmpProtection`): Borg Incursion asks its colour as one of five modes when cast; Concerted Effort shares protection.
-- **Fix:** token creatures with subtypes lost "Artifact" from their type line, so Borg tokens weren't artifacts (artifact counts, One's anthem, Borg Incursion).
+- **Fix:** token creatures with subtypes lost "Artifact" from their type line, so Borg tokens weren't artifacts (artifact counts, One's anthem, Borg Incursion).- **Mana pool for all mana:**
+  - Mana made beyond a cost goes to the pool for the rest of the step (Sol Ring paying {1}, a {G}{G} source paying {G}). `findPayment` returns it as `excess`. Mana that only pays for some spells (Dragons, Heroes) is not kept.
+  - Mana Geyser adds that much {R} to the pool; before, it untapped lands.
+  - Hulking Raptor adds {G}{G} to the pool at the beginning of your first main phase; before, it was a creature that tapped for {G}{G}.
+  - Leyline Tyrant keeps red mana in the pool as steps, phases and turns end (`keepRedMana`, in `poolOf`).
+  - Filter lands and "{1}, {T}: add two" lands (Orb of Dragonkind) still act as one net mana: the same amount, without the colour change.
 

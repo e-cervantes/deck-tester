@@ -1431,7 +1431,11 @@ const fromPoolId = (id: number): { player: number; key: Color | 'C' } => {
 
 /** The mana in a player's pool right now (it empties when the step changes). */
 export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', number>> {
-  return p.pool && p.pool.turn === s.turn && (p.pool.step === s.step || p.pool.allTurn) ? p.pool.mana : {};
+  if (!p.pool) return {};
+  if (p.pool.turn === s.turn && (p.pool.step === s.step || p.pool.allTurn)) return p.pool.mana;
+  // Leyline Tyrant: red mana stays in the pool as steps, phases and turns end.
+  if (p.pool.mana.R && p.battlefield.some((id) => s.objects[id]?.def.keepRedMana)) return { R: p.pool.mana.R };
+  return {};
 }
 
 /**
@@ -1482,7 +1486,8 @@ export function manaActions(s: GameState, playerId: number): Action[] {
 }
 
 /** Mana sources chosen to pay a cost; `pain` lists painlands that paid for coloured mana. */
-type Payment = number[] & { pain?: number[] };
+/** The sources to tap; `excess`: mana they make beyond the cost (Sol Ring paying {1}), which goes to the pool. */
+type Payment = number[] & { pain?: number[]; excess?: Partial<Record<Color | 'C', number>> };
 
 /**
  * Find untapped mana sources that pay `cost`, or null. Coloured requirements
@@ -1527,6 +1532,10 @@ export function findPayment(
   srcs.unshift(...fromPool);
   const used = new Set<number>();
   const pain: number[] = [];
+  const excess: Partial<Record<Color | 'C', number>> = {};
+  const spare = (key: Color | 'C', n: number) => {
+    if (n > 0) excess[key] = (excess[key] ?? 0) + n;
+  };
   for (const c of COLORS) {
     let need = cost[c] ?? 0;
     if (need <= 0) continue;
@@ -1539,6 +1548,7 @@ export function findPayment(
       }
     }
     if (need > 0) return null;
+    spare(c, -need);
   }
   let generic = cost.generic;
   for (const src of srcs) {
@@ -1546,11 +1556,15 @@ export function findPayment(
     if (!used.has(src.id)) {
       used.add(src.id);
       generic -= src.amount;
+      // A source making more than is left to pay: the rest is spare mana of its (first) colour.
+      // Mana restricted to some spells (Dragons, Heroes) is not kept.
+      if (generic < 0 && src.id >= 0 && !obj(s, src.id).def.mana?.only) spare((src.colors[0] ?? 'C') as Color | 'C', -generic);
     }
   }
   if (generic > 0) return null;
   const out: Payment = [...used];
   if (pain.length) out.pain = pain;
+  if (Object.keys(excess).length) out.excess = excess;
   return out;
 }
 
@@ -1567,6 +1581,14 @@ function artifactActivated(s: GameState, o: GameObject): void {
 
 function tapForMana(s: GameState, ids: Payment): void {
   for (const id of ids.pain ?? []) damagePlayer(s, obj(s, id).owner, 1);
+  // Mana made beyond the cost stays in the pool for this step.
+  const first = ids.find((id) => id >= 0);
+  if (ids.excess && first !== undefined) {
+    const q = player(s, obj(s, first).owner);
+    const mana = { ...poolOf(s, q) };
+    for (const [c, n] of Object.entries(ids.excess)) mana[c as Color | 'C'] = (mana[c as Color | 'C'] ?? 0) + (n as number);
+    q.pool = { mana, turn: s.turn, step: s.step, ...(q.pool?.allTurn && q.pool.turn === s.turn ? { allTurn: true } : {}) };
+  }
   for (const id of ids) {
     if (id < 0) {
       // Mana from the pool.
@@ -9232,11 +9254,13 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const n = e.perTappedOppLand
           ? s.players.filter((q) => q.id !== me.id).reduce((t, q) => t + q.battlefield.filter((id) => obj(s, id).def.type === 'land' && obj(s, id).tapped).length, 0)
           : e.n;
-        const mine = me.battlefield
-          .map((id) => obj(s, id))
-          .filter((o) => o.def.type === 'land' && o.tapped)
-          .sort((a, b) => Number(!!b.def.mana?.colors.includes('R')) - Number(!!a.def.mana?.colors.includes('R')) || a.id - b.id);
-        for (let i = 0; i < Math.min(n, mine.length); i++) (mine[i] as GameObject).tapped = false;
+        // Mana Geyser: that much red mana in your pool.
+        if (n > 0) {
+          const mana = { ...poolOf(s, me) };
+          mana.R = (mana.R ?? 0) + n;
+          me.pool = { mana, turn: s.turn, step: s.step, ...(me.pool?.allTurn && me.pool.turn === s.turn ? { allTurn: true } : {}) };
+          log(s, `adds ${n} red mana`);
+        }
         break;
       }
       case 'toHandSelf': {
