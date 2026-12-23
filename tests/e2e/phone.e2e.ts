@@ -148,6 +148,92 @@ function effectSave(seed: number, actions: number) {
 }
 
 describe('phone portrait UI', () => {
+  for (const [result, seed, steps, spells] of [['Victory', 20, 442, 10], ['Defeat', 9, 372, 4]] as const) {
+    it(`shows a ${result} summary after resuming and resets the pod for a rematch`, async () => {
+      const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+      // Resume one bot decision from the end of a real match.
+      await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(seed, steps));
+      await page.goto(URL);
+      if (result === 'Defeat') {
+        await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+        await ctx.setOffline(true);
+        await page.reload();
+      }
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      const summary = page.getByTestId('game-over');
+      await summary.getByText(result, { exact: true }).waitFor({ timeout: 6000 });
+      expect(await summary.locator('tbody tr').count()).toBe(4);
+      expect(await summary.locator('tbody tr').first().locator('td').nth(1).textContent()).toBe(String(spells));
+      await page.screenshot({ path: `${SHOTS}/${result}.png` });
+      await summary.getByText('View board').click();
+      await page.getByText('Stats', { exact: true }).click();
+      await summary.getByText('Play again').click();
+      await page.getByTestId('mulligan').waitFor();
+      expect(await summary.count()).toBe(0);
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('deck-tester:current-game')!));
+      expect(saved.decks).toEqual(Array(4).fill('practice-R'));
+      expect(saved.seed).not.toBe(seed);
+      expect(saved.actions).toEqual([]);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  it('remembers playmat and sound settings and browses saved decks offline', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.goto(URL);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.getByTestId('menu-button').click();
+    await page.getByLabel('Playmat').selectOption('Emerald Grove');
+    await page.evaluate(() => {
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        document.body.dataset.tone = 'started';
+        start.call(this, when);
+      };
+    });
+    await page.getByRole('button', { name: /Sound effects Off/ }).click();
+    expect(await page.locator('body').getAttribute('data-tone')).toBe('started');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('my-deck').click();
+    const picker = page.getByTestId('deck-picker');
+    await picker.locator('.star').first().click();
+    await picker.getByLabel('Includes W').click();
+    await picker.getByLabel('Collection').selectOption('favorites');
+    expect(await picker.locator('.deck').count()).toBe(1);
+    await picker.locator('.deck').click();
+    await startGame(page);
+    expect(await page.getByTestId('game').getAttribute('data-mat')).toBe('Emerald Grove');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const backgrounds = new Set<string>();
+    for (const theme of await page.getByLabel('Playmat').locator('option').allTextContents()) {
+      await page.getByLabel('Playmat').selectOption(theme);
+      backgrounds.add(await page.getByTestId('game').evaluate((el: Element) => getComputedStyle(el).backgroundImage));
+    }
+    expect(backgrounds.size).toBe(5);
+    await page.getByLabel('Playmat').selectOption('Emerald Grove');
+    await page.getByRole('button', { name: /Sound effects On/ }).click();
+    await page.getByRole('button', { name: 'Leave game' }).click();
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.getByTestId('my-deck').click();
+    for (const shelf of ['favorites', 'recent']) {
+      await picker.getByLabel('Collection').selectOption(shelf);
+      expect(await picker.locator('.deck').count()).toBe(1);
+    }
+    await picker.locator('.details').first().click();
+    const details = page.getByRole('dialog', { name: 'Deck details' });
+    await details.getByText('Mana curve').waitFor({ timeout: 6000 });
+    await page.screenshot({ path: `${SHOTS}/curve.png` });
+    await details.getByLabel('Close details').click();
+    await picker.getByLabel('Close deck list').click();
+    await page.getByTestId('menu-button').click();
+    expect(await page.getByLabel('Playmat').inputValue()).toBe('Emerald Grove');
+    expect(await page.getByRole('button', { name: /Sound effects Off/ }).count()).toBe(1);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   // Seed 1 ends attacks against us on turn 8. Seed 2 resolves Unleash Fury on turn 12.
   for (const [kind, seed, actions] of [['strike', 1, 45], ['spell', 2, 105]] as const) {
     it(`draws a ${kind} arrow on the table and removes it after impact`, async () => {

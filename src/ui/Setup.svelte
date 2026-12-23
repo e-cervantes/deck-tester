@@ -4,6 +4,7 @@
   import Identity from './Identity.svelte';
   import type { Library } from './data';
   import { loadLibrary } from './data';
+  import TableSettings from './TableSettings.svelte';
   import DeckPicker from './DeckPicker.svelte';
   import { images } from './images';
   import { encodeDeck, linkFor, type SharedGame } from './share';
@@ -241,6 +242,7 @@
   <button class="item" disabled={busy} onclick={update}>⟳ Update precons</button>
   <button class="item" onclick={shareDeck}>↗ Share my deck</button>
   <div class="sect">Settings</div>
+  <TableSettings />
   <button class="item" disabled={busy} onclick={downloadImages}>⬇ Download card images</button>
   <div class="small dim sub">Saves the images of all four chosen decks for offline play.</div>
   <div class="sub">

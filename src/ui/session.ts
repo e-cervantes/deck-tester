@@ -8,7 +8,6 @@ import {
   applyAction,
   createGame,
   legalActions,
-  replayGame,
   type Action,
   type Bot,
   type GameConfig,
@@ -37,19 +36,20 @@ export class Session {
   state: GameState;
   actions: Action[] = [];
   private bots: Bot[];
+  readonly stats: { spells: number; lands: number; abilities: number }[];
 
   constructor(
     readonly game: SharedGame,
     readonly cfg: GameConfig,
   ) {
     this.state = createGame(cfg);
+    this.stats = cfg.decks.map(() => ({ spells: 0, lands: 0, abilities: 0 }));
     this.bots = cfg.decks.map((_, seat) => makeBot(game.level, game.seed * 31 + seat));
   }
 
   static resume(game: SharedGame, lib: CardLibrary, decks: DeckEntry[]): Session {
     const s = new Session(game, configFor(game, lib, decks));
-    s.state = replayGame(s.cfg, game.actions);
-    s.actions = [...game.actions];
+    for (const action of game.actions) s.apply(action);
     return s;
   }
 
@@ -59,7 +59,12 @@ export class Session {
 
   /** Apply any action (human or bot) and record it. */
   apply(action: Action): void {
+    // The player responding on the stack can differ from the active seat.
+    const seat = this.stats[this.state.decider]!;
     this.state = applyAction(this.state, action);
+    if (action.type === 'Cast') seat.spells++;
+    if (action.type === 'PlayLand') seat.lands++;
+    if (action.type === 'Activate') seat.abilities++;
     this.actions.push(action);
   }
 

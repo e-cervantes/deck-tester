@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { loadLibrary, saveCustomDeck, type Library } from './data';
+  import { rememberDeck } from './collection';
+  import { unlockAudio } from './preferences';
   import Game from './Game.svelte';
   import { parseFragment } from './share';
   import { Session, configFor } from './session';
@@ -92,6 +94,7 @@
       session = new Session(game, configFor(game, (lib as Library).cards, (lib as Library).decks));
       replay = false;
       resume = null;
+      rememberDeck(game.decks[0]!);
       saveCurrent();
     } catch (e) {
       error = (e as Error).message;
@@ -131,13 +134,19 @@
   });
 </script>
 
+<svelte:window onpointerup={unlockAudio} onkeydown={unlockAudio} />
+
 {#if error}
   <div class="msg"><p>{error}</p><button onclick={() => (error = '')}>Dismiss</button></div>
 {/if}
 {#if !lib}
   <div class="msg"><p class="dim">Loading…</p></div>
 {:else if session}
-  <Game {session} {replay} lib={lib} onExit={exitGame} />
+  {#key session}
+    <Game {session} {replay} lib={lib} onExit={exitGame} onRematch={() => {
+      if (session) start({ ...session.game, seed: Math.floor(Math.random() * 2 ** 31), actions: [], mulligan: true });
+    }} />
+  {/key}
 {:else}
   <Setup {lib} {notice} {resume} onStart={start} onLibrary={(l) => (lib = l)} />
 {/if}

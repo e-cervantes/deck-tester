@@ -14,6 +14,12 @@ All six phases of the plan are built. The honest summary of what that means:
 - **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware. Level 3 lookahead is not built.
 - **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
 
+## At the table
+
+- Open the menu on the home screen or during a game to choose a playmat and turn on sound. The browser generates the tones offline. Sound starts off.
+- In the deck picker, tap ☆ to save a favorite or ⓘ to see the starting library and mana curve. Select colors to require all of them. The collection menu shows favorites or the last ten distinct decks you played on this device.
+- At game end, compare each seat’s final life, spell casts, land plays and ability activations. **Play again** deals a fresh game with the same decks and bot level. After **View board**, tap **Stats** to reopen the summary.
+
 ## Try it
 
 ```bash
