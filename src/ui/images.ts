@@ -162,10 +162,12 @@ export class ImageCache {
       // Rate limits and hiccups are retried a few times; a 404 is final.
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt > 0) await this.opts.sleep(600 * attempt * attempt);
-        this.last = this.opts.now();
         this.requests++;
         try {
-          const res = await this.opts.fetchImpl(url, { mode: 'cors' });
+          // Don't count time stalled before the browser actually dispatches the fetch.
+          const pending = this.opts.fetchImpl(url, { mode: 'cors' });
+          this.last = this.opts.now();
+          const res = await pending;
           if (res.ok) {
             await cache?.put(url, res.clone());
             return res;

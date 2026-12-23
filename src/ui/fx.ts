@@ -362,3 +362,12 @@ export function playLibraryMoves(moves: { draws: LibraryMove[]; mills: LibraryMo
     for (const el of host.querySelectorAll<HTMLElement>('[data-hid]')) if (el.style.visibility === 'hidden') el.style.visibility = '';
   });
 }
+
+/** Show a resolution only when the spell entered play or the engine recorded its effect. */
+export function resolvedSpell(prev: GameState, next: GameState) {
+  const top = prev.stack.at(-1);
+  if (top?.kind !== 'spell' || top.fizzle || next.stack.some((item) => item.id === top.id)) return null;
+  const entered = next.players.some((p) => p.battlefield.includes(top.source));
+  const resolved = next.log.slice(prev.log.length).some((line) => line.endsWith(`: ${top.sourceName} resolves`));
+  return entered || resolved ? top : null;
+}

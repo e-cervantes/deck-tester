@@ -22,7 +22,11 @@ describe('ImageCache', () => {
   it('spaces network requests at least intervalMs apart', async () => {
     const f = makeFetch();
     const cache = new ImageCache({
-      fetchImpl: f.fetchImpl,
+      fetchImpl: (...args) => {
+        // Simulate a busy main thread before the first request starts.
+        if (!f.calls.length) f.advance(45);
+        return f.fetchImpl(...args);
+      },
       intervalMs: 100,
       now: f.clock,
       sleep: async (ms) => void f.advance(ms),

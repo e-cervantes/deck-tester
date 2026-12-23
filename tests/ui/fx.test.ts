@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, type Action, type GameState } from '../../src/engine';
-import { isWipe, leavingPermanents, libraryMoves, wipeColor } from '../../src/ui/fx';
+import { resolvedSpell, isWipe, leavingPermanents, libraryMoves, wipeColor } from '../../src/ui/fx';
 import { blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 const castAll = (s: GameState, id: number, pick: (a: Action) => boolean = () => true) => resolveAll(applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id && pick(a))));
@@ -72,5 +72,26 @@ describe('draw and mill effects', () => {
     const next = { ...s, mulligan: { seat: 0 } } as unknown as GameState;
     const moved = { ...next, players: next.players.map((p, i) => (i === 0 ? { ...p, hand: [p.library[0]!], library: p.library.slice(1) } : p)) } as GameState;
     expect(libraryMoves(s, moved)).toEqual({ draws: [], mills: [] });
+  });
+});
+
+
+describe('spell effects', () => {
+  it('distinguishes a resolved bolt from passing priority and an unpaid ward', () => {
+    const s = blankGame();
+    s.logging = true;
+    const id = give(s, 0, spell('Bolt', 'instant', { generic: 0 }, { target: 'any', effects: [{ k: 'damage', n: 3 }] }), 'hand');
+    const pending = applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id && a.target?.t === 'player'));
+    expect(resolvedSpell(pending, applyAction(pending, { type: 'PassPriority' }))).toBeNull();
+    expect(resolvedSpell(pending, resolveAll(pending))).toEqual(pending.stack[0]);
+    const fizzled = { ...pending, stack: pending.stack.map((item) => ({ ...item, fizzle: true })) };
+    expect(resolvedSpell(fizzled, resolveAll(fizzled))).toBeNull();
+  });
+
+  it('recognizes a permanent entering play without a spell log entry', () => {
+    const s = blankGame();
+    const id = give(s, 0, creature('Scout', 1, 1, { cost: { generic: 0 } }), 'hand');
+    const pending = applyAction(s, find(s, (a) => a.type === 'Cast' && a.id === id));
+    expect(resolvedSpell(pending, resolveAll(pending))?.source).toBe(id);
   });
 });

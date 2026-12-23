@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
+  import { onMount, tick, untrack } from 'svelte';
+  import TableEffects from './TableEffects.svelte';
+  import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     legalActions,
@@ -206,18 +207,50 @@
     }
   }
 
+  // A resumed game may be mid-combat. Wait for the next turn to announce it.
+  const resumedTurn = untrack(() => session.actions.length ? session.state.turn : null);
+  let effects: TableEffects;
+  const motion = $derived(!replay && speed !== 'instant');
+
+  function showResolution(prev: GameState, next: GameState) {
+    if (!motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const spell = resolvedSpell(prev, next);
+    if (!spell) return;
+    const row = document.querySelector(`[data-item="${spell.id}"]`);
+    if (!row) return;
+    const t = spell.target;
+    const targets = new Set<Element>();
+    if (t?.t === 'player') {
+      const seat = t.id === HUMAN ? 'my-life' : t.id === oppId ? 'opp-life' : `opp-${t.id}`;
+      const badge = document.querySelector(`[data-testid="${seat}"]`);
+      if (badge) targets.add(badge);
+    }
+    for (const id of [...(t?.t === 'object' ? [t.id] : []), ...(spell.picks ?? [])]) {
+      const card = document.querySelector(`[data-oids~="${id}"]`);
+      if (card) targets.add(card);
+    }
+    // Hidden targets and untargeted spells get a flare where the stack row was.
+    if (!targets.size) targets.add(row);
+    for (const target of targets) effects.play('spell', row, target, speed === 'fast' ? 310 : 600);
+  }
+
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
   async function refresh() {
     const next = session.state;
     showLandPlays(gs, next);
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
+    if (!counter) showResolution(gs, next);
     const leaves = leaveEffects(gs, next);
     const moves = moveEffects(gs, next);
     if (lunges.length || counter || leaves.length) {
       animating = true;
       try {
-        for (const l of lunges) await lunge(l.from, l.to);
+        for (const l of lunges) {
+          if (dead || speed === 'instant') break;
+          effects.play('strike', l.from, l.to, LUNGE_MS[speed]);
+          await lunge(l.from, l.to);
+        }
         if (counter) await counterAnim(counter.from, counter.to);
         // The leaving permanents shatter or dissolve over the old board (the spell that did it still on the stack);
         // then the new board, with whatever triggered, is shown.
@@ -922,7 +955,8 @@
   </div>
 {/snippet}
 
-<div class="game" data-testid="game">
+<div class="game" class:motion class:fast={speed === 'fast'} data-testid="game">
+  <TableEffects bind:this={effects} />
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
       {#each oppSeats as p (p.id)}
@@ -931,7 +965,7 @@
           <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>
             {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
             <span class="portrait-label">{p.life}</span>
-            {#each floatsFor(p.id) as f (f.key)}<span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+            {#each floatsFor(p.id) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
           </span>
           <span class="seatname ellipsis">{names[p.id]}{#if p.monarch} ♛{/if}</span>
         </button>
@@ -942,7 +976,7 @@
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
       <div class="lifebadge" data-testid="opp-life">{oppP.life}
-        {#each centerFloats(oppId) as f (f.key)}<span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+        {#each centerFloats(oppId) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
       </div>
     </div>
     <div class="topright">
@@ -955,6 +989,14 @@
 
   <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
+      {#key gs.turn}
+        {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
+          <div class="turn-banner display" class:human={gs.active === HUMAN} data-testid="turn-banner" aria-hidden="true">
+            <span>Turn {gs.turn}</span>
+            {gs.active === HUMAN ? 'Your turn' : `${names[gs.active]}'s turn`}
+          </div>
+        {/if}
+      {/key}
       <div class="turnmark" aria-hidden="true" data-testid="turn-mark">{gs.active === HUMAN ? 'Your turn' : `${names[gs.active]}'s turn`}</div>
     {/if}
     {#if combatLines.length}
@@ -1012,7 +1054,7 @@
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
     <div class="lifebadge mine" data-testid="my-life" aria-label="Your life">{me.life}
-      {#each floatsFor(HUMAN) as f (f.key)}<span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+      {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
     </div>
   </section>
 
@@ -1565,6 +1607,41 @@
   .modeopt .tick.radio { border-radius: 50%; }
   .modeopt .tick { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1px solid #ffffff55; display: grid; place-items: center; font-size: 13px; color: var(--gold); }
   .modeopt.on .tick { border-color: var(--gold); }
+  .turn-banner, .life-ring { display: none; pointer-events: none; }
+  .slot.can { position: relative; }
+  .slot.can::after, .cmdslot.can::after {
+    content: ''; position: absolute; inset: -1px; border-radius: 8px;
+    border: 1px solid #a5f4ff; box-shadow: inset 0 4px 9px #6fddff66; pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .motion .slot.can::after, .motion .cmdslot.can::after { animation: ready 1.7s ease-in-out infinite alternate; }
+    .motion .turn-banner {
+      display: grid; position: absolute; inset: 50% 0 auto; z-index: 5; text-align: center;
+      color: #ffe2bb; font-size: 22px; text-shadow: 0 2px 5px #000; padding: 8px;
+      background: linear-gradient(90deg, transparent, #20121cf5 30% 70%, transparent);
+      border-block: 1px solid; border-image: linear-gradient(90deg, transparent, currentColor, transparent) 1;
+      animation: announce 1.1s ease-out both;
+    }
+    .motion .turn-banner.human { color: #aff3ff; background: linear-gradient(90deg, transparent, #092034f5 30% 70%, transparent); }
+    .turn-banner span { font: 650 10px Inter, sans-serif; text-transform: uppercase; letter-spacing: .2em; }
+    .motion.fast .turn-banner { animation-duration: .48s; }
+    .motion .life-ring {
+      display: block; position: absolute; inset: -3px; border-radius: inherit; color: #ff665c;
+      border: 2px solid; box-shadow: 0 0 12px currentColor, inset 0 0 8px currentColor;
+      animation: pulse .62s ease-out both;
+    }
+    .motion .life-ring.gain { color: #7df9b3; }
+  }
+  @keyframes ready { from { opacity: .5; } to { box-shadow: 0 0 12px #71eaff, inset 0 0 8px #97efff99; } }
+  @keyframes announce {
+    0% { opacity: 0; transform: translateY(-35%) scale(.94); }
+    18%, 65% { opacity: 1; transform: translateY(-50%); }
+    100% { opacity: 0; transform: translateY(-65%); }
+  }
+  @keyframes pulse { to { opacity: 0; transform: scale(1.48); } }
+  @media (prefers-reduced-motion: reduce) {
+    .game .lifefloat { animation: none; transform: translate(-50%, -12px); }
+  }
   .turnmark {
     position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 0;
     font-size: clamp(28px, 11vw, 64px); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
