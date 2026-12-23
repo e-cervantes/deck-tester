@@ -2273,7 +2273,7 @@ export interface PendingUpTo {
   what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
-  /** 'zone': whose zone the cards are in (default the asking player). */
+  /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
   zoneOf?: number;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */
   xCost?: Cost;

@@ -137,3 +137,8 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - The escalate mana is in the set's `extraCost`, but the mode list shows no "(+{G})" per extra mode yet. It should show the escalate cost once more than one mode is ticked.
   - Collective Effort's tap cost comes after the targets, as a tap choice.
 
+## 13. From v0.55.0: Equipment on animated creatures, assimilate choices
+
+- Equip now attaches to an animated artifact or a crewed Vehicle. When the animation or crew ends, the Equipment stays on the battlefield unattached. An Aura on it goes to the graveyard.
+- The `assimilate` up-to choice now offers its cards (before, only "choose nothing"). They are in a graveyard or in exile and can belong to different opponents. `zoneOf` is only set when they share an owner.
+

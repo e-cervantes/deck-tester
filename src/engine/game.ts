@@ -5304,7 +5304,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'attach': {
         const src = selfOnField(s, item);
-        if (src && tObj && tObj.def.type === 'creature' && player(s, tObj.owner).battlefield.includes(tObj.id)) {
+        if (src && tObj && isCreature(tObj) && player(s, tObj.owner).battlefield.includes(tObj.id)) {
           src.attachedTo = tObj.id;
         }
         break;
@@ -7966,7 +7966,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (!src?.linked) break;
         const cs = src.linked.filter((id) => s.objects[id] && obj(s, id).def.type === 'creature' && player(s, obj(s, id).owner).exile.includes(id)).sort((a, b) => cardWorth(obj(s, b)) - cardWorth(obj(s, a)) || a - b);
         if (!cs.length) break;
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'assimilate', zoneOf: obj(s, cs[0] as number).owner, best: cs.slice(0, 1), candidates: cs, max: 1, n: 1, chosen: [], source: src.id });
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'assimilate', ...(new Set(cs.map((id) => obj(s, id).owner)).size === 1 ? { zoneOf: obj(s, cs[0] as number).owner } : {}), best: cs.slice(0, 1), candidates: cs, max: 1, n: 1, chosen: [], source: src.id });
         break;
       }
       case 'releaseLinked': {
@@ -9207,6 +9207,10 @@ function upToLeft(s: GameState, a: PendingUpTo): number[] {
     const used = [...new Set(a.chosen)];
     return (used.length >= (a.maxTargets ?? a.n) ? used : a.candidates).filter(live);
   }
+  if (a.what === 'assimilate') {
+    // Cards in a graveyard or in exile: each one is looked for in its own owner's zones (Assimilation Assessor's list can mix owners).
+    return a.candidates.filter((id) => !a.chosen.includes(id) && !!s.objects[id] && (['graveyard', 'exile'] as const).some((z) => player(s, obj(s, id).owner)[z].includes(id)));
+  }
   if (a.zone) return a.candidates.filter((id) => !a.chosen.includes(id) && player(s, a.zoneOf ?? a.player)[a.zone as 'hand' | 'graveyard'].includes(id));
   return a.candidates.filter((id) => !a.chosen.includes(id) && !!s.objects[id] && onBattlefield(s, obj(s, id)));
 }
@@ -9726,7 +9730,8 @@ function sba(s: GameState): void {
         const o = obj(s, id);
         if (o.attachedTo !== undefined) {
           const host = s.objects[o.attachedTo];
-          const ok = !!host && host.def.type === 'creature' && player(s, host.owner).battlefield.includes(host.id);
+          // What is a creature right now: an animated artifact or a crewed Vehicle counts, and loses its Equipment when that ends.
+          const ok = !!host && isCreature(host) && player(s, host.owner).battlefield.includes(host.id);
           if (!ok) {
             if (o.def.attach) {
               const died = !host || player(s, host.owner).graveyard.includes(host.id);

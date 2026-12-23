@@ -631,3 +631,15 @@ The mechanics that were printed on fully supported cards but ignored are now bui
 - **Fix:** the settle loop put waiting triggers on the stack before every choice except a trigger's mode or target choice. A random Wakanda Forever game left a "you may pay" trigger pending there. It now flushes them too.
 - **Seeded save moved:** the desktop "up-to choice, then the bots act" save is now Counter Blitz seed 22, action 619 (a bot's Chasm Skulker trigger waits under our Promise of Loyalty choice and resolves after it). Removing the fix still makes the test fail.
 
+## Round 48 – Equipment on animated creatures, and assimilate choices
+
+Two engine bugs from `claude-handoff.md`:
+- **Equipment and Auras follow what is a creature right now.** The Equip target list already counted an animated artifact (Atarka Monument) or a crewed Vehicle, but the `attach` effect and the state-based check used the printed type. Equip resolved without attaching, and a Vehicle kept its Equipment after the crew ended.
+  - Both now use `isCreature`, and so does the fuzz invariant.
+  - When the animation or crew ends, Equipment stays on the battlefield unattached and an Aura goes to the graveyard.
+  - Equip does nothing if its target stopped being a creature before it resolved.
+- **Assimilate choices offered nothing.** Assimilation Assessor's attack trigger and Assimilate the Wounded queue an `assimilate` up-to choice over cards in a graveyard or in exile, but the list of choosable cards looked only on the battlefield. So only "choose nothing" was offered, to players and bots alike.
+  - Each card is now looked for in its own owner's graveyard and exile, so the Assessor's list can mix opponents.
+  - `zoneOf` is set only when every card has the same owner.
+- Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
+

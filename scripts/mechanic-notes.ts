@@ -117,7 +117,7 @@ export const NOTES: Record<string, MechanicNote> = {
   equip: {
     rules:
       "{cost}: attach to target creature you control. Equip only as a sorcery.",
-    app: "An Activate action per creature in the Equipment sheet.",
+    app: "An Activate action per creature in the Equipment sheet. Anything that is a creature right now counts (an animated artifact, a crewed Vehicle); it falls off, staying on the battlefield, when that ends.",
     engine: ["e:attach"],
   },
   escalate: {
@@ -741,7 +741,7 @@ export const CONCEPTS: Concept[] = [
     test: /\bEquipment\b/,
     rules:
       "An artifact you attach to your creature with its equip ability; it moves only by equipping again.",
-    app: "Equip is an Activate action per creature.",
+    app: "Equip is an Activate action per creature (including an animated artifact or a crewed Vehicle while it is one).",
     engine: ["e:attach"],
   },
   {

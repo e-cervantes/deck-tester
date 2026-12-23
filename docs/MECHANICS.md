@@ -42,7 +42,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Dethrone** | Whenever this attacks the player with the most life (or tied), put a +1/+1 counter on it. | Automatic: the engine applies it; no choice. | Built | `f:dethrone` | Reign of Dragons, Temur Roar | Scourge of the Throne |
 | **Double strike** | Deals both first-strike and regular combat damage. | Automatic: the engine applies it; no choice. | Built | `k:doubleStrike` | 5 decks | Bronze Guardian, Captain Marvel, Apex Avenger, Cyan, Vengeful Samurai, Ferocious Colonist, Quicksilver, Speedster, Sabin, Master Monk (+1 more) |
 | **Enchant** | An Aura: it enters attached to the kind of permanent or player it names. | The Cast action targets what it will enchant. | Built | `f:attach` `f:grants` | 6 decks | Angelic Destiny, Archnemesis, Eye of Nidhogg, Fall from Favor, Gift of Immortality, Kenrith's Transformation (+1 more) |
-| **Equip** | {cost}: attach to target creature you control. Equip only as a sorcery. | An Activate action per creature in the Equipment sheet. | Built | `e:attach` | 15 decks | Adaptive Omnitool, Astrologian's Planisphere, Basilisk Collar, Behemoth Sledge, Blue Mage's Cane, Champion's Helm (+32 more) |
+| **Equip** | {cost}: attach to target creature you control. Equip only as a sorcery. | An Activate action per creature in the Equipment sheet. Anything that is a creature right now counts (an animated artifact, a crewed Vehicle); it falls off, staying on the battlefield, when that ends. | Built | `e:attach` | 15 decks | Adaptive Omnitool, Astrologian's Planisphere, Basilisk Collar, Behemoth Sledge, Blue Mage's Cane, Champion's Helm (+32 more) |
 | **Escalate** | Choose any number of modes; pay the escalate cost for each mode beyond the first. | Tick the modes in the card sheet, then Cast with the first target. The other modes' targets are picked right after casting ("target enchantment (mode 2)"). Escalate by tapping then asks which creatures to tap. | Built | `e:modeTarget` | Counter Blitz (FINAL FANTASY X), The Fantastic Four, Tramplesaurus Rex | Collective Effort, Collective Resistance |
 | **Evolve** | Whenever a creature with greater power or toughness enters under your control, put a +1/+1 counter on this. | Automatic: the engine applies it; no choice. | Built | `t:creatureEtb` `e:counters` | Counter Blitz (FINAL FANTASY X) | Fathom Mage, Gyre Sage |
 | **First strike** | Deals combat damage before creatures without first strike. | Automatic: the engine applies it; no choice. | Built | `k:firstStrike` | 8 decks | Alisaie Leveilleur, Combustible Gearhulk, Dora Milaje Elite, Dragonkin Berserker, Lyra Dawnbringer, Norn's Choirmaster (+3 more) |
@@ -166,7 +166,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 
 | Mechanic | What it does | In this app | Status | Engine | Decks | Cards |
 |---|---|---|---|---|---|---|
-| **Equipment** | An artifact you attach to your creature with its equip ability; it moves only by equipping again. | Equip is an Activate action per creature. | Built | `e:attach` | 15 decks | Adaptive Omnitool, Armory Automaton, Astrologian's Planisphere, Barret, Avalanche Leader, Basilisk Collar, Behemoth Sledge (+44 more) |
+| **Equipment** | An artifact you attach to your creature with its equip ability; it moves only by equipping again. | Equip is an Activate action per creature (including an animated artifact or a crewed Vehicle while it is one). | Built | `e:attach` | 15 decks | Adaptive Omnitool, Armory Automaton, Astrologian's Planisphere, Barret, Avalanche Leader, Basilisk Collar, Behemoth Sledge (+44 more) |
 | **Auras** | An enchantment that enters attached to what it enchants; it goes to the graveyard when that leaves. | The Cast action targets what it enchants. | Built | `f:attach` | 7 decks | Angelic Destiny, Archnemesis, Eye of Nidhogg, Fall from Favor, Gift of Immortality, Kenrith's Transformation (+3 more) |
 | **Vehicles** | Artifacts that become creatures when crewed. | Crew is an Activate action. | Built | `a:crew` | 7 decks | Avengers Quinjet, Cid, Freeflier Pilot, Cultivator's Caravan, Damocles Base, Sword of Kang, N'Yami-Class Mother Ship, Nakia, Wakandan Operative (+7 more) |
 | **Spacecraft** | Star Trek artifacts with Station: creatures once they have enough charge counters. | Station is an Activate action; see Station. | Built | `f:station` | 4 decks | Borg Scout Sphere, Captain Kirk, Boldly Going, Chief Montgomery Scott, Class-4 Tactical Cube, Geordi La Forge, Innovator, I.K.S. Negh'Var, Imperial Flagship (+18 more) |
@@ -365,7 +365,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `shuffleIn` | Shuffle the chosen cards into the library | |
 | `goad` | Goad the chosen creatures | Galvanizing Tenor |
 | `untap` / `tap` | Untap or tap the chosen creatures | |
-| `assimilate` | Assimilate the chosen card (yours, a Borg artifact creature with a +1/+1 counter) | Star Trek Borg |
+| `assimilate` | Assimilate the chosen card (yours, a Borg artifact creature with a +1/+1 counter). The cards are in a graveyard or exile and can belong to different players (Assimilation Assessor); `zoneOf` is set only when they share an owner | Star Trek Borg |
 
 ## 6. Combat
 
