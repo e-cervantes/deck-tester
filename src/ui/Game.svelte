@@ -1407,7 +1407,7 @@
       {/if}
     </div>
     {@const sel = myModeAsk.actions.find((a) => a.mode === triggerMode)}
-    <button class="primary" disabled={!sel} onclick={() => { if (sel) { triggerMode = null; act(sel); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
+    <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { triggerMode = null; act(a); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'divide' && upToHidden !== upToKey(myUpTo)}
   {@const ids = [...new Set(myUpTo.left)]}
@@ -1451,7 +1451,7 @@
       <button aria-label="Raise X" disabled={xv >= myUpTo.max} onclick={() => (payX = xv + 1)} data-testid="payx-plus">+</button>
       <span class="dim small">up to {myUpTo.max}</span>
     </div>
-    <button class="primary" onclick={() => { payX = null; act({ type: 'UpToChoice', x: xv }); }} data-testid="payx-pay">Pay X={xv}</button>
+    <button class="primary" onclick={() => { const x = xv; payX = null; act({ type: 'UpToChoice', x }); }} data-testid="payx-pay">Pay X={xv}</button>
     <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}

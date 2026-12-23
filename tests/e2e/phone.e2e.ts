@@ -245,6 +245,54 @@ describe('desktop table', () => {
 });
 
 describe('phone portrait UI', () => {
+  /** The action the app recorded at index `i` (it saves on visibilitychange); the game may have moved on since. */
+  const actionAt = async (page: Page, i: number) =>
+    page.evaluate((n: number) => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      const g = JSON.parse(localStorage.getItem('deck-tester:current-game') ?? '{"actions":[]}');
+      return g.actions[n] ?? null;
+    }, i);
+
+  it('confirms the mode of a "choose one" trigger', async () => {
+    const { ctx, page, errors } = await newContext();
+    // Parapet Thrasher's attack trigger asks us to choose one (Reign of Dragons, seed 3).
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 298));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const sheet = page.getByTestId('mode-choice');
+    await sheet.waitFor({ timeout: 6000 });
+    await sheet.getByTestId('mode-option').first().click();
+    await page.getByTestId('confirm-mode').click();
+    // Before the fix the confirm read the ticked mode after clearing it: an error toast, and the choice never applied.
+    await sheet.waitFor({ state: 'detached' });
+    expect(await page.locator('.toast').count()).toBe(0);
+    await expect.poll(async () => (await actionAt(page, 298))?.type).toBe('ChooseMode');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('pays the X the player chose', async () => {
+    const { ctx, page, errors } = await newContext();
+    // Flameblast Dragon attacks and offers to pay up to X=3 (Draconic Destruction, seed 192).
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(192, 302, 'DraconicDestruction_SCD'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByTestId('payx-pay').waitFor({ timeout: 6000 });
+    await page.getByTestId('payx-minus').click();
+    await expect.poll(async () => (await page.getByTestId('payx-pay').textContent())?.trim()).toBe('Pay X=2');
+    await page.getByTestId('payx-pay').click();
+    // Before the fix it paid the default (the largest X) instead.
+    await expect.poll(async () => await actionAt(page, 302)).toEqual({ type: 'UpToChoice', x: 2 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('animates a mobile land, manual mana, a cast and its arrival without blocking touches', async () => {
     const { ctx, page, errors } = await newContext({ speed: 'normal', viewport: { width: 384, height: 824 } });
     await page.addInitScript((save: string) => {

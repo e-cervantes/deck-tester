@@ -83,13 +83,14 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 - `tests/e2e/human.e2e.ts` plays whole games through the UI on a 390×780 touch profile. Seat 0 clicks only what a person sees: hand cards, board cards, buttons in open sheets and the footer (never the menu). After each click it reads the app's own save and replays it in Node, so it knows what the engine waits for.
 - It reports a **stall** when the engine waits for the human and no visible control moves the game on (after a methodical pass over every button), **bots stopped** when a bot decides and nothing happens for 30 s, and any **page error**. Each failure leaves `test-results/human-<seed>.png`, `.json` (the save) and `.link.txt` (a replay link).
 - Please keep it green when changing choice sheets. It relies on: `.sheet[role=dialog]` with an `aria-label` title and a `button[aria-label=Close]`, `[data-testid=hand]`, `[data-testid=board]`, and buttons in the `footer`. Menu and settings buttons are skipped by their labels.
-- **Bugs it found (please fix first):**
+- **Bugs it found (both fixed in v0.49.0, with seeded phone tests):**
   1. **"Choose one" triggers can't be confirmed (blocks the game).** In the mode sheet (`src/ui/Game.svelte`, around line 1410) the Confirm handler does `triggerMode = null; act(sel);`. But `sel` is a `{@const}` derived from `triggerMode`, so it is `undefined` by the time `act` runs. The engine then throws "Cannot read properties of undefined (reading 'type')", shown as a toast, and the choice can never be confirmed (reloading brings the same choice back). Every "choose one" trigger of the human is affected (for example Combat Celebrant). Fix: keep the action first, e.g. `const a = sel; if (a) { triggerMode = null; act(a); }`. Reproduce with `HUMAN_SEED=21 HUMAN_GAMES=1 HUMAN_TURNS=40 npm run test:human`.
   2. **Pay X pays the default amount, not the chosen one.** The pay X sheet (around line 1454) does `payX = null; act({ type: 'UpToChoice', x: xv })`, and `xv` is derived from `payX`. Read `xv` into a local before resetting `payX`.
   - Both have the same cause: in Svelte 5 `{@const}` values are re-read when used, so a handler must not reset the state they depend on before reading them.
 - Found while building it: `attackAll` in `src/ui/Game.svelte` applies the attacks and calls `refresh()` but not `advance()`, unlike `act()`. Harmless today (the player then sees "Cancel attacks" and "Done attacking"), but declaring the last attacker one at a time ends the declaration automatically while "Attack with everything" waits. Pick one behaviour.
 
 ## 8. Testing rules (also in CLAUDE.md)
+- E2E tests are human-like and run in the mobile browser (phone touch profile, only what a person sees and taps). `docs/MECHANICS.md` lists every mechanic and the screen that should answer its choice: check it when a screen doesn't match the rules.
 - E2E and other tests that play real decks use **only fully supported (100%) precons**. Never use generated decks or decks with flagged cards.
 - `effectSave(seed, actions)` in `tests/e2e/phone.e2e.ts` replays `ReignOfDragons_FDC` in all four seats. The current saves:
 
@@ -101,6 +102,8 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   | Strike arrow; reduced-motion life float | 1 | 114 |
   | Spell arrow (an opponent's Abrade aimed at our side) | 5 | 131 |
   | Our up-to choice (a bot's Promise of Loyalty), then the bots act. Uses `CounterBlitzFinalFantasyX_FIC`, because Reign of Dragons never asks us an up-to choice | 3 | 722 |
+| Our "choose one" trigger (Parapet Thrasher): tick a mode, Confirm | 3 | 298 |
+| Our Pay X sheet (Flameblast Dragon): lower X to 2, Pay. Uses `DraconicDestruction_SCD` | 192 | 302 |
 
 - Engine or card changes can shift these. When one breaks, find a new seed and action count for the same situation with a 100% deck. Don't switch to an unsupported deck or loosen the assertion.
   - Replay with the same loop as `effectSave`: bots, plus `makeBot(1, 31)` for the human.
