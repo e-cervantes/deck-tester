@@ -811,8 +811,8 @@ export const CONCEPTS: Concept[] = [
     test: /Legendary|legendary/,
     rules:
       "The legend rule: if you control two legendary permanents with the same name, put one into the graveyard.",
-    app: "There is no legend rule in this engine.",
-    status: "partial",
+    app: "A state-based check: the controller chooses the one to keep in the up-to sheet (`legend`, no option to keep both); the others go to the graveyard. Bots keep the one that is ready and carries the most. Council of Reeds and similar cards turn it off (`noLegendRule`).",
+    engine: ["f:noLegendRule"],
   },
   // Game concepts
   {

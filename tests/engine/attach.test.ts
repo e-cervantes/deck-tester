@@ -112,7 +112,8 @@ describe("Equipment on creatures that are creatures only for now", () => {
     const caravan = give(s, 0, card("Cultivator's Caravan"), "battlefield");
     const bear = give(s, 0, creature("Bear", 3, 3), "battlefield");
     const sword = give(s, 0, card("Sword of the Animist"), "battlefield");
-    const sword2 = give(s, 0, card("Sword of the Animist"), "battlefield");
+    // Sword of the Animist is legendary: the creature's own Equipment is another card.
+    const sword2 = give(s, 0, card("Bonesplitter"), "battlefield");
     giveLands(s, 0, ["G", "G", "G", "G"]);
     // Not a creature yet: no Equip on the Vehicle.
     expect(

@@ -163,4 +163,8 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 
 - Equip now attaches to an animated artifact or a crewed Vehicle. When the animation or crew ends, the Equipment stays on the battlefield unattached. An Aura on it goes to the graveyard.
 - The `assimilate` up-to choice now offers its cards (before, only "choose nothing"). They are in a graveyard or in exile and can belong to different opponents. `zoneOf` is only set when they share an owner.
+- **Legend rule** (`what: 'legend'` up-to ask): choose exactly one card to keep; there is no "choose none" action.
+  - I made a small change in `Game.svelte`: the button is disabled until a card is ticked, and `mobilePrompt` has the text, also used on desktop.
+  - The title still says "choose up to 1"; "choose one to keep" would read better.
+  - It can come up in any step (copies of a commander, myriad tokens of a legend).
 

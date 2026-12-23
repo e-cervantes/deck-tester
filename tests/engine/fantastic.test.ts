@@ -361,7 +361,8 @@ describe('The Fantastic Four', () => {
   it('two surveils queued together each look at the current top card', () => {
     let s = blankGame();
     give(s, 0, card('H.E.R.B.I.E., Lovable Robot'), 'battlefield');
-    give(s, 0, card('H.E.R.B.I.E., Lovable Robot'), 'battlefield');
+    // A nonlegendary copy, so the legend rule doesn't remove it.
+    give(s, 0, { ...card('H.E.R.B.I.E., Lovable Robot'), legendary: false }, 'battlefield');
     const before = s.players[0]!.library.length;
     s = castId(s, give(s, 0, cantrip()));
     s = act(s, { type: 'PassMain' });

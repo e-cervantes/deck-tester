@@ -174,7 +174,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Sagas** | Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter. | Automatic; read ahead Sagas start at the engine's chosen chapter. | Built | `f:saga` | 10 decks | Age of Ultron, Balance of Terror, Kang Dynasty, Sins of the Father, Summon: Esper Valigarmanda, Summon: Good King Mog XII (+8 more) |
 | **Planeswalkers and emblems** | Permanents with loyalty abilities; emblems are permanent effects in the command zone. | Loyalty abilities are Activate actions. Planeswalkers can't be attacked in this engine. | Partly: the engine decides |  | 15 decks | Annie Joins Up, Archangel of Tithes, Bedevil, Bite Down, Bitter Triumph, Clan Defiance (+25 more) |
 | **Adventures** | A card with an instant or sorcery half; cast that half, then cast the creature later from exile. | Built for three cards only (the omen table). | Partly: the engine decides |  | Scions & Spellcraft (FINAL FANTASY XIV) | Hildibrand Manderville // Gentleman's Rise |
-| **Legendary permanents** | The legend rule: if you control two legendary permanents with the same name, put one into the graveyard. | There is no legend rule in this engine. | Partly: the engine decides |  | all | Abomination, World Ravager, Academy Ruins, Aerith, Last Ancient, Alexander, Ship's Fool, Alhammarret's Archive, Alicia Masters, Skilled Sculptor (+301 more) |
+| **Legendary permanents** | The legend rule: if you control two legendary permanents with the same name, put one into the graveyard. | A state-based check: the controller chooses the one to keep in the up-to sheet (`legend`, no option to keep both); the others go to the graveyard. Bots keep the one that is ready and carries the most. Council of Reeds and similar cards turn it off (`noLegendRule`). | Built | `f:noLegendRule` | all | Abomination, World Ravager, Academy Ruins, Aerith, Last Ancient, Alexander, Ship's Fool, Alhammarret's Archive, Alicia Masters, Skilled Sculptor (+301 more) |
 
 ### 1.7 Game concepts (23)
 
@@ -366,6 +366,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `goad` | Goad the chosen creatures | Galvanizing Tenor |
 | `untap` / `tap` | Untap or tap the chosen creatures | |
 | `assimilate` | Assimilate the chosen card (yours, a Borg artifact creature with a +1/+1 counter). The cards are in a graveyard or exile and can belong to different players (Assimilation Assessor); `zoneOf` is set only when they share an owner | Star Trek Borg |
+| `legend` | The legend rule: keep exactly one of your legendary permanents with this name (no stopping); the others go to the graveyard | any deck with copies of a legend |
 
 ## 6. Combat
 
@@ -820,7 +821,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `taunt` | goad all opponents' creatures; they can't block until your next turn. Goad all creatures your opponents control; they can't block until your next turn (Taunt from the Rampart). | — | Taunt from the Rampart |
 | `territorial` | choose an opponent at random it didn't attack last combat: it attacks them if able, or it taps. Territorial Hellkite: choose an opponent at random it didn't attack last combat; it must attack them, or it taps. | — | Territorial Hellkite |
 | `thirst` | draw three, then discard two unless you discard an artifact. Draw three cards, then discard two unless you discard an artifact. | discard choice | Thirst for Knowledge |
-| `throneFight` | put a +1/+1 counter on your creature, then it fights the target. Fight for the Throne: the subject creature fights the target; if the target dies and you control your commander, become the monarch. | — | Fight for the Throne |
+| `throneFight` | put a +1/+1 counter on your creature, then it fights the target. Fight for the Throne: the subject creature fights the target; if the target dies and you control your commander, become the monarch. | up-to choice | Fight for the Throne |
 | `throw` | sacrifice another nonland permanent: draw 2, each opponent loses its mana value. Shadow: you may sacrifice another nonland permanent; if you do, draw two and each opponent loses life equal to its mana value. | — | Shadow, Mysterious Assassin |
 | `titanDraw` | draw a card for each other creature sharing a type with it, then discard a card. Draw a card for each other creature you control sharing a creature type with this; if you do, discard a card. | discard choice | Titan of Littjara |
 | `toHandSelf` | return this card to your hand. Return this card from your graveyard to your hand. | — | Endless Ranks of HYDRA, Eye of Nidhogg, Metalwork Colossus (+3) |
@@ -936,7 +937,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `youGainLife` | You gain life. | Christine Chapel, Combat Medic, Exemplar of Light, Vanguard Seraph (+7) |
 | `youSacrifice` | You sacrifice a permanent (matching the filter). | Tireless Tracker, Captain Lannery Storm, Graf Mole (+1) |
 
-## 11. Static and card-level abilities (141)
+## 11. Static and card-level abilities (142)
 
 Fields of a card definition (`CardDef`) that give it a rule of its own: costs, replacement effects, restrictions, alternative ways to cast.
 
@@ -1038,8 +1039,9 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `needsBigAlly` | Can't attack or block unless you control another creature with power 4 or greater. | Rhonas the Indomitable |
 | `ninjutsu` | Ninjutsu: return an unblocked attacker you control to hand to put this onto the battlefield attacking. | Yuffie, Materia Hunter, Ninja of the Deep Hours |
 | `noCastBefore` | Cannot be cast during your first n-1 turns. | Serra Avenger |
+| `noLegendRule` | Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. | Council of Reeds |
 | `noMaxHand` | You have no maximum hand size. | Reliquary Tower, Thought Vessel, Morska, Undersea Sleuth (+1) |
-| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Council of Reeds (+9) |
+| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Duplicant (+8) |
 | `omen` | The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. | Hildibrand Manderville // Gentleman's Rise, Hypnotic Sprite // Mesmeric Glare, Murderous Rider // Swift End (+2) |
 | `omenFace` | This definition is an omen half being cast: the card goes back to its own face and into the library. | — |
 | `onDragonTargeted` | A Dragon you control that an opponent's spell or ability targets: that player takes this much damage. | Thunderbreak Regent |

@@ -643,3 +643,13 @@ Two engine bugs from `claude-handoff.md`:
   - `zoneOf` is set only when every card has the same owner.
 - Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
 
+## Round 49 – Core rules: legend rule
+
+- **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
+  - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
+  - The engine's pick (for bots) is the one that is ready, untapped and carries the most counters and Equipment, then the oldest.
+  - With two names doubled, they are asked one after the other.
+- **Exemptions** (`CardDef.noLegendRule`): Council of Reeds (your creatures), Cadric (tokens), The Master, Multiplied (creature tokens), Sliver Gravemother (Slivers).
+- Tests that held two copies of a legendary card now use a nonlegendary copy (H.E.R.B.I.E.) or another Equipment (Sword of the Animist).
+- UI touch: the up-to sheet shows the legend-rule text and its button stays disabled until a card is ticked, as for a vow.
+

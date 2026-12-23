@@ -3486,6 +3486,8 @@ export function legalActions(s: GameState): Action[] {
     }
     const left = upToLeft(s, a);
     const all = left.map((id): Action => ({ type: 'UpToChoice', id }));
+    // The legend rule: one of them must be kept (no stopping), the engine's pick first.
+    if (a.what === 'legend') return [...all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!)), ...all.filter((x) => x.type === 'UpToChoice' && !a.best!.includes(x.id!))];
     // The engine's pick first; once those are taken, stopping comes before the rest.
     if (!a.best) return [...all, { type: 'UpToChoice' }];
     const good = all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!));
@@ -4323,6 +4325,15 @@ export function applyAction(
         if (self && onBattlefield(s, self) && n > 0) addCounters(s, self, 2 * n, a.player);
         log(s, `${a.sourceName} removes ${n} counter${n === 1 ? '' : 's'}`);
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'legend') {
+        const keep = a.chosen[0];
+        for (const id of a.candidates) {
+          if (id === keep || !asker.battlefield.includes(id)) continue;
+          move(s, id, 'battlefield', 'graveyard');
+        }
+        if (keep !== undefined) log(s, `keeps ${obj(s, keep).def.name} (legend rule)`);
         break;
       }
       if (a.what === 'keep') {
@@ -9702,6 +9713,32 @@ function recomputeGrants(s: GameState): void {
   }
 }
 
+/**
+ * The legend rule: a player who controls two or more legendary permanents with the same name chooses one to keep;
+ * the others are put into their owner's graveyard (not sacrificed). The choice is an up-to ask of exactly one card.
+ */
+function legendRule(s: GameState): void {
+  for (const p of s.players) {
+    if (p.eliminated || s.upToAsks.some((a) => a.what === 'legend' && a.player === p.id)) continue;
+    const byName = new Map<string, number[]>();
+    const exempt = p.battlefield.map((id) => obj(s, id).def.noLegendRule).filter((x) => !!x);
+    for (const id of p.battlefield) {
+      const o = obj(s, id);
+      if (!o.def.legendary || o.phasedUntil !== undefined) continue;
+      if (exempt.some((x) => (!x.creature || isCreature(o)) && (!x.token || o.isToken) && (!x.subtype || subs(o).includes(x.subtype)))) continue;
+      byName.set(o.def.name, [...(byName.get(o.def.name) ?? []), id]);
+    }
+    for (const [name, ids] of byName) {
+      if (ids.length < 2) continue;
+      // The engine's pick: the one that is ready to act and carries the most, then the oldest.
+      const score = (o: GameObject) => (o.summoningSick ? 0 : 4) + (o.tapped ? 0 : 2) + o.counters + (o.charge ?? 0) + o.loyalty + p.battlefield.filter((x) => obj(s, x).attachedTo === o.id).length * 3;
+      const sorted = [...ids].sort((a, b) => score(obj(s, b)) - score(obj(s, a)) || a - b);
+      s.upToAsks.push({ player: p.id, sourceName: name, what: 'legend', best: sorted.slice(0, 1), candidates: sorted, max: 1, n: 1, chosen: [] });
+      break; // one name at a time; the next is asked once this one is settled
+    }
+  }
+}
+
 function sba(s: GameState): void {
   // The Warring Triad: a creature only with eight or more cards in its controller's graveyard.
   for (const p of s.players) {
@@ -9807,6 +9844,7 @@ function sba(s: GameState): void {
     }
     if (!changed) break;
   }
+  legendRule(s);
 
   const alive = (id: number) => !player(s, id).eliminated;
   const onField = (id: number) => {

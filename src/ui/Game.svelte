@@ -194,7 +194,7 @@
     const a = gs.upToAsks[0]!;
     return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
   });
-  const choicePrompt = $derived(!desktop && myUpTo ? mobilePrompt(myUpTo) : '');
+  const choicePrompt = $derived(myUpTo && (!desktop || myUpTo.what === 'legend') ? mobilePrompt(myUpTo) : '');
   let upToHidden = $state<string | null>(null);
   const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
@@ -1554,7 +1554,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={myUpTo.what === 'keep' && myUpTo.caster !== undefined && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>

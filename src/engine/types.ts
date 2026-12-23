@@ -1554,6 +1554,8 @@ export interface CardDef {
   exileOppDying?: boolean;
   /** The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). */
   chosenIsType?: boolean;
+  /** Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. */
+  noLegendRule?: { creature?: boolean; token?: boolean; subtype?: string };
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
   /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
@@ -2270,7 +2272,7 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */

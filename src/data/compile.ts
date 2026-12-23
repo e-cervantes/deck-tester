@@ -2429,9 +2429,9 @@ export function compileCard(raw: RawCard): Compiled {
       def.resolveTo = 'bottom';
       continue;
     }
-    if (/^The "legend rule" doesn't apply to creatures you control\.?$/i.test(line)) {
-      // This engine has no legend rule (docs/PLAN.md, Known limitations).
-      (def.notes ??= []).push('no legend rule in this engine');
+    if ((m = /^The "legend rule" doesn't apply to (creatures|tokens|creature tokens|(\w+)s) you control\.?$/i.exec(line))) {
+      const what = (m[1] as string).toLowerCase();
+      def.noLegendRule = what === 'creatures' ? { creature: true } : what === 'tokens' ? { token: true } : what === 'creature tokens' ? { creature: true, token: true } : { subtype: m[2] as string };
       continue;
     }
     if (/^At the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of ~\.?$/i.test(line)) {
