@@ -1,0 +1,1008 @@
+/**
+ * Hand-written notes for every Magic mechanic on the cards of the fully supported precons, by its printed name.
+ * scripts/mechanics.ts finds the mechanics (MTGJSON keywords, ability words, counters, tokens and game concepts)
+ * and joins these notes; tests/data/mechanics.test.ts fails when a mechanic found has no note here.
+ *
+ * - rules:  what the mechanic does in Magic, in one or two sentences.
+ * - app:    how it plays in this app: automatic, or the choice the player gets and the screen that asks it.
+ * - engine: the engine pieces that implement it (`e:` effect, `f:` card field, `t:` trigger event, `k:` keyword,
+ *           `a:` activated-ability field). Each must exist; their rows are in sections 8–12.
+ * - status: 'ignored' when the rules text is kept as a note and does nothing; 'partial' when the engine decides
+ *           something the player should choose, or leaves part of the rule out. Omitted: built.
+ */
+export interface MechanicNote {
+  rules: string;
+  app: string;
+  engine?: string[];
+  status?: "partial" | "ignored";
+}
+
+const AUTO = "Automatic: the engine applies it; no choice.";
+
+/** Keyword abilities, keyword actions and ability words, by MTGJSON name (lower case). */
+export const NOTES: Record<string, MechanicNote> = {
+  // ---- Keyword abilities ----
+  affinity: {
+    rules:
+      "This spell costs {1} less for each permanent of the named kind you control (affinity for artifacts, Spacecraft, …).",
+    app: "Automatic: the cost shown already includes the reduction.",
+    engine: ["f:selfReduce"],
+  },
+  "basic landcycling": {
+    rules:
+      "{cost}, discard this card: search your library for a basic land card and put it into your hand.",
+    app: "Not available: the card can only be played normally.",
+    status: "ignored",
+  },
+  "battle cry": {
+    rules:
+      "Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.",
+    app: AUTO,
+    engine: ["t:attacks", "e:pumpAll"],
+  },
+  blitz: {
+    rules:
+      'Cast it for its blitz cost: it gains haste and "when this dies, draw a card", and is sacrificed at the next end step.',
+    app: 'A separate "Blitz" cast option in the card sheet.',
+    engine: ["f:blitz"],
+  },
+  boast: {
+    rules:
+      "An activated ability usable only if this creature attacked this turn, once per turn.",
+    app: "Appears in the card sheet after it attacked.",
+    engine: ["a:boast", "f:boastDiscount"],
+  },
+  cascade: {
+    rules:
+      "When you cast this, exile cards from the top until a nonland card with lower mana value; you may cast it free, then put the rest on the bottom in a random order.",
+    app: "Automatic: the engine casts the found card (no option to decline).",
+    engine: ["e:cascade"],
+    status: "partial",
+  },
+  changeling: {
+    rules: "This card is every creature type.",
+    app: "Not applied: the card has only its printed creature types.",
+    status: "ignored",
+  },
+  convoke: {
+    rules:
+      "Your creatures can help cast this spell: each one tapped pays for {1} or one mana of its colour.",
+    app: "Automatic: the engine taps creatures to pay when lands are short.",
+    engine: ["f:convoke"],
+  },
+  crew: {
+    rules:
+      "Crew N: tap any number of your other untapped creatures with total power N or more: this Vehicle becomes an artifact creature until end of turn.",
+    app: "An Activate action per set of creatures (`crew` field); the sheet lists the crews.",
+    engine: ["a:crew", "e:crew"],
+  },
+  cycling: {
+    rules: "{cost}, discard this card: draw a card.",
+    app: "Not available: the card can only be played normally (land cyclers are kept as lands).",
+    status: "ignored",
+  },
+  deathtouch: {
+    rules: "Any damage this deals to a creature is enough to destroy it.",
+    app: AUTO,
+    engine: ["k:deathtouch"],
+  },
+  defender: {
+    rules: "This creature can't attack.",
+    app: AUTO,
+    engine: ["k:defender"],
+  },
+  delve: {
+    rules:
+      "Each card you exile from your graveyard while casting this spell pays for {1}.",
+    app: "Automatic: the engine exiles graveyard cards to pay.",
+    engine: ["f:delve"],
+  },
+  dethrone: {
+    rules:
+      "Whenever this attacks the player with the most life (or tied), put a +1/+1 counter on it.",
+    app: AUTO,
+    engine: ["f:dethrone"],
+  },
+  "double strike": {
+    rules: "Deals both first-strike and regular combat damage.",
+    app: AUTO,
+    engine: ["k:doubleStrike"],
+  },
+  enchant: {
+    rules:
+      "An Aura: it enters attached to the kind of permanent or player it names.",
+    app: "The Cast action targets what it will enchant.",
+    engine: ["f:attach", "f:grants"],
+  },
+  equip: {
+    rules:
+      "{cost}: attach to target creature you control. Equip only as a sorcery.",
+    app: "An Activate action per creature in the Equipment sheet.",
+    engine: ["e:attach"],
+  },
+  escalate: {
+    rules:
+      "Choose any number of modes; pay the escalate cost for each mode beyond the first.",
+    app: "Only one mode can be chosen; the extra modes for the escalate cost are not offered.",
+    status: "ignored",
+  },
+  evolve: {
+    rules:
+      "Whenever a creature with greater power or toughness enters under your control, put a +1/+1 counter on this.",
+    app: AUTO,
+    engine: ["t:creatureEtb", "e:counters"],
+  },
+  "first strike": {
+    rules: "Deals combat damage before creatures without first strike.",
+    app: AUTO,
+    engine: ["k:firstStrike"],
+  },
+  flash: {
+    rules: "You may cast it any time you could cast an instant.",
+    app: "The Cast action is offered whenever you have priority.",
+    engine: ["k:flash"],
+  },
+  flashback: {
+    rules:
+      "You may cast it from your graveyard for its flashback cost; then it is exiled.",
+    app: 'A "Flashback" cast option on the card in your graveyard (graveyard sheet).',
+    engine: ["f:flashback"],
+  },
+  flying: {
+    rules: "Can only be blocked by creatures with flying or reach.",
+    app: AUTO,
+    engine: ["k:flying"],
+  },
+  foretell: {
+    rules:
+      "During your turn pay {2} to exile it face down; cast it on a later turn for its foretell cost.",
+    app: 'A "Foretell" button in the card sheet (`Foretell` action), then a cast option from exile.',
+    engine: ["f:foretell"],
+  },
+  gift: {
+    rules:
+      "You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect.",
+    app: 'A separate "with gift" cast option; the gifted opponent is the spell\'s target player.',
+    engine: ["f:gift"],
+  },
+  harmonize: {
+    rules:
+      "Cast it from your graveyard for its harmonize cost; you may tap a creature to reduce the cost by its power. Then it is exiled.",
+    app: "A cast option from the graveyard, one per creature that can be tapped.",
+    engine: ["f:harmonize"],
+  },
+  haste: {
+    rules:
+      "Can attack and use {T} abilities the turn it comes under your control.",
+    app: AUTO,
+    engine: ["k:haste"],
+  },
+  hexproof: {
+    rules: "Can't be the target of spells or abilities your opponents control.",
+    app: AUTO,
+    engine: ["k:hexproof"],
+  },
+  hideaway: {
+    rules:
+      "When it enters, look at the top N cards, exile one face down and put the rest on the bottom. A later condition lets you play the hidden card free.",
+    app: "The engine picks the card to hide (the best permanent card); playing it is an Activate action.",
+    engine: ["e:hideaway", "e:playHidden"],
+    status: "partial",
+  },
+  improvise: {
+    rules:
+      "Your artifacts can help cast this spell: each one tapped pays for {1}.",
+    app: "Automatic: the engine taps artifacts to pay.",
+    engine: ["f:improvise"],
+  },
+  indestructible: {
+    rules: 'Damage and "destroy" effects don\'t destroy it.',
+    app: AUTO,
+    engine: ["k:indestructible"],
+  },
+  intimidate: {
+    rules:
+      "Can only be blocked by artifact creatures and creatures that share a colour with it.",
+    app: AUTO,
+    engine: ["k:intimidate"],
+  },
+  "job select": {
+    rules:
+      "When this Equipment enters, create a 1/1 Hero creature token and attach this to it.",
+    app: AUTO,
+    engine: ["e:jobSelect"],
+  },
+  kicker: {
+    rules:
+      "You may pay an additional kicker cost as you cast it for an extra effect.",
+    app: 'A separate "Kicked" cast option.',
+    engine: ["f:kicker"],
+  },
+  landcycling: {
+    rules:
+      "{cost}, discard this card: search your library for a land card of the named type and put it into your hand.",
+    app: "Not available: the card can only be played normally.",
+    status: "ignored",
+  },
+  lifelink: {
+    rules: "Damage dealt by this also causes you to gain that much life.",
+    app: AUTO,
+    engine: ["k:lifelink"],
+  },
+  "living weapon": {
+    rules:
+      "When this Equipment enters, create a 0/0 black Phyrexian Germ creature token and attach this to it.",
+    app: AUTO,
+    engine: ["e:livingWeapon"],
+  },
+  mayhem: {
+    rules:
+      "If you discarded this card this turn, you may cast it from your graveyard for its mayhem cost.",
+    app: 'A "Mayhem" cast option on the card in your graveyard.',
+    engine: ["f:mayhem"],
+  },
+  melee: {
+    rules:
+      "Whenever this attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.",
+    app: AUTO,
+    engine: ["t:attacks", "e:pump"],
+  },
+  menace: {
+    rules: "Can't be blocked except by two or more creatures.",
+    app: "A single blocker can be declared, but it is removed when blocks are done (the attacker is then unblocked). The UI should warn about it.",
+    engine: ["k:menace"],
+  },
+  mountaincycling: {
+    rules:
+      "{cost}, discard this card: search your library for a Mountain card and put it into your hand.",
+    app: "Not available: the card can only be played normally.",
+    status: "ignored",
+  },
+  multikicker: {
+    rules:
+      "You may pay the multikicker cost any number of times as you cast it.",
+    app: "Like X: the largest count is offered, smaller ones with the X buttons in the card sheet.",
+    engine: ["f:xCost"],
+  },
+  myriad: {
+    rules:
+      "Whenever this attacks, for each other opponent create a token copy attacking that player; exile the tokens at end of combat.",
+    app: AUTO,
+    engine: ["e:myriad"],
+  },
+  ninjutsu: {
+    rules:
+      "{cost}, return an unblocked attacker you control to hand: put this card onto the battlefield tapped and attacking.",
+    app: 'After blocks, a "Ninjutsu" option in the hand card\'s sheet (`Ninjutsu` action); the footer says "No ninjutsu" to skip.',
+    engine: ["f:ninjutsu"],
+  },
+  overload: {
+    rules: 'Cast it for its overload cost to change "target" to "each".',
+    app: 'A separate "Overload" cast option.',
+    engine: ["e:destroyOppArtifacts"],
+  },
+  partner: {
+    rules: "You can have two commanders if both have partner.",
+    app: "Partner pairs are handled by the deck builder.",
+    engine: ["e:partnerWith"],
+  },
+  "partner with": {
+    rules:
+      "When this enters, target player may put the named partner from their library into their hand.",
+    app: "Automatic: the named card goes to your hand when it is in your library.",
+    engine: ["e:partnerWith"],
+  },
+  plainscycling: {
+    rules:
+      "{cost}, discard this card: search your library for a Plains card and put it into your hand.",
+    app: "Not available: the card can only be played normally.",
+    status: "ignored",
+  },
+  protection: {
+    rules:
+      "Protection from X: can't be blocked, targeted, dealt damage or enchanted/equipped by anything X.",
+    app: AUTO,
+    engine: ["f:protection"],
+  },
+  prowess: {
+    rules:
+      "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.",
+    app: AUTO,
+    engine: ["t:cast", "e:pump"],
+  },
+  reach: {
+    rules: "Can block creatures with flying.",
+    app: AUTO,
+    engine: ["k:reach"],
+  },
+  "read ahead": {
+    rules:
+      "As this Saga enters, choose the chapter it starts on; earlier chapters don't trigger.",
+    app: "The engine picks the chapter that helps most right now.",
+    engine: ["f:saga"],
+    status: "partial",
+  },
+  rebound: {
+    rules:
+      "If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it free from exile.",
+    app: "Automatic: it is cast again at your next upkeep.",
+    engine: ["f:rebound"],
+  },
+  riot: {
+    rules: "It enters with your choice of a +1/+1 counter or haste.",
+    app: 'A "choose one" mode sheet as it enters (`ChooseMode`).',
+    engine: ["e:pickOne"],
+  },
+  squad: {
+    rules:
+      "As you cast it, pay the squad cost any number of times; when it enters, create that many token copies of it.",
+    app: "Like X: the largest count is offered, smaller ones with the X buttons.",
+    engine: ["e:squad", "f:xCost"],
+  },
+  station: {
+    rules:
+      'Tap another untapped creature you control: put charge counters equal to its power on this Spacecraft. Station only as a sorcery. At its threshold ("N+") the Spacecraft becomes an artifact creature and gains the listed abilities.',
+    app: 'An Activate action per creature to tap (`crew` field; label "Station: tap …"). Charge counters show on the card.',
+    engine: ["a:station", "e:station", "f:station"],
+  },
+  suspend: {
+    rules:
+      "Exile it from your hand with N time counters; remove one at each of your upkeeps; when the last is removed, cast it free.",
+    app: 'An Activate action on the card in hand ("Suspend").',
+    engine: ["a:suspend", "e:resuspend"],
+  },
+  tiered: {
+    rules: "Choose one tier as you cast it and pay its additional cost.",
+    app: "One cast option per tier in the card sheet.",
+    engine: ["e:destroyAll"],
+  },
+  trample: {
+    rules:
+      "Combat damage beyond lethal to its blockers is dealt to the player.",
+    app: "Automatic: the engine assigns lethal damage to blockers in order and the rest to the player.",
+    engine: ["k:trample"],
+  },
+  typecycling: {
+    rules:
+      "{cost}, discard this card: search your library for a card of the named type and put it into your hand.",
+    app: "Not available: the card can only be played normally.",
+    status: "ignored",
+  },
+  undying: {
+    rules:
+      "When it dies, if it had no +1/+1 counters, return it with a +1/+1 counter.",
+    app: AUTO,
+    engine: ["f:undying"],
+  },
+  unearth: {
+    rules:
+      "{cost}: return this from your graveyard to the battlefield with haste; exile it at the next end step or if it would leave. Unearth only as a sorcery.",
+    app: "An Activate action on the card in your graveyard.",
+    engine: ["e:unearth", "a:fromGraveyard"],
+  },
+  vigilance: {
+    rules: "Attacking doesn't cause it to tap.",
+    app: AUTO,
+    engine: ["k:vigilance"],
+  },
+  ward: {
+    rules:
+      "Whenever it becomes the target of an opponent's spell or ability, counter it unless that player pays the ward cost.",
+    app: "Automatic: an opponent's targeting action already includes the ward cost.",
+    engine: ["f:ward"],
+  },
+
+  // ---- Keyword actions ----
+  adapt: {
+    rules: "Adapt N: if it has no +1/+1 counters, put N +1/+1 counters on it.",
+    app: "An Activate action.",
+    engine: ["e:adapt"],
+  },
+  assimilate: {
+    rules:
+      "Star Trek: put the card onto the battlefield under your control (from any zone) with a +1/+1 counter; it is a Borg artifact creature in addition to its other types.",
+    app: "Chosen through an up-to sheet (`assimilate`) when there is a choice; linked cards are tracked (`linked`).",
+    engine: [
+      "e:assimilate",
+      "e:borgReveal",
+      "e:giftPerfection",
+      "e:assimilateWounded",
+      "e:assessorAssimilate",
+    ],
+  },
+  behold: {
+    rules:
+      "Choose a card of the named kind you control, or reveal one from your hand.",
+    app: "Automatic: the engine checks for one on the battlefield or in hand.",
+    engine: ["e:beholdTreasure"],
+  },
+  connive: {
+    rules:
+      "Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on the conniving creature.",
+    app: "Draw, then the discard prompt: tap a card in your hand (`Discard`).",
+    engine: ["e:connive"],
+  },
+  discover: {
+    rules:
+      "Discover N: exile cards from the top until a nonland card with mana value N or less; cast it free or put it into your hand; the rest go to the bottom.",
+    app: "The engine casts it free when it can, otherwise it goes to your hand.",
+    engine: ["e:discover"],
+    status: "partial",
+  },
+  double: {
+    rules:
+      "Double a number: power, life, counters (put that many more counters).",
+    app: AUTO,
+    engine: ["e:doubleOn", "e:doubleCounters"],
+  },
+  exert: {
+    rules:
+      "You may exert it as it attacks; it won't untap during your next untap step.",
+    app: 'A "choose one" option on the attack trigger (exert or do nothing), or a "you may" target.',
+    engine: ["e:celebrant", "e:exertSelf"],
+  },
+  explore: {
+    rules:
+      "Reveal the top card. A land goes to your hand; otherwise put a +1/+1 counter on the creature and you may put the card into your graveyard.",
+    app: "A nonland card asks the scry sheet: keep it on top or put it into the graveyard.",
+    engine: ["e:explore"],
+  },
+  fight: {
+    rules:
+      "Each of two creatures deals damage equal to its power to the other.",
+    app: 'The creatures are the spell\'s targets, or an up-to sheet (`fight`) for "may fight".',
+    engine: ["e:fightTarget", "e:fightUpTo"],
+  },
+  goad: {
+    rules:
+      "Until your next turn, the goaded creature attacks each combat if able, and attacks a player other than you if able.",
+    app: 'Targets, or an up-to sheet (`goad`) for "goad up to N". Goaded creatures must attack: the footer says "must attack: choose whom".',
+    engine: ["e:goad", "e:goadUpTo", "e:goadAll"],
+  },
+  investigate: {
+    rules: 'Create a Clue token ("{2}, sacrifice: draw a card").',
+    app: AUTO,
+    engine: ["e:investigate"],
+  },
+  manifest: {
+    rules:
+      "Put the top card of a library onto the battlefield face down as a 2/2 creature; it can be turned face up if it is a creature card.",
+    app: "Automatic: the manifested card is a 2/2.",
+    engine: ["e:manifest"],
+    status: "partial",
+  },
+  mill: {
+    rules: "Put the top N cards of a library into its owner's graveyard.",
+    app: AUTO,
+    engine: ["e:mill"],
+  },
+  monstrosity: {
+    rules:
+      "Monstrosity N: if it isn't monstrous, put N +1/+1 counters on it and it becomes monstrous.",
+    app: "An Activate action.",
+    engine: ["e:monstrosity"],
+  },
+  proliferate: {
+    rules:
+      "Choose any number of permanents and players with counters; give each another counter of each kind already there.",
+    app: "Automatic: the engine adds a counter to each of your permanents that has counters (opponents' are skipped).",
+    engine: ["e:proliferate"],
+    status: "partial",
+  },
+  scry: {
+    rules:
+      "Look at the top N cards of your library; put any of them on the bottom and the rest on top in any order.",
+    app: "The scry sheet: each card goes on top or to the bottom (`scry-top`, `scry-bottom`).",
+    engine: ["e:scry"],
+  },
+  support: {
+    rules:
+      "Support N: put a +1/+1 counter on each of up to N other target creatures.",
+    app: "An up-to sheet: choose the creatures.",
+    engine: ["e:supportUpTo"],
+  },
+  surveil: {
+    rules:
+      "Look at the top N cards; put any of them into your graveyard and the rest on top in any order.",
+    app: "The scry sheet in surveil mode: each card stays on top or goes to the graveyard.",
+    engine: ["e:surveil"],
+  },
+
+  // ---- Ability words (they name a pattern; each card says what it does) ----
+  battlefront: {
+    rules:
+      "Star Trek: triggers that scale with the number of opponents you attacked this turn.",
+    app: 'As each card says; "opponents attacked" counts the whole turn.',
+    engine: ["t:attacks"],
+  },
+  celebration: {
+    rules:
+      "A bonus while two or more nonland permanents entered under your control this turn.",
+    app: AUTO,
+    engine: ["f:celebration"],
+  },
+  converge: {
+    rules: "Scales with the number of colours of mana spent to cast it.",
+    app: "Automatic (Painful Truths counts your commander's colours).",
+    engine: ["e:draw"],
+    status: "partial",
+  },
+  "council's dilemma": {
+    rules: "Each player votes, and the spell does something for each vote.",
+    app: "Your vote is an up-to sheet (`vote`); bots vote for themselves.",
+    engine: ["e:stampede"],
+  },
+  coven: {
+    rules:
+      "A bonus while you control three or more creatures with different powers.",
+    app: AUTO,
+    engine: ["f:topCastPowers"],
+  },
+  enrage: {
+    rules: "Triggers whenever this creature is dealt damage.",
+    app: AUTO,
+    engine: ["t:dealtDamage"],
+  },
+  ferocious: {
+    rules: "A bonus while you control a creature with power 4 or greater.",
+    app: AUTO,
+  },
+  formidable: {
+    rules: "A bonus while creatures you control have total power 8 or greater.",
+    app: AUTO,
+    engine: ["t:combatStart"],
+  },
+  imprint: {
+    rules: "Cards exiled with this permanent change what it does.",
+    app: AUTO,
+    engine: ["e:duplicate"],
+  },
+  landfall: {
+    rules: "Triggers whenever a land enters under your control.",
+    app: "Automatic; targeted landfall triggers ask for their target.",
+    engine: ["t:landfall"],
+  },
+  lieutenant: { rules: "A bonus while you control your commander.", app: AUTO },
+  magecraft: {
+    rules: "Triggers whenever you cast or copy an instant or sorcery spell.",
+    app: AUTO,
+    engine: ["t:cast"],
+  },
+  metalcraft: {
+    rules: "A bonus while you control three or more artifacts.",
+    app: AUTO,
+  },
+  "pack tactics": {
+    rules:
+      "Triggers when it attacks, if you attack with creatures with total power 6 or greater.",
+    app: AUTO,
+    engine: ["t:attacks"],
+  },
+  parley: {
+    rules:
+      "Each player reveals the top card of their library; the effect counts the nonland cards revealed; then each player draws.",
+    app: AUTO,
+    engine: ["e:parley"],
+  },
+  "seek out": {
+    rules: "Star Trek: triggers whenever you draw your second card each turn.",
+    app: 'Automatic; targeted ones ask for their targets (an up-to sheet for "up to N").',
+    engine: ["t:youDraw"],
+  },
+  "strange new worlds": {
+    rules:
+      "Star Trek: an ability that scales with the number of differently named lands you control.",
+    app: "As each card says; the count is automatic.",
+    engine: ["e:copySelf"],
+  },
+  threshold: {
+    rules: "A bonus while seven or more cards are in your graveyard.",
+    app: AUTO,
+    engine: ["e:regrow"],
+  },
+};
+
+/** Counters, tokens and game concepts, found in the card text by a pattern. */
+export interface Concept extends MechanicNote {
+  name: string;
+  group: "Counters" | "Tokens" | "Card types" | "Game concepts";
+  test: RegExp;
+}
+export const CONCEPTS: Concept[] = [
+  // Counters
+  {
+    group: "Counters",
+    name: "+1/+1 and -1/-1 counters",
+    test: /[+-]1\/[+-]1 counter/,
+    rules:
+      "Each changes power and toughness by one; a +1/+1 and a -1/-1 counter on the same permanent cancel out.",
+    app: "Shown on the card.",
+    engine: ["e:counters", "e:countersAll"],
+  },
+  {
+    group: "Counters",
+    name: "Charge counters",
+    test: /charge counter/,
+    rules:
+      "Used by artifacts and Spacecraft (Station). Some abilities need or remove them.",
+    app: "Shown on the card (`charge`); Station thresholds count them.",
+    engine: ["e:charge", "a:removeCharge", "f:station"],
+  },
+  {
+    group: "Counters",
+    name: "Lore counters (Sagas)",
+    test: /lore counter/,
+    rules:
+      "A Saga gets a lore counter as it enters and after your draw step; each counter triggers its chapter; it is sacrificed after the last chapter.",
+    app: AUTO,
+    engine: ["f:saga"],
+  },
+  {
+    group: "Counters",
+    name: "Loyalty counters",
+    test: /loyalty/,
+    rules:
+      "A planeswalker's loyalty; abilities add or remove them; at 0 it goes to the graveyard.",
+    app: "Loyalty abilities are Activate actions, once per turn, sorcery speed.",
+    engine: ["a:loyalty"],
+  },
+  {
+    group: "Counters",
+    name: "Shield counters",
+    test: /shield counter/,
+    rules:
+      "If it would be dealt damage or destroyed, remove a shield counter instead.",
+    app: AUTO,
+  },
+  {
+    group: "Counters",
+    name: "Stun counters",
+    test: /stun counter/,
+    rules: "If it would untap, remove a stun counter instead.",
+    app: AUTO,
+  },
+  {
+    group: "Counters",
+    name: "Time counters",
+    test: /time counter/,
+    rules: "Used by suspend and similar cards; one is removed each upkeep.",
+    app: AUTO,
+    engine: ["a:suspend"],
+  },
+  {
+    group: "Counters",
+    name: "Finality counters",
+    test: /finality counter/,
+    rules: "If it would die, exile it instead.",
+    app: AUTO,
+  },
+  {
+    group: "Counters",
+    name: "Other named counters (vow, page, gold, quest, plan, soul, cell)",
+    test: /\b(vow|page|gold|quest|plan|soul|cell) counter/,
+    rules: "Counters that only matter to the card that uses them.",
+    app: "Counted on the card as its text says.",
+  },
+  // Tokens
+  {
+    group: "Tokens",
+    name: "Treasure",
+    test: /Treasure/,
+    rules: "An artifact token: {T}, sacrifice it: add one mana of any colour.",
+    app: "Its mana is used to pay costs automatically, or tapped by hand in its sheet.",
+    engine: ["e:treasure"],
+  },
+  {
+    group: "Tokens",
+    name: "Clue",
+    test: /\bClue\b/,
+    rules: "An artifact token: {2}, sacrifice it: draw a card.",
+    app: "An Activate action in its sheet.",
+    engine: ["e:investigate"],
+  },
+  {
+    group: "Tokens",
+    name: "Food",
+    test: /\bFood\b/,
+    rules: "An artifact token: {2}, {T}, sacrifice it: gain 3 life.",
+    app: "An Activate action in its sheet.",
+    engine: ["e:food"],
+  },
+  {
+    group: "Tokens",
+    name: "Vibranium",
+    test: /Vibranium/,
+    rules:
+      "Marvel: an artifact token attached to a creature that gives it a bonus.",
+    app: AUTO,
+    engine: ["e:vibranium"],
+  },
+  {
+    group: "Tokens",
+    name: "Creature tokens",
+    test: /creature token/,
+    rules:
+      "Tokens that are creatures; they cease to exist when they leave the battlefield.",
+    app: AUTO,
+    engine: ["e:token"],
+  },
+  {
+    group: "Tokens",
+    name: "Token copies",
+    test: /token that's a copy|token copy|copies of/i,
+    rules: "A token that copies a permanent's copiable values.",
+    app: AUTO,
+    engine: ["e:copySelf"],
+  },
+  // Card types
+  {
+    group: "Card types",
+    name: "Equipment",
+    test: /\bEquipment\b/,
+    rules:
+      "An artifact you attach to your creature with its equip ability; it moves only by equipping again.",
+    app: "Equip is an Activate action per creature.",
+    engine: ["e:attach"],
+  },
+  {
+    group: "Card types",
+    name: "Auras",
+    test: /\bAura\b/,
+    rules:
+      "An enchantment that enters attached to what it enchants; it goes to the graveyard when that leaves.",
+    app: "The Cast action targets what it enchants.",
+    engine: ["f:attach"],
+  },
+  {
+    group: "Card types",
+    name: "Vehicles",
+    test: /\bVehicle\b/,
+    rules: "Artifacts that become creatures when crewed.",
+    app: "Crew is an Activate action.",
+    engine: ["a:crew"],
+  },
+  {
+    group: "Card types",
+    name: "Spacecraft",
+    test: /\bSpacecraft\b/,
+    rules:
+      "Star Trek artifacts with Station: creatures once they have enough charge counters.",
+    app: "Station is an Activate action; see Station.",
+    engine: ["f:station"],
+  },
+  {
+    group: "Card types",
+    name: "Planets",
+    test: /— Planet|Planet\b/,
+    rules:
+      "Star Trek lands with the Planet type; some cards count differently named lands.",
+    app: AUTO,
+  },
+  {
+    group: "Card types",
+    name: "Sagas",
+    test: /\bSaga\b/,
+    rules:
+      "Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter.",
+    app: "Automatic; read ahead Sagas start at the engine's chosen chapter.",
+    engine: ["f:saga"],
+  },
+  {
+    group: "Card types",
+    name: "Planeswalkers and emblems",
+    test: /planeswalker|emblem/i,
+    rules:
+      "Permanents with loyalty abilities; emblems are permanent effects in the command zone.",
+    app: "Loyalty abilities are Activate actions. Planeswalkers can't be attacked in this engine.",
+    status: "partial",
+  },
+  {
+    group: "Card types",
+    name: "Adventures",
+    test: /Adventure/,
+    rules:
+      "A card with an instant or sorcery half; cast that half, then cast the creature later from exile.",
+    app: "Built for three cards only (the omen table).",
+    status: "partial",
+  },
+  {
+    group: "Card types",
+    name: "Legendary permanents",
+    test: /Legendary|legendary/,
+    rules:
+      "The legend rule: if you control two legendary permanents with the same name, put one into the graveyard.",
+    app: "There is no legend rule in this engine.",
+    status: "partial",
+  },
+  // Game concepts
+  {
+    group: "Game concepts",
+    name: "Commander",
+    test: /your commander|command zone/i,
+    rules:
+      "Your commander starts in the command zone; it costs {2} more each time you cast it from there; 21 combat damage from one commander loses the game.",
+    app: "Cast from the command zone (commander sheet); commander tax and damage are tracked.",
+  },
+  {
+    group: "Game concepts",
+    name: "The monarch",
+    test: /monarch/i,
+    rules:
+      "The monarch draws an extra card at their end step; dealing combat damage to the monarch takes it.",
+    app: AUTO,
+    engine: ["e:monarch"],
+  },
+  {
+    group: "Game concepts",
+    name: "Sacrifice",
+    test: /sacrific/i,
+    rules:
+      "Put a permanent you control into its owner's graveyard (a cost or an effect).",
+    app: 'Costs: one Activate or Cast option per permanent to sacrifice. "Each player sacrifices": the sacrifice prompt.',
+    engine: ["e:sacrifice", "a:sacCreature"],
+  },
+  {
+    group: "Game concepts",
+    name: "Copying spells and permanents",
+    test: /\bcop(y|ies)\b/i,
+    rules:
+      "A copy has the original's copiable values; copies of spells go on the stack.",
+    app: 'Spell copies are stack items named after the original; "enter as a copy" uses the up-to sheet (`copy`).',
+    engine: ["e:copySpell", "e:copyTrigger"],
+  },
+  {
+    group: "Game concepts",
+    name: "Extra combats",
+    test: /additional combat/i,
+    rules:
+      "An additional combat phase after this one (and often an extra main phase).",
+    app: 'The footer offers "Extra combat".',
+    engine: ["e:extraCombat"],
+  },
+  {
+    group: "Game concepts",
+    name: "Exile and play",
+    test: /you may (play|cast) (that|those|it|them|cards exiled)/i,
+    rules: "Cards exiled by an effect that you may play for a limited time.",
+    app: "Those cards show in your exile and can be played from its sheet.",
+    engine: ["e:impulse"],
+  },
+  {
+    group: "Game concepts",
+    name: "Casting without paying the mana cost",
+    test: /without paying (its|their) mana costs?/i,
+    rules: "Cast a spell free; additional costs must still be paid.",
+    app: "A free Cast option, or automatic for cascade, discover and rebound.",
+  },
+  {
+    group: "Game concepts",
+    name: "X costs",
+    test: /\{X\}/,
+    rules: "You choose X as you cast it and pay that much more.",
+    app: "The largest X is offered; the X buttons choose a smaller one. Some effects ask to pay X (Pay X sheet).",
+    engine: ["f:xCost"],
+  },
+  {
+    group: "Game concepts",
+    name: "Voting",
+    test: /\bvote/i,
+    rules: "Each player votes for an option.",
+    app: "Your vote: the vote sheet.",
+    engine: ["e:stampede"],
+  },
+  {
+    group: "Game concepts",
+    name: "Mana of any colour",
+    test: /mana of any (one )?colou?r/i,
+    rules: "Add one mana of a colour you choose.",
+    app: "Automatic: the engine picks the colour that pays (choose by tapping by hand).",
+    status: "partial",
+  },
+  {
+    group: "Game concepts",
+    name: "Discard",
+    test: /\bdiscard/i,
+    rules: "Put a card from your hand into your graveyard.",
+    app: 'The discard prompt: tap a card in your hand; optional discards add "Don\'t discard".',
+    engine: ["e:discard"],
+  },
+  {
+    group: "Game concepts",
+    name: "Phasing",
+    test: /phases? out/i,
+    rules:
+      "A phased-out permanent is treated as though it doesn't exist until its controller's next untap step.",
+    app: AUTO,
+    engine: ["e:phaseOutTarget"],
+  },
+  {
+    group: "Game concepts",
+    name: "Gaining control",
+    test: /gain control/i,
+    rules: "Take control of another player's permanent.",
+    app: AUTO,
+    engine: ["e:steal"],
+  },
+  {
+    group: "Game concepts",
+    name: "Tapped and attacking",
+    test: /tapped and attacking/i,
+    rules: "Enters already attacking; it was never declared as an attacker.",
+    app: AUTO,
+  },
+  {
+    group: "Game concepts",
+    name: "Can't be countered",
+    test: /can't be countered/i,
+    rules: "Counterspells don't affect it.",
+    app: AUTO,
+  },
+  {
+    group: "Game concepts",
+    name: "Counterspells",
+    test: /counter target (spell|activated|triggered)/i,
+    rules: "Counter a spell or ability on the stack.",
+    app: "A Cast action that targets the stack item.",
+    engine: ["e:counter"],
+  },
+  {
+    group: "Game concepts",
+    name: "Board wipes",
+    test: /destroy all|exile all|each creature/i,
+    rules: "Effects that hit every creature or permanent of a kind.",
+    app: AUTO,
+    engine: ["e:wrath"],
+  },
+  {
+    group: "Game concepts",
+    name: "Divided damage",
+    test: /divided as you choose/i,
+    rules: "Divide the damage among the targets as you cast it.",
+    app: "The divide sheet: +/- per target, then Done.",
+    engine: ["e:divide"],
+  },
+  {
+    group: "Game concepts",
+    name: "Cost reduction",
+    test: /costs? \{\d+\} less|cost \{\d+\} less/i,
+    rules: "Spells or abilities cost less.",
+    app: "Automatic: the cost shown already includes it.",
+  },
+  {
+    group: "Game concepts",
+    name: "Library search",
+    test: /search your library/i,
+    rules: "Look through your library for a card, then shuffle.",
+    app: "Basic lands: the search sheet (choose by name, or find nothing). Other searches: the engine picks.",
+    engine: ["e:ramp"],
+    status: "partial",
+  },
+  {
+    group: "Game concepts",
+    name: "Wheels",
+    test: /discards? (their|your) hand.*draw/i,
+    rules: "Discard a hand and draw a new one.",
+    app: AUTO,
+    engine: ["e:wheelMay"],
+  },
+  {
+    group: "Game concepts",
+    name: "Flicker (exile and return)",
+    test: /exile .* return .* to the battlefield|return (it|that card|them) to the battlefield/i,
+    rules:
+      "Exile a permanent and return it, often at the next end step; it comes back as a new object.",
+    app: "Automatic; it returns at the next end step if the card says so.",
+    engine: ["e:flicker"],
+  },
+  {
+    group: "Game concepts",
+    name: "Life gain and loss",
+    test: /gain .* life|loses? .* life/i,
+    rules: "Changes to a player's life total; some cards trigger on them.",
+    app: AUTO,
+    engine: ["e:gain", "e:lose"],
+  },
+];
+
+/** MTGJSON keywords that aren't mechanics on these cards (covered elsewhere or digital-only). */
+export const SKIP_KEYWORDS = new Set(["seek", "treasure", "food"]);

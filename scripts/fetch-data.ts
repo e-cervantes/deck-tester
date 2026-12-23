@@ -1,5 +1,6 @@
 /**
- * Downloads the Commander precon lists from MTGJSON into data/cache/decks/.
+ * Downloads the Commander precon lists from MTGJSON into data/cache/decks/, and MTGJSON's keyword lists
+ * (keyword abilities, keyword actions, ability words) into data/cache/keywords.json for scripts/mechanics.ts.
  * Usage: npm run data:fetch   (behind a proxy: NODE_USE_ENV_PROXY=1 npm run data:fetch)
  *
  * Card data comes embedded in the MTGJSON deck files, so the large Scryfall
@@ -29,6 +30,7 @@ async function getJson(url: string): Promise<unknown> {
 mkdirSync(`${OUT}/decks`, { recursive: true });
 const list = (await getJson(`${BASE}/DeckList.json`)) as { data: { fileName: string; type: string }[]; meta: unknown };
 writeFileSync(`${OUT}/decklist.json`, JSON.stringify(list.meta));
+writeFileSync(`${OUT}/keywords.json`, JSON.stringify(await getJson(`${BASE}/Keywords.json`)));
 const wanted = list.data.filter((d) => d.type === 'Commander Deck');
 console.log(`${wanted.length} commander decks listed`);
 

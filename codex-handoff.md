@@ -90,7 +90,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 - Found while building it: `attackAll` in `src/ui/Game.svelte` applies the attacks and calls `refresh()` but not `advance()`, unlike `act()`. Harmless today (the player then sees "Cancel attacks" and "Done attacking"), but declaring the last attacker one at a time ends the declaration automatically while "Attack with everything" waits. Pick one behaviour.
 
 ## 8. Testing rules (also in CLAUDE.md)
-- E2E tests are human-like and run in the mobile browser (phone touch profile, only what a person sees and taps). `docs/MECHANICS.md` lists every mechanic and the screen that should answer its choice: check it when a screen doesn't match the rules.
+- E2E tests are human-like and run in the mobile browser (phone touch profile, only what a person sees and taps). `docs/MECHANICS.md` lists every mechanic and the screen that should answer its choice: check it when a screen doesn't match the rules. Its section 1 lists every Magic mechanic on the 100% precons by name, with how it plays in the app. UI gap found there: a menace attacker blocked by one creature is unblocked when blocks are done (the engine drops the block); the block screen should say that two blockers are needed.
 - E2E and other tests that play real decks use **only fully supported (100%) precons**. Never use generated decks or decks with flagged cards.
 - `effectSave(seed, actions)` in `tests/e2e/phone.e2e.ts` replays `ReignOfDragons_FDC` in all four seats. The current saves:
 

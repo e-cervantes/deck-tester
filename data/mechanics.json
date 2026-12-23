@@ -1,0 +1,4456 @@
+{
+ "decks": [
+  {
+   "id": "FederationFleet_TRC",
+   "name": "Federation Fleet"
+  },
+  {
+   "id": "KlingonFury_TRC",
+   "name": "Klingon Fury"
+  },
+  {
+   "id": "LandingParty_TRC",
+   "name": "Landing Party"
+  },
+  {
+   "id": "WeAreTheBorg_TRC",
+   "name": "We Are the Borg"
+  },
+  {
+   "id": "CallingAllAngels_FDC",
+   "name": "Calling All Angels"
+  },
+  {
+   "id": "KeenEngineering_FDC",
+   "name": "Keen Engineering"
+  },
+  {
+   "id": "ReignOfDragons_FDC",
+   "name": "Reign of Dragons"
+  },
+  {
+   "id": "TramplesaurusRex_FDC",
+   "name": "Tramplesaurus Rex"
+  },
+  {
+   "id": "WretchedRanks_FDC",
+   "name": "Wretched Ranks"
+  },
+  {
+   "id": "AvengersAssemble_MSC",
+   "name": "Avengers Assemble"
+  },
+  {
+   "id": "DoomPrevails_MSC",
+   "name": "Doom Prevails"
+  },
+  {
+   "id": "TheFantasticFour_MSC",
+   "name": "The Fantastic Four"
+  },
+  {
+   "id": "WakandaForever_MSC",
+   "name": "Wakanda Forever"
+  },
+  {
+   "id": "CounterBlitzFinalFantasyX_FIC",
+   "name": "Counter Blitz (FINAL FANTASY X)"
+  },
+  {
+   "id": "LimitBreakFinalFantasyVii_FIC",
+   "name": "Limit Break (FINAL FANTASY VII)"
+  },
+  {
+   "id": "RevivalTranceFinalFantasyVi_FIC",
+   "name": "Revival Trance (FINAL FANTASY VI)"
+  },
+  {
+   "id": "ScionsSpellcraftFinalFantasyXiv_FIC",
+   "name": "Scions & Spellcraft (FINAL FANTASY XIV)"
+  },
+  {
+   "id": "TemurRoar_TDC",
+   "name": "Temur Roar"
+  },
+  {
+   "id": "DraconicDestruction_SCD",
+   "name": "Draconic Destruction"
+  }
+ ],
+ "mechanics": [
+  {
+   "name": "Adapt",
+   "kind": "Keyword action",
+   "cards": [
+    "Incubation Druid"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)"
+   ]
+  },
+  {
+   "name": "Affinity",
+   "kind": "Keyword ability",
+   "cards": [
+    "Amanda Grayson, Logic's Link",
+    "Broodstar",
+    "Memory Guardian",
+    "Panther Robot",
+    "Spire Golem",
+    "Thought Monitor",
+    "Thoughtcast"
+   ],
+   "decks": [
+    "Keen Engineering",
+    "Landing Party",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Assimilate",
+   "kind": "Keyword action",
+   "cards": [
+    "Assimilate the Wounded",
+    "Assimilation Assessor",
+    "Gift of Perfection",
+    "The Best of Both Worlds",
+    "The Borg Queen"
+   ],
+   "decks": [
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Basic landcycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ash Barrens",
+    "Cold-Blooded Crew"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Battle Cry",
+   "kind": "Keyword ability",
+   "cards": [
+    "Imperial Hullbreachers"
+   ],
+   "decks": [
+    "Klingon Fury"
+   ]
+  },
+  {
+   "name": "Battlefront",
+   "kind": "Ability word",
+   "cards": [
+    "Galvanizing Tenor",
+    "Korok, Liberated Rage",
+    "Kurn, Son of Mogh",
+    "Martok, Hero of the Empire",
+    "Own the Day",
+    "Rite of Ascension",
+    "The Beacon of Kahless",
+    "Worf, Defiant Commander"
+   ],
+   "decks": [
+    "Klingon Fury",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Behold",
+   "kind": "Keyword action",
+   "cards": [
+    "Sarkhan, Dragon Ascendant"
+   ],
+   "decks": [
+    "Reign of Dragons"
+   ]
+  },
+  {
+   "name": "Blitz",
+   "kind": "Keyword ability",
+   "cards": [
+    "Sabin, Master Monk"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Boast",
+   "kind": "Keyword ability",
+   "cards": [
+    "Dragonkin Berserker"
+   ],
+   "decks": [
+    "Draconic Destruction"
+   ]
+  },
+  {
+   "name": "Cascade",
+   "kind": "Keyword ability",
+   "cards": [
+    "Into the Time Vortex"
+   ],
+   "decks": [
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Celebration",
+   "kind": "Ability word",
+   "cards": [
+    "Goddric, Cloaked Reveler"
+   ],
+   "decks": [
+    "Reign of Dragons"
+   ]
+  },
+  {
+   "name": "Changeling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Taurean Mauler"
+   ],
+   "decks": [
+    "Reign of Dragons",
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Connive",
+   "kind": "Keyword action",
+   "cards": [
+    "Baron Strucker, HYDRA Overlord",
+    "Doctor Doom, King of Latveria",
+    "Glorious Purpose",
+    "Iron Monger, Sadistic Tycoon",
+    "Kang, Temporal Tyrant",
+    "Lethal Scheme",
+    "Prowler, Clawed Thief",
+    "Ultron, Unlimited",
+    "Villainous Hideout"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Converge",
+   "kind": "Ability word",
+   "cards": [
+    "Painful Truths"
+   ],
+   "decks": [
+    "Klingon Fury"
+   ]
+  },
+  {
+   "name": "Convoke",
+   "kind": "Keyword ability",
+   "cards": [
+    "Clever Concealment",
+    "Lethal Scheme"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Limit Break (FINAL FANTASY VII)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Council's dilemma",
+   "kind": "Ability word",
+   "cards": [
+    "Selvala's Stampede"
+   ],
+   "decks": [
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Coven",
+   "kind": "Ability word",
+   "cards": [
+    "Augur of Autumn"
+   ],
+   "decks": [
+    "Landing Party"
+   ]
+  },
+  {
+   "name": "Crew",
+   "kind": "Keyword ability",
+   "cards": [
+    "Avengers Quinjet",
+    "Cultivator's Caravan",
+    "Damocles Base, Sword of Kang",
+    "N'Yami-Class Mother Ship",
+    "Royal Talon Fighter Jet",
+    "Skysovereign, Consul Flagship",
+    "The Falcon, Airship Restored",
+    "Thopter Fabricator",
+    "Vibranium Mining Mech"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Doom Prevails",
+    "Keen Engineering",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Cycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angel of the Ruins",
+    "Ash Barrens",
+    "Barren Moor",
+    "Bountiful Landscape",
+    "Canyon Slough",
+    "Coastal Peak",
+    "Cold-Blooded Crew",
+    "Contaminated Landscape",
+    "Dismantling Wave",
+    "Fetid Pools",
+    "Forgotten Cave",
+    "Glittering Massif",
+    "Irrigated Farmland",
+    "Lonely Sandbar",
+    "Migration Path",
+    "Perilous Landscape",
+    "Pest Control",
+    "Rain-Slicked Copse",
+    "Reconnaissance Mission",
+    "Remote Isle",
+    "Ruin Grinder",
+    "Scattered Groves",
+    "Secluded Steppe",
+    "Shattered Landscape",
+    "Sheltered Thicket",
+    "Sweltering Suns",
+    "Tranquil Landscape",
+    "Tranquil Thicket",
+    "Umbral Expanse"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Deathtouch",
+   "kind": "Keyword ability",
+   "cards": [
+    "Baleful Strix",
+    "Blood-Sport Champion",
+    "Damocles Base, Sword of Kang",
+    "Grave Titan",
+    "Klaw, Master of Sound",
+    "Kurn, Son of Mogh",
+    "Liliana's Reaver",
+    "Mire Triton",
+    "Rhonas the Indomitable",
+    "Shadow, Mysterious Assassin"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Klingon Fury",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Tramplesaurus Rex",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Defender",
+   "kind": "Keyword ability",
+   "cards": [
+    "The Guardian of Forever"
+   ],
+   "decks": [
+    "Landing Party"
+   ]
+  },
+  {
+   "name": "Delve",
+   "kind": "Keyword ability",
+   "cards": [
+    "Dig Through Time"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Dethrone",
+   "kind": "Keyword ability",
+   "cards": [
+    "Scourge of the Throne"
+   ],
+   "decks": [
+    "Reign of Dragons",
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Discover",
+   "kind": "Keyword action",
+   "cards": [
+    "Data, Exploring Humanity",
+    "Franklin Richards, Ascendant",
+    "Hit the Mother Lode"
+   ],
+   "decks": [
+    "Federation Fleet",
+    "Reign of Dragons",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Double",
+   "kind": "Keyword action",
+   "cards": [
+    "Chief Miles O'Brien",
+    "The Thing",
+    "Unleash Fury",
+    "Unnatural Growth"
+   ],
+   "decks": [
+    "Draconic Destruction",
+    "Federation Fleet",
+    "The Fantastic Four",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Double strike",
+   "kind": "Keyword ability",
+   "cards": [
+    "Bronze Guardian",
+    "Captain Marvel, Apex Avenger",
+    "Cyan, Vengeful Samurai",
+    "Ferocious Colonist",
+    "Quicksilver, Speedster",
+    "Sabin, Master Monk",
+    "Terror of Mount Velus"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Enchant",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angelic Destiny",
+    "Archnemesis",
+    "Eye of Nidhogg",
+    "Fall from Favor",
+    "Gift of Immortality",
+    "Kenrith's Transformation",
+    "Observed Stasis"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Doom Prevails",
+    "Keen Engineering",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Enrage",
+   "kind": "Ability word",
+   "cards": [
+    "Ripjaw Raptor"
+   ],
+   "decks": [
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Equip",
+   "kind": "Keyword ability",
+   "cards": [
+    "Adaptive Omnitool",
+    "Astrologian's Planisphere",
+    "Basilisk Collar",
+    "Behemoth Sledge",
+    "Blue Mage's Cane",
+    "Champion's Helm",
+    "Colossus Hammer",
+    "Conformer Shuriken",
+    "Conqueror's Flail",
+    "Dancer's Chakrams",
+    "Darksteel Plate",
+    "Explorer's Scope",
+    "Hammer of Nazahn",
+    "Helm of the Host",
+    "Hero's Blade",
+    "Hero's Heirloom",
+    "Hulkbuster Armor",
+    "Lightning Greaves",
+    "Mask of Memory",
+    "Midnight Angel Armor",
+    "Nettlecyst",
+    "Panther Habit",
+    "Reaper's Scythe",
+    "Sage's Nouliths",
+    "Skullclamp",
+    "Starfleet Communicator",
+    "Summoning Materia",
+    "Swiftfoot Boots",
+    "Sword of Light and Shadow",
+    "Sword of the Animist",
+    "Tangleweave Armor",
+    "The Spear of Bashenga",
+    "The Sword of Kahless",
+    "Trailblazer's Boots",
+    "Unstable Molecule Suit",
+    "Vibranium Strike Gauntlets",
+    "Whispersilk Cloak",
+    "Wrecking Ball Arm"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Escalate",
+   "kind": "Keyword ability",
+   "cards": [
+    "Collective Effort",
+    "Collective Resistance"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Evolve",
+   "kind": "Keyword ability",
+   "cards": [
+    "Fathom Mage",
+    "Gyre Sage"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)"
+   ]
+  },
+  {
+   "name": "Exert",
+   "kind": "Keyword action",
+   "cards": [
+    "Combat Celebrant",
+    "Glorybringer"
+   ],
+   "decks": [
+    "Klingon Fury",
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Explore",
+   "kind": "Keyword action",
+   "cards": [
+    "Lieutenant Hikaru Sulu",
+    "Path of Discovery"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Ferocious",
+   "kind": "Ability word",
+   "cards": [
+    "Shamanic Revelation",
+    "Whisperer of the Wilds"
+   ],
+   "decks": [
+    "Draconic Destruction",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Fight",
+   "kind": "Keyword action",
+   "cards": [
+    "Ezuri's Predation",
+    "Fight for the Throne",
+    "Foe-Razer Regent",
+    "Frontier Siege",
+    "Primal Might",
+    "Summon: Magus Sisters",
+    "T'Pring, Never Parted"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Draconic Destruction",
+    "Landing Party",
+    "Temur Roar",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "First strike",
+   "kind": "Keyword ability",
+   "cards": [
+    "Alisaie Leveilleur",
+    "Combustible Gearhulk",
+    "Dora Milaje Elite",
+    "Dragonkin Berserker",
+    "Lyra Dawnbringer",
+    "Norn's Choirmaster",
+    "Shang-Chi and the Ten Rings",
+    "Summon: Ixion",
+    "Titania, Proud Pummeler"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Flash",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ezri Dax, Newly Joined",
+    "Gatta and Luzzu",
+    "Herald of Eternal Dawn",
+    "King Solomon's Frogs",
+    "Misleading Signpost",
+    "Observed Stasis",
+    "Quicksilver, Speedster",
+    "Rescue, Pepper Potts",
+    "Research Thief",
+    "Shimmer Myr",
+    "Thancred Waters",
+    "The Wasp, Winsome Avenger",
+    "Torrential Gearhulk",
+    "Tuvok, Chief Tactical Officer",
+    "U.S.S. Defiant, Mirror Migrant",
+    "Vibranium Strike Gauntlets",
+    "Whirlwing Stormbrood // Dynamic Soar",
+    "Yeva, Nature's Herald"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Landing Party",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Flashback",
+   "kind": "Keyword ability",
+   "cards": [
+    "Army of the Damned",
+    "Deep Analysis",
+    "Echo of Eons",
+    "Faithful Mending",
+    "Galvanic Iteration",
+    "Laughing Mad",
+    "Lingering Souls",
+    "Moan of the Unhallowed",
+    "Rite of Oblivion",
+    "Seize the Day",
+    "Snort",
+    "Temporal Tribulation"
+   ],
+   "decks": [
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Flying",
+   "kind": "Keyword ability",
+   "cards": [
+    "Akoum Hellkite",
+    "Angel of Finality",
+    "Angel of Vitality",
+    "Angel of the Ruins",
+    "Angelic Field Marshal",
+    "Angelic Sleuth",
+    "Archangel of Tithes",
+    "Archfiend of Depravity",
+    "Atarka, World Render",
+    "Atsushi, the Blazing Sky",
+    "Avengers Quinjet",
+    "Baleful Strix",
+    "Birds of Paradise",
+    "Black Bolt, Inhuman King",
+    "Broodcaller Scourge",
+    "Broodstar",
+    "Captain Mar-Vell, Space-Born",
+    "Captain Marvel, Apex Avenger",
+    "Crystal, Inhuman Princess",
+    "Damocles Base, Sword of Kang",
+    "Dazzling Angel",
+    "Deceptive Frostkite",
+    "Demanding Dragon",
+    "Dragon Mage",
+    "Dragon Man, Reformed Robot",
+    "Dragonhawk, Fate's Tempest",
+    "Dragonlord Atarka",
+    "Drakuseth, Maw of Flames",
+    "Dream Pillager",
+    "Emeria Shepherd",
+    "Exemplar of Light",
+    "Falcon and Redwing",
+    "Firebird, Blazing Ranger",
+    "Firemane Commando",
+    "Firespitter Whelp",
+    "Flameblast Dragon",
+    "Foe-Razer Regent",
+    "Furnace Whelp",
+    "Gadrak, the Crown-Scourge",
+    "Galactus, Devourer of Worlds",
+    "Giada, Font of Hope",
+    "Giant Space Amoeba",
+    "Glorybringer",
+    "Goddric, Cloaked Reveler",
+    "Goldlust Triad",
+    "Grateful Apparition",
+    "H.E.R.B.I.E., Lovable Robot",
+    "Hammerhead Tyrant",
+    "Harbinger of the Hunt",
+    "Helitrooper",
+    "Hellkite Charger",
+    "Hellkite Courser",
+    "Hellkite Tyrant",
+    "Herald of Eternal Dawn",
+    "Herald of War",
+    "Hoard-Smelter Dragon",
+    "Hraesvelgr of the First Brood",
+    "Hypnotic Sprite // Mesmeric Glare",
+    "Imperial Hullbreachers",
+    "Inspiring Overseer",
+    "Iron Man, Armored Avenger",
+    "Iron Monger, Sadistic Tycoon",
+    "Jocasta, Automaton Avenger",
+    "Kang Prime",
+    "Keiga, the Tide Star",
+    "Lathliss, Dragon Queen",
+    "Leyline Tyrant",
+    "Linvala, the Preserver",
+    "Lord Jyscal Guado",
+    "Luminous Broodmoth",
+    "Lyra Dawnbringer",
+    "Memory Guardian",
+    "Merchant of Truth",
+    "Metropolis Reformer",
+    "Moonstone, Harsh Mistress",
+    "Mordant Dragon",
+    "N'Yami-Class Mother Ship",
+    "Namor, Atlantean King",
+    "Nesting Dragon",
+    "Norn's Choirmaster",
+    "Opportunistic Dragon",
+    "Ornithopter of Paradise",
+    "Parapet Thrasher",
+    "Photon, Mighty Marvel",
+    "Planet Killer",
+    "Power Pack",
+    "Rapacious Dragon",
+    "Rescue, Pepper Potts",
+    "Research Thief",
+    "Reya Dawnbringer",
+    "Righteous Valkyrie",
+    "Royal Talon Fighter Jet",
+    "Runehorn Hellkite",
+    "Savage Ventmaw",
+    "Scarlet Witch, Chaotic Avenger",
+    "Scourge of Valkas",
+    "Scourge of the Throne",
+    "Segovian Angel",
+    "Sephara, Sky's Blade",
+    "Seraph of the Sword",
+    "Serra Avenger",
+    "Shimmer Dragon",
+    "Shivan Devastator",
+    "Silver Surfer, Galactus's Herald",
+    "Sin, Unending Cataclysm",
+    "Skarrgan Hellkite",
+    "Skyline Despot",
+    "Skysovereign, Consul Flagship",
+    "Spire Golem",
+    "Steel Hellkite",
+    "Storm, Queen of Wakanda",
+    "Stormbreath Dragon",
+    "Stormshriek Feral // Flush Out",
+    "Summon: Esper Valigarmanda",
+    "Summon: Good King Mog XII",
+    "Summon: Valefor",
+    "Sunblast Angel",
+    "Sunscorch Regent",
+    "Territorial Hellkite",
+    "Terror of Mount Velus",
+    "The Falcon, Airship Restored",
+    "The Fantasticar",
+    "The Squadron Sinister",
+    "The Warring Triad",
+    "The Wasp, Winsome Avenger",
+    "Thopter Fabricator",
+    "Thor, Asgard's Avenger",
+    "Thought Monitor",
+    "Thraben Watcher",
+    "Thunderbreak Regent",
+    "Thundermane Dragon",
+    "Thundermaw Hellkite",
+    "Tri-Sentinel, Act of Vengeance",
+    "Tyrant's Familiar",
+    "Ultron, Unlimited",
+    "Ureni of the Unwritten",
+    "Utvara Hellkite",
+    "Vanguard Seraph",
+    "Vengeful Ancestor",
+    "Verix Bladewing",
+    "Vision, Synthezoid Avenger",
+    "War Machine, Avenging Arsenal",
+    "Whirlwing Stormbrood // Dynamic Soar",
+    "Wojek Investigator",
+    "Youthful Valkyrie"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Foretell",
+   "kind": "Keyword ability",
+   "cards": [
+    "Lifestream's Blessing",
+    "Ultimate Magic: Holy",
+    "Ultimate Magic: Meteor"
+   ],
+   "decks": [
+    "Limit Break (FINAL FANTASY VII)"
+   ]
+  },
+  {
+   "name": "Formidable",
+   "kind": "Ability word",
+   "cards": [
+    "Surrak, the Hunt Caller"
+   ],
+   "decks": [
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Gift",
+   "kind": "Keyword ability",
+   "cards": [
+    "Consumed by Greed",
+    "Scrapshooter"
+   ],
+   "decks": [
+    "Tramplesaurus Rex",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Goad",
+   "kind": "Keyword action",
+   "cards": [
+    "Disrupt Decorum",
+    "Eye of Nidhogg",
+    "Galvanizing Tenor",
+    "Kang Dynasty",
+    "Kang, Suspicious Captain",
+    "Koloth, Tribble Hunter",
+    "Puppet Master, String Puller",
+    "Taunt from the Rampart",
+    "Vengeful Ancestor"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Klingon Fury",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Harmonize",
+   "kind": "Keyword ability",
+   "cards": [
+    "Zenith Festival"
+   ],
+   "decks": [
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Haste",
+   "kind": "Keyword ability",
+   "cards": [
+    "Alexander, Ship's Fool",
+    "Anger",
+    "Cloud, Ex-SOLDIER",
+    "Commander William Riker",
+    "Glorybringer",
+    "Goddric, Cloaked Reveler",
+    "Hellkite Charger",
+    "Living Laser",
+    "N'Yami-Class Mother Ship",
+    "Power Pack",
+    "Quicksilver, Speedster",
+    "Shivan Devastator",
+    "Speed, Young Avenger",
+    "Stormbreath Dragon",
+    "Stormshriek Feral // Flush Out",
+    "Summon: Esper Valigarmanda",
+    "Summon: Kujata",
+    "Summon: Magus Sisters",
+    "Territorial Hellkite",
+    "The Squadron Sinister",
+    "The Warring Triad",
+    "Thundermaw Hellkite",
+    "Tyrant's Familiar"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Hexproof",
+   "kind": "Keyword ability",
+   "cards": [
+    "Carnage Tyrant",
+    "Dungrove Elder"
+   ],
+   "decks": [
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Hideaway",
+   "kind": "Keyword ability",
+   "cards": [
+    "Fight Rigging",
+    "Mosswort Bridge",
+    "Spinerock Knoll"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party",
+    "Reign of Dragons",
+    "Temur Roar",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Imprint",
+   "kind": "Ability word",
+   "cards": [
+    "Duplicant"
+   ],
+   "decks": [
+    "Keen Engineering"
+   ]
+  },
+  {
+   "name": "Improvise",
+   "kind": "Keyword ability",
+   "cards": [
+    "Kappa Cannoneer"
+   ],
+   "decks": [
+    "Keen Engineering"
+   ]
+  },
+  {
+   "name": "Indestructible",
+   "kind": "Keyword ability",
+   "cards": [
+    "Bast, Panther Goddess",
+    "Captain Marvel, Apex Avenger",
+    "Darksteel Citadel",
+    "Darksteel Juggernaut",
+    "Darksteel Plate",
+    "Galactus, Devourer of Worlds",
+    "Planet Killer",
+    "Rhonas the Indomitable"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Keen Engineering",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Intimidate",
+   "kind": "Keyword ability",
+   "cards": [
+    "Sepulchral Primordial"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Investigate",
+   "kind": "Keyword action",
+   "cards": [
+    "Angelic Sleuth",
+    "Fateful Absence",
+    "Lord Jyscal Guado",
+    "Merchant of Truth",
+    "Sam Kirk, Xenoanthropologist",
+    "Search the Premises",
+    "Tireless Tracker",
+    "Wojek Investigator"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party"
+   ]
+  },
+  {
+   "name": "Job select",
+   "kind": "Keyword ability",
+   "cards": [
+    "Astrologian's Planisphere",
+    "Blue Mage's Cane",
+    "Dancer's Chakrams",
+    "Reaper's Scythe",
+    "Sage's Nouliths"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Kicker",
+   "kind": "Keyword ability",
+   "cards": [
+    "Blood-Sport Champion",
+    "Josu Vess, Lich Knight",
+    "Rite of Replication",
+    "Verix Bladewing"
+   ],
+   "decks": [
+    "Draconic Destruction",
+    "Klingon Fury",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Landcycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angel of the Ruins",
+    "Ash Barrens",
+    "Cold-Blooded Crew",
+    "Ruin Grinder"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Landfall",
+   "kind": "Ability word",
+   "cards": [
+    "Akoum Hellkite",
+    "Amanda Grayson, Logic's Link",
+    "Chief Kyle, Transporter Tech",
+    "Emeria Shepherd",
+    "Lotus Cobra",
+    "M'Ress, Crew Coordinator",
+    "Nesting Dragon",
+    "Scute Swarm",
+    "Shuttlecraft Galileo",
+    "Starship Enterprise",
+    "Syndicate Liquidators",
+    "Tireless Tracker",
+    "U.S.S. Farragut, Bold Explorer"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Draconic Destruction",
+    "Landing Party",
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Lieutenant",
+   "kind": "Ability word",
+   "cards": [
+    "Angelic Field Marshal",
+    "Loyal Guardian",
+    "Tyrant's Familiar"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Draconic Destruction",
+    "Reign of Dragons",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Lifelink",
+   "kind": "Keyword ability",
+   "cards": [
+    "Aerith, Last Ancient",
+    "G'raha Tia, Scion Reborn",
+    "Kalitas, Traitor of Ghet",
+    "Krile Baldesion",
+    "Locutus of Borg",
+    "Lyra Dawnbringer",
+    "Mog, Moogle Warrior",
+    "Murderous Rider // Swift End",
+    "Sephara, Sky's Blade",
+    "Shelinda, Yevon Acolyte",
+    "Shuri, the Black Panther",
+    "Speaker of the Heavens",
+    "Summon: Good King Mog XII"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Living weapon",
+   "kind": "Keyword ability",
+   "cards": [
+    "Nettlecyst",
+    "Tangleweave Armor"
+   ],
+   "decks": [
+    "Keen Engineering",
+    "Tramplesaurus Rex"
+   ]
+  },
+  {
+   "name": "Magecraft",
+   "kind": "Ability word",
+   "cards": [
+    "Archmage Emeritus"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Manifest",
+   "kind": "Keyword action",
+   "cards": [
+    "Reality Shift"
+   ],
+   "decks": [
+    "Landing Party",
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Mayhem",
+   "kind": "Keyword ability",
+   "cards": [
+    "Abomination, World Ravager",
+    "Chameleon, Master of Disguise",
+    "The Squadron Sinister"
+   ],
+   "decks": [
+    "Doom Prevails"
+   ]
+  },
+  {
+   "name": "Melee",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ferocious Colonist",
+    "Tifa, Martial Artist",
+    "Titania, Proud Pummeler"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)"
+   ]
+  },
+  {
+   "name": "Menace",
+   "kind": "Keyword ability",
+   "cards": [
+    "Abomination, World Ravager",
+    "Avalanche of Sector 7",
+    "Black Widow, Agile Avenger",
+    "Galvanizing Tenor",
+    "God-Eternal Bontu",
+    "Interceptor, Shadow's Hound",
+    "Josu Vess, Lich Knight",
+    "Minion of the Mighty",
+    "Professional Face-Breaker",
+    "Prowler, Clawed Thief",
+    "Qo'noS Quartermaster",
+    "Ruin Grinder",
+    "Siegfried, Famed Swordsman",
+    "The Frightful Four",
+    "Tri-Sentinel, Act of Vengeance",
+    "Vincent, Vengeful Atoner",
+    "Voq, Torchbearer",
+    "Worf, Son of Mogh"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Metalcraft",
+   "kind": "Ability word",
+   "cards": [
+    "Dispatch",
+    "Puresteel Paladin"
+   ],
+   "decks": [
+    "Limit Break (FINAL FANTASY VII)",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Mill",
+   "kind": "Keyword action",
+   "cards": [
+    "Combustible Gearhulk",
+    "Locke, Treasure Hunter",
+    "Millikin",
+    "Mire Triton",
+    "Rejoin the Fight",
+    "Siegfried, Famed Swordsman",
+    "Stitcher's Supplier",
+    "T'Chaka, Venerable King",
+    "Terra, Herald of Hope",
+    "The Warring Triad",
+    "Transwarp Hub",
+    "Undead Butler"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Monstrosity",
+   "kind": "Keyword action",
+   "cards": [
+    "Fleecemane Lion",
+    "Maester Seymour",
+    "Stormbreath Dragon"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Temur Roar",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Mountaincycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ruin Grinder"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Multikicker",
+   "kind": "Keyword ability",
+   "cards": [
+    "Batroc the Leaper",
+    "Everflowing Chalice"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Myriad",
+   "kind": "Keyword ability",
+   "cards": [
+    "Goldlust Triad"
+   ],
+   "decks": [
+    "Reign of Dragons"
+   ]
+  },
+  {
+   "name": "Ninjutsu",
+   "kind": "Keyword ability",
+   "cards": [
+    "Yuffie, Materia Hunter"
+   ],
+   "decks": [
+    "Limit Break (FINAL FANTASY VII)"
+   ]
+  },
+  {
+   "name": "Overload",
+   "kind": "Keyword ability",
+   "cards": [
+    "Vandalblast"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Limit Break (FINAL FANTASY VII)"
+   ]
+  },
+  {
+   "name": "Pack tactics",
+   "kind": "Ability word",
+   "cards": [
+    "Minion of the Mighty"
+   ],
+   "decks": [
+    "Reign of Dragons"
+   ]
+  },
+  {
+   "name": "Parley",
+   "kind": "Ability word",
+   "cards": [
+    "Ambassador K'Ehleyr"
+   ],
+   "decks": [
+    "Federation Fleet",
+    "Klingon Fury"
+   ]
+  },
+  {
+   "name": "Partner",
+   "kind": "Keyword ability",
+   "cards": [
+    "Alisaie Leveilleur",
+    "Alphinaud Leveilleur"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Partner with",
+   "kind": "Keyword ability",
+   "cards": [
+    "Alisaie Leveilleur",
+    "Alphinaud Leveilleur"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Plainscycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angel of the Ruins"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Proliferate",
+   "kind": "Keyword action",
+   "cards": [
+    "Grateful Apparition",
+    "Inexorable Tide",
+    "Lulu, Stern Guardian",
+    "Norn's Choirmaster",
+    "Tidus, Yuna's Guardian",
+    "Tromell, Seymour's Butler"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)"
+   ]
+  },
+  {
+   "name": "Protection",
+   "kind": "Keyword ability",
+   "cards": [
+    "Stormbreath Dragon"
+   ],
+   "decks": [
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Prowess",
+   "kind": "Keyword ability",
+   "cards": [
+    "Lyse Hext"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Reach",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ancient Greenwarden",
+    "Arasta of the Endless Web",
+    "Barret Wallace",
+    "Barret, Avalanche Leader",
+    "Bast, Panther Goddess",
+    "Bugenhagen, Wise Elder",
+    "Clifftop Lookout",
+    "Curious Altisaur",
+    "Elder Gargaroth",
+    "Hawkeye, Avenging Archer",
+    "Medusa, Inhuman Queen",
+    "Mister Fantastic",
+    "Mister Fantastic, Reed Richards",
+    "Nakia, Wakandan Operative",
+    "Panther Robot",
+    "Scrapshooter",
+    "Stilt-Man, Towering Terror",
+    "Wakka, Devoted Guardian",
+    "Whiptongue Hydra"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Read Ahead",
+   "kind": "Keyword ability",
+   "cards": [
+    "The Elder Dragon War"
+   ],
+   "decks": [
+    "Reign of Dragons"
+   ]
+  },
+  {
+   "name": "Rebound",
+   "kind": "Keyword ability",
+   "cards": [
+    "Fantastic Elasticity",
+    "Flame On!",
+    "Into the Time Vortex",
+    "Invisible Force Field",
+    "It's Clobberin' Time!",
+    "Quantum Misalignment",
+    "Recurring Insight",
+    "Terramorph",
+    "Transpose",
+    "World at War"
+   ],
+   "decks": [
+    "Klingon Fury",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Riot",
+   "kind": "Keyword ability",
+   "cards": [
+    "Skarrgan Hellkite"
+   ],
+   "decks": [
+    "Temur Roar"
+   ]
+  },
+  {
+   "name": "Scry",
+   "kind": "Keyword action",
+   "cards": [
+    "Cait Sith, Fortune Teller",
+    "Champions from Beyond",
+    "Hermes, Overseer of Elpis",
+    "Mazemind Tome",
+    "Path of Ancestry",
+    "Temple of Abandon",
+    "Temple of Enlightenment",
+    "Temple of Malice",
+    "Temple of Mystery",
+    "Temple of Plenty"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Seek out",
+   "kind": "Ability word",
+   "cards": [
+    "Beverly Crusher, Ship's Doctor",
+    "Chief Miles O'Brien",
+    "Data, Exploring Humanity",
+    "Dr. Pulaski, Cynical Clinician",
+    "Jean-Luc Picard, Luminary",
+    "Julian Bashir, Frontier Doctor",
+    "Reg Barclay, Fidgety Fantasist",
+    "Ro Laren, Double Agent",
+    "Rom and Leeta, Unlikely Pair",
+    "Tom Paris, Risk-Taker",
+    "Vic Fontaine, One Night Only",
+    "Worf, Son of Mogh"
+   ],
+   "decks": [
+    "Federation Fleet"
+   ]
+  },
+  {
+   "name": "Squad",
+   "kind": "Keyword ability",
+   "cards": [
+    "Imperial Hullbreachers"
+   ],
+   "decks": [
+    "Klingon Fury"
+   ]
+  },
+  {
+   "name": "Station",
+   "kind": "Keyword ability",
+   "cards": [
+    "Borg Scout Sphere",
+    "Class-4 Tactical Cube",
+    "I.K.S. Negh'Var, Imperial Flagship",
+    "K'Vort-Class Raider",
+    "K't'inga-Class Battle Cruiser",
+    "Queen's Diamond",
+    "S.S. Botany Bay",
+    "Shuttlecraft Galileo",
+    "Starship Enterprise",
+    "Transwarp Hub",
+    "Type-03 Borg Vessel",
+    "U.S.S. Defiant, Mirror Migrant",
+    "U.S.S. Defiant, Tough Little Ship",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "U.S.S. Enterprise-E, Sovereign",
+    "U.S.S. Farragut, Bold Explorer",
+    "U.S.S. Prometheus, Prototype",
+    "U.S.S. Stargazer, Here and There"
+   ],
+   "decks": [
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Strange new worlds",
+   "kind": "Ability word",
+   "cards": [
+    "Chief Montgomery Scott",
+    "Christine Chapel, Combat Medic",
+    "Colossal Clone Master",
+    "Commander Spock",
+    "Lieutenant Nyota Uhura",
+    "Lt. Arex, Ever-Adapting"
+   ],
+   "decks": [
+    "Landing Party"
+   ]
+  },
+  {
+   "name": "Support",
+   "kind": "Keyword action",
+   "cards": [
+    "Blitzball Stadium",
+    "Generous Patron",
+    "Together Forever"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)"
+   ]
+  },
+  {
+   "name": "Surveil",
+   "kind": "Keyword action",
+   "cards": [
+    "B'Elanna Torres, Scrapper",
+    "Coin of Fate",
+    "Fandaniel, Telophoroi Ascian",
+    "H.E.R.B.I.E., Lovable Robot",
+    "Vanguard Seraph"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Federation Fleet",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four"
+   ]
+  },
+  {
+   "name": "Suspend",
+   "kind": "Keyword ability",
+   "cards": [
+    "Chronomantic Escape"
+   ],
+   "decks": [
+    "Federation Fleet"
+   ]
+  },
+  {
+   "name": "Threshold",
+   "kind": "Ability word",
+   "cards": [
+    "Stitch Together"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Tiered",
+   "kind": "Keyword ability",
+   "cards": [
+    "Cloud's Limit Break"
+   ],
+   "decks": [
+    "Limit Break (FINAL FANTASY VII)"
+   ]
+  },
+  {
+   "name": "Trample",
+   "kind": "Keyword ability",
+   "cards": [
+    "Abomination, World Ravager",
+    "Atarka, World Render",
+    "Atsushi, the Blazing Sky",
+    "B'Elanna Torres, Scrapper",
+    "Bast, Panther Goddess",
+    "Carnage Tyrant",
+    "Dragonlord Atarka",
+    "Elder Gargaroth",
+    "Galactus, Devourer of Worlds",
+    "Ghalta, Primal Hunger",
+    "Gnarling Targ",
+    "Hellkite Tyrant",
+    "Killmonger, Ruthless Usurper",
+    "Loyal Guardian",
+    "Lt. Arex, Ever-Adapting",
+    "Managorger Hydra",
+    "Panther Robot",
+    "Power Pack",
+    "Professor Hulk",
+    "Red XIII, Proud Warrior",
+    "She-Hulk, Wallbreaker",
+    "Sin, Unending Cataclysm",
+    "Summon: Kujata",
+    "Superior Foes of Spider-Man",
+    "Surrak and Goreclaw",
+    "Syndicate Liquidators",
+    "The Thing",
+    "The Warring Triad",
+    "Tri-Sentinel, Act of Vengeance",
+    "Umaro, Raging Yeti",
+    "Ureni of the Unwritten",
+    "Vibranium Mining Mech",
+    "Wakka, Devoted Guardian",
+    "Zuri, Warrior of Wakanda"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Typecycling",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angel of the Ruins",
+    "Ash Barrens",
+    "Cold-Blooded Crew",
+    "Ruin Grinder"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  {
+   "name": "Undying",
+   "kind": "Keyword ability",
+   "cards": [
+    "Flayer of the Hatebound"
+   ],
+   "decks": [
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Unearth",
+   "kind": "Keyword ability",
+   "cards": [
+    "Priest of Fell Rites",
+    "Tri-Sentinel, Act of Vengeance"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  {
+   "name": "Vigilance",
+   "kind": "Keyword ability",
+   "cards": [
+    "Alexander, Ship's Fool",
+    "Alphinaud Leveilleur",
+    "Ambassador K'Ehleyr",
+    "Auron, Venerated Guardian",
+    "B'Elanna Torres, Scrapper",
+    "Captain America, Living Legend",
+    "Captain Kirk, Boldly Going",
+    "Captain Mar-Vell, Space-Born",
+    "Chancellor Gorkon",
+    "Cmdr. Troi, Outgoing Empath",
+    "Commander William Riker",
+    "Curious Altisaur",
+    "Elder Gargaroth",
+    "Giada, Font of Hope",
+    "Hraesvelgr of the First Brood",
+    "Kimahri, Valiant Guardian",
+    "Lockjaw, Slobbering Teleporter",
+    "Loran of the Third Path",
+    "Medusa, Inhuman Queen",
+    "Metropolis Reformer",
+    "Mister Fantastic",
+    "N'Yami-Class Mother Ship",
+    "Power Pack",
+    "Red XIII, Proud Warrior",
+    "Segovian Angel",
+    "Serra Avenger",
+    "Speaker of the Heavens",
+    "Summon: Yojimbo",
+    "Sun Titan",
+    "Thraben Watcher",
+    "W'Kabi, Shield of the Nation",
+    "Wojek Investigator",
+    "Y'shtola, Night's Blessed"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  {
+   "name": "Ward",
+   "kind": "Keyword ability",
+   "cards": [
+    "Bronze Guardian",
+    "Hraesvelgr of the First Brood",
+    "Hulking Raptor",
+    "Kappa Cannoneer",
+    "Malfunctioning Holodeck",
+    "Red Ghost, Intangible Genius",
+    "Zul Ashur, Lich Lord"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Limit Break (FINAL FANTASY VII)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Tramplesaurus Rex",
+    "Wretched Ranks"
+   ]
+  }
+ ],
+ "named": [
+  {
+   "name": "AV Bead",
+   "card": "Kimoyo Beads",
+   "text": "• AV Bead — Draw a card."
+  },
+  {
+   "name": "Avalanche!",
+   "card": "Barret, Avalanche Leader",
+   "text": "Avalanche! — Whenever an Equipment you control enters, create a 2/2 red Rebel creature token."
+  },
+  {
+   "name": "Blade Beam",
+   "card": "Cloud's Limit Break",
+   "text": "• Blade Beam — {1} — Destroy any number of target tapped creatures with different controllers."
+  },
+  {
+   "name": "Blitzball Captain",
+   "card": "Wakka, Devoted Guardian",
+   "text": "Blitzball Captain — At the beginning of your end step, if a counter was put on Wakka this turn, put a +1/+1 counter on each other creature you control."
+  },
+  {
+   "name": "Bloody Mary",
+   "card": "Typhoid Mary, Fractured",
+   "text": "• Bloody Mary — Each opponent loses 2 life and you gain 2 life."
+  },
+  {
+   "name": "Buy Information",
+   "card": "Black Market Connections",
+   "text": "• Buy Information — Draw a card. You lose 2 life."
+  },
+  {
+   "name": "Chaos",
+   "card": "Vincent, Vengeful Atoner",
+   "text": "Chaos — Whenever Vincent deals combat damage to an opponent, it deals that much damage to each other opponent if Vincent's power is 7 or greater."
+  },
+  {
+   "name": "Cheer",
+   "card": "Tidus, Yuna's Guardian",
+   "text": "Cheer — Whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate. Do this only once each turn."
+  },
+  {
+   "name": "ChoH'a'",
+   "card": "Voq, Torchbearer",
+   "text": "ChoH'a' — You may have Voq enter as a copy of a creature card in a graveyard, except he's a Klingon Spy in addition to his other types and has menace."
+  },
+  {
+   "name": "Combine Powers!",
+   "card": "Summon: Magus Sisters",
+   "text": "• Combine Powers! — Put three +1/+1 counters on target creature."
+  },
+  {
+   "name": "Communication Bead",
+   "card": "Kimoyo Beads",
+   "text": "• Communication Bead — Create two 1/1 white Soldier creature tokens."
+  },
+  {
+   "name": "Continue the Pilgrimage",
+   "card": "Yuna's Decision",
+   "text": "• Continue the Pilgrimage — Sacrifice a creature. If you do, draw a card, then you may put a creature card and/or a land card from your hand onto the battlefield."
+  },
+  {
+   "name": "Cosmic Awareness",
+   "card": "Captain Mar-Vell, Space-Born",
+   "text": "Cosmic Awareness — As long as an opponent has cast a spell this turn, you may cast spells as though they had flash."
+  },
+  {
+   "name": "Cosmo Memory",
+   "card": "Red XIII, Proud Warrior",
+   "text": "Cosmo Memory — When Red XIII enters, return target Aura or Equipment card from your graveyard to your hand."
+  },
+  {
+   "name": "Cross-Slash",
+   "card": "Cloud's Limit Break",
+   "text": "• Cross-Slash — {0} — Destroy target tapped creature."
+  },
+  {
+   "name": "Dance",
+   "card": "Mog, Moogle Warrior",
+   "text": "Dance — At the beginning of your end step, each player may discard a card. Each player who discarded a card this way draws a card. If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink. Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
+  },
+  {
+   "name": "Death Sickle",
+   "card": "Reaper's Scythe",
+   "text": "Death Sickle — Equip {2}"
+  },
+  {
+   "name": "Defense!",
+   "card": "Summon: Magus Sisters",
+   "text": "• Defense! — Put a shield counter on target creature. You gain 3 life."
+  },
+  {
+   "name": "Diana",
+   "card": "Astrologian's Planisphere",
+   "text": "Diana — Equip {2}"
+  },
+  {
+   "name": "Draw Arcanum",
+   "card": "Urianger Augurelt",
+   "text": "Draw Arcanum — {T}: Look at the top card of your library. You may exile it face down."
+  },
+  {
+   "name": "Dualcast",
+   "card": "Alisaie Leveilleur",
+   "text": "Dualcast — The second spell you cast each turn costs {2} less to cast."
+  },
+  {
+   "name": "Eukrasia",
+   "card": "Alphinaud Leveilleur",
+   "text": "Eukrasia — Whenever you cast your second spell each turn, draw a card."
+  },
+  {
+   "name": "Find Another Way",
+   "card": "Yuna's Decision",
+   "text": "• Find Another Way — Return one or two target permanent cards from your graveyard to your hand."
+  },
+  {
+   "name": "Full Party",
+   "card": "Champions from Beyond",
+   "text": "Full Party — Whenever you attack with eight or more creatures, those creatures get +4/+4 until end of turn."
+  },
+  {
+   "name": "Go for the Goal!",
+   "card": "Blitzball Stadium",
+   "text": "Go for the Goal! — {3}, {T}: Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, draw a card for each kind of counter on it\" and it can't be blocked this turn."
+  },
+  {
+   "name": "Grand Summon",
+   "card": "Yuna, Grand Summoner",
+   "text": "Grand Summon — {T}: Add one mana of any color. When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it."
+  },
+  {
+   "name": "Hagneia",
+   "card": "Sage's Nouliths",
+   "text": "Hagneia — Equip {3}"
+  },
+  {
+   "name": "Hire a Mercenary",
+   "card": "Black Market Connections",
+   "text": "• Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life. (It is every creature type.)"
+  },
+  {
+   "name": "Insatiable Hunger",
+   "card": "Galactus, Devourer of Worlds",
+   "text": "Insatiable Hunger — Galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named Silver Surfer, Galactus's Herald."
+  },
+  {
+   "name": "Jenova Cells",
+   "card": "Sephiroth, Fallen Hero",
+   "text": "Jenova Cells — Whenever Sephiroth attacks, you may put a cell counter on target creature. Until end of turn, each modified creature you control has base power and toughness 7/5. (Equipment, Auras you control, and counters are modifications.)"
+  },
+  {
+   "name": "Jump",
+   "card": "Cid, Freeflier Pilot",
+   "text": "Jump — During your turn, Cid has flying."
+  },
+  {
+   "name": "Kal-if-fee",
+   "card": "T'Pring, Never Parted",
+   "text": "Kal-if-fee — When T'Pring enters, choose another target creature you control and target creature an opponent controls. You may have the chosen creatures fight each other. Whenever a creature that fought this way dies this turn, you draw a card."
+  },
+  {
+   "name": "Krishna",
+   "card": "Dancer's Chakrams",
+   "text": "Krishna — Equip {3}"
+  },
+  {
+   "name": "Lethal Voice",
+   "card": "Black Bolt, Inhuman King",
+   "text": "Lethal Voice — Whenever Black Bolt becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls."
+  },
+  {
+   "name": "Light Party",
+   "card": "Champions from Beyond",
+   "text": "Light Party — Whenever you attack with four or more creatures, scry 2, then draw a card."
+  },
+  {
+   "name": "Lucky Slots",
+   "card": "Cait Sith, Fortune Teller",
+   "text": "Lucky Slots — At the beginning of combat on your turn, scry 1, then exile the top card of your library. You may play that card this turn. When you exile a card this way, target creature you control gets +X/+0 until end of turn, where X is that card's mana value."
+  },
+  {
+   "name": "Mary",
+   "card": "Typhoid Mary, Fractured",
+   "text": "Whenever Typhoid Mary attacks, choose one at random. If you discarded a card this turn, you choose one instead."
+  },
+  {
+   "name": "Mug",
+   "card": "Locke, Treasure Hunter",
+   "text": "Mug — Whenever Locke attacks, each player mills a card. If a land card was milled this way, create a Treasure token. Until end of turn, you may cast a spell from among those cards."
+  },
+  {
+   "name": "No",
+   "card": "Fleet Captain Christopher Pike",
+   "text": "No — {2}, {T}: Tap two other target creatures."
+  },
+  {
+   "name": "Omnislash",
+   "card": "Cloud's Limit Break",
+   "text": "• Omnislash — {3}{W} — Destroy all tapped creatures."
+  },
+  {
+   "name": "Picard Maneuver",
+   "card": "U.S.S. Stargazer, Here and There",
+   "text": "Picard Maneuver — Whenever U.S.S. Stargazer attacks, create a tapped and attacking 4/3 colorless Spacecraft Illusion artifact creature token with flying. Exile that token at end of combat."
+  },
+  {
+   "name": "Play Arcanum",
+   "card": "Urianger Augurelt",
+   "text": "Play Arcanum — {T}: Until end of turn, you may play cards exiled with Urianger Augurelt. Spells you cast this way cost {2} less to cast."
+  },
+  {
+   "name": "Pray",
+   "card": "Banon, the Returners' Leader",
+   "text": "Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn."
+  },
+  {
+   "name": "Prime Bead",
+   "card": "Kimoyo Beads",
+   "text": "• Prime Bead — You gain 3 life. Exile this artifact, then return it to the battlefield under its owner's control."
+  },
+  {
+   "name": "Rage",
+   "card": "Gau, Feral Youth",
+   "text": "Rage — Whenever Gau attacks, put a +1/+1 counter on it."
+  },
+  {
+   "name": "Raise",
+   "card": "Aerith, Last Ancient",
+   "text": "Raise — At the beginning of your end step, if you gained life this turn, return target creature card from your graveyard to your hand. If you gained 7 or more life this turn, return that card to the battlefield instead."
+  },
+  {
+   "name": "Ronso Rage",
+   "card": "Kimahri, Valiant Guardian",
+   "text": "Ronso Rage — At the beginning of combat on your turn, put a +1/+1 counter on Kimahri and tap target creature an opponent controls. Then you may have Kimahri become a copy of that creature, except its name is Kimahri, Valiant Guardian and it has vigilance and this ability."
+  },
+  {
+   "name": "Royal Guard",
+   "card": "Thancred Waters",
+   "text": "Royal Guard — When Thancred Waters enters, another target legendary permanent you control gains indestructible for as long as you control Thancred Waters."
+  },
+  {
+   "name": "Scions' Secretary",
+   "card": "Tataru Taru",
+   "text": "Scions' Secretary — Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+  },
+  {
+   "name": "Sell Contraband",
+   "card": "Black Market Connections",
+   "text": "• Sell Contraband — Create a Treasure token. You lose 1 life."
+  },
+  {
+   "name": "Sense the Good",
+   "card": "Alicia Masters, Skilled Sculptor",
+   "text": "Sense the Good — At the beginning of your end step, each player gains control of all creatures they own."
+  },
+  {
+   "name": "Shiva's Aid",
+   "card": "Hraesvelgr of the First Brood",
+   "text": "Shiva's Aid — When Hraesvelgr enters and whenever you cast a noncreature spell, target creature gets +1/+0 until end of turn and can't be blocked this turn."
+  },
+  {
+   "name": "Shooting Star",
+   "card": "Auron, Venerated Guardian",
+   "text": "Shooting Star — Whenever Auron attacks, put a +1/+1 counter on it. When you do, exile target creature defending player controls with power less than Auron's power until Auron leaves the battlefield."
+  },
+  {
+   "name": "Sketch and Lore",
+   "card": "Strago and Relm",
+   "text": "Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card. You may cast that card without paying its mana cost. If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery."
+  },
+  {
+   "name": "Spirit of the Whalaqee",
+   "card": "Blue Mage's Cane",
+   "text": "Spirit of the Whalaqee — Equip {2}"
+  },
+  {
+   "name": "Steal",
+   "card": "Rikku, Resourceful Guardian",
+   "text": "Steal — {1}, {T}: Move a counter from target creature an opponent controls onto target creature you control. Activate only as a sorcery."
+  },
+  {
+   "name": "That Is Irrelevant",
+   "card": "Seven of Nine, Tertiary Adjunct",
+   "text": "That Is Irrelevant — {T}: Draw a card, then discard a card. When you discard a nonland card this way, put two charge counters on up to one target artifact."
+  },
+  {
+   "name": "The Reunion",
+   "card": "Sephiroth, Fallen Hero",
+   "text": "The Reunion — {3}, Sacrifice a modified creature: Return this card from your graveyard to the battlefield tapped."
+  },
+  {
+   "name": "Throw",
+   "card": "Shadow, Mysterious Assassin",
+   "text": "Throw — Whenever Shadow deals combat damage to a player, you may sacrifice another nonland permanent. If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent."
+  },
+  {
+   "name": "Throw Wide the Gates",
+   "card": "G'raha Tia, Scion Reborn",
+   "text": "Throw Wide the Gates — Whenever you cast a noncreature spell, you may pay X life, where X is that spell's mana value. If you do, create a 1/1 colorless Hero creature token and put X +1/+1 counters on it. Do this only once each turn."
+  },
+  {
+   "name": "Tools",
+   "card": "Edgar, Master Machinist",
+   "text": "Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control."
+  },
+  {
+   "name": "Trace Aether",
+   "card": "Krile Baldesion",
+   "text": "Trace Aether — Whenever you cast a noncreature spell, you may return target creature card with mana value equal to that spell's mana value from your graveyard to your hand. Do this only once each turn."
+  },
+  {
+   "name": "Trance",
+   "card": "Terra, Herald of Hope",
+   "text": "Trance — At the beginning of combat on your turn, mill two cards. Terra gains flying until end of turn."
+  },
+  {
+   "name": "Typhoid Mary",
+   "card": "Typhoid Mary, Fractured",
+   "text": "Whenever Typhoid Mary attacks, choose one at random. If you discarded a card this turn, you choose one instead."
+  },
+  {
+   "name": "Unlock Ability",
+   "card": "Sphere Grid",
+   "text": "Unlock Ability — Creatures you control with +1/+1 counters on them have reach and trample."
+  },
+  {
+   "name": "Yes",
+   "card": "Fleet Captain Christopher Pike",
+   "text": "Yes — {1}, {T}: Untap two other target creatures."
+  }
+ ],
+ "concepts": {
+  "Creature tokens": {
+   "cards": [
+    "Age of Ultron",
+    "Arachnogenesis",
+    "Arasta of the Endless Web",
+    "Army of the Damned",
+    "Astrologian's Planisphere",
+    "Barret, Avalanche Leader",
+    "Bastion of Remembrance",
+    "Beast Within",
+    "Bishop of Wings",
+    "Black Market Connections",
+    "Borg Incursion",
+    "Bovine Intervention",
+    "Captain Janeway, Endgame",
+    "Cemetery Reaper",
+    "Cha'DIch Investigator",
+    "Champions from Beyond",
+    "Chasm Skulker",
+    "Circle of Power",
+    "Class-4 Tactical Cube",
+    "Collective Override",
+    "Conquest Mission",
+    "Court of Grace",
+    "Cryptbreaker",
+    "Currency Converter",
+    "Dancer's Chakrams",
+    "Deliver from Chaos",
+    "Diregraf Colossus",
+    "Divine Visitation",
+    "Draconic Disciple",
+    "Dragonkin Berserker",
+    "Dragonmaster Outcast",
+    "Elder Gargaroth",
+    "Endless Ranks of HYDRA",
+    "Endless Ranks of the Dead",
+    "Ezuri's Predation",
+    "Falcon and Redwing",
+    "Foundry of the Consuls",
+    "G'raha Tia, Scion Reborn",
+    "Generous Gift",
+    "Ghoulcaller Gisa",
+    "Glory to the Empire!",
+    "Grand Crescendo",
+    "Grave Titan",
+    "Headless Rider",
+    "Heidegger, Shinra Executive",
+    "Hermes, Overseer of Elpis",
+    "Invisible Woman",
+    "Join the Collective",
+    "Josu Vess, Lich Knight",
+    "Kalitas, Traitor of Ghet",
+    "Kimoyo Beads",
+    "Koloth, Tribble Hunter",
+    "Lathliss, Dragon Queen",
+    "Launch Mishap",
+    "Liliana's Mastery",
+    "Liliana's Reaver",
+    "Lingering Souls",
+    "Linvala, the Preserver",
+    "Locutus of Borg",
+    "M'Ress, Crew Coordinator",
+    "Madame Hydra",
+    "Martial Coup",
+    "Maturation Chamber",
+    "Midnight Angel Armor",
+    "Moan of the Unhallowed",
+    "Mog, Moogle Warrior",
+    "Myr Battlesphere",
+    "Namor, Atlantean King",
+    "Necrotic Hex",
+    "Nesting Dragon",
+    "Nettlecyst",
+    "Open the Graves",
+    "Pongify",
+    "Rapid Hybridization",
+    "Red Ghost, Intangible Genius",
+    "Right of Vengeance",
+    "Rite of Ascension",
+    "Royal Talon Fighter Jet",
+    "SOLDIER Military Program",
+    "Sage's Nouliths",
+    "Sai, Master Thopterist",
+    "Scute Swarm",
+    "Shuttlecraft Galileo",
+    "Sins of the Father",
+    "Skyline Despot",
+    "Speaker of the Heavens",
+    "Stratagem Emulator",
+    "Summon: Good King Mog XII",
+    "Summoner's Sending",
+    "Syphon Flesh",
+    "Tangleweave Armor",
+    "The Elder Dragon War",
+    "The Fantasticar",
+    "Thopter Fabricator",
+    "Thopter Spy Network",
+    "Trading Post",
+    "Transpose",
+    "Tribble Cluster",
+    "Type-03 Borg Vessel",
+    "U.S.S. Stargazer, Here and There",
+    "Ultron, Unlimited",
+    "Utvara Hellkite",
+    "Verix Bladewing",
+    "W'Kabi, Shield of the Nation",
+    "Whirler Rogue",
+    "Worf, Defiant Commander",
+    "Worf, Son of Mogh"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Legendary permanents": {
+   "cards": [
+    "Abomination, World Ravager",
+    "Academy Ruins",
+    "Aerith, Last Ancient",
+    "Alexander, Ship's Fool",
+    "Alhammarret's Archive",
+    "Alicia Masters, Skilled Sculptor",
+    "Alisaie Leveilleur",
+    "Alphinaud Leveilleur",
+    "Amanda Grayson, Logic's Link",
+    "Ambassador K'Ehleyr",
+    "Annie Joins Up",
+    "Ant-Man, Elusive Avenger",
+    "Arasta of the Endless Web",
+    "Ardbert, Warrior of Darkness",
+    "Atarka, World Render",
+    "Atsushi, the Blazing Sky",
+    "Auron, Venerated Guardian",
+    "Avalanche of Sector 7",
+    "Ayara, First of Locthwain",
+    "B'Elanna Torres, Scrapper",
+    "Banon, the Returners' Leader",
+    "Baron Strucker, HYDRA Overlord",
+    "Barret Wallace",
+    "Barret, Avalanche Leader",
+    "Bast, Panther Goddess",
+    "Batroc the Leaper",
+    "Beverly Crusher, Ship's Doctor",
+    "Black Bolt, Inhuman King",
+    "Black Widow, Agile Avenger",
+    "Bontu's Monument",
+    "Bugenhagen, Wise Elder",
+    "Cait Sith, Fortune Teller",
+    "Captain America, Living Legend",
+    "Captain America, Team Leader",
+    "Captain Janeway, Endgame",
+    "Captain Kirk, Boldly Going",
+    "Captain Mar-Vell, Space-Born",
+    "Captain Marvel, Apex Avenger",
+    "Celes, Rune Knight",
+    "Chameleon, Master of Disguise",
+    "Champion's Helm",
+    "Chancellor Gorkon",
+    "Chief Kyle, Transporter Tech",
+    "Chief Miles O'Brien",
+    "Chief Montgomery Scott",
+    "Christine Chapel, Combat Medic",
+    "Cid, Freeflier Pilot",
+    "Cloud, Ex-SOLDIER",
+    "Cmdr. Troi, Outgoing Empath",
+    "Colossal Clone Master",
+    "Commander Spock",
+    "Commander William Riker",
+    "Conformer Shuriken",
+    "Council of Reeds",
+    "Crystal, Inhuman Princess",
+    "Curzon Dax, Bound by Blood",
+    "Cyan, Vengeful Samurai",
+    "Damocles Base, Sword of Kang",
+    "Data, Exploring Humanity",
+    "Director Nick Fury",
+    "Doctor Doom, King of Latveria",
+    "Dora Milaje Elite",
+    "Dr. Pulaski, Cynical Clinician",
+    "Dragon Man, Reformed Robot",
+    "Dragonhawk, Fate's Tempest",
+    "Dragonlord Atarka",
+    "Drakuseth, Maw of Flames",
+    "Edgar, Master Machinist",
+    "Elena, Turk Recruit",
+    "Emet-Selch of the Third Seat",
+    "Ensign Harry Kim, Operations",
+    "Eshki, Temur's Roar",
+    "Estinien Varlineau",
+    "Everett K. Ross, Hapless Attaché",
+    "Eye of Nidhogg",
+    "Ezri Dax, Newly Joined",
+    "Falcon and Redwing",
+    "Fandaniel, Telophoroi Ascian",
+    "Firebird, Blazing Ranger",
+    "Fleet Captain Christopher Pike",
+    "Folk Hero",
+    "Forsaken Monument",
+    "Franklin Richards, Ascendant",
+    "G'raha Tia, Scion Reborn",
+    "Gadrak, the Crown-Scourge",
+    "Galactus, Devourer of Worlds",
+    "Gatta and Luzzu",
+    "Gau, Feral Youth",
+    "Geier Reach Sanitarium",
+    "General Leo Cristophe",
+    "Geordi La Forge, Innovator",
+    "Ghalta, Primal Hunger",
+    "Ghoulcaller Gisa",
+    "Giada, Font of Hope",
+    "God-Eternal Bontu",
+    "Goddric, Cloaked Reveler",
+    "Gogo, Mysterious Mime",
+    "Goreclaw, Terror of Qal Sisma",
+    "Graaz, Unstoppable Juggernaut",
+    "Grilka, Widowed Warrior",
+    "Guinan, Ancient Advisor",
+    "H.E.R.B.I.E., Lovable Robot",
+    "Hammer of Nazahn",
+    "Hawkeye, Avenging Archer",
+    "Hazoret's Monument",
+    "Heidegger, Shinra Executive",
+    "Helm of the Host",
+    "Helmut Zemo, Mastermind",
+    "Hercules, Olympian Hero",
+    "Hermes, Overseer of Elpis",
+    "Hero's Blade",
+    "Hero's Heirloom",
+    "Hildibrand Manderville // Gentleman's Rise",
+    "Hraesvelgr of the First Brood",
+    "Hugh, First of Many",
+    "Hulkbuster Armor",
+    "Human Torch",
+    "I.K.S. Negh'Var, Imperial Flagship",
+    "Interceptor, Shadow's Hound",
+    "Invisible Woman",
+    "Iron Man, Armored Avenger",
+    "Iron Monger, Sadistic Tycoon",
+    "Janice Rand, Essential Aide",
+    "Jarvis, Earth's Mightiest Butler",
+    "Jean-Luc Picard, Luminary",
+    "Jocasta, Automaton Avenger",
+    "Josu Vess, Lich Knight",
+    "Julian Bashir, Frontier Doctor",
+    "Jurati, Cordial Queen",
+    "Kalitas, Traitor of Ghet",
+    "Kang Prime",
+    "Kang, Suspicious Captain",
+    "Kang, Temporal Tyrant",
+    "Kefka, Dancing Mad",
+    "Keiga, the Tide Star",
+    "Kes, Evolving Telepath",
+    "Killmonger, Ruthless Usurper",
+    "Kimahri, Valiant Guardian",
+    "King Solomon's Frogs",
+    "Klaw, Master of Sound",
+    "Koloth, Tribble Hunter",
+    "Kor, Cause of Vengeance",
+    "Korok, Liberated Rage",
+    "Krile Baldesion",
+    "Kurn, Son of Mogh",
+    "Lady Loki, Agent of Chaos",
+    "Lathliss, Dragon Queen",
+    "Lieutenant Hikaru Sulu",
+    "Lieutenant Nyota Uhura",
+    "Linvala, the Preserver",
+    "Living Laser",
+    "Locke, Treasure Hunter",
+    "Lockjaw, Slobbering Teleporter",
+    "Locutus of Borg",
+    "Locutus, the One Who Speaks",
+    "Loki's Scepter",
+    "Loki, the Deceiver",
+    "Loot, Exuberant Explorer",
+    "Loran of the Third Path",
+    "Lord Jyscal Guado",
+    "Loyal Retainers",
+    "Lt. Arex, Ever-Adapting",
+    "Lulu, Stern Guardian",
+    "Lyra Dawnbringer",
+    "Lyse Hext",
+    "M'Baku, Jabari Chieftain",
+    "M'Ress, Crew Coordinator",
+    "Madame Hydra",
+    "Maester Seymour",
+    "Martok, Hero of the Empire",
+    "McCoy, Not a Bricklayer",
+    "Medusa, Inhuman Queen",
+    "Mister Fantastic",
+    "Mister Fantastic, Reed Richards",
+    "Mog, Moogle Warrior",
+    "Molecule Man",
+    "Moonstone, Harsh Mistress",
+    "Nakia, Wakandan Operative",
+    "Namor, Atlantean King",
+    "Nogi, Draco-Zealot",
+    "O'aka, Traveling Merchant",
+    "Okoye, Mighty and Adored",
+    "One, Borg Evolved",
+    "Padeem, Consul of Innovation",
+    "Papalymo Totolymo",
+    "Patriot, Shield Wielder",
+    "Pavel Chekov, First Posting",
+    "Photon, Mighty Marvel",
+    "Plaza of Heroes",
+    "Power Pack",
+    "Professor Hojo",
+    "Professor Hulk",
+    "Prowler, Clawed Thief",
+    "Puppet Master, String Puller",
+    "Quantum Misalignment",
+    "Queen Mother Ramonda",
+    "Queen's Diamond",
+    "Quicksilver, Speedster",
+    "Red Ghost, Intangible Genius",
+    "Red XIII, Proud Warrior",
+    "Reg Barclay, Fidgety Fantasist",
+    "Relic of Legends",
+    "Rescue, Pepper Potts",
+    "Reya Dawnbringer",
+    "Rhonas the Indomitable",
+    "Rhonas's Monument",
+    "Rikku, Resourceful Guardian",
+    "Rishkar, Peema Renegade",
+    "Ro Laren, Double Agent",
+    "Rom and Leeta, Unlikely Pair",
+    "S.S. Botany Bay",
+    "Sabin, Master Monk",
+    "Sai, Master Thopterist",
+    "Sam Kirk, Xenoanthropologist",
+    "Sarkhan, Dragon Ascendant",
+    "Sarkhan, Soul Aflame",
+    "Sarkhan, the Dragonspeaker",
+    "Scarlet Witch, Chaotic Avenger",
+    "Sephara, Sky's Blade",
+    "Sephiroth, Fallen Hero",
+    "Setzer, Wandering Gambler",
+    "Seven of Nine, Tertiary Adjunct",
+    "Shadow, Mysterious Assassin",
+    "Shang-Chi and the Ten Rings",
+    "She-Hulk, Wallbreaker",
+    "Shelinda, Yevon Acolyte",
+    "Shore Leave Planet",
+    "Shuri, the Black Panther",
+    "Shuttlecraft Galileo",
+    "Siegfried, Famed Swordsman",
+    "Silver Surfer, Galactus's Herald",
+    "Sin, Unending Cataclysm",
+    "Skysovereign, Consul Flagship",
+    "Spark Double",
+    "Speed, Young Avenger",
+    "Spot, Felis catus",
+    "Starship Enterprise",
+    "Stilt-Man, Towering Terror",
+    "Storm, Queen of Wakanda",
+    "Strago and Relm",
+    "Surrak and Goreclaw",
+    "Surrak, the Hunt Caller",
+    "Sword of the Animist",
+    "T'Chaka, Venerable King",
+    "T'Challa, the Black Panther",
+    "T'Pring, Never Parted",
+    "Tataru Taru",
+    "Terra, Herald of Hope",
+    "Terrian, World Tyrant",
+    "Thancred Waters",
+    "The Beacon of Kahless",
+    "The Borg Queen",
+    "The Falcon, Airship Restored",
+    "The Fantasticar",
+    "The Frightful Four",
+    "The Guardian of Forever",
+    "The Immortal Sun",
+    "The Spear of Bashenga",
+    "The Squadron Sinister",
+    "The Sword of Kahless",
+    "The Thing",
+    "The Warring Triad",
+    "The Wasp, Winsome Avenger",
+    "Thor, Asgard's Avenger",
+    "Tidus, Yuna's Guardian",
+    "Tifa, Martial Artist",
+    "Titania, Proud Pummeler",
+    "Tom Paris, Risk-Taker",
+    "Tombstone, Career Criminal",
+    "Tri-Sentinel, Act of Vengeance",
+    "Tromell, Seymour's Butler",
+    "Tuvok, Chief Tactical Officer",
+    "Typhoid Mary, Fractured",
+    "U.S.S. Defiant, Mirror Migrant",
+    "U.S.S. Defiant, Tough Little Ship",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "U.S.S. Enterprise-E, Sovereign",
+    "U.S.S. Farragut, Bold Explorer",
+    "U.S.S. Prometheus, Prototype",
+    "U.S.S. Stargazer, Here and There",
+    "Ultimate Nullification",
+    "Ultron, Unlimited",
+    "Umaro, Raging Yeti",
+    "Ureni of the Unwritten",
+    "Urianger Augurelt",
+    "Valeria Richards, Precocious",
+    "Verix Bladewing",
+    "Vic Fontaine, One Night Only",
+    "Vincent, Vengeful Atoner",
+    "Vision, Synthezoid Avenger",
+    "Voq, Torchbearer",
+    "Võx, Child of the Collective",
+    "W'Kabi, Shield of the Nation",
+    "Wakka, Devoted Guardian",
+    "War Machine, Avenging Arsenal",
+    "Willie Lumpkin, Postman",
+    "Winter Soldier, Reborn Avenger",
+    "Worf, Defiant Commander",
+    "Worf, Son of Mogh",
+    "Wrecking Ball Arm",
+    "Y'shtola, Night's Blessed",
+    "Yeva, Nature's Herald",
+    "Yuffie, Materia Hunter",
+    "Yuna, Grand Summoner",
+    "Zack Fair",
+    "Zul Ashur, Lich Lord",
+    "Zuri, Warrior of Wakanda"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "+1/+1 and -1/-1 counters": {
+   "cards": [
+    "Age of Ultron",
+    "Altered Ego",
+    "Amanda Grayson, Logic's Link",
+    "Ambassador K'Ehleyr",
+    "Ardbert, Warrior of Darkness",
+    "Assimilate the Wounded",
+    "Assimilation Assessor",
+    "Astrologian's Planisphere",
+    "Auron, Venerated Guardian",
+    "B'Elanna Torres, Scrapper",
+    "Bane of Progress",
+    "Baron Strucker, HYDRA Overlord",
+    "Batroc the Leaper",
+    "Beverly Crusher, Ship's Doctor",
+    "Black Widow, Agile Avenger",
+    "Blitzball Stadium",
+    "Bred for the Hunt",
+    "Captain America, Team Leader",
+    "Carrion Feeder",
+    "Celes, Rune Knight",
+    "Champion of the Perished",
+    "Chasm Skulker",
+    "Chief Montgomery Scott",
+    "Christine Chapel, Combat Medic",
+    "Cold-Blooded Crew",
+    "Collective Effort",
+    "Conformer Shuriken",
+    "Cyan, Vengeful Samurai",
+    "Defy Death",
+    "Diregraf Colossus",
+    "Doctor Doom, King of Latveria",
+    "Dragonstorm Globe",
+    "Duskshell Crawler",
+    "Elena, Turk Recruit",
+    "Ensign Harry Kim, Operations",
+    "Eshki, Temur's Roar",
+    "Estinien Varlineau",
+    "Exemplar of Light",
+    "Falcon and Redwing",
+    "Fathom Mage",
+    "Fight Rigging",
+    "Fight for the Throne",
+    "Flame On!",
+    "Flayer of the Hatebound",
+    "Fleecemane Lion",
+    "Foe-Razer Regent",
+    "Forge of Heroes",
+    "Forgotten Ancient",
+    "G'raha Tia, Scion Reborn",
+    "Gatta and Luzzu",
+    "Gau, Feral Youth",
+    "General Leo Cristophe",
+    "Generous Patron",
+    "Giada, Font of Hope",
+    "Gift of Perfection",
+    "Glorious Purpose",
+    "Guinan, Ancient Advisor",
+    "Gyre Sage",
+    "Hardened Scales",
+    "Heart-Shaped Herb",
+    "Helmut Zemo, Mastermind",
+    "Herald of War",
+    "Hercules, Olympian Hero",
+    "Heroic Return",
+    "Incubation Druid",
+    "Ingenious Smith",
+    "Inspiring Call",
+    "Iron Man, Armored Avenger",
+    "Iron Monger, Sadistic Tycoon",
+    "Janice Rand, Essential Aide",
+    "Jean-Luc Picard, Luminary",
+    "Jocasta, Automaton Avenger",
+    "Julian Bashir, Frontier Doctor",
+    "Kalitas, Traitor of Ghet",
+    "Kang, Suspicious Captain",
+    "Kang, Temporal Tyrant",
+    "Kappa Cannoneer",
+    "Kimahri, Valiant Guardian",
+    "Lethal Scheme",
+    "Lieutenant Hikaru Sulu",
+    "Lockjaw, Slobbering Teleporter",
+    "Love on the Battlefield",
+    "Loyal Guardian",
+    "Maester Seymour",
+    "Managorger Hydra",
+    "Martok, Hero of the Empire",
+    "McCoy, Not a Bricklayer",
+    "Medusa, Inhuman Queen",
+    "Metallic Mimic",
+    "Methods of the Mighty",
+    "Mog, Moogle Warrior",
+    "Nakia, Wakandan Operative",
+    "Nova Flame",
+    "Okoye, Mighty and Adored",
+    "Panther Habit",
+    "Path of Discovery",
+    "Planet Killer",
+    "Prowler, Clawed Thief",
+    "Rampant Rejuvenator",
+    "Razorlash Transmogrant",
+    "Rescue, Pepper Potts",
+    "Rishkar, Peema Renegade",
+    "Royal Talon Fighter Jet",
+    "SOLDIER Military Program",
+    "Sarkhan, Dragon Ascendant",
+    "Scavenging Ooze",
+    "Scholar of New Horizons",
+    "Scourge of the Throne",
+    "Shang-Chi and the Ten Rings",
+    "She-Hulk, Wallbreaker",
+    "Shelinda, Yevon Acolyte",
+    "Shivan Devastator",
+    "Siegfried, Famed Swordsman",
+    "Sin, Unending Cataclysm",
+    "Skarrgan Hellkite",
+    "Spark Double",
+    "Sphere Grid",
+    "Steel Overseer",
+    "Stormbreath Dragon",
+    "Summon: Good King Mog XII",
+    "Summon: Ixion",
+    "Summon: Magus Sisters",
+    "Summoner's Sending",
+    "Sunscorch Regent",
+    "Supplementation Node",
+    "Surrak and Goreclaw",
+    "Syndicate Liquidators",
+    "T'Challa, the Black Panther",
+    "Taurean Mauler",
+    "The Best of Both Worlds",
+    "The Borg Queen",
+    "The Thing",
+    "Thickest in the Thicket",
+    "Tireless Tracker",
+    "Together Forever",
+    "Tribble Cluster",
+    "Tromell, Seymour's Butler",
+    "Ultron, Unlimited",
+    "Villainous Hideout",
+    "Vincent, Vengeful Atoner",
+    "Vision, Synthezoid Avenger",
+    "Wakka, Devoted Guardian",
+    "Walking Ballista",
+    "Whiptongue Hydra",
+    "Winter Soldier, Reborn Avenger",
+    "Youthful Valkyrie",
+    "Yuna's Whistle",
+    "Yuna, Grand Summoner",
+    "Zack Fair",
+    "Zuri, Warrior of Wakanda"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Life gain and loss": {
+   "cards": [
+    "Alhammarret's Archive",
+    "Ambition's Cost",
+    "Angel of Vitality",
+    "Anguished Unmaking",
+    "Archnemesis",
+    "Authority of the Consuls",
+    "Avenge",
+    "Ayara, First of Locthwain",
+    "Basilisk Collar",
+    "Bastion of Remembrance",
+    "Bishop of Wings",
+    "Black Market Connections",
+    "Bontu's Monument",
+    "Circle of Power",
+    "Consuming Corruption",
+    "Cryptbreaker",
+    "Damocles Base, Sword of Kang",
+    "Dazzling Angel",
+    "Doctor Doom, King of Latveria",
+    "Dr. Pulaski, Cynical Clinician",
+    "Earth, Sector 001",
+    "Elder Gargaroth",
+    "Estinien Varlineau",
+    "Exsanguinate",
+    "Faithful Mending",
+    "Fandaniel, Telophoroi Ascian",
+    "First Family",
+    "Forsaken Monument",
+    "Graveborn Muse",
+    "Gray Merchant of Asphodel",
+    "High Market",
+    "Infernal Idol",
+    "Inspiring Overseer",
+    "Invoke the Divine",
+    "Kang, Temporal Tyrant",
+    "Kazandu Refuge",
+    "Kimoyo Beads",
+    "Kurn, Son of Mogh",
+    "Lifestream's Blessing",
+    "Linvala, the Preserver",
+    "Locutus, the One Who Speaks",
+    "Lyra Dawnbringer",
+    "Marchesa's Decree",
+    "Mazemind Tome",
+    "Metropolis Reformer",
+    "Mire Triton",
+    "Night's Whisper",
+    "Painful Truths",
+    "Papalymo Totolymo",
+    "Phyrexian Arena",
+    "Psychosis Crawler",
+    "Radiant Fountain",
+    "Risa",
+    "Rugged Highlands",
+    "Scavenging Ooze",
+    "Scrawling Crawler",
+    "Seraph Sanctuary",
+    "Shamanic Revelation",
+    "Shang-Chi and the Ten Rings",
+    "Sign in Blood",
+    "Speaker of the Heavens",
+    "Spot, Felis catus",
+    "Summon: Ixion",
+    "Summon: Magus Sisters",
+    "Sunscorch Regent",
+    "Sword of Light and Shadow",
+    "Tamiyo's Safekeeping",
+    "Tendrils of Corruption",
+    "Trading Post",
+    "Transpose",
+    "Typhoid Mary, Fractured",
+    "Undead Augur",
+    "Urianger Augurelt",
+    "Vengeful Dead",
+    "Vulcan",
+    "Withering Torment",
+    "Y'shtola, Night's Blessed"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Copying spells and permanents": {
+   "cards": [
+    "Altered Ego",
+    "Ancestral Communion",
+    "Archmage Emeritus",
+    "Blue Mage's Cane",
+    "Chameleon, Master of Disguise",
+    "Cmdr. Troi, Outgoing Empath",
+    "Colossal Clone Master",
+    "Cosmic Crucible",
+    "Council of Reeds",
+    "Cursed Mirror",
+    "Deceptive Frostkite",
+    "Espers to Magicite",
+    "Ezri Dax, Newly Joined",
+    "Fractured Identity",
+    "Galvanic Iteration",
+    "Giant Space Amoeba",
+    "Gogo, Mysterious Mime",
+    "Goldlust Triad",
+    "Hatut Zeraze Strike Force",
+    "Helm of the Host",
+    "Hugh, First of Many",
+    "Imperial Hullbreachers",
+    "Jurati, Cordial Queen",
+    "Kimahri, Valiant Guardian",
+    "Living Laser",
+    "Loki, the Deceiver",
+    "Mirage Mirror",
+    "Mister Fantastic",
+    "Quantum Misalignment",
+    "Reflections of Littjara",
+    "Reg Barclay, Fidgety Fantasist",
+    "Rite of Replication",
+    "Sarkhan, Soul Aflame",
+    "Scute Swarm",
+    "Shore Leave Planet",
+    "Spark Double",
+    "Starfleet Communicator",
+    "Sublime Epiphany",
+    "Summon: Good King Mog XII",
+    "Voq, Torchbearer",
+    "Will of the Temur"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  "Board wipes": {
+   "cards": [
+    "Austere Command",
+    "Avenge",
+    "Bane of Progress",
+    "Become the Avalanche",
+    "Blasphemous Act",
+    "Celes, Rune Knight",
+    "Chain Reaction",
+    "Challenger Troll",
+    "Cleansing Nova",
+    "Clever Concealment",
+    "Cloud's Limit Break",
+    "Collective Effort",
+    "Crux of Fate",
+    "Cyan, Vengeful Samurai",
+    "Damning Verdict",
+    "Day of Judgment",
+    "Dismantling Wave",
+    "Duskshell Crawler",
+    "Ezuri's Predation",
+    "Farewell",
+    "Final Judgment",
+    "General Leo Cristophe",
+    "Goreclaw, Terror of Qal Sisma",
+    "Guinan, Ancient Advisor",
+    "Harbinger of the Hunt",
+    "Inspiring Call",
+    "Invisible Woman",
+    "Join the Collective",
+    "Kindred Dominance",
+    "Lethal Scheme",
+    "Loyal Guardian",
+    "Magmaquake",
+    "Martial Coup",
+    "McCoy, Not a Bricklayer",
+    "Merciful Mandate",
+    "Methods of the Mighty",
+    "Nevinyrral's Disk",
+    "Pest Control",
+    "Propaganda",
+    "Rishkar, Peema Renegade",
+    "Ruinous Ultimatum",
+    "S.S. Botany Bay",
+    "Scavenger Grounds",
+    "Scourglass",
+    "Shamanic Revelation",
+    "She-Hulk, Wallbreaker",
+    "Storm's Wrath",
+    "Sunblast Angel",
+    "Supreme Verdict",
+    "Sweltering Suns",
+    "Syphon Flesh",
+    "The Elder Dragon War",
+    "Thundermaw Hellkite",
+    "U.S.S. Enterprise-E, Sovereign",
+    "Ultimate Magic: Meteor",
+    "Ultimate Nullification",
+    "Unnatural Growth",
+    "Vanquish the Horde",
+    "Whiptongue Hydra",
+    "Wight of Precinct Six",
+    "Wrath of God",
+    "Zuri, Warrior of Wakanda"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Food": {
+   "cards": [
+    "Spot, Felis catus"
+   ],
+   "decks": [
+    "Federation Fleet"
+   ]
+  },
+  "Sacrifice": {
+   "cards": [
+    "Aether Spellbomb",
+    "Age of Ultron",
+    "All Is Dust",
+    "An Offer You Can't Refuse",
+    "Angelic Sleuth",
+    "Archfiend of Depravity",
+    "Ayara, First of Locthwain",
+    "Balance of Terror",
+    "Big Score",
+    "Bitter Reunion",
+    "Bountiful Landscape",
+    "Buried Ruin",
+    "Carrion Feeder",
+    "Coin of Fate",
+    "Command Beacon",
+    "Commander's Sphere",
+    "Consumed by Greed",
+    "Contaminated Landscape",
+    "Crackling Doom",
+    "Damocles Base, Sword of Kang",
+    "Demanding Dragon",
+    "Demolition Field",
+    "Dora Milaje Elite",
+    "Draconic Disciple",
+    "Evolving Wilds",
+    "Fabled Passage",
+    "Fandaniel, Telophoroi Ascian",
+    "Fateful Absence",
+    "Fires of Yavimaya",
+    "Fleshbag Marauder",
+    "Foundry of the Consuls",
+    "Gadrak, the Crown-Scourge",
+    "Ghoulcaller Gisa",
+    "Glorious Purpose",
+    "God-Eternal Bontu",
+    "Greater Good",
+    "Haven of the Spirit Dragon",
+    "Heart-Shaped Herb",
+    "Hedron Archive",
+    "High Market",
+    "Infernal Idol",
+    "Kalitas, Traitor of Ghet",
+    "Kang Dynasty",
+    "Kes, Evolving Telepath",
+    "Killmonger, Ruthless Usurper",
+    "Kor, Cause of Vengeance",
+    "Loki, the Deceiver",
+    "Lord Jyscal Guado",
+    "Loyal Retainers",
+    "Memorial to Folly",
+    "Metalwork Colossus",
+    "Mind Stone",
+    "Necrotic Hex",
+    "Negative Zone Portal",
+    "Orb of Dragonkind",
+    "Papalymo Totolymo",
+    "Perilous Landscape",
+    "Pitiless Plunderer",
+    "Priest of Fell Rites",
+    "Professional Face-Breaker",
+    "Promise of Loyalty",
+    "Rapacious Dragon",
+    "Reclamation Specialist",
+    "Rite of Oblivion",
+    "Sabin, Master Monk",
+    "Sai, Master Thopterist",
+    "Sakura-Tribe Elder",
+    "Sam Kirk, Xenoanthropologist",
+    "Scavenger Grounds",
+    "Scourglass",
+    "Search the Premises",
+    "Sephiroth, Fallen Hero",
+    "Shadow, Mysterious Assassin",
+    "Shattered Landscape",
+    "Sins of the Father",
+    "Soul-Guide Lantern",
+    "Spot, Felis catus",
+    "Stilt-Man, Towering Terror",
+    "Stonespeaker Crystal",
+    "Strago and Relm",
+    "Summon: Esper Valigarmanda",
+    "Summon: Good King Mog XII",
+    "Summon: Ixion",
+    "Summon: Kujata",
+    "Summon: Magus Sisters",
+    "Summon: Valefor",
+    "Summon: Yojimbo",
+    "Syphon Flesh",
+    "Terramorphic Expanse",
+    "The Best of Both Worlds",
+    "The Elder Dragon War",
+    "The Falcon, Airship Restored",
+    "The Fantasticar",
+    "The Guardian of Forever",
+    "The Promise of Kahless",
+    "Thrashing Brontodon",
+    "Throne of the High City",
+    "Tireless Tracker",
+    "Trading Post",
+    "Tragic Arrogance",
+    "Tranquil Landscape",
+    "Ultimate Nullification",
+    "Unexpected Windfall",
+    "Unification",
+    "Wayfarer's Bauble",
+    "Wojek Investigator",
+    "Yuna's Decision",
+    "Zack Fair"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Charge counters": {
+   "cards": [
+    "Astral Cornucopia",
+    "Borg Scout Sphere",
+    "Chief Montgomery Scott",
+    "Class-4 Tactical Cube",
+    "Door of Destinies",
+    "Everflowing Chalice",
+    "I.K.S. Negh'Var, Imperial Flagship",
+    "Jean-Luc Picard, Luminary",
+    "Jefferies Tube",
+    "K'Vort-Class Raider",
+    "K't'inga-Class Battle Cruiser",
+    "Maturation Chamber",
+    "Optimization Annex",
+    "Queen's Diamond",
+    "Reconnaissance Partition",
+    "Seven of Nine, Tertiary Adjunct",
+    "Shuttlecraft Galileo",
+    "Starship Enterprise",
+    "Transwarp Hub",
+    "Type-03 Borg Vessel",
+    "U.S.S. Defiant, Tough Little Ship",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "U.S.S. Enterprise-E, Sovereign",
+    "U.S.S. Farragut, Bold Explorer",
+    "U.S.S. Prometheus, Prototype",
+    "U.S.S. Stargazer, Here and There"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "We Are the Borg"
+   ]
+  },
+  "Spacecraft": {
+   "cards": [
+    "Borg Scout Sphere",
+    "Captain Kirk, Boldly Going",
+    "Chief Montgomery Scott",
+    "Class-4 Tactical Cube",
+    "Geordi La Forge, Innovator",
+    "I.K.S. Negh'Var, Imperial Flagship",
+    "Jean-Luc Picard, Luminary",
+    "K'Vort-Class Raider",
+    "K't'inga-Class Battle Cruiser",
+    "Queen's Diamond",
+    "S.S. Botany Bay",
+    "Shuttlecraft Galileo",
+    "Starship Enterprise",
+    "Transwarp Hub",
+    "Type-03 Borg Vessel",
+    "U.S.S. Defiant, Mirror Migrant",
+    "U.S.S. Defiant, Tough Little Ship",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "U.S.S. Enterprise-E, Sovereign",
+    "U.S.S. Farragut, Bold Explorer",
+    "U.S.S. Prometheus, Prototype",
+    "U.S.S. Stargazer, Here and There",
+    "Unification",
+    "Võx, Child of the Collective"
+   ],
+   "decks": [
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "We Are the Borg"
+   ]
+  },
+  "Casting without paying the mana cost": {
+   "cards": [
+    "Breaching Dragonstorm",
+    "Chronomantic Escape",
+    "Cmdr. Troi, Outgoing Empath",
+    "Commander Spock",
+    "Data, Exploring Humanity",
+    "Doom's Time Platform",
+    "Extract Power",
+    "Fantastic Elasticity",
+    "Fight Rigging",
+    "Flame On!",
+    "Franklin Richards, Ascendant",
+    "Glorious Purpose",
+    "Hit the Mother Lode",
+    "Into the Time Vortex",
+    "Invisible Force Field",
+    "Kang Prime",
+    "Kefka, Dancing Mad",
+    "Lady Loki, Agent of Chaos",
+    "Lieutenant Nyota Uhura",
+    "Mind's Dilation",
+    "Mosswort Bridge",
+    "Power Pack",
+    "Quantum Misalignment",
+    "Recurring Insight",
+    "Rishkar's Expertise",
+    "Scarlet Witch, Chaotic Avenger",
+    "Spinerock Knoll",
+    "Strago and Relm",
+    "Terramorph",
+    "Torrential Gearhulk",
+    "Transpose",
+    "West Coast Expansion",
+    "World at War"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex"
+   ]
+  },
+  "Time counters": {
+   "cards": [
+    "Chronomantic Escape",
+    "Doom's Time Platform",
+    "Kang Prime",
+    "Kes, Evolving Telepath"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Federation Fleet"
+   ]
+  },
+  "Discard": {
+   "cards": [
+    "Abomination, World Ravager",
+    "Angel of the Ruins",
+    "Ash Barrens",
+    "Banon, the Returners' Leader",
+    "Baron Strucker, HYDRA Overlord",
+    "Barren Moor",
+    "Big Score",
+    "Bitter Reunion",
+    "Bitter Triumph",
+    "Bountiful Landscape",
+    "Canyon Slough",
+    "Celes, Rune Knight",
+    "Chameleon, Master of Disguise",
+    "Coastal Peak",
+    "Cold-Blooded Crew",
+    "Containment Construct",
+    "Contaminated Landscape",
+    "Cryptbreaker",
+    "Currency Converter",
+    "Desolate Lighthouse",
+    "Dismantling Wave",
+    "Doctor Doom, King of Latveria",
+    "Dragon Mage",
+    "Dragon Man, Reformed Robot",
+    "Faithful Mending",
+    "Fetid Pools",
+    "Forgotten Cave",
+    "Frantic Search",
+    "Geier Reach Sanitarium",
+    "Glittering Massif",
+    "Greater Good",
+    "Hazoret's Monument",
+    "Irrigated Farmland",
+    "Kang, Temporal Tyrant",
+    "Key to the City",
+    "Laughing Mad",
+    "Lethal Scheme",
+    "Liliana's Reaver",
+    "Living Laser",
+    "Locutus, the One Who Speaks",
+    "Lonely Sandbar",
+    "Mask of Memory",
+    "Migration Path",
+    "Mog, Moogle Warrior",
+    "Moonstone, Harsh Mistress",
+    "Perilous Landscape",
+    "Pest Control",
+    "Prowler, Clawed Thief",
+    "Pull from Tomorrow",
+    "Rain-Slicked Copse",
+    "Reconnaissance Mission",
+    "Remote Isle",
+    "Ro Laren, Double Agent",
+    "Ruin Grinder",
+    "Runehorn Hellkite",
+    "Sabin, Master Monk",
+    "Sarkhan, the Dragonspeaker",
+    "Scattered Groves",
+    "Secluded Steppe",
+    "Seven of Nine, Tertiary Adjunct",
+    "Shattered Landscape",
+    "Sheltered Thicket",
+    "Snort",
+    "Summon: Kujata",
+    "Sweltering Suns",
+    "Syphon Mind",
+    "The Elder Dragon War",
+    "The Squadron Sinister",
+    "Thirst for Knowledge",
+    "Thrill of Possibility",
+    "Titan of Littjara",
+    "Trading Post",
+    "Tranquil Landscape",
+    "Tranquil Thicket",
+    "Transpose",
+    "Typhoid Mary, Fractured",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "Ultron, Unlimited",
+    "Umaro, Raging Yeti",
+    "Umbral Expanse",
+    "Unexpected Windfall",
+    "Villainous Hideout"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Flicker (exile and return)": {
+   "cards": [
+    "Aerith, Last Ancient",
+    "Balance of Terror",
+    "Chief Kyle, Transporter Tech",
+    "Coin of Fate",
+    "Flayer of the Hatebound",
+    "Gift of Immortality",
+    "Heart-Shaped Herb",
+    "Jocasta, Automaton Avenger",
+    "Kimoyo Beads",
+    "Luminous Broodmoth",
+    "Temporal Tribulation",
+    "The Best of Both Worlds",
+    "The Guardian of Forever"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Federation Fleet",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  "Treasure": {
+   "cards": [
+    "Alicia Masters, Skilled Sculptor",
+    "An Offer You Can't Refuse",
+    "Ant-Man, Elusive Avenger",
+    "Atsushi, the Blazing Sky",
+    "Big Score",
+    "Black Market Connections",
+    "Cloud, Ex-SOLDIER",
+    "Currency Converter",
+    "Gadrak, the Crown-Scourge",
+    "Goldlust Triad",
+    "Grilka, Widowed Warrior",
+    "Hit the Mother Lode",
+    "Killmonger, Ruthless Usurper",
+    "Locke, Treasure Hunter",
+    "Monologue Tax",
+    "Pitiless Plunderer",
+    "Professional Face-Breaker",
+    "Puppet Master, String Puller",
+    "Rapacious Dragon",
+    "Rom and Leeta, Unlikely Pair",
+    "Sarkhan, Dragon Ascendant",
+    "Setzer, Wandering Gambler",
+    "Summon: Yojimbo",
+    "Tataru Taru",
+    "Typhoid Mary, Fractured",
+    "Unexpected Windfall"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four"
+   ]
+  },
+  "Token copies": {
+   "cards": [
+    "Council of Reeds",
+    "Espers to Magicite",
+    "Fractured Identity",
+    "Giant Space Amoeba",
+    "Goldlust Triad",
+    "Helm of the Host",
+    "Imperial Hullbreachers",
+    "Jurati, Cordial Queen",
+    "Living Laser",
+    "Loki, the Deceiver",
+    "Quantum Misalignment",
+    "Reg Barclay, Fidgety Fantasist",
+    "Rite of Replication",
+    "Scute Swarm",
+    "Sublime Epiphany",
+    "Summon: Good King Mog XII",
+    "Will of the Temur"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  "Lore counters (Sagas)": {
+   "cards": [
+    "Age of Ultron",
+    "Balance of Terror",
+    "Kang Dynasty",
+    "Sins of the Father",
+    "Summon: Esper Valigarmanda",
+    "Summon: Good King Mog XII",
+    "Summon: Ixion",
+    "Summon: Kujata",
+    "Summon: Magus Sisters",
+    "Summon: Valefor",
+    "Summon: Yojimbo",
+    "The Best of Both Worlds",
+    "The Elder Dragon War",
+    "Unification"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "We Are the Borg"
+   ]
+  },
+  "Sagas": {
+   "cards": [
+    "Age of Ultron",
+    "Balance of Terror",
+    "Kang Dynasty",
+    "Sins of the Father",
+    "Summon: Esper Valigarmanda",
+    "Summon: Good King Mog XII",
+    "Summon: Ixion",
+    "Summon: Kujata",
+    "Summon: Magus Sisters",
+    "Summon: Valefor",
+    "Summon: Yojimbo",
+    "The Best of Both Worlds",
+    "The Elder Dragon War",
+    "Unification"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "We Are the Borg"
+   ]
+  },
+  "Wheels": {
+   "cards": [
+    "Dragon Mage",
+    "Ruin Grinder",
+    "Runehorn Hellkite",
+    "Snort",
+    "U.S.S. Enterprise-C, Time-Tossed",
+    "Umaro, Raging Yeti"
+   ],
+   "decks": [
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  "Tapped and attacking": {
+   "cards": [
+    "Goldlust Triad",
+    "Interceptor, Shadow's Hound",
+    "Jocasta, Automaton Avenger",
+    "Living Laser",
+    "Loki, the Deceiver",
+    "Minion of the Mighty",
+    "Rite of Ascension",
+    "U.S.S. Stargazer, Here and There",
+    "Yuffie, Materia Hunter"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)"
+   ]
+  },
+  "Other named counters (vow, page, gold, quest, plan, soul, cell)": {
+   "cards": [
+    "Conquest Mission",
+    "Dragon's Hoard",
+    "Glorious Purpose",
+    "Mazemind Tome",
+    "Promise of Loyalty",
+    "Reaper's Scythe",
+    "Sephiroth, Fallen Hero",
+    "Tome of Legends"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "We Are the Borg"
+   ]
+  },
+  "Planeswalkers and emblems": {
+   "cards": [
+    "Annie Joins Up",
+    "Archangel of Tithes",
+    "Bedevil",
+    "Bite Down",
+    "Bitter Triumph",
+    "Clan Defiance",
+    "Consuming Corruption",
+    "Dragonlord Atarka",
+    "Duskshell Crawler",
+    "Fateful Absence",
+    "Forge of Heroes",
+    "Garruk's Uprising",
+    "Ghalta, Primal Hunger",
+    "Goldlust Triad",
+    "Grateful Apparition",
+    "Haven of the Spirit Dragon",
+    "Hunter's Insight",
+    "Launch Mishap",
+    "Lethal Scheme",
+    "Magmaquake",
+    "Marchesa's Decree",
+    "Myr Battlesphere",
+    "Promise of Loyalty",
+    "Rip Apart",
+    "Sarkhan, the Dragonspeaker",
+    "Search the Premises",
+    "Skysovereign, Consul Flagship",
+    "Spark Double",
+    "Storm's Wrath",
+    "The Immortal Sun",
+    "Tragic Arrogance"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Counterspells": {
+   "cards": [
+    "Arcane Denial",
+    "Counterspell",
+    "Cryptic Command",
+    "Disallow",
+    "Sublime Epiphany"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "We Are the Borg"
+   ]
+  },
+  "Can't be countered": {
+   "cards": [
+    "Altered Ego",
+    "Carnage Tyrant",
+    "Supreme Verdict",
+    "Void Rend"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Federation Fleet",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Tramplesaurus Rex"
+   ]
+  },
+  "Commander": {
+   "cards": [
+    "Ancestral Communion",
+    "Angelic Field Marshal",
+    "Arcane Signet",
+    "Command Beacon",
+    "Command Tower",
+    "Commander's Sphere",
+    "Endless Ranks of HYDRA",
+    "Fight for the Throne",
+    "Hatut Zeraze Strike Force",
+    "Hellkite Courser",
+    "Jocasta, Automaton Avenger",
+    "Loyal Guardian",
+    "Nakia, Wakandan Operative",
+    "Path of Ancestry",
+    "Queen's Diamond",
+    "T'Chaka, Venerable King",
+    "Tangleweave Armor",
+    "Tome of Legends",
+    "Tyrant's Familiar",
+    "W'Kabi, Shield of the Nation",
+    "War Room"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Mana of any colour": {
+   "cards": [
+    "An Offer You Can't Refuse",
+    "Arcane Signet",
+    "Avengers Tower",
+    "Big Score",
+    "Birds of Paradise",
+    "Bugenhagen, Wise Elder",
+    "Chromatic Lantern",
+    "Command Chair",
+    "Command Tower",
+    "Commander's Sphere",
+    "Coveted Jewel",
+    "Cultivator's Caravan",
+    "Draconic Disciple",
+    "Dragon's Hoard",
+    "Dragonstorm Globe",
+    "Exotic Orchard",
+    "Fellwar Stone",
+    "Gadrak, the Crown-Scourge",
+    "Gilded Lotus",
+    "H.E.R.B.I.E., Lovable Robot",
+    "Haven of the Spirit Dragon",
+    "Ilysian Caryatid",
+    "Loki's Scepter",
+    "Lotus Cobra",
+    "Ornithopter of Paradise",
+    "Paradise Druid",
+    "Patchwork Banner",
+    "Path of Ancestry",
+    "Photon, Mighty Marvel",
+    "Pitiless Plunderer",
+    "Plaza of Heroes",
+    "Progenitor's Icon",
+    "Qo'noS Quartermaster",
+    "Rapacious Dragon",
+    "Relic of Legends",
+    "Secluded Courtyard",
+    "Spire of Industry",
+    "The Beacon of Kahless",
+    "The Warring Triad",
+    "Unclaimed Territory",
+    "Unexpected Windfall",
+    "Villainous Hideout",
+    "Yuna, Grand Summoner"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Library search": {
+   "cards": [
+    "Angel of the Ruins",
+    "Archaeomancer's Map",
+    "Ash Barrens",
+    "Bountiful Landscape",
+    "Captain Kirk, Boldly Going",
+    "Cold-Blooded Crew",
+    "Contaminated Landscape",
+    "Cultivate",
+    "Demolition Field",
+    "Encroaching Dragonstorm",
+    "Evolving Wilds",
+    "Fabled Passage",
+    "Farseek",
+    "Kodama's Reach",
+    "Migration Path",
+    "Nature's Lore",
+    "Perilous Landscape",
+    "Rampant Growth",
+    "Rampant Rejuvenator",
+    "Reconnaissance Partition",
+    "Ruin Grinder",
+    "Sakura-Tribe Elder",
+    "Scholar of New Horizons",
+    "Shattered Landscape",
+    "Silver Surfer, Galactus's Herald",
+    "Solemn Simulacrum",
+    "Sword of the Animist",
+    "Terramorph",
+    "Terramorphic Expanse",
+    "Three Visits",
+    "Tranquil Landscape",
+    "Wayfarer's Bauble"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  "Exile and play": {
+   "cards": [
+    "Atsushi, the Blazing Sky",
+    "Breaching Dragonstorm",
+    "Cait Sith, Fortune Teller",
+    "Chronomantic Escape",
+    "Commander Spock",
+    "Conduit of Worlds",
+    "Containment Construct",
+    "Count on Luck",
+    "Doom's Time Platform",
+    "Dragonhawk, Fate's Tempest",
+    "Extract Power",
+    "Furious Rise",
+    "Hildibrand Manderville // Gentleman's Rise",
+    "Into the Time Vortex",
+    "Kang Prime",
+    "Klaw, Master of Sound",
+    "Lady Loki, Agent of Chaos",
+    "Mind's Dilation",
+    "Moonstone, Harsh Mistress",
+    "Outpost Siege",
+    "Parapet Thrasher",
+    "Power Pack",
+    "Professional Face-Breaker",
+    "Strago and Relm",
+    "Superior Foes of Spider-Man",
+    "Urianger Augurelt",
+    "Worf, Defiant Commander",
+    "Zenith Festival"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Federation Fleet",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Wakanda Forever"
+   ]
+  },
+  "Cost reduction": {
+   "cards": [
+    "Alisaie Leveilleur",
+    "Amanda Grayson, Logic's Link",
+    "Avenge",
+    "Baron Strucker, HYDRA Overlord",
+    "Blasphemous Act",
+    "Bontu's Monument",
+    "Broodstar",
+    "Cid, Freeflier Pilot",
+    "Cyan, Vengeful Samurai",
+    "Director Nick Fury",
+    "Draconic Lore",
+    "Dragonkin Berserker",
+    "Dragonlord's Servant",
+    "Dragonspeaker Shaman",
+    "Emet-Selch of the Third Seat",
+    "Etherium Sculptor",
+    "Foundry Inspector",
+    "Gagh Slinger",
+    "Goreclaw, Terror of Qal Sisma",
+    "Hazoret's Monument",
+    "Helitrooper",
+    "Herald of War",
+    "Herald's Horn",
+    "Heroic Return",
+    "Into the Story",
+    "Lyse Hext",
+    "Memory Guardian",
+    "Nogi, Draco-Zealot",
+    "Own the Day",
+    "Panther Robot",
+    "Professor Hojo",
+    "Razorlash Transmogrant",
+    "Rhonas's Monument",
+    "Sarkhan, Soul Aflame",
+    "Spire Golem",
+    "Starnheim Aspirant",
+    "Tamiyo's Logbook",
+    "The Immortal Sun",
+    "Thought Monitor",
+    "Thoughtcast",
+    "Tombstone, Career Criminal",
+    "Type-03 Borg Vessel",
+    "Undead Warchief",
+    "Urianger Augurelt",
+    "Valeria Richards, Precocious",
+    "Vanquish the Horde",
+    "Võx, Child of the Collective"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Temur Roar",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg",
+    "Wretched Ranks"
+   ]
+  },
+  "Gaining control": {
+   "cards": [
+    "Grilka, Widowed Warrior",
+    "Hellkite Tyrant",
+    "Keiga, the Tide Star",
+    "Loki's Scepter",
+    "Opportunistic Dragon",
+    "Stilt-Man, Towering Terror",
+    "The Best of Both Worlds",
+    "Yuffie, Materia Hunter"
+   ],
+   "decks": [
+    "Doom Prevails",
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Temur Roar",
+    "We Are the Borg"
+   ]
+  },
+  "Extra combats": {
+   "cards": [
+    "Combat Celebrant",
+    "Hellkite Charger",
+    "Own the Day",
+    "Scourge of the Throne",
+    "Seize the Day",
+    "Tifa, Martial Artist",
+    "World at War"
+   ],
+   "decks": [
+    "Klingon Fury",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Temur Roar",
+    "The Fantastic Four"
+   ]
+  },
+  "Equipment": {
+   "cards": [
+    "Adaptive Omnitool",
+    "Armory Automaton",
+    "Astrologian's Planisphere",
+    "Barret, Avalanche Leader",
+    "Basilisk Collar",
+    "Behemoth Sledge",
+    "Blue Mage's Cane",
+    "Champion's Helm",
+    "Cid, Freeflier Pilot",
+    "Cloud, Ex-SOLDIER",
+    "Colossus Hammer",
+    "Conformer Shuriken",
+    "Conqueror's Flail",
+    "Dancer's Chakrams",
+    "Darksteel Plate",
+    "Explorer's Scope",
+    "Hammer of Nazahn",
+    "Helm of the Host",
+    "Hero's Blade",
+    "Hero's Heirloom",
+    "Hulkbuster Armor",
+    "Iron Man, Armored Avenger",
+    "Lightning Greaves",
+    "Mask of Memory",
+    "Midnight Angel Armor",
+    "Nettlecyst",
+    "Panther Habit",
+    "Puresteel Paladin",
+    "Reaper's Scythe",
+    "Red XIII, Proud Warrior",
+    "Sage's Nouliths",
+    "Sephiroth, Fallen Hero",
+    "Skullclamp",
+    "Starfleet Communicator",
+    "Summoning Materia",
+    "Swiftfoot Boots",
+    "Sword of Light and Shadow",
+    "Sword of the Animist",
+    "Tangleweave Armor",
+    "The Spear of Bashenga",
+    "The Sword of Kahless",
+    "Trailblazer's Boots",
+    "Unfinished Business",
+    "Unstable Molecule Suit",
+    "Vibranium Strike Gauntlets",
+    "War Machine, Avenging Arsenal",
+    "Whispersilk Cloak",
+    "Wrecking Ball Arm",
+    "Yuffie, Materia Hunter",
+    "Zack Fair"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "Keen Engineering",
+    "Klingon Fury",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "The Fantastic Four",
+    "Tramplesaurus Rex",
+    "Wakanda Forever",
+    "We Are the Borg"
+   ]
+  },
+  "Clue": {
+   "cards": [
+    "Angelic Sleuth",
+    "Fateful Absence",
+    "Lord Jyscal Guado",
+    "Sam Kirk, Xenoanthropologist",
+    "Search the Premises",
+    "Tireless Tracker",
+    "Wojek Investigator"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Counter Blitz (FINAL FANTASY X)",
+    "Landing Party"
+   ]
+  },
+  "Phasing": {
+   "cards": [
+    "Clever Concealment",
+    "U.S.S. Defiant, Mirror Migrant",
+    "Vision, Synthezoid Avenger"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Landing Party",
+    "Limit Break (FINAL FANTASY VII)",
+    "The Fantastic Four"
+   ]
+  },
+  "Planets": {
+   "cards": [
+    "Earth, Sector 001",
+    "Risa",
+    "Shore Leave Planet",
+    "Vulcan"
+   ],
+   "decks": [
+    "Landing Party",
+    "We Are the Borg"
+   ]
+  },
+  "Loyalty counters": {
+   "cards": [
+    "Forge of Heroes",
+    "Sarkhan, the Dragonspeaker",
+    "Spark Double",
+    "The Immortal Sun"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Doom Prevails",
+    "Draconic Destruction",
+    "We Are the Borg"
+   ]
+  },
+  "Auras": {
+   "cards": [
+    "Angelic Destiny",
+    "Archnemesis",
+    "Eye of Nidhogg",
+    "Fall from Favor",
+    "Gift of Immortality",
+    "Kenrith's Transformation",
+    "Observed Stasis",
+    "Red XIII, Proud Warrior",
+    "Unfinished Business"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Calling All Angels",
+    "Doom Prevails",
+    "Keen Engineering",
+    "Limit Break (FINAL FANTASY VII)",
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Tramplesaurus Rex"
+   ]
+  },
+  "The monarch": {
+   "cards": [
+    "Coin of Fate",
+    "Court of Grace",
+    "Fall from Favor",
+    "Fight for the Throne",
+    "Heart-Shaped Herb",
+    "King Solomon's Frogs",
+    "M'Baku, Jabari Chieftain",
+    "Marchesa's Decree",
+    "Nakia, Wakandan Operative",
+    "Okoye, Mighty and Adored",
+    "Palace Jailer",
+    "Queen Mother Ramonda",
+    "Skyline Despot",
+    "T'Chaka, Venerable King",
+    "The Spear of Bashenga",
+    "Throne of the High City"
+   ],
+   "decks": [
+    "Calling All Angels",
+    "Keen Engineering",
+    "Reign of Dragons",
+    "Revival Trance (FINAL FANTASY VI)",
+    "Wakanda Forever",
+    "Wretched Ranks"
+   ]
+  },
+  "Vehicles": {
+   "cards": [
+    "Avengers Quinjet",
+    "Cid, Freeflier Pilot",
+    "Cultivator's Caravan",
+    "Damocles Base, Sword of Kang",
+    "N'Yami-Class Mother Ship",
+    "Nakia, Wakandan Operative",
+    "Royal Talon Fighter Jet",
+    "Setzer, Wandering Gambler",
+    "Skysovereign, Consul Flagship",
+    "The Falcon, Airship Restored",
+    "The Fantasticar",
+    "Thopter Fabricator",
+    "Vibranium Mining Mech"
+   ],
+   "decks": [
+    "Avengers Assemble",
+    "Doom Prevails",
+    "Keen Engineering",
+    "Limit Break (FINAL FANTASY VII)",
+    "Revival Trance (FINAL FANTASY VI)",
+    "The Fantastic Four",
+    "Wakanda Forever"
+   ]
+  },
+  "X costs": {
+   "cards": [
+    "Flameblast Dragon",
+    "Ghalta, Primal Hunger",
+    "Kessig Wolf Run",
+    "Metalwork Colossus",
+    "Steel Hellkite",
+    "Zenith Festival"
+   ],
+   "decks": [
+    "Draconic Destruction",
+    "Keen Engineering",
+    "Temur Roar",
+    "Tramplesaurus Rex",
+    "Wakanda Forever"
+   ]
+  },
+  "Stun counters": {
+   "cards": [
+    "Lulu, Stern Guardian",
+    "Pugnacious Hammerskull",
+    "Summon: Valefor"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)",
+    "Tramplesaurus Rex"
+   ]
+  },
+  "Divided damage": {
+   "cards": [
+    "Dragonlord Atarka",
+    "Monstrous Onslaught",
+    "Skarrgan Hellkite"
+   ],
+   "decks": [
+    "Temur Roar",
+    "Tramplesaurus Rex"
+   ]
+  },
+  "Vibranium": {
+   "cards": [
+    "Dora Milaje Elite",
+    "Shuri's Fabricator",
+    "T'Challa, the Black Panther",
+    "The Great Mound",
+    "Vibranium Mining Mech"
+   ],
+   "decks": [
+    "Wakanda Forever"
+   ]
+  },
+  "Finality counters": {
+   "cards": [
+    "Shuri's Fabricator"
+   ],
+   "decks": [
+    "Wakanda Forever"
+   ]
+  },
+  "Shield counters": {
+   "cards": [
+    "Protection Magic",
+    "Summon: Magus Sisters"
+   ],
+   "decks": [
+    "Counter Blitz (FINAL FANTASY X)"
+   ]
+  },
+  "Adventures": {
+   "cards": [
+    "Hildibrand Manderville // Gentleman's Rise"
+   ],
+   "decks": [
+    "Scions & Spellcraft (FINAL FANTASY XIV)"
+   ]
+  },
+  "Voting": {
+   "cards": [
+    "Selvala's Stampede"
+   ],
+   "decks": [
+    "Temur Roar"
+   ]
+  }
+ }
+}
