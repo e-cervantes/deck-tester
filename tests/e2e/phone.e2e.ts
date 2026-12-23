@@ -253,6 +253,59 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  it('confirms Equip on the selected creature when there are multiple targets', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 275, 'LimitBreakFinalFantasyVii_FIC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    await page.getByTestId('my-support').locator('[data-name="Behemoth Sledge"]').tap({ timeout: 5000 });
+    const targets = page.getByTestId('target-option');
+    expect(await targets.count()).toBe(2);
+    await targets.filter({ hasText: 'Cloud' }).tap();
+    await targets.filter({ hasText: 'Bugenhagen' }).tap();
+    await page.getByTestId('confirm-target').tap();
+    expect(await page.locator('.toast').allTextContents()).toEqual([]);
+    expect(await actionAt(page, 275)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
+    const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
+    if (await pass.isVisible()) await pass.tap();
+    await page.locator('.my-half [data-oids="15"] .attached [data-name="Behemoth Sledge"]').waitFor({ timeout: 5000 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('keeps repeated Atarka triggers readable and scrollable on mobile', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
+    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save),
+      effectSave(2, 364, 'DraconicDestruction_SCD'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const stack = page.getByTestId('stack');
+    const items = stack.getByTestId('stack-item');
+    await items.first().waitFor({ timeout: 5000 });
+    expect(await items.count()).toBe(4);
+    for (const [width, height] of [[384, 640], [740, 360]] as const) {
+      await page.setViewportSize({ width, height });
+      await items.first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/atarka-${width}.png` });
+      const fits = await items.evaluateAll((buttons: HTMLElement[]) => buttons.every((button, index) => {
+        const rect = button.getBoundingClientRect();
+        const content = button.querySelector('.grow')!.getBoundingClientRect();
+        const previous = buttons[index - 1]?.getBoundingClientRect();
+        return (!previous || previous.bottom <= rect.top + 1) && content.top >= rect.top - 1 &&
+          content.bottom <= rect.bottom + 1 && button.scrollHeight <= button.clientHeight + 1;
+      }));
+      expect(fits).toBe(true);
+      expect(await stack.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight)).toBe(true);
+      await items.last().scrollIntoViewIfNeeded();
+      expect(await stack.evaluate((el: HTMLElement) => el.scrollTop)).toBeGreaterThan(0);
+    }
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('confirms the mode of a "choose one" trigger', async () => {
     const { ctx, page, errors } = await newContext();
     // Parapet Thrasher's attack trigger asks us to choose one (Reign of Dragons, seed 3).
