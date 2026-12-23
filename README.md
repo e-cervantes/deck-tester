@@ -16,6 +16,8 @@ All six phases of the plan are built. The honest summary of what that means:
 
 ## At the table
 
+Astral Court is the default playmat. Its stone surface and brass inlay are available offline. Existing playmat choices are preserved. On phones, rotate to use the landscape controls. Pending spells appear between the two sides of the battlefield.
+
 At 1024 × 640 or larger, all three opponents share the battlefield. Hover over a card or focus it with Tab to inspect it. Click or tap to open its actions. The stack and the latest 80 game log entries stay visible on the right. Resize the window to switch layouts without restarting the game.
 
 - Open the menu on the home screen or during a game to choose a playmat and turn on sound. The browser generates the tones offline. Sound starts off.

@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 
-export const mats = ['Arcane Sanctum', "Dragon’s Forge", 'Emerald Grove', 'Celestial Temple', 'Minimal'];
+export const mats = ['Astral Court', 'Arcane Sanctum', "Dragon’s Forge", 'Emerald Grove', 'Celestial Temple', 'Minimal'];
 const selected = localStorage.getItem('deck-tester:mat');
 export const mat = writable(selected && mats.includes(selected) ? selected : mats[0]!);
 export const sound = writable(localStorage.getItem('deck-tester:sound') === 'on');
