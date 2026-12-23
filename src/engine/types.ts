@@ -71,6 +71,8 @@ export interface CardFilter {
   notType?: CardType;
   /** The creature type or colour chosen as the source entered (Herald's Horn, banners). */
   chosen?: 'type' | 'color';
+  /** Not of the type chosen for the source (Kindred Dominance). */
+  notChosen?: boolean;
   tapped?: boolean;
   /** Not an artifact. */
   nonartifact?: boolean;
@@ -184,6 +186,8 @@ export type TargetSpec =
   | 'detour'
   /** A Human or an artifact an opponent controls (Opportunistic Dragon). */
   | 'oppHumanOrArtifact'
+  /** An artifact, creature or planeswalker (Bedevil). */
+  | 'artifactCreatureOrWalker'
   /** A creature with flying / without flying. */
   | 'flyingCreature'
   | 'nonflyingCreature';
@@ -227,7 +231,7 @@ export type Effect = XScaled &
       triggers?: Trigger[];
       activated?: Activated[];
     }
-  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean }
+  | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean; /** Pumps the trigger's subject (granted melee). */ subject?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
   | { k: 'bounce' }
@@ -479,6 +483,14 @@ export type Effect = XScaled &
   | { k: 'damageByHand' }
   /** Goad the target until your next turn. */
   | { k: 'goad' }
+  /** Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). */
+  | { k: 'connive'; who: 'self' | 'target' | 'subject' }
+  /** Each other player discards a card; you draw a card for each card discarded this way (Syphon Mind). */
+  | { k: 'syphon' }
+  /** All creatures get -X/-X until end of turn (X from the spell). */
+  | { k: 'shrinkAll' }
+  /** The player who cast the triggering spell loses life equal to its mana value. */
+  | { k: 'loseSpellMv' }
   /** Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). */
   | { k: 'lookPut'; n: number; filter: CardFilter }
   /** A token copy of the target permanent, with changes (Will of the Temur). */
@@ -699,7 +711,11 @@ export type TriggerOn =
   /** The beginning of each of your main phases (Frontier Siege, Khans). */
   | 'mainStart'
   /** A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). */
-  | 'goadedAttacks';
+  | 'goadedAttacks'
+  /** You discard one or more cards (one trigger per discard event; `landOnly`: only if a land card was among them). */
+  | 'youDiscard'
+  /** A creature you control connives (the subject is that creature). */
+  | 'connives';
 
 export interface Trigger extends Ability {
   on: TriggerOn;
@@ -707,6 +723,12 @@ export interface Trigger extends Ability {
   spellMvCap?: boolean;
   /** Combat damage triggers with `once`: X is all the damage matching creatures dealt that player (Broodcaller Scourge). */
   sumDamage?: boolean;
+  /** youDiscard: only when at least one land card was discarded. */
+  landOnly?: boolean;
+  /** creatureAttacks: not the source itself ("other creatures you control have melee"). */
+  notSelf?: boolean;
+  /** cast: only the caster's first noncreature spell this turn (The Frightful Four). */
+  firstNoncreature?: boolean;
   /** Limits creatureEtb, anyDies, dies and cast triggers to matching cards. */
   filter?: CardFilter;
   /** Counts the source itself too ("whenever ~ or another..."). */
@@ -997,13 +1019,17 @@ export interface CardDef {
   /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
   enterAsCopy?: boolean;
   /** Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). */
-  copyOf?: { ownPower?: number; mods?: CopyMods };
+  copyOf?: { ownPower?: number; own?: boolean; mods?: CopyMods };
   /** The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. */
   omen?: CardDef;
   /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
   omenFace?: boolean;
   /** Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. */
   harmonize?: boolean;
+  /** Mayhem: castable from your graveyard for this cost if you discarded it this turn. */
+  mayhem?: Cost;
+  /** As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. */
+  xLife?: boolean;
   /** Boast abilities you activate cost {1} less for each permanent of yours with this subtype. */
   boastDiscount?: string;
   /** Whenever a creature you control fights, it gets two +1/+1 counters at the next end step (Foe-Razer Regent). */
@@ -1220,6 +1246,10 @@ export interface Player {
   pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step; /** Stays until end of turn (Savage Ventmaw). */ allTurn?: boolean };
   /** Cards drawn this turn. */
   drawsThisTurn: number;
+  /** Cards discarded this turn (mayhem, "if you discarded a card this turn"). */
+  discarded?: { turn: number; ids: number[] };
+  /** Noncreature spells cast this turn (The Frightful Four). */
+  noncreatureCast?: { turn: number; n: number };
   /** Times this player gained life this turn. */
   gainsThisTurn: number;
   /** Total life gained this turn. */
@@ -1494,6 +1524,8 @@ export interface PendingDiscard {
   artifactEnds?: boolean;
   /** Each opponent takes damage equal to the discarded card's mana value (Summon: Kujata). */
   burnMv?: boolean;
+  /** Connive: a discarded nonland card puts a +1/+1 counter on this creature, then "connives" triggers fire. */
+  connive?: number;
 }
 
 export type Action =
@@ -1512,7 +1544,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

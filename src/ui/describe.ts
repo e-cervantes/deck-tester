@@ -235,6 +235,10 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'aerith': return 'return it to your hand (to the battlefield if you gained 7 or more life this turn)';
     case 'sephiroth': return 'a cell counter on it; your modified creatures have base 7/5 this turn';
     case 'furiousRise': return 'exile the top card; play it until this exiles another';
+    case 'connive': return `${e.who === 'self' ? 'this creature connives' : 'it connives'} (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it)`;
+    case 'syphon': return 'each other player discards a card; you draw a card for each card discarded this way';
+    case 'shrinkAll': return 'all creatures get -X/-X until end of turn';
+    case 'loseSpellMv': return "that player loses life equal to that spell's mana value";
     case 'zackPass': return "it gets this creature's counters and Equipment";
   }
 };

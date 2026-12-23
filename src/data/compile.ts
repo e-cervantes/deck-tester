@@ -868,6 +868,8 @@ function normalizeLines(raw: RawCard): string[] {
   const lines: string[] = [];
   for (let line of text.split('\n')) {
     line = line.replace(/\s*\([^)]*\)/g, '').replace(/\u2212/g, '-').trim();
+    // Regeneration doesn't exist in the engine, so "It can't be regenerated." changes nothing.
+    line = line.replace(/ (?:It|They) can't be regenerated\.$/, '');
     for (const n of names) line = line.replace(new RegExp(esc(n), 'g'), '~');
     line = line.replace(/\bthis (creature|artifact|enchantment|permanent|land|spell|card|vehicle|equipment|aura)\b/gi, '~');
     // Ability words ("Landfall — ") are only labels.
@@ -1438,6 +1440,84 @@ export function compileCard(raw: RawCard): Compiled {
     if ((m = /^when ~ enters, support (two|\d+)\.?$/i.exec(line))) {
       // Support on a creature puts counters on other creatures only.
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
+      continue;
+    }
+    // Doom Prevails, batch 1
+    if (/^whenever you discard one or more land cards, each opponent loses (\d+) life\.?$/i.test(line)) {
+      triggers.push({ on: 'youDiscard', landOnly: true, effects: [{ k: 'lose', n: Number(/(\d+) life/.exec(line)![1]), who: 'eachOpp' }] });
+      continue;
+    }
+    if (/^at the beginning of combat on your turn, target Villain you control gains menace until end of turn\. it connives\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'ownCreature', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['menace'] }, { k: 'connive', who: 'target' }] });
+      continue;
+    }
+    if (/^whenever ~ attacks, (?:he|she|it|~) connives\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'connive', who: 'self' }] });
+      continue;
+    }
+    if (/^whenever another Villain you control enters, ~ connives\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Villain' }, effects: [{ k: 'connive', who: 'self' }] });
+      continue;
+    }
+    if (/^whenever another Villain you control enters, you may have it connive\. do this only once each turn\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureEtb', filter: { subtype: 'Villain' }, oncePerTurn: true, effects: [{ k: 'connive', who: 'subject' }] });
+      continue;
+    }
+    if (/^whenever a creature you control connives, put a \+1\/\+1 counter on each Villain you control\.?$/i.test(line)) {
+      triggers.push({ on: 'connives', effects: [{ k: 'countersAll', filter: { subtype: 'Villain' } }] });
+      continue;
+    }
+    if (/^whenever a creature you control connives, you may pay \{1\}\. if you do, create a 2\/2 colorless Robot Villain artifact creature token\.?$/i.test(line)) {
+      triggers.push({ on: 'connives', pay: { generic: 1 }, effects: [{ k: 'token', n: 1, power: 2, toughness: 2, name: 'Robot Villain', artifact: true, subtypes: ['Robot', 'Villain'] }] });
+      continue;
+    }
+    if ((m = /^mayhem ((?:\{[^}]+\})+)$/i.exec(line))) {
+      def.mayhem = parseManaCost(m[1] as string).cost;
+      continue;
+    }
+    if (/^you may have ~ enter as a copy of a creature you control, except (?:his|her|its) name is ~\.?$/i.test(line)) {
+      def.enterAsCopy = true;
+      def.copyOf = { own: true, mods: { name: raw.name } };
+      continue;
+    }
+    if (/^destroy target artifact, creature, or planeswalker\.?$/i.test(line)) {
+      def.spell = { target: 'artifactCreatureOrWalker', effects: [{ k: 'destroy' }] };
+      continue;
+    }
+    if (/^each other player discards a card\. you draw a card for each card discarded this way\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'syphon' }] };
+      continue;
+    }
+    if (/^when ~ enters, return target Villain card from your graveyard to your hand\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'ownGraveyardCard', targetFilter: { subtype: 'Villain' }, effects: [{ k: 'regrow' }] });
+      continue;
+    }
+    if (/^for each opponent, you create a 2\/1 black Villain creature token with menace\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'token', n: 0, xFrom: { of: 'opponents' }, byX: 1, power: 2, toughness: 1, name: 'Villain', colors: ['B'], keywords: ['menace'], subtypes: ['Villain'] }] };
+      continue;
+    }
+    if (/^as an additional cost to cast ~, pay X life\.?$/i.test(line) && /^all creatures get -X\/-X until end of turn\.?$/i.test(allLines[li + 1] ?? '')) {
+      def.xCost = true;
+      def.xLife = true;
+      def.spell = { effects: [{ k: 'shrinkAll' }] };
+      li += 1;
+      continue;
+    }
+    if (/^choose a creature type\. destroy all creatures that aren't of the chosen type\.?$/i.test(line)) {
+      def.chooseType = 'type';
+      def.spell = { effects: [{ k: 'destroyAll', filter: { notChosen: true } }] };
+      continue;
+    }
+    if (/^whenever an opponent casts their first noncreature spell each turn, that player loses life equal to that spell's mana value\.?$/i.test(line)) {
+      triggers.push({ on: 'cast', who: 'opp', firstNoncreature: true, effects: [{ k: 'loseSpellMv' }] });
+      continue;
+    }
+    if (/^~ can't be blocked\.?$/i.test(line)) {
+      keywords.add('unblockable');
+      continue;
+    }
+    if (/^other creatures you control have melee\.?$/i.test(line)) {
+      triggers.push({ on: 'creatureAttacks', notSelf: true, effects: [{ k: 'pump', power: 0, toughness: 0, byX: 1, xFrom: { of: 'opponentsAttacked' }, subject: true }] });
       continue;
     }
     // Temur Roar, batch 2
