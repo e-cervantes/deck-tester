@@ -11,6 +11,7 @@
   import TableHistory from './TableHistory.svelte';
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
+  import MobileZones, { type ZoneView } from './MobileZones.svelte';
   import MobileFeedback from './MobileFeedback.svelte';
   import CombatLinks from './CombatLinks.svelte';
   import TableEffects from './TableEffects.svelte';
@@ -65,7 +66,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'combat' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'combat' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile'; browser?: ZoneView }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -207,7 +208,9 @@
     returnTo = back;
   }
   function closeCard() {
-    sheet = null;
+    const view = sheet?.browser;
+    sheet = view && sheet?.zone !== undefined && !desktop
+      ? { kind: 'zone', zone: sheet.zone, part: view.part, browser: view } : null;
     returnTo?.();
     returnTo = null;
   }
@@ -725,11 +728,11 @@
   let triggerMode = $state<number | null>(null);
   const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
 
-  function tapCard(id: number, stack?: number[]) {
+  function tapCard(id: number, stack?: number[], browser?: ZoneView) {
     pickedModes = [];
     pickedAct = null;
     xChoice = null;
-    sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
+    sheet = { kind: 'card', id, browser, zone: browser ? sheet?.zone : undefined, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
   const lastLog = $derived(gs.log.slice(-2));
@@ -2008,6 +2011,14 @@
 {:else if sheet?.kind === 'log'}
   <Sheet title="Game log" onClose={() => (sheet = null)}>
     <div class="log small">{#each gs.log.slice(-80) as line}<div>{line}</div>{/each}</div>
+  </Sheet>
+{:else if !desktop && sheet?.kind === 'zone' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  {const player = $derived(gs.players[seat]!)}
+  <Sheet title={`${names[seat]} · Graveyard & exile`} onClose={() => sheet = null}>
+    <MobileZones initial={sheet.browser ?? { part: sheet.part ?? (!player.graveyard.length && player.exile.length ? 'exile' : 'graveyard'), query: '', scroll: 0 }}
+      graveyard={zoneCards(seat, 'graveyard')} exile={zoneCards(seat, 'exile')} suspended={player.suspended}
+      {canSee} {showImages} inspect={(id, view) => tapCard(id, undefined, view)} />
   </Sheet>
 {:else if sheet?.kind === 'zone' && sheet.zone !== undefined}
   <Sheet title={`${names[sheet.zone]} · ${sheet.part ?? 'graveyard & exile'}`} onClose={() => (sheet = null)}>

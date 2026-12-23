@@ -64,3 +64,10 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     default: return '';
   }
 }
+
+/** Redact first so neither search matches nor thumbnails reveal a hidden identity. */
+export function zoneResults(cards: GameObject[], visible: (card: GameObject) => boolean, query: string) {
+  const term = query.trim().toLowerCase();
+  return cards.map(card => visible(card) ? card : null).reverse().filter(card =>
+    !term || (card && [card.def.name, card.def.typeLine ?? card.def.type].some(s => s.toLowerCase().includes(term))));
+}

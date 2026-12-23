@@ -354,6 +354,45 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('searches mobile graveyard and exile offline and returns to the inspected result', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    try {
+      await page.addInitScript((save: string) => {
+        localStorage.setItem('deck-tester:current-game', save);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, effectSave(12, 476, 'DoomPrevails_MSC'));
+      await page.goto(URL);
+      await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      await ctx.setOffline(true);
+      await page.getByTestId('my-graveyard').tap({ timeout: 5000 });
+      const results = page.getByTestId('zone-results');
+      const search = page.getByRole('searchbox');
+      const close = page.getByRole('button', { name: 'Close', exact: true });
+      expect(await results.getByRole('button').count()).toBe(6);
+      await page.screenshot({ path: `${SHOTS}/zones-phone.png` });
+      await search.fill('  LAND ');
+      expect(await results.getByRole('button').count()).toBe(2);
+      await results.getByRole('button', { name: /Terramorphic Expanse/ }).tap();
+      await page.getByRole('dialog', { name: 'Terramorphic Expanse' }).waitFor({ timeout: 3000 });
+      await close.tap();
+      expect(await search.inputValue()).toBe('  LAND ');
+      await search.fill('missing card');
+      await results.getByRole('button', { name: 'Clear search' }).tap();
+      await page.setViewportSize({ width: 740, height: 360 });
+      await results.getByRole('button', { name: /Squadron Sinister/ }).tap();
+      await close.tap();
+      await expect.poll(() => results.evaluate((el: Element) => el.scrollTop)).toBeGreaterThan(0);
+      await page.screenshot({ path: `${SHOTS}/zones-landscape.png` });
+      await page.getByRole('button', { name: 'Exile 1' }).tap();
+      expect(await results.innerText()).toContain("Doom's Time Platform");
+      await close.tap();
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.getByTestId('my-exile').tap();
+      expect(await results.innerText()).toContain("Doom's Time Platform");
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
   it('reads mobile card text offline and distinguishes both Typhoid Mary attack conditions', async () => {
     for (const [actions, choice] of [[322, 'Random choice'], [476, 'Controller chooses']] as const) {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
