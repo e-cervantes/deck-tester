@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { inspectTouch } from './inspectTouch';
+  import { handOffset, landStacks, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -57,7 +59,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; basic?: boolean; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -81,7 +83,8 @@
     const src = gs.objects[item.source];
     const bullets = (src?.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, ''));
     const labels = e.options.map((fx, i) => (bullets.length === e.options.length ? bullets[i] : abilityText({ effects: fx })) as string);
-    return { item, labels, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
+    const multi = item.sourceName === 'Black Market Connections' && bullets.length === 3 && e.options.length === 7;
+    return { item, labels, checks: multi ? bullets : [], actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
   });
   let modeHidden = $state<number | null>(null);
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
@@ -441,7 +444,7 @@
   }
   if (replay) seek(session.actions.length);
 
-  const FACE_DOWN = { id: 'face-down', name: 'Foretold card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
+  const FACE_DOWN = { id: 'face-down', name: 'Face-down card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
 
   // ---- describing things ----
   function optionLabel(a: Action): string {
@@ -452,7 +455,7 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        const x = a.x !== undefined ? ` X=${a.x}` : '';
+        const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : ` X=${a.x}`;
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
         const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
@@ -465,14 +468,17 @@
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
+          a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
-          a.gy === 'exile' ? ' from exile' :
+          a.gy === 'mayhem' ? ` with mayhem (${costText(o.def.mayhem ?? o.def.cost)})` :
+          a.gy === 'blitz' || a.gy === 'blitzGy' ? ` with blitz${a.gy === 'blitzGy' ? ' from graveyard' : ''} (${costText(o.def.blitz?.cost ?? o.def.cost)})` :
+          a.gy === 'exile' ? ` from exile${o.impulse?.free ? ' without paying its mana cost' : ''}${o.impulse?.anyMana ? ' (any mana)' : ''}` :
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
-          a.gy === 'static' ? ' from your graveyard' :
+          a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.alt ? ' for its alternate cost' : '';
@@ -728,6 +734,25 @@
     return (gs.players[seat] as Player)[zone].map(obj);
   }
 
+  const stashed = $derived.by(() => {
+    const sources = new Map<number, number>();
+    for (const source of Object.values(gs.objects)) {
+      for (const card of source.stash ?? []) sources.set(card, source.owner);
+    }
+    return sources;
+  });
+  const canSee = (o: GameObject) => visibleExile(o, HUMAN, stashed.get(o.id));
+  const inExile = (o: GameObject) => gs.players.some(p => p.exile.includes(o.id));
+  const outside = $derived.by(() => {
+    const choices = new Set(legal.flatMap(a => a.type === 'Cast' || a.type === 'PlayLand' ? [a.id] : []));
+    return gs.players.flatMap(p => [
+      ...p.exile.map(obj).filter(o => o.foretold === undefined && canSee(o) && (choices.has(o.id) ||
+        (o.impulse && (o.impulse.by ?? o.owner) === HUMAN && o.impulse.until >= gs.turn)))
+        .map(o => ({ o, label: o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
+      ...p.graveyard.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Graveyard', can: true })),
+    ]);
+  });
+
   async function shareLink(note?: string) {
     const frag = await encodeGame(session.toShared(note ? { note } : {}));
     // Always copy: it is predictable, and the link is long enough that a share sheet can truncate it.
@@ -753,7 +778,11 @@
   }
 
   const attackingIds = $derived(new Set((gs.combat?.attackers ?? []).map((a) => a.id)));
-  const sheetCard = $derived(sheet?.kind === 'card' && sheet.id !== undefined ? obj(sheet.id) : null);
+  const sheetCard = $derived.by(() => {
+    if (sheet?.kind !== 'card' || sheet.id === undefined) return null;
+    const card = gs.objects[sheet.id];
+    return card && (!inExile(card) || canSee(card)) ? card : null;
+  });
 
   const PHASES = [
     { k: 'main1', label: 'Main', icon: '◆' },
@@ -763,7 +792,7 @@
   ] as const;
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
-  type Stack = { o: GameObject; n: number; ids: number[] };
+
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
   /** Cards exiled "until this leaves the battlefield" (Grasp of Fate) or imprinted (Duplicant), keyed by the permanent holding them. */
   const held = $derived.by(() => {
@@ -822,8 +851,8 @@
     return {
       crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
-      basics: all.filter((o) => o.def.type === 'land' && o.def.basic),
-      nonbasics: all.filter((o) => o.def.type === 'land' && !o.def.basic),
+      lands: landStacks(all.filter((o) => o.def.type === 'land'), id =>
+        attachments.has(id) || held.has(id) || stackTargets.has(id)),
       mana: manaAvailable(gs, p.id),
       pool: poolOf(gs, p),
       seat: p.id,
@@ -890,10 +919,20 @@
     const i = ids.indexOf(oppId);
     focus = ids[(i + dir + ids.length) % ids.length] as number;
   }
+  let peekId = $state<number>();
+  const touchCard = $derived.by(() => {
+    const card = peekId === undefined ? undefined : gs.objects[peekId];
+    return card && (!inExile(card) || canSee(card)) ? card.def : undefined;
+  });
+  function inspect(id?: number) {
+    if (desktop && id !== undefined) inspected = obj(id).def;
+    else peekId = id;
+  }
+
   let swipeX: number | null = null;
-  const swipeStart = (e: PointerEvent) => (swipeX = desktop ? null : e.clientX);
+  const swipeStart = (e: PointerEvent) => (swipeX = desktop || (e.target as Element).closest('.host') ? null : e.clientX);
   function swipeEnd(e: PointerEvent) {
-    if (swipeX === null) return;
+    if (swipeX === null || touchCard) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
     if (Math.abs(dx) > 70) cycleOpp(dx < 0 ? 1 : -1);
@@ -909,17 +948,20 @@
   {#each list as st (st.o.id)}
     {@const o = st.o}
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
-    <span class="host" data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
+    <span class="host" data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
         {@const exiled = a.heldBy === o.id || a.imprintedOn === o.id}
-        <span class="attached" class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
+        <span class="attached" data-peek={a.id} class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
           <CardTile def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
+      <CardTile battlefield def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
         creature={isCreatureObj(o)} power={isCreatureObj(o) ? creatureStats(gs, o)[0] : undefined} toughness={isCreatureObj(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
-        {size} {showImages} onclick={() => tapCard(o.id, st.ids)} />
+        {size} {showImages} onclick={() => {
+          if (o.def.type === 'land') sheet = { kind: 'lands', zone: o.owner, stack: st.ids };
+          else tapCard(o.id, st.ids);
+        }} />
     </span>
   {/each}
 {/snippet}
@@ -933,11 +975,13 @@
 {/snippet}
 
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
+  {const player = $derived(gs.players[b.seat]!)}
   <div class="rows">
     <div class="row crit" class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" class:vacant={!b.support.length && !b.foretold.length} aria-label="Artifacts and enchantments">
+    <div class="row support" class:vacant={!b.lands.length && !b.support.length && !b.foretold.length} aria-label="Lands, artifacts and enchantments" data-testid={`${prefix}-resources`}>
+      {@render tiles(b.lands, 'sm')}
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
         {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
@@ -950,6 +994,8 @@
   </div>
   <div class="leftcol">
     <div class="manabar" aria-label="Untapped mana" data-testid={`${prefix}-mana`}>
+      {#if player.flashType?.turn === gs.turn}<span class="turn-effect">Flash · {player.flashType.type}</span>{/if}
+      {#if player.mogCopyTurn === gs.turn}<span class="turn-effect">Noncreature spells copy a token</span>{/if}
       <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
       {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
       {#if MANA_ORDER.some((c) => b.pool[c])}
@@ -957,21 +1003,6 @@
           {#each MANA_ORDER as c}{#if b.pool[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`}>{c}{b.pool[c]}</span>{/if}{/each}
         </span>
       {/if}
-    </div>
-    <!-- Lands are two buttons, Basic and Nonbasic, each opening a view of those lands (tap for mana, see Auras on them). -->
-    <div class="lands">
-      {#each [{ basic: true, list: b.basics }, { basic: false, list: b.nonbasics }] as grp (grp.basic)}
-        {#if grp.list.length}
-          {@const used = grp.list.filter((o) => o.tapped).length}
-          <button class="landbtn" class:alltapped={used === grp.list.length} onclick={() => (sheet = { kind: 'lands', zone: b.seat, basic: grp.basic })}
-            data-testid={grp.basic ? (`${prefix}-basics`) : `${prefix}-nonbasics`}
-            aria-label={`${grp.basic ? 'Basic' : 'Nonbasic'} lands: ${grp.list.length}, ${used} tapped`}>
-            <span class="landkind">{grp.basic ? 'Basic' : 'Nonbasic'}</span>
-            <b>×{grp.list.length}</b>
-            <span class="landused">{used ? `${used} used` : 'all up'}</span>
-          </button>
-        {/if}
-      {/each}
     </div>
     {#if b.command.length}
       <div class="cmdzone" aria-label="Command zone" data-testid={`${prefix}-command`}>
@@ -1076,7 +1107,7 @@
   </header>
   {/if}
 
-  <section class="field" class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect)} class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
@@ -1133,10 +1164,18 @@
     {#each Object.entries(me.commanderDamage) as [id, n]}
       <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
     {/each}
-    <div class="hand" data-testid="hand">
+    {#if outside.length}
+      <div class="outside" data-testid="outside" aria-label="Exile and graveyard">
+        {#each outside as extra (extra.o.id)}
+          <CardTile def={extra.o.def} size="xs" note={extra.label} selected={extra.can} {showImages} onclick={() => tapCard(extra.o.id)} />
+        {/each}
+      </div>
+    {/if}
+    <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
-        <span class="slot" class:can style={desktop ? undefined : fan(i, me.hand.length)} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
+        {const offset = $derived(handOffset(i, me.hand.length))}
+        <span class="slot" class:can class:inspecting={peekId === id} style:--angle={offset.angle + 'deg'} style:--drop={offset.drop + 'px'} data-peek={id} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
@@ -1144,6 +1183,17 @@
       {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
     </div>
   </section>
+
+  {#if touchCard && !desktop}
+    <aside class="touchCard" data-testid="touch-preview" inert>
+      <CardTile def={touchCard} size="lg" {showImages} />
+      <div>
+        <strong class="display">{touchCard.name}</strong>
+        <div class="small dim">{touchCard.typeLine ?? touchCard.type} {touchCard.type === 'land' ? '' : costText(touchCard.cost)}</div>
+        <p>{touchCard.text || rulesSummary(touchCard).join(' ')}</p>
+      </div>
+    </aside>
+  {/if}
 
   <footer class="actions">
     <div class="phases" aria-label="Turn phase">
@@ -1274,13 +1324,25 @@
 </div>
 
 {#if myModeAsk && modeHidden !== myModeAsk.item.id}
-  <Sheet title={`${myModeAsk.item.sourceName} — choose one`} onClose={() => (modeHidden = myModeAsk.item.id)}>
+  {const checks = $derived(myModeAsk.checks)}
+  {const mask = $derived((triggerMode ?? -1) + 1)}
+  <Sheet title={`${myModeAsk.item.sourceName} — choose one${checks.length ? ' or more' : ''}`} onClose={() => (modeHidden = myModeAsk.item.id)}>
     <div data-testid="mode-choice" class="modepick">
-      {#each myModeAsk.actions as a (a.mode)}
-        <button class="modeopt" class:on={triggerMode === a.mode} aria-pressed={triggerMode === a.mode} onclick={() => (triggerMode = a.mode)} data-testid="mode-option">
-          <span class="tick radio">{triggerMode === a.mode ? '✓' : ''}</span><span>{myModeAsk.labels[a.mode]}</span>
-        </button>
-      {/each}
+      {#if checks.length}
+        {#each checks as label, i}
+          {const bit = $derived(1 << i)}
+          <button class="modeopt" class:on={!!(mask & bit)} aria-pressed={!!(mask & bit)}
+            onclick={() => (triggerMode = (mask ^ bit) - 1)} data-testid="mode-option">
+            <span class="tick">{mask & bit ? '✓' : ''}</span><span>{label}</span>
+          </button>
+        {/each}
+      {:else}
+        {#each myModeAsk.actions as a (a.mode)}
+          <button class="modeopt" class:on={triggerMode === a.mode} aria-pressed={triggerMode === a.mode} onclick={() => (triggerMode = a.mode)} data-testid="mode-option">
+            <span class="tick radio">{triggerMode === a.mode ? '✓' : ''}</span><span>{myModeAsk.labels[a.mode]}</span>
+          </button>
+        {/each}
+      {/if}
     </div>
     {@const sel = myModeAsk.actions.find((a) => a.mode === triggerMode)}
     <button class="primary" disabled={!sel} onclick={() => { if (sel) { triggerMode = null; act(sel); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
@@ -1331,9 +1393,9 @@
     <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
-  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? 'sacrifice or take damage' : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.' : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
@@ -1348,7 +1410,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={myUpTo.what === 'keep' && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={myUpTo.what === 'keep' && myUpTo.caster !== undefined && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
@@ -1437,7 +1499,9 @@
 {:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
   {@const g = groupTargets(myTargetAsk.actions)}
   <Sheet title={`${myTargetAsk.item.sourceName} — choose a target`} onClose={() => (targetHidden = myTargetAsk.item.id)}>
+    {const controller = $derived(myTargetAsk.item.ability.targetFilter?.controller)}
     <div data-testid="target-choice" class="modes">
+      {#if typeof controller === 'number' && myTargetAsk.decline}<p>Choose a creature controlled by {names[controller]}, or none.</p>{/if}
       <p class="dim small">{abilityText(myTargetAsk.item.ability)}</p>
       {#each g.groups as grp (grp.head)}
         <div class="grouphead">{grp.head}</div>
@@ -1481,6 +1545,14 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
+    {#if inExile(o)}
+      {#if o.rebound}<span class="chip">Rebound</span>{/if}
+      {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
+      {#if o.jailedBy !== undefined}<span class="chip">Held until the monarch changes</span>{/if}
+    {/if}
+    {#if o.advGyUntil !== undefined && o.advGyUntil >= gs.turn && gs.players[o.owner]?.graveyard.includes(o.id)}
+      <span class="chip">Adventure from graveyard through turn {o.advGyUntil}</span>
+    {/if}
     {#each gs.stack.filter((i) => (i.objectId ?? i.source) === o.id) as item (item.id)}
       {@const tgt = item.target}
       <div class="now" data-testid="on-stack">
@@ -1498,6 +1570,17 @@
       {@const host = o.attachedTo !== undefined ? gs.objects[o.attachedTo] : undefined}
       <div class="now" data-testid="now">
         <div class="nowhead">On the battlefield{#if st.stats}<b class="nowstats">{st.stats}</b>{/if}</div>
+        {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.counters}/6</div>{/if}
+        {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
+        {#if o.enchantedPlayer !== undefined}<div>Enchanting {names[o.enchantedPlayer]}</div>{/if}
+        {#if o.returnTurn2 !== undefined}<div>Returns at the end of {o.returnTurn2 === gs.turn ? 'this turn' : `turn ${o.returnTurn2}`}</div>{/if}
+        {#if o.unearthed}<div>Unearthed · Exile at end step or when it leaves</div>{/if}
+        {#if o.guarding !== undefined && gs.objects[o.guarding]}<div>Guarding {obj(o.guarding).def.name}</div>{/if}
+        {#each gs.players as p}
+          {#if p.dynasty && p.dynasty.until >= gs.turn && p.dynasty.ids.includes(o.id)}
+            <div>Kang Dynasty · {names[p.id]} {p.id === HUMAN ? 'draw' : 'draws'} when this deals combat damage to a player.</div>
+          {/if}
+        {/each}
         {#each st.parts as line}<div class="small">{line}</div>{/each}
         {#if st.keywords.length}<div class="small">Keywords: {st.keywords.join(', ')}{#if st.gained.length} <span class="gain">(gained: {st.gained.join(', ')})</span>{/if}</div>{/if}
         {#if st.flags.length}<div class="small dim">{st.flags.join(' · ')}</div>{/if}
@@ -1508,7 +1591,7 @@
     {/if}
     {#if xMax > 1}
       <div class="xpick" data-testid="x-pick">
-        <span>X =</span>
+        <span>{o.def.xTimes === 2 ? 'Kicks (2 each)' : 'X ='}</span>
         <button aria-label="Lower X" disabled={xNow <= 1} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
         <b data-testid="x-value">{xNow}</b>
         <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
@@ -1589,9 +1672,8 @@
     {/if}
   </Sheet>
 {:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
-  {@const lb = boardOf(gs.players[sheet.zone] as Player)}
-  {@const list = (sheet.basic ? lb.basics : lb.nonbasics).slice().sort((a, b) => a.def.name.localeCompare(b.def.name) || Number(a.tapped) - Number(b.tapped) || a.id - b.id)}
-  <Sheet title={`${names[sheet.zone]} · ${sheet.basic ? 'basic' : 'nonbasic'} lands (${list.length})`} onClose={() => (sheet = null)}>
+  {@const list = (sheet.stack ?? []).map(obj)}
+  <Sheet title={`${names[sheet.zone]} · ${list[0]?.def.name ?? 'Lands'} (${list.length})`} onClose={() => (sheet = null)}>
     <p class="dim small">{list.filter((o) => !o.tapped).length} untapped · {list.filter((o) => o.tapped).length} tapped{sheet.zone === HUMAN ? '. Tap a land for mana with its button, or open it.' : ''}</p>
     <div class="landview" data-testid="land-view">
       {#each list as o (o.id)}
@@ -1625,7 +1707,16 @@
     {#if sheet.part !== 'graveyard'}
     {#if !sheet.part}<h3 class="small dim">Exile</h3>{/if}
     {#if sheet.part && !zoneCards(sheet.zone, 'exile').length}<p class="dim small">Empty.</p>{/if}
-    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.foretold !== undefined && sheet.zone !== HUMAN ? FACE_DOWN : o.def} size="sm" {showImages} onclick={() => { if (o.foretold === undefined || sheet?.zone === HUMAN) tapCard(o.id); }} />{/each}</div>
+    {const suspended = $derived(gs.players[sheet.zone]?.suspended)}
+    <div class="lane wrap">
+      {#each zoneCards(sheet.zone, 'exile') as o (o.id)}
+        {const visible = $derived(canSee(o))}
+        {const timer = $derived(suspended?.find(c => c.id === o.id))}
+        <CardTile def={visible ? o.def : FACE_DOWN} size="sm" {showImages}
+          note={!visible ? '' : timer ? `Suspended · ${timer.time}` : o.rebound ? 'Rebound' : o.jailedBy !== undefined ? 'Jailed' : o.def.adventure && o.impulse ? 'Adventure' : ''}
+          onclick={() => { if (visible) tapCard(o.id); }} />
+      {/each}
+    </div>
     {/if}
   </Sheet>
 {:else if sheet?.kind === 'menu'}
@@ -1786,7 +1877,7 @@
   @media (prefers-reduced-motion: reduce) {
     .game .lifefloat { animation: none; transform: translate(-50%, -12px); }
   }
-  .field { grid-area: field; position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 var(--edge); touch-action: pan-y; }
+  .field { grid-area: field; position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 var(--edge); touch-action: auto; }
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
   /* Reserve a scrollable strip for spells. A land notification never captures taps. */
   .field.pending { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px; }
@@ -1809,14 +1900,14 @@
     content: ""; position: absolute; inset: 50% 0 auto; height: 1px; pointer-events: none;
     background: linear-gradient(90deg, transparent, #f7cb84aa 12%, transparent 47% 53%, #f7cb84aa 88%, transparent);
   }
-  .field .host > :global(.tile:not(.selected):not(.attacking)), .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
+  .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
+  .turn-effect { color: #ffe1ac; background: #141929; border-radius: 4px; padding: 2px; overflow-wrap: anywhere; }
   .field .manabar { text-shadow: 0 1px 3px #000; }
   .field .cmdzone { justify-content: center; border: 1px solid #dabe7e88; background: #09122299; }
-  .field .zones button, .field .landbtn {
+  .field .zones button {
     background: linear-gradient(#1c303def, #09111cf5); border: 1px solid #b69d7080;
     box-shadow: 0 2px 4px #0006; color: #f6e8ca;
   }
-  .field .landkind, .field .landused { color: #c6d9e3; }
   .field .zones button { min-height: 28px; }
   .field .rows { padding-bottom: 32px; }
   .desktop .field .rows { padding-bottom: 0; }
@@ -1824,23 +1915,13 @@
   .field .row.vacant { display: none; }
   @media (max-height: 740px) and (orientation: portrait) {
     .game .field .leftcol { gap: 2px; }
-    .field .landbtn { flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; padding: 2px 0; font-size: 9px; }
-    .field .landbtn b { font-size: 11px; }
-    .field .landused { width: 100%; }
-    .field .row.crit :global(.tile) { width: 42px; height: 59px; }
-    .field .row.support :global(.tile) { width: 34px; height: 47px; }
   }
   .game:not(.desktop) .leftcol { overflow: auto; scrollbar-width: none; padding-top: 6px; }
-  .game:not(.desktop) .lands { flex: none; overflow: visible; }
   @media (max-height: 520px) and (orientation: landscape) {
-    .game:not(.desktop) .leftcol { padding: 0; width: 142px; display: grid; grid-template-columns: 54px 1fr; gap: 2px 6px; grid-template-rows: auto 1fr; }
-    .manabar { grid-column: 1 / -1; }
-    .game:not(.desktop) .lands { width: auto; grid-column: 2; grid-row: 2; gap: 2px; }
-    .game:not(.desktop) .cmdzone { grid-column: 1; grid-row: 2; align-self: start; }
-    .field .landbtn { padding: 1px; flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; margin: 0; }
-    .field .landbtn b { font-size: 11px; }
-    .landused { width: 100%; font-size: 9px; }
-    .field .rows { padding: 0 80px 0 0; }
+    .game:not(.desktop) .leftcol { padding: 0; width: 68px; gap: 3px; }
+
+    .game:not(.desktop) .cmdzone { align-self: center; }
+    .field .rows { margin-right: 80px; padding: 0; }
     .field .zones { flex-direction: column; }
     .field .zones button { padding: 0 4px; }
     .game .field .rows { flex-direction: row; overflow-x: auto; }
@@ -1849,7 +1930,7 @@
     .field .stackbox .item { min-height: 40px; }
     .field .stackbox .item br { display: none; }
     .field .stackbox .tgt { margin-left: 6px; }
-    .field .row.crit, .field .row.support { flex: none; }
+    .field .row.crit, .field .row.support { flex: none; overflow: visible; }
   }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
@@ -1858,7 +1939,21 @@
   :global(.lunging) { position: relative; z-index: 12; }
   .stackstrip { display: flex; flex-direction: column; gap: 2px; }
   .stackstrip .lane { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
-  .row.crit { flex: 1.25; }
+  .row.crit { flex: 1.25; --piece: clamp(62px, 9vh, 88px); }
+  .row.support { --piece: clamp(51px, 7.4vh, 68px); }
+  .field .row { padding-inline: 3px; scrollbar-width: thin; scrollbar-color: #b8a07170 transparent; }
+  .field .row::-webkit-scrollbar { display: block; height: 3px; width: 3px; }
+  .field .row::-webkit-scrollbar-thumb { background: #b8a07170; }
+  .field .host { user-select: none; -webkit-touch-callout: none; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .field .row.crit { --piece: 68px; }
+    .field .row.support { --piece: 59px; }
+    .field .rows { scrollbar-width: thin; }
+  }
+  @media (min-height: 960px) {
+    .desktop .row.crit { --piece: 112px; }
+    .desktop .row.support { --piece: 84px; }
+  }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
   .host > :global(.tile) { position: relative; z-index: 1; }
@@ -1871,7 +1966,6 @@
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
   .lane.wrap { flex-wrap: wrap; overflow: visible; }
-  /* Lands stack up like Arena: a small overlapping pile at the left of each side. */
   .leftcol { order: -1; flex: none; width: 64px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
   .opp-half .leftcol { flex-direction: column-reverse; }
   .cmdzone { flex: none; position: relative; display: flex; gap: 3px; align-items: flex-end; padding: 2px; border-radius: 8px; border: 1px dashed #e8c36a66; background: #e8c36a12; }
@@ -1879,12 +1973,6 @@
   .cmdslot.can :global(.tile) { box-shadow: 0 0 0 2px #4cc3ff, 0 0 10px #4cc3ff99; }
   .tax { position: absolute; right: -3px; bottom: -3px; font-size: 9px; font-weight: 800; padding: 0 3px; border-radius: 5px; background: #000c; color: var(--gold); }
   .cmdlabel { position: absolute; top: -7px; left: 4px; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: var(--bg); padding: 0 2px; }
-  .lands { flex: 1; min-height: 0; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
-  .landbtn { display: flex; flex-direction: column; align-items: center; gap: 0; width: 100%; min-height: 0; padding: 3px 2px; margin-bottom: 3px; border-radius: 8px; font-size: 10px; line-height: 1.15; background: #2a3a2c; border-color: #4d6b50; }
-  .landbtn b { font-size: 14px; }
-  .landbtn.alltapped { opacity: 0.6; }
-  .landkind { font-weight: 700; color: var(--dim); }
-  .landused { color: var(--dim); }
   .landview { display: flex; flex-wrap: wrap; gap: 8px; }
   .landcell { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
   .tapbtn { min-height: 30px; padding: 0 8px; width: 100%; }
@@ -1928,15 +2016,45 @@
     100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
   }
   .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
-  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 8px 0 96px; height: 100%; overflow: visible; }
-  .slot { flex: none; margin-left: -22px; margin-bottom: 14px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
-  @media (max-width: 419px) {
-    .hand .slot:not(:first-child) { margin-left: -30px; }
+  .outside {
+    position: absolute; left: var(--edge); top: 0; width: 90px; overflow-x: auto;
+    display: flex; padding: 3px; gap: 6px; z-index: 5; scrollbar-width: thin;
   }
-  .slot:first-child { margin-left: 0; }
+  .outside :global(.tile) { width: 52px; height: 44px; }
+  .desktop .me:has(.outside) .mybadges { bottom: 6px; }
+  .desktop .me:has(.outside) .me-avatar { margin-bottom: 20px; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .game .me:has(.outside) .hand { margin-left: 190px; }
+    .outside { left: 102px; top: 16px; }
+  }
+  .touchCard {
+    position: absolute; z-index: 20; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    pointer-events: none; display: flex; gap: 12px; align-items: center; padding: 12px;
+    width: min(94%, 460px); background: #0a101dfa; border: 1px solid #efd197;
+    border-radius: 14px; box-shadow: 0 10px 38px #000b; overflow-wrap: anywhere;
+  }
+  .touchCard p { font-size: 12px; margin: 6px 0 0; max-height: 30vh; overflow: hidden; }
+  .touchCard strong { color: #ffe1ac; }
+  .hand {
+    flex: 1; min-width: 0; display: flex; justify-content: safe center; align-items: flex-end;
+    height: 100%; overflow: auto hidden; margin-inline: 102px 2px; padding: 0 12px;
+    scrollbar-width: none; user-select: none; -webkit-touch-callout: none; container-type: inline-size;
+  }
+  .slot { flex: none; margin-bottom: 14px; border-radius: 8px; transition: margin-bottom .12s; }
+  .game:not(.desktop) .hand { touch-action: none; }
+  .game:not(.desktop) .slot {
+    /* Leave the centre of every card exposed. Longer hands scroll once the minimum size is reached. */
+    --width: clamp(50px, calc(100cqw / (1 + .58 * var(--gaps))), 68px);
+    transform: translateY(var(--drop)) rotate(var(--angle)); transform-origin: 50% 110%;
+  }
+  .game:not(.desktop) .slot:not(:first-child) {
+    margin-left: clamp(calc(-.42 * var(--width)), calc((100cqw - var(--width)) / var(--gaps) - var(--width)), 4px);
+  }
+  .game:not(.desktop) .slot :global(.tile) { width: var(--width); height: auto; aspect-ratio: 5 / 7; }
+  .hand .slot.inspecting { z-index: 5; outline: 2px solid #f4da96; }
   .slot.can { margin-bottom: 22px; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
-  .slot:active, .slot:hover { margin-bottom: 22px; z-index: 5; }
-  .slot.cmd { box-shadow: 0 0 0 2px #e8c36aaa; }
+  .slot:active { margin-bottom: 22px; z-index: 5; }
+  @media (hover: hover) { .slot:hover { margin-bottom: 22px; z-index: 5; } }
 
   .actions { grid-area: actions; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 4px max(10px, env(safe-area-inset-right)) 4px var(--edge); z-index: 5; }
   .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -1999,8 +2117,8 @@
     .oppcenter { overflow: visible; }
     .back { width: 30px; height: 42px; margin-left: -12px; }
     .oppname { max-width: 100px; }
-    .hand { padding: 0 12px 0 120px; }
-    .slot { margin-left: -14px; margin-bottom: -16px; }
+    .game:not(.desktop) .slot { --width: 58px; }
+    .slot { margin-bottom: -6px; }
     .slot.can, .slot:active, .slot:hover { margin-bottom: 0; }
     .actions { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; }
     .orb { width: 100%; }
@@ -2065,9 +2183,6 @@
   .desktop .my-half { border: none; padding-inline: 12px; }
   .desktop .leftcol, .desktop .row { scrollbar-width: thin; scrollbar-color: #655f70 transparent; }
   .desktop .leftcol { overflow-y: auto; overflow-x: hidden; padding-top: 6px; }
-  .desktop .lands { flex: none; width: 100%; }
-  .desktop .landbtn { flex-direction: row; justify-content: space-around; flex-wrap: wrap; }
-  .desktop .landused { width: 100%; }
   .desktop .row { align-items: safe center; overflow-y: auto; gap: 9px; padding-inline: 4px; }
   .desktop .row::-webkit-scrollbar { display: block; height: 5px; }
   .desktop .row::-webkit-scrollbar-thumb { background: #655f70; }
@@ -2095,19 +2210,11 @@
   @media (max-height: 789px) {
     .desktop .half { padding-block: 4px 32px; }
     .desktop .leftcol { gap: 2px; }
-    .desktop .landbtn { padding: 1px 2px; margin-bottom: 2px; line-height: 1; }
-    .desktop .landbtn b { font-size: 11px; }
-    .desktop .landkind, .desktop .landused { font-size: 9px; }
   }
   @media (min-height: 790px) {
-    .desktop .crit :global(.tile) { width: 67px; height: 94px; }
-    .desktop .support :global(.tile) { width: 49px; height: 69px; }
-    .desktop .my-half .leftcol, .desktop .my-half .lands { width: 90px; }
+    .desktop .my-half .leftcol { width: 90px; }
     .desktop .my-half .cmdslot :global(.tile) { width: 55px; height: 77px; }
     .desktop .my-half .cmdzone { justify-content: center; }
   }
-  @media (min-height: 960px) {
-    .desktop .crit :global(.tile) { width: 85px; height: 119px; }
-    .desktop .support :global(.tile) { width: 62px; height: 87px; }
-  }
+
 </style>
