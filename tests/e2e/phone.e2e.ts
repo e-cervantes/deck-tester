@@ -38,7 +38,7 @@ async function waitForServer() {
   throw new Error('preview server did not start');
 }
 
-async function newContext(opts: { mockImages?: string[]; viewport?: { width: number; height: number }; speed?: string } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
+async function newContext(opts: { imageRequests?: string[]; viewport?: { width: number; height: number }; speed?: string } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
     viewport: opts.viewport ?? { width: 390, height: 780 },
     deviceScaleFactor: 2,
@@ -50,7 +50,7 @@ async function newContext(opts: { mockImages?: string[]; viewport?: { width: num
   await ctx.addInitScript((sp: string) => localStorage.setItem('deck-tester:speed', sp), opts.speed ?? 'instant');
   // The Scryfall image CDN is mocked: every card image is a small SVG.
   await ctx.route('https://api.scryfall.com/cards/**', (route: any) => {
-    opts.mockImages?.push(`${Date.now()}`);
+    opts.imageRequests?.push(route.request().url());
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG('card'), headers: { 'access-control-allow-origin': '*' } });
   });
   const page = await ctx.newPage();
@@ -59,19 +59,21 @@ async function newContext(opts: { mockImages?: string[]; viewport?: { width: num
   return { ctx, page, errors };
 }
 
-/** Wait until the primary button is enabled, choosing any discards I am asked for on the way. */
+/** Resolve intervening choices (which vary with the deal) before advancing the turn. */
 async function primaryEnabled(page: Page) {
+  const choice = [
+    '[data-testid=scry-top]', '[data-testid=search-options] button.primary',
+    '[data-testid=target-choice] button.primary', '[data-testid=upto-done]:enabled',
+    '[data-testid=mode-choice] button', '[data-testid=search-none]',
+  ].join(', ');
   for (;;) {
-    await page.waitForFunction(
-      () => {
-        const b = document.querySelector<HTMLButtonElement>('[data-testid=primary]');
-        return (!!b && !b.disabled) || !!document.querySelector('[data-testid=discard-prompt]');
-      },
-      undefined,
-      { timeout: 60_000 },
-    );
-    if (!(await page.getByTestId('discard-prompt').count())) return;
-    await discardOne(page);
+    await page.locator(`[data-testid=primary]:enabled, [data-testid=discard-prompt], ${choice}`).first().waitFor({ timeout: 60_000 });
+    if (await page.getByTestId('discard-prompt').count()) await discardOne(page);
+    else if (await page.getByTestId('mode-choice').count()) {
+      await page.getByTestId('mode-choice').locator('button').first().click();
+      await page.getByTestId('confirm-mode').click();
+    } else if (await page.locator(choice).count()) await page.locator(choice).first().click();
+    else return;
   }
 }
 
@@ -132,7 +134,7 @@ afterAll(async () => {
 
 describe('phone portrait UI', () => {
   it('shows the opening hand: one free mulligan, then cards go back', async () => {
-    const { ctx, page, errors } = await newContext({ mockImages: [] });
+    const { ctx, page, errors } = await newContext();
     await page.goto(URL);
     // The landing page says which version is being tested.
     expect(await page.getByTestId('version').textContent()).toMatch(/^v\d+\.\d+\.\d+$/);
@@ -164,7 +166,7 @@ describe('phone portrait UI', () => {
   }, 60_000);
 
   it('lets me choose what to discard when my hand is too big', async () => {
-    const { ctx, page, errors } = await newContext({ mockImages: [] });
+    const { ctx, page, errors } = await newContext();
     await page.goto(URL);
     await startGame(page);
     let asked = false;
@@ -468,28 +470,35 @@ describe('phone portrait UI', () => {
   });
 
   it('downloads images with rate limiting, then shows them offline from the cache', async () => {
-    const stamps: string[] = [];
-    const { ctx, page } = await newContext({ mockImages: stamps });
+    const imageRequests: string[] = [];
+    const { ctx, page } = await newContext({ imageRequests });
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(1000));
     await page.goto(URL);
     await page.getByTestId('menu-button').click();
     await page.getByRole('button', { name: /Download card images/ }).click();
     await page.getByText(/images saved|unavailable/).waitFor({ timeout: 120_000 });
+    // Measure fetch starts in Chromium. Playwright route callbacks can be delayed by the test runner.
+    const stamps: number[] = await page.evaluate(() => performance.getEntriesByType('resource')
+      .filter((entry) => entry.name.startsWith('https://api.scryfall.com/cards/'))
+      .map((entry) => entry.startTime));
     expect(stamps.length).toBeGreaterThan(20);
-    const gaps = stamps.slice(1).map((t, i) => Number(t) - Number(stamps[i]));
+    expect(stamps.length).toBe(imageRequests.length);
+    expect(imageRequests.some((url) => url.includes('version=art_crop'))).toBe(true);
+    const gaps = stamps.slice(1).map((t, i) => t - stamps[i]!);
     // Never faster than about 10 requests a second.
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(80);
 
     await page.keyboard.press('Escape');
     await page.getByTestId('sidebar').waitFor({ state: 'detached' });
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-    const count = stamps.length;
+    const count = imageRequests.length;
     await ctx.setOffline(true);
     await page.reload(); // Discard in-memory blob URLs and read the persisted artwork.
     await page.locator('.mydeck img').waitFor();
     await startGame(page);
     await page.locator('.hand .tile img, [data-testid=board] .tile img').first().waitFor({ timeout: 20_000 });
     await page.locator('.avatar img').nth(3).waitFor();
-    expect(stamps.length).toBe(count); // nothing was requested again
+    expect(imageRequests.length).toBe(count); // nothing was requested again
     await page.screenshot({ path: `${SHOTS}/game-images.png` });
     await ctx.close();
   });
