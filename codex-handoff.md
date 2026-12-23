@@ -1,6 +1,6 @@
 # UI handoff (engine → UI)
 
-Engine and card work happens in `src/engine`, `src/data` and the tests. The UI is built separately. This file lists the engine features from v0.39.0 (PR #39: Doom Prevails at 100%, Practice decks removed) that the UI does not show well yet. The engine side of each one is finished and tested, so each item is UI work only.
+Engine and card work happens in `src/engine`, `src/data` and the tests. The UI is built separately. This file lists the engine features from v0.39.0 (PR #39: Doom Prevails at 100%, Practice decks removed) and v0.40.0 (PR #40: Revival Trance and Scions & Spellcraft at 100%) that the UI does not show well yet. The engine side of each one is finished and tested, so each item is UI work only.
 
 The UI holds no rules. Read everything from `GameState` and `legalActions`, and never decide legality in the UI.
 
@@ -40,7 +40,18 @@ The UI holds no rules. Read everything from `GameState` and `legalActions`, and 
 - **Typhoid Mary**: its "choose one" asks via `modeAsks` only if you discarded a card this turn. Otherwise the engine picks at random and logs "option N at random". Nothing to do beyond the existing mode UI, maybe a note in the card sheet.
 - **Black Market Connections**: "choose one or more" is offered as 7 `modeAsks` options, every non-empty combination of the three modes. A checkbox-style "select modes, then Confirm" UI fits the user's preferred pattern better than 7 long buttons. Map the chosen checkboxes to the option index (bit mask: mode 1 = 1, mode 2 = 2, mode 3 = 4, option index = mask − 1).
 
-## 6. Testing rules (also in CLAUDE.md)
+## 6. From v0.40.0 (PR #40: Revival Trance and Scions & Spellcraft at 100%)
+- **New Cast values**: `gy: 'blitz'` (cast with blitz from hand, `def.blitz.cost`) and `gy: 'blitzGy'` (blitz from the graveyard). Label them " with blitz (cost)" and " with blitz from graveyard (cost)". The creature gains haste, is sacrificed at end step and draws a card when it dies.
+- **Adventures**: a `Cast` with `omen: true` on Murderous Rider, Hypnotic Sprite or Hildibrand Manderville casts the instant half (the omen table holds it: `Swift End`, `Mesmeric Glare`, `Gentleman's Rise`). Label it with the adventure's name and cost instead of "omen". After it resolves, the card is in exile with `impulse.until` set very high: show "On an adventure" and offer its creature cast from the exile lane. Hildibrand's `advGyUntil` means its adventure can be cast from the graveyard until that turn.
+- **Rebound**: `GameObject.rebound` is set on a card in exile that is cast again at its owner's next upkeep. Show a "Rebound" chip.
+- **Locke (pray)**: casts from other players' graveyards appear as `Cast` with `gy: 'static'` on a card in an opponent's graveyard. Show those cards next to your hand like the exile lane.
+- **Archfiend of the Dross keep**: an up-to `keep` ask with `max: 2`. The prompt should say "Choose up to two".
+- **Fandaniel**: a punish up-to ask with `loseOnly: true` and `n`. It should read "Sacrifice a nontoken creature, or lose {n} life".
+- **Sublime Epiphany**: offered as two modes (counter a spell, or bounce a nonland permanent); the remaining modes always happen. A checkbox UI could let the player choose all five later.
+- **New state worth showing**: `GameObject.guarding` (Thancred: the guarded permanent is indestructible), soul counters on Reaper's Scythe (its `counters`), `stash` on Urianger (face-down exiled cards, show to its controller only), `jailedBy` (cards held until the monarch changes), `Player.mogCopyTurn` (Good King Mog: noncreature spells copy a token this turn).
+- **Engine picks to replace with choices later**: Celes's discard, Shadow and Rejoin, Tragic Arrogance, Gearhulk, Snort and Ruin Grinder's wheel, G'raha Tia's life payment, the Espers pick, Coin of Fate's opponent, Blue Mage's Cane copy, Dig Through Time's two cards.
+
+## 7. Testing rules (also in CLAUDE.md)
 - E2E and other tests that play real decks use **only fully supported (100%) precons**. Never use generated decks or decks with flagged cards.
 - `effectSave(seed, actions)` in `tests/e2e/phone.e2e.ts` replays `ReignOfDragons_FDC` in all four seats. The current saves:
 
