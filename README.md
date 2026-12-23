@@ -22,9 +22,11 @@ Tap your portrait or the selected opponent’s life total to see commander damag
 
 Tap the diamond mana counter to see untapped sources and pooled mana. You can tap your own sources for specific colors. Opponent panels are read-only. Unspent mana leaves the pool when the step changes.
 
-Tap a land in your hand during your main phase and choose **Play as land**. Matching basics stack by tap state. Tap a stack to see each land and its mana buttons. Swipe along crowded rows to see more cards.
+Tap a land in your hand during your main phase and choose **Play as land**. Matching basics stack by tap state. Tap a stack to see each land and its mana buttons.
 
-On phones, creatures and planeswalkers face the center. Artifacts and enchantments sit behind them, with lands in the back row. Empty rows collapse. Swipe vertically between rows on short screens. Battlefield cards use the full 5:7 frame and show the complete printing when images are available.
+On phones, creatures and planeswalkers face the center. Artifacts and enchantments sit behind them, with lands in the back row. Empty rows collapse. Cards grow to fill available space and keep their 5:7 proportions. Matching names sit together, with separate controls for distinct copies. Swipe along a crowded row to see more cards.
+
+In portrait, **GY** and **EX** open the graveyard and exile. In short landscape, each player has a row switcher when multiple rows are occupied. Tap the swords, gem or mountains to jump to that row, or swipe vertically. The counts include stacked copies.
 
 Drag up from your hand to play a land or cast a spell. Aim at a highlighted card or portrait for targeted spells. Release away from the highlighted destinations to cancel. Spells with extra choices open the card sheet. In combat, drag an attacker to an opponent’s portrait or a blocker to an attacking creature. Tap controls remain available.
 

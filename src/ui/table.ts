@@ -35,3 +35,15 @@ export function visibleExile(o: GameObject, viewer: number, stashController?: nu
   if (stashController !== undefined) return stashController === viewer || o.impulse?.by === viewer;
   return o.impulse?.by === undefined || o.owner === viewer || o.impulse.by === viewer;
 }
+
+/** Keep copies together in first-seen order, without merging their actions or target IDs. */
+export function groupCopies(stacks: Stack[]): Stack[] {
+  const groups = new Map<string, Stack[]>();
+  for (const stack of stacks) {
+    const name = stack.o.def.name;
+    const copies = groups.get(name);
+    if (copies) copies.push(stack);
+    else groups.set(name, [stack]);
+  }
+  return [...groups.values()].flat();
+}
