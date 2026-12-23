@@ -31,8 +31,8 @@ export const NOTES: Record<string, MechanicNote> = {
   "basic landcycling": {
     rules:
       "{cost}, discard this card: search your library for a basic land card and put it into your hand.",
-    app: "Not available: the card can only be played normally.",
-    status: "ignored",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    engine: ["a:cycling", "e:ramp"],
   },
   "battle cry": {
     rules:
@@ -61,8 +61,8 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   changeling: {
     rules: "This card is every creature type.",
-    app: "Not applied: the card has only its printed creature types.",
-    status: "ignored",
+    app: 'Automatic: it counts as every creature type (lords, "choose a creature type", type checks), but not as an Equipment, land or other non-creature type.',
+    engine: ["k:changeling"],
   },
   convoke: {
     rules:
@@ -78,8 +78,8 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   cycling: {
     rules: "{cost}, discard this card: draw a card.",
-    app: "Not available: the card can only be played normally (land cyclers are kept as lands).",
-    status: "ignored",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). A land with cycling can still be played as a land.',
+    engine: ["a:cycling", "e:draw"],
   },
   deathtouch: {
     rules: "Any damage this deals to a creature is enough to destroy it.",
@@ -123,8 +123,8 @@ export const NOTES: Record<string, MechanicNote> = {
   escalate: {
     rules:
       "Choose any number of modes; pay the escalate cost for each mode beyond the first.",
-    app: "Only one mode can be chosen; the extra modes for the escalate cost are not offered.",
-    status: "ignored",
+    app: 'Tick the modes in the card sheet, then Cast with the first target. The other modes\' targets are picked right after casting ("target enchantment (mode 2)"). Escalate by tapping then asks which creatures to tap.',
+    engine: ["e:modeTarget"],
   },
   evolve: {
     rules:
@@ -220,9 +220,9 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   landcycling: {
     rules:
-      "{cost}, discard this card: search your library for a land card of the named type and put it into your hand.",
-    app: "Not available: the card can only be played normally.",
-    status: "ignored",
+      "The cycling abilities that search for a land card (basic landcycling, plainscycling...) instead of drawing.",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    engine: ["a:cycling", "e:ramp"],
   },
   lifelink: {
     rules: "Damage dealt by this also causes you to gain that much life.",
@@ -255,8 +255,8 @@ export const NOTES: Record<string, MechanicNote> = {
   mountaincycling: {
     rules:
       "{cost}, discard this card: search your library for a Mountain card and put it into your hand.",
-    app: "Not available: the card can only be played normally.",
-    status: "ignored",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    engine: ["a:cycling", "e:ramp"],
   },
   multikicker: {
     rules:
@@ -295,8 +295,8 @@ export const NOTES: Record<string, MechanicNote> = {
   plainscycling: {
     rules:
       "{cost}, discard this card: search your library for a Plains card and put it into your hand.",
-    app: "Not available: the card can only be played normally.",
-    status: "ignored",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    engine: ["a:cycling", "e:ramp"],
   },
   protection: {
     rules:
@@ -364,9 +364,9 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   typecycling: {
     rules:
-      "{cost}, discard this card: search your library for a card of the named type and put it into your hand.",
-    app: "Not available: the card can only be played normally.",
-    status: "ignored",
+      "{cost}, discard this card: search your library for a card of the named type (a land type here) and put it into your hand.",
+    app: 'A "Cycle · {cost} · Discard this card" option in the hand card\'s sheet (`Activate`, instant speed). Then the land search sheet: choose the land by name, or find nothing.',
+    engine: ["a:cycling", "e:ramp"],
   },
   undying: {
     rules:

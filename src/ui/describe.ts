@@ -153,7 +153,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'smelt': return 'destroy target artifact; this gets +X/+0, X is its mana value';
     case 'damageUpToX': return 'that much damage to up to one creature that player controls';
     case 'wheel': return 'each player discards their hand, then draws seven cards';
-    case 'animate': return `becomes a ${e.power}/${e.toughness} ${e.types.join(' ')} creature${e.keywords.length ? ` with ${e.keywords.join(', ')}` : ''} until end of turn`;
+    case 'animate': return `becomes a ${e.power}/${e.toughness} ${e.types.length ? `${e.types.join(' ')} ` : ''}creature${e.keywords.includes('changeling') ? ' with all creature types' : e.keywords.length ? ` with ${e.keywords.join(', ')}` : ''} until end of turn`;
     case 'emblem': return 'emblem: draw two more cards in your draw step, discard your hand at your end step';
     case 'fightTarget': return e.subject ? 'it fights target creature you don\'t control' : 'it fights target creature you don\'t control';
     case 'fightUpTo': return 'then it fights up to one creature you don\'t control';
@@ -238,6 +238,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'aerith': return 'return it to your hand (to the battlefield if you gained 7 or more life this turn)';
     case 'sephiroth': return 'a cell counter on it; your modified creatures have base 7/5 this turn';
     case 'furiousRise': return 'exile the top card; play it until this exiles another';
+    case 'modeTarget': return '';
     case 'connive': return `${e.who === 'self' ? 'this creature connives' : 'it connives'} (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it)`;
     case 'syphon': return 'each other player discards a card; you draw a card for each card discarded this way';
     case 'shrinkAll': return 'all creatures get -X/-X until end of turn';
@@ -476,7 +477,7 @@ const EFFECT_TEXT = (e: Effect): string => {
   }
 };
 
-export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).join(', ');
+export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).filter(Boolean).join(', ');
 
 export function rulesSummary(def: CardDef): string[] {
   const out: string[] = [];

@@ -17,6 +17,7 @@ const KEYWORDS: [Keyword, string][] = [
   ['mustAttack', 'Attacks each combat'],
   ['noWalls', "Can't be blocked by Walls"],
   ['unblockable', "Can't be blocked"],
+  ['changeling', 'Every creature type'],
 ];
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);

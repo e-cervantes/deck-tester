@@ -603,10 +603,7 @@ It found two UI bugs, both fixed with seeded phone tests:
   - a note names an engine piece that doesn't exist;
   - an engine mechanic or up-to kind is missing.
 
-The inventory showed that "100%" only means every card's supported text works. Some printed text is kept as an ignored note:
-- the cycling family (Cycling, Basic landcycling, Plainscycling, Mountaincycling, Typecycling: 29 cards in 18 decks);
-- Escalate (only one mode can be chosen);
-- Changeling.
+The inventory showed that "100%" only meant every card's supported text worked. Some printed text was kept as an ignored note: the cycling family (29 cards in 18 decks), Escalate and Changeling. Round 47 builds them.
 
 Partly built: these work, but the engine makes the choice:
 - Cascade and Discover always cast the found card;
@@ -616,3 +613,21 @@ Partly built: these work, but the engine makes the choice:
 - planeswalkers can't be attacked.
 
 Menace removes a single declared blocker when blocks are done, without a warning in the UI.
+
+## Round 47 – Cycling, landcycling, changeling and escalate
+
+The mechanics that were printed on fully supported cards but ignored are now built.
+
+- **Cycling** and **landcycling** (basic landcycling, plainscycling, mountaincycling...) are `Activate` abilities on a card in hand (`Activated.cycling`, `fromHand`). Discarding the card is the cost, so it counts as a discard. Cycling draws a card. Landcycling asks the land search (`searchAsks`) with `ramp` to the hand. Dismantling Wave's "when you cycle" keeps its own ability.
+  - The UI already offered it: "Cycle · {cost} · Discard this card" in the hand card's sheet.
+  - Bots cycle only cards they can't use soon: a land when they already have five or more and have played or hold another land, a spell costing more than their lands plus two. They landcycle when short of lands, and cycle Dismantling Wave when opponents have clearly more artifacts and enchantments.
+- **Changeling** is a keyword: `subtypesOf` adds every creature type (`src/engine/creatureTypes.ts`, from MTGJSON's `CardTypes.json`). Land, Equipment and other non-creature types are not included. Mutavault's "all creature types" uses it too. "Choose a creature type" tallies count printed types only.
+- **"The chosen type in addition"** (Metallic Mimic, Titan of Littjara): `chosenIsType`.
+- **Escalate**, and "choose one or more" with several targets in general (Collective Resistance, Collective Effort, Kill! Maim! Burn!, Methods of the Mighty, Clan Defiance):
+  - Each chosen mode has its own target. The Cast carries the first targeted mode's target; a mode that can target a player takes it.
+  - The other modes' targets are picked right after casting (`Ability.extraTargets`, `pickAsks` with kind "enchantment (mode 2)"). A helping mode lists your own creatures first.
+  - At resolution, `modeTarget` switches to each mode's target and skips a mode whose target is gone. The spell fizzles only when every target is gone.
+  - The escalate cost is added for each extra mode: mana (`extraCost`), or tapping creatures (`tapCost`, a tap choice when there are more creatures than needed).
+- **Fix:** the settle loop put waiting triggers on the stack before every choice except a trigger's mode or target choice. A random Wakanda Forever game left a "you may pay" trigger pending there. It now flushes them too.
+- **Seeded save moved:** the desktop "up-to choice, then the bots act" save is now Counter Blitz seed 22, action 619 (a bot's Chasm Skulker trigger waits under our Promise of Loyalty choice and resolves after it). Removing the fix still makes the test fail.
+

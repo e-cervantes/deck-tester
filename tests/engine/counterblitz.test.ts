@@ -816,7 +816,8 @@ describe('Counter Blitz batch 4', () => {
     expect(s.players[1]!.graveyard).toContain(big);
     const ce2 = give(s, 0, card('Collective Effort'), 'hand');
     giveLands(s, 0, ['W', 'W', 'W']);
-    s = resolveAll(castIt(s, ce2, (x) => x.mode === 2 && x.target?.t === 'player' && x.target.id === 0));
+    // "Choose one or more": the third mode alone is the set 0b100 (mode index 3).
+    s = resolveAll(castIt(s, ce2, (x) => x.mode === 3 && x.target?.t === 'player' && x.target.id === 0));
     expect(s.objects[a]!.counters).toBe(1);
     expect(s.objects[small]!.counters).toBe(0);
   });

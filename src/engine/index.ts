@@ -26,6 +26,7 @@ export {
   crewOptions,
   attackedThisTurn,
   isCreature,
+  isArtifact,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';
