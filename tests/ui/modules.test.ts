@@ -4,6 +4,7 @@ import type { CardLibrary, DeckEntry } from '../../src/data/library';
 import { replayGame } from '../../src/engine';
 import { abilityText, rulesSummary } from '../../src/ui/describe';
 import { ImageCache, imageUrl, pickToken, tokenKey, tokenSearchUrl } from '../../src/ui/images';
+import { deckStats } from '../../src/ui/collection';
 import { Session, configFor } from '../../src/ui/session';
 import { encodeDeck, encodeGame, parseFragment, type SharedGame } from '../../src/ui/share';
 import { updatePrecons } from '../../src/ui/update';
@@ -150,7 +151,17 @@ const have = existsSync('public/data/decks.json');
     const resumed = Session.resume(s.toShared(), lib, decks);
     expect(JSON.stringify(resumed.state)).toBe(JSON.stringify(replayGame(s.cfg, s.actions)));
     expect(JSON.stringify(resumed.state)).toBe(JSON.stringify(s.state));
+    expect(resumed.stats).toEqual(s.stats);
+    expect(s.stats.reduce((sum, seat) => sum + seat.spells, 0)).toBe(s.actions.filter((a) => a.type === 'Cast').length);
+    expect(s.stats.reduce((sum, seat) => sum + seat.lands, 0)).toBe(s.actions.filter((a) => a.type === 'PlayLand').length);
   }, 60_000);
+
+  it('counts copies, excludes lands from the mana curve and groups high costs', () => {
+    const deck = { ...decks[0]!, cards: [['Forest', 5], ['Sol Ring', 3], ['Blasphemous Act', 2]] } as DeckEntry;
+    const stats = deckStats(deck, lib);
+    expect(stats.lands).toBe(5);
+    expect(stats.curve).toEqual([0, 3, 0, 0, 0, 0, 0, 2]);
+  });
 
   it('throws a clear error for an unknown deck id', () => {
     expect(() => configFor({ seed: 1, decks: ['nope', 'nope', 'nope', 'nope'] }, lib, decks)).toThrow(/not available/);

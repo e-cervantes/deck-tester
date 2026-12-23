@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import TableSettings from './TableSettings.svelte';
+  import { mat, chime } from './preferences';
   import TableEffects from './TableEffects.svelte';
   import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
@@ -34,8 +36,9 @@
     lib: Library;
     replay?: boolean;
     onExit: () => void;
+    onRematch: () => void;
   }
-  let { session, lib, replay = false, onExit }: Props = $props();
+  let { session, lib, replay = false, onExit, onRematch }: Props = $props();
 
   type Speed = 'normal' | 'fast' | 'instant';
   const SPEED_MS: Record<Speed, number> = { normal: 450, fast: 80, instant: 0 };
@@ -237,6 +240,13 @@
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
   async function refresh() {
     const next = session.state;
+    if (!replay) {
+      const life = next.players[HUMAN]!.life - gs.players[HUMAN]!.life;
+      if (next.status !== 'playing') chime(next.status === 'draw' ? 'draw' : next.winner === HUMAN ? 'victory' : 'defeat');
+      else if (life) chime(life > 0 ? 'heal' : 'hit');
+      else if (next.active === HUMAN && gs.turn !== next.turn) chime('turn');
+      else if (next.stack.length > gs.stack.length && next.stack.at(-1)?.kind === 'spell') chime('spell');
+    }
     showLandPlays(gs, next);
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
@@ -704,9 +714,16 @@
   async function shareLink(note?: string) {
     const frag = await encodeGame(session.toShared(note ? { note } : {}));
     // Always copy: it is predictable, and the link is long enough that a share sheet can truncate it.
-    await navigator.clipboard?.writeText(linkFor(frag)).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(linkFor(frag));
+    } catch {
+      sheet = null;
+      flash('Could not copy the replay link.');
+      return false;
+    }
     flash(note ? 'Bug report link copied. Paste it into your report.' : 'Replay link copied.');
     sheet = null;
+    return true;
   }
 
   function setSpeed(s: Speed) {
@@ -955,7 +972,7 @@
   </div>
 {/snippet}
 
-<div class="game" class:motion class:fast={speed === 'fast'} data-testid="game">
+<div class="game" data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
@@ -1073,7 +1090,7 @@
       <button onclick={onExit}>Close</button>
     {:else if gs.status !== 'playing'}
       <b class="result">{winnerText}</b>
-      <button onclick={() => shareLink()}>Replay link</button>
+      <button onclick={() => (overHidden = false)}>Stats</button>
       <button class="primary" onclick={onExit}>New game</button>
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
@@ -1176,15 +1193,12 @@
   {/if}
 
   {#if gs.status !== 'playing' && !replay && !overHidden}
-    <div class="overscrim" role="presentation"></div>
-    <div class="over" role="dialog" aria-modal="true" aria-label="Game over" data-testid="game-over">
-      <h2>Game over</h2>
-      <p class="verdict">{winnerText}</p>
-      <p class="dim small">Turn {gs.turn}</p>
-      <button onclick={() => shareLink()}>Replay link</button>
-      <button class="primary" onclick={onExit}>New game</button>
-      <button class="ghost" onclick={() => (overHidden = true)}>View board</button>
-    </div>
+    {#await import('./MatchSummary.svelte') then summary}
+      <summary.default {session} {names} decks={deckNames} {motion} {showImages} {onExit} {onRematch}
+        onBoard={() => (overHidden = true)} onShare={() => shareLink()} />
+    {:catch}
+      <div class="toast" role="alert">Summary unavailable. <button onclick={() => (overHidden = true)}>View board</button></div>
+    {/await}
   {/if}
 
 </div>
@@ -1551,6 +1565,7 @@
         <button class="grow" class:primary={speed === sp} onclick={() => setSpeed(sp)}>{sp}</button>
       {/each}
     </div>
+    <TableSettings />
     <button onclick={toggleImages}>Card images: {showImages ? 'on' : 'off'}</button>
     <button onclick={() => shareLink()}>Share replay link</button>
     <button onclick={() => shareLink('bug report')}>Report a bug (copies replay link)</button>
@@ -1571,9 +1586,30 @@
     grid-template-areas: 'top' 'field' 'actions' 'me';
     background:
       repeating-linear-gradient(35deg, #ffffff03 0 1px, transparent 1px 4px),
-      radial-gradient(ellipse, #222338f2, #101320fc 75%),
+      radial-gradient(ellipse, var(--core, #222338f2), var(--rim, #101320fc) 75%),
       url('./compass.svg') center / min(82%, 380px) auto no-repeat, #101320;
   }
+  .game[data-mat="Dragon’s Forge"] {
+    --core: #58261de8; --rim: #180e14fc;
+    background-image:
+      radial-gradient(circle, #ffb95055 1px, transparent 1.5px),
+      linear-gradient(0deg, #e94c1226, transparent 38%),
+      radial-gradient(ellipse, var(--core), var(--rim)), url('./compass.svg');
+    background-size: 77px 91px, cover, cover, min(82%, 380px) auto;
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  }
+  .game[data-mat="Emerald Grove"] {
+    background-image:
+      repeating-radial-gradient(ellipse at 50% 120%, transparent 0 24px, #a0d3930a 25px 26px),
+      radial-gradient(ellipse, #19453bee, #081c1bfc), url('./compass.svg');
+  }
+  .game[data-mat="Celestial Temple"] {
+    --core: #233763df; --rim: #101431fa;
+    background-image: radial-gradient(circle, #fff5 0.6px, transparent 1px), radial-gradient(ellipse, var(--core), var(--rim)), url('./compass.svg');
+    background-size: 47px 59px, cover, min(90%, 420px) auto;
+    background-repeat: repeat, no-repeat, no-repeat;
+  }
+  .game[data-mat="Minimal"] { background: #101722; }
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
@@ -1764,7 +1800,6 @@
   .whatlabel { font-weight: 650; }
   .reason { font-size: 12px; color: #ffb38a; }
   .grouphead { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim, #9aa6bd); }
-  .overscrim { position: fixed; inset: 0; background: #000b; z-index: 30; }
   .mullscrim { position: fixed; inset: 0; background: #000c; z-index: 15; }
   .mull { position: fixed; z-index: 16; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 96vw); max-height: 92%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; text-align: center; }
   .mull h2 { margin: 0; font-size: 18px; }
@@ -1774,10 +1809,6 @@
   .peek { display: flex; gap: 10px; text-align: left; padding: 8px; border-radius: 12px; background: #ffffff0d; }
   .peek .rules p { margin: 4px 0; }
   .mullcards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  .over { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 20px; text-align: center; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; }
-  .over h2 { margin: 0; font-size: 22px; }
-  .over .verdict { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold, #e6c15e); }
-  .over p { margin: 0; }
   .detail { display: flex; gap: 12px; align-items: flex-start; }
   .rules { font-size: 14px; line-height: 1.4; }
   .rules p { margin: 6px 0 0; }
