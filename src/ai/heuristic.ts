@@ -17,6 +17,7 @@ import {
   creatureStats,
   creatureValue,
   hasKeyword,
+  isArtifact,
   matches,
   modeOptions,
   type Action,
@@ -334,6 +335,7 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
     return 3.5 + (g.power ?? 0) * 0.5 + creatureValue(s, host) * 0.1 + evasive;
   }
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
+  if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
   if (ab.loyalty !== undefined) return scoreLoyalty(s, a, ab, o, me, level);
   if (eff.some((e) => e.k === 'ramp')) return 10;
   if (eff.some((e) => e.k === 'draw')) return lands >= 6 || o.def.mana ? (ab.sacrifice && o.def.mana && lands < 6 ? -1 : 3) : 3.5;
@@ -353,6 +355,20 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   }
   if (eff.some((e) => e.k === 'counters')) return 3;
   return -1;
+}
+
+/** Cycling and landcycling: only cards the bot can't use well now, and never a land it still needs. */
+function scoreCycling(s: GameState, o: GameObject, ab: NonNullable<CardDef['activated']>[number], p: Player, lands: number): number {
+  const landsInHand = p.hand.filter((id) => id !== o.id && obj(s, id).def.type === 'land').length;
+  if (ab.effects.some((e) => e.k === 'ramp')) return lands < 6 && landsInHand === 0 ? 3 : -1;
+  if (ab.effects.some((e) => e.k === 'destroyArtEnch')) {
+    // Dismantling Wave: only when opponents lose clearly more artifacts and enchantments.
+    const count = (q: Player) => q.battlefield.filter((id) => { const d = obj(s, id).def; return isArtifact(d) || d.type === 'enchantment'; }).length;
+    const theirs = s.players.filter((q) => q.id !== p.id && !q.eliminated).reduce((n, q) => n + count(q), 0);
+    return theirs >= count(p) + 3 ? 4 : -1;
+  }
+  if (o.def.type === 'land') return lands >= 5 && (p.landsPlayed > 0 || landsInHand > 0) ? 1.5 : -1;
+  return mv(o.def) > lands + 2 ? 1.5 : -1;
 }
 
 /** Planeswalker abilities: plus abilities that do something, minus abilities that kill a threat. */

@@ -227,18 +227,21 @@ describe('desktop table', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 722, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(22, 619, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: /Promise of Loyalty/ });
     await sheet.waitFor({ timeout: 6000 });
     // Let the bot loop that showed the sheet finish, as a player taking a moment to choose would.
     await page.waitForTimeout(3000);
-    await sheet.locator('button', { hasText: /^Scholar of New Horizons/ }).last().click();
-    expect(await page.getByTestId('my-life').innerText()).toMatch(/^47/);
+    // A bot's Chasm Skulker trigger waits under it on the stack.
+    const stack = page.getByTestId('stack');
+    expect(await stack.innerText()).toContain('Chasm Skulker');
+    await sheet.locator('button', { hasText: /^Auron, Venerated Guardian/ }).last().click();
+    expect(await page.getByTestId('my-life').innerText()).toMatch(/^42/);
     await page.getByTestId('upto-done').click();
-    // Before the fix the game stopped here; now a bot's Tidus trigger resolves and hits us for 4.
-    await expect.poll(async () => (await page.getByTestId('my-life').innerText()).trim().slice(0, 2), { timeout: 15_000 }).toBe('43');
+    // Before the fix the game stopped here; now the bots go on and the Chasm Skulker trigger resolves.
+    await expect.poll(async () => (await stack.innerText()).includes('Chasm Skulker'), { timeout: 15_000 }).toBe(false);
     expect(errors).toEqual([]);
     await ctx.close();
   });

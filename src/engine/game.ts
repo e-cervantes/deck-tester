@@ -1,3 +1,4 @@
+import { CREATURE_TYPES } from './creatureTypes';
 import { rngNext, shuffleInPlace } from './rng';
 import {
   COLORS,
@@ -77,15 +78,28 @@ export function hasKeyword(o: GameObject, k: Keyword): boolean {
 }
 
 const subtypeCache = new WeakMap<CardDef, string[]>();
+const changelingCache = new WeakMap<CardDef, string[]>();
 
-/** Creature types, land types and the like: the words after the dash in the type line. */
-export function subtypesOf(def: CardDef): string[] {
+/** The subtypes printed in the type line: the words after the dash. */
+export function printedSubtypes(def: CardDef): string[] {
   let r = subtypeCache.get(def);
   if (!r) {
     const tl = def.typeLine ?? '';
     const i = tl.indexOf('—');
     r = i >= 0 ? tl.slice(i + 1).trim().split(/\s+/) : [];
     subtypeCache.set(def, r);
+  }
+  return r;
+}
+
+/** Creature types, land types and the like. Changeling: every creature type as well. */
+export function subtypesOf(def: CardDef): string[] {
+  const printed = printedSubtypes(def);
+  if (!def.keywords?.includes('changeling')) return printed;
+  let r = changelingCache.get(def);
+  if (!r) {
+    r = [...new Set([...printed, ...CREATURE_TYPES])];
+    changelingCache.set(def, r);
   }
   return r;
 }
@@ -115,6 +129,10 @@ const isIsland = (d: CardDef): boolean => d.type === 'land' && (d.landTypes?.inc
 
 function subs(o: GameObject): string[] {
   let base = subtypesOf(o.def);
+  // Metallic Mimic, Titan of Littjara: the chosen creature type in addition to its own.
+  if (o.def.chosenIsType && o.chosen && !base.includes(o.chosen)) base = base.concat(o.chosen);
+  // Every creature type until end of turn (Mutavault), when it isn't printed.
+  if (!o.def.keywords?.includes('changeling') && o.tempKeywords.includes('changeling')) base = [...new Set([...base, ...CREATURE_TYPES])];
   if (o.grantTypes) base = base.concat(o.grantTypes);
   if (o.tmpTypes) base = base.concat(o.tmpTypes);
   return base;
@@ -1017,7 +1035,7 @@ function chooseFor(s: GameState, o: GameObject): string | undefined {
   for (const id of [...p.library, ...p.hand, ...p.battlefield, ...p.graveyard, ...p.command]) {
     const d = obj(s, id).def;
     if (o.def.chooseType === 'color') colorsOf(d).forEach(bump);
-    else if (d.type === 'creature') subtypesOf(d).forEach(bump);
+    else if (d.type === 'creature') printedSubtypes(d).forEach(bump);
   }
   let best: string | undefined;
   let n = 0;
@@ -1035,7 +1053,7 @@ export function typeChoices(s: GameState, p: Player): string[] {
   const tally = new Map<string, number>();
   for (const id of [...p.library, ...p.hand, ...p.battlefield, ...p.graveyard, ...p.command]) {
     const d = obj(s, id).def;
-    if (d.type === 'creature') for (const t of subtypesOf(d)) tally.set(t, (tally.get(t) ?? 0) + 1);
+    if (d.type === 'creature') for (const t of printedSubtypes(d)) tally.set(t, (tally.get(t) ?? 0) + 1);
   }
   return [...tally].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([k]) => k);
 }
@@ -2795,6 +2813,16 @@ function spellCostBase(s: GameState, o: GameObject, a: { x?: number; gy?: 'flash
 
 const modeCache = new WeakMap<Ability, Ability[]>();
 
+/** Effects that hurt their target: an extra mode target with one of these is offered opponents' permanents first. */
+const PLAYER_SPECS = new Set<TargetSpec>(['any', 'player', 'opponent']);
+const HARMFUL = new Set<Effect['k']>(['destroy', 'damage', 'exile', 'bounce', 'tapTarget', 'counter', 'steal', 'mill']);
+
+/** A target kind in words, for the prompt of a mode's own target. */
+function targetWords(spec: TargetSpec): string {
+  if (spec === 'powerCreature') return 'creature with power 4 or greater';
+  return spec.replace(/([A-Z])/g, ' $1').toLowerCase();
+}
+
 /** The choices a modal spell offers: each mode, or each pair of modes for "choose two". */
 export function modeOptions(spell: Ability | undefined): Ability[] {
   if (!spell?.modes) return [];
@@ -2805,9 +2833,31 @@ export function modeOptions(spell: Ability | undefined): Ability[] {
     r = [];
     const ms = spell.modes;
     for (let mask = 1; mask < 1 << ms.length; mask++) {
-      // The set keeps the target of its first targeted mode (Will of the Temur).
-      const aimed = ms.find((m, i) => mask & (1 << i) && m.target);
-      r.push({ effects: ms.flatMap((m, i) => (mask & (1 << i) ? m.effects : [])), ...(aimed?.target ? { target: aimed.target } : {}), ...(aimed?.targetFilter ? { targetFilter: aimed.targetFilter } : {}) });
+      const chosen = ms.map((m, i) => ({ m, i })).filter(({ i }) => mask & (1 << i));
+      const aimed = chosen.filter(({ m }) => m.target);
+      const extra = chosen.length - 1;
+      const cost: Partial<Ability> = {};
+      if (extra > 0 && spell.escalate?.mana) cost.extraCost = Array.from({ length: extra }).reduce<Cost>((c) => addCosts(c, spell.escalate?.mana as Cost), { generic: 0 });
+      if (extra > 0 && spell.escalate?.tap) cost.tapCost = spell.escalate.tap * extra;
+      if (aimed.length < 2) {
+        // One target at most: the set keeps the target of its targeted mode (Will of the Temur).
+        const one = aimed[0]?.m;
+        r.push({ effects: chosen.flatMap(({ m }) => m.effects), ...(one?.target ? { target: one.target } : {}), ...(one?.targetFilter ? { targetFilter: one.targetFilter } : {}), ...cost });
+        continue;
+      }
+      // Several targets: the first targeted mode's is chosen with the Cast, the others right after (`extraTargets`).
+      // Each mode's effects run on its own target, behind a `modeTarget` marker.
+      // A mode that can target a player takes the Cast's target (the others pick permanents).
+      const first = aimed.find(({ m }) => PLAYER_SPECS.has(m.target as TargetSpec)) ?? (aimed[0] as { m: Ability; i: number });
+      const rest = aimed.filter((x) => x !== first);
+      const effects: Effect[] = chosen.flatMap(({ m, i }) => (m.target ? [{ k: 'modeTarget' as const, pick: i === first.i ? -1 : rest.findIndex((x) => x.i === i), n: m.effects.length }, ...m.effects] : m.effects));
+      r.push({
+        effects,
+        target: first.m.target as TargetSpec,
+        ...(first.m.targetFilter ? { targetFilter: first.m.targetFilter } : {}),
+        extraTargets: rest.map(({ m, i }) => ({ target: m.target as TargetSpec, ...(m.targetFilter ? { targetFilter: m.targetFilter } : {}), kind: `${targetWords(m.target as TargetSpec)} (mode ${i + 1})` as PickKind, friendly: !m.effects.some((e) => HARMFUL.has(e.k)) })),
+        ...cost,
+      });
     }
     modeCache.set(spell, r);
   }
@@ -2939,6 +2989,9 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
         modes.forEach((m, mode) => {
           // Will of the Temur: both modes only while you control a commander.
           if (def.spell?.bothIfCommander && mode === 2 && !commander) return;
+          // Escalate by tapping creatures; every other mode's own target must exist.
+          if (m.tapCost && tapCandidates(s, p, {}).length < m.tapCost) return;
+          if (m.extraTargets?.some((x) => !modeTargetChoices(s, p.id, x).length)) return;
           if (!pays(mode)) return;
           if (m.target) {
             for (const t of enumTargets(s, m.target, p.id, undefined, true, m.targetFilter)) out.push(castAction(id, t, x, mode, gy, v));
@@ -3463,8 +3516,8 @@ export function legalActions(s: GameState): Action[] {
     const taken = new Set(item.picks ?? []);
     // Only choices that still leave a legal target for every remaining kind.
     const kind = a.kinds[0] as PickKind;
-    const picks = decimateChoices(s, p.id, kind, taken)
-      .filter((o) => canFillKinds(s, p.id, a.kinds.slice(1), new Set([...taken, o.id])))
+    const picks = decimateChoices(s, p.id, kind, taken, item.ability)
+      .filter((o) => canFillKinds(s, p.id, a.kinds.slice(1), new Set([...taken, o.id]), item.ability))
       .map((o): Action => ({ type: 'PickTarget', id: o.id }));
     if (!optionalKind(kind)) return picks;
     // Optional (Blade Beam): the engine takes an opponent's best creature, but none of its own.
@@ -3820,6 +3873,21 @@ export function applyAction(
       if (zone === 'exile') fireOn(s, p.id, 'playFromExile');
       if (zemo !== undefined && s.objects[zemo] && onBattlefield(s, s.objects[zemo] as GameObject) && (s.objects[zemo] as GameObject).def.triggers?.some((t) => t.mvCapPower)) addCounters(s, s.objects[zemo] as GameObject, 1, p.id);
       if (!payWard(s, p.id, action.target ?? null)) (s.stack[s.stack.length - 1] as StackItem).fizzle = true;
+      // "One or more" modes: escalate by tapping creatures, and the other modes' targets, chosen now.
+      {
+        const top = s.stack[s.stack.length - 1] as StackItem;
+        const tapN = top.kind === 'spell' ? top.ability.tapCost : undefined;
+        if (tapN) {
+          const can = tapCandidates(s, p, {});
+          if (can.length > tapN) s.tapAsks.push({ player: p.id, n: tapN, filter: {} });
+          else for (const c of can.slice(0, tapN)) c.tapped = true;
+        }
+        const extra = top.kind === 'spell' ? top.ability.extraTargets : undefined;
+        if (extra?.length) {
+          top.picks = [];
+          s.pickAsks.push({ player: p.id, item: top.id, kinds: extra.map((x) => x.kind) });
+        }
+      }
       // Decimate: its caster chooses one target of each kind now.
       if (o.def.spell?.effects.some((e) => e.k === 'decimate')) s.pickAsks.push({ player: p.id, item: (s.stack[s.stack.length - 1] as StackItem).id, kinds: ['artifact', 'creature', 'enchantment', 'land'] });
       // Blade Beam: up to one tapped creature per controller, opponents first, chosen now.
@@ -4779,8 +4847,14 @@ function spellAway(s: GameState, item: StackItem, o: GameObject, resolved = fals
 function resolveTop(s: GameState): void {
   const item = s.stack.pop() as StackItem;
   const spec = item.ability.target;
+  const legalTarget = (sp: TargetSpec, t: Target | null | undefined, f?: CardFilter) => !!t && enumTargets(s, sp, item.controller, item.source, false, f).some((x) => sameTarget(x, t));
+  // Several modes with their own targets: it fizzles only when none of them is legal any more.
+  const extra = item.ability.extraTargets;
   const legal =
-    !item.fizzle && (!spec || (item.target !== null && enumTargets(s, spec, item.controller, item.source, false, item.ability.targetFilter).some((t) => sameTarget(t, item.target as Target))));
+    !item.fizzle &&
+    (!spec ||
+      legalTarget(spec, item.target, item.ability.targetFilter) ||
+      (!!extra && extra.some((x, k) => item.picks?.[k] !== undefined && legalTarget(x.target, { t: 'object', id: item.picks[k] as number }, x.targetFilter))));
 
   if (item.kind === 'spell') {
     const id = item.objectId as number;
@@ -5018,23 +5092,35 @@ function decimatePick(s: GameState, me: number, kind: PickKind, taken: Set<numbe
 }
 
 /** Every legal Decimate target of a kind, the engine's pick first: opponents' best, then your own least valuable. */
-function decimateChoices(s: GameState, me: number, kind: PickKind, taken: Set<number>): GameObject[] {
+function decimateChoices(s: GameState, me: number, kind: PickKind, taken: Set<number>, ab?: Ability): GameObject[] {
+  const mode = ab?.extraTargets?.find((x) => x.kind === kind);
+  if (mode) return modeTargetChoices(s, me, mode);
   if (optionalKind(kind)) {
     const seat = player(s, tappedSeat(kind));
     return seat.battlefield.map((id) => obj(s, id)).filter((o) => !taken.has(o.id) && isCreature(o) && o.tapped && !shielded(o, me))
       .sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
   }
-  const all = s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((o) => !taken.has(o.id) && DECIMATE_KINDS(s, o, kind) && !shielded(o, me));
+  const all = s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((o) => !taken.has(o.id) && DECIMATE_KINDS(s, o, kind as 'artifact' | 'creature' | 'enchantment' | 'land') && !shielded(o, me));
   const value = (o: GameObject) => (isCreature(o) ? creatureValue(s, o) : manaValue(o.def.cost));
   const theirs = all.filter((o) => o.owner !== me).sort((a, b) => value(b) - value(a) || a.id - b.id);
   const mine = all.filter((o) => o.owner === me).sort((a, b) => value(a) - value(b) || a.id - b.id);
   return [...theirs, ...mine];
 }
 
+/** The legal targets of a mode's own target (any permanent the spec allows; the same one may be the target of another mode), the engine's pick first. */
+function modeTargetChoices(s: GameState, me: number, mode: NonNullable<Ability['extraTargets']>[number]): GameObject[] {
+  const all = enumTargets(s, mode.target, me, undefined, true, mode.targetFilter).flatMap((t) => (t.t === 'object' && s.objects[t.id] ? [s.objects[t.id] as GameObject] : []));
+  const value = (o: GameObject) => (isCreature(o) ? creatureValue(s, o) : manaValue(o.def.cost));
+  // Helping modes: your most valuable first; hurting modes: opponents' best first, then your least valuable.
+  const theirs = all.filter((o) => o.owner !== me).sort((a, b) => value(b) - value(a) || a.id - b.id);
+  const mine = all.filter((o) => o.owner === me).sort((a, b) => (mode.friendly ? value(b) - value(a) : value(a) - value(b)) || a.id - b.id);
+  return mode.friendly ? [...mine, ...theirs] : [...theirs, ...mine];
+}
+
 function legalPickCount(s: GameState, a: PendingPick): number {
   const item = s.stack.find((i) => i.id === a.item) as StackItem;
   const taken = new Set(item.picks ?? []);
-  const n = decimateChoices(s, a.player, a.kinds[0] as PickKind, taken).filter((o) => canFillKinds(s, a.player, a.kinds.slice(1), new Set([...taken, o.id]))).length;
+  const n = decimateChoices(s, a.player, a.kinds[0] as PickKind, taken, item.ability).filter((o) => canFillKinds(s, a.player, a.kinds.slice(1), new Set([...taken, o.id]), item.ability)).length;
   return n > 0 && optionalKind(a.kinds[0] as PickKind) ? n + 1 : n;
 }
 
@@ -5042,10 +5128,10 @@ const optionalKind = (k: PickKind): k is `tapped:${number}` => k.startsWith('tap
 const tappedSeat = (k: `tapped:${number}`): number => Number(k.slice('tapped:'.length));
 
 /** Whether each of `kinds` can still get its own target, none of them in `taken`. */
-function canFillKinds(s: GameState, me: number, kinds: PickKind[], taken: Set<number>): boolean {
+function canFillKinds(s: GameState, me: number, kinds: PickKind[], taken: Set<number>, ab?: Ability): boolean {
   if (!kinds.length) return true;
-  if (optionalKind(kinds[0] as PickKind)) return canFillKinds(s, me, kinds.slice(1), taken);
-  return decimateChoices(s, me, kinds[0] as PickKind, taken).some((o) => canFillKinds(s, me, kinds.slice(1), new Set([...taken, o.id])));
+  if (optionalKind(kinds[0] as PickKind)) return canFillKinds(s, me, kinds.slice(1), taken, ab);
+  return decimateChoices(s, me, kinds[0] as PickKind, taken, ab).some((o) => canFillKinds(s, me, kinds.slice(1), new Set([...taken, o.id]), ab));
 }
 
 /** Decimate can be cast only when there is a legal target of every kind. */
@@ -5190,6 +5276,18 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
     if (raw.onlyFromHand && !item.fromHand) continue;
     const e = scaleX(s, item.controller, raw, item.x);
     switch (e.k) {
+      case 'modeTarget': {
+        // The next mode runs on its own target; with that target gone, its effects are skipped.
+        if (item.castTarget === undefined) item.castTarget = item.target ?? null;
+        const ex = e.pick >= 0 ? item.ability.extraTargets?.[e.pick] : undefined;
+        const id = e.pick >= 0 ? item.picks?.[e.pick] : undefined;
+        const t: Target | null = e.pick < 0 ? item.castTarget : id !== undefined ? { t: 'object', id } : null;
+        const sp = e.pick < 0 ? item.ability.target : ex?.target;
+        const ok = !!t && !!sp && enumTargets(s, sp, me.id, item.source, false, e.pick < 0 ? item.ability.targetFilter : ex?.targetFilter).some((x) => sameTarget(x, t));
+        item.target = ok ? t : null;
+        runAbility(s, item, i + 1 + (ok ? 0 : e.n));
+        return;
+      }
       case 'damage': {
         let dn = e.n;
         if (e.subjectPower) {
@@ -9840,11 +9938,21 @@ function settle(s: GameState): void {
     }
     s.modeAsks = s.modeAsks.filter((id) => s.stack.some((i) => i.id === id));
     if (s.modeAsks.length) {
+      // Triggers that already happened go on the stack too (they may ask their own choice first).
+      if (s.pending.length > 0) {
+        flushPending(s);
+        continue;
+      }
       s.decider = (s.stack.find((i) => i.id === s.modeAsks[0]) as StackItem).controller;
       return;
     }
     s.targetAsks = s.targetAsks.filter((id) => s.stack.some((i) => i.id === id));
     if (s.targetAsks.length) {
+      // Triggers that already happened go on the stack too (they may ask their own choice first).
+      if (s.pending.length > 0) {
+        flushPending(s);
+        continue;
+      }
       s.decider = (s.stack.find((i) => i.id === s.targetAsks[0]) as StackItem).controller;
       return;
     }
