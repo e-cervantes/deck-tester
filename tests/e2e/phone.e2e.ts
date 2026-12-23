@@ -354,6 +354,41 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('reads mobile card text offline and distinguishes both Typhoid Mary attack conditions', async () => {
+    for (const [actions, choice] of [[322, 'Random choice'], [476, 'Controller chooses']] as const) {
+      const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+      try {
+        await page.addInitScript((save: string) => {
+          localStorage.setItem('deck-tester:current-game', save);
+          localStorage.setItem('deck-tester:images', 'off');
+        }, effectSave(12, actions, 'DoomPrevails_MSC'));
+        await page.goto(URL);
+        await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+        const zone = actions === 322 ? '[data-testid=hand]' : '[data-oids~="26"]';
+        const name = 'Typhoid Mary, Fractured';
+        await page.locator(zone).getByRole('button', { name }).tap({ timeout: 5000 });
+        await ctx.setOffline(true);
+        const sheet = page.getByRole('dialog', { name });
+        expect(await sheet.getByTestId('attack-note').innerText()).toContain(choice);
+        expect(await sheet.locator('.printed-cost span').allTextContents()).toEqual(['1', 'B', 'R']);
+        const text = sheet.getByText(/Whenever Typhoid Mary attacks/);
+        const toggle = sheet.getByText('Card text', { exact: true });
+        for (const [width, height] of [[360, 640], [740, 360]] as const) {
+          await page.setViewportSize({ width, height });
+          expect(await text.isVisible()).toBe(true);
+          expect(await text.evaluate((el: Element) => el.clientWidth)).toBeGreaterThan(300);
+          expect(await sheet.evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          await page.screenshot({ path: `${SHOTS}/card-text-${actions}-${width}.png` });
+          await toggle.tap();
+          expect(await text.isVisible()).toBe(false);
+          await toggle.tap();
+        }
+        await sheet.getByRole('button', { name: 'Close' }).tap();
+        expect(errors).toEqual([]);
+      } finally { await ctx.close(); }
+    }
+  });
+
   it('connects a mobile block across rotation and shows surviving creature damage', async () => {
     const { ctx, page, errors } = await newContext({ speed: 'normal' });
     await page.addInitScript((save: string) => {
