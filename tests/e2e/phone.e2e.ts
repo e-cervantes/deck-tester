@@ -137,9 +137,9 @@ afterAll(async () => {
 
 // Play seeded games of a fully supported precon (all four seats) to a decision just before an effect, then resume in Chromium.
 const DECK = 'ReignOfDragons_FDC';
-function effectSave(seed: number, actions: number) {
+function effectSave(seed: number, actions: number, deck = DECK) {
   const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
-  const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill(DECK), actions: [] }, read('cards'), read('decks'));
+  const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill(deck), actions: [] }, read('cards'), read('decks'));
   const human = makeBot(1, 31);
   for (let i = 0; i < actions; i++) {
     if (session.state.decider === 0) session.apply(session.autoAction() ?? human(session.state, session.legal()));
@@ -212,6 +212,29 @@ describe('desktop table', () => {
     expect(await page.getByTestId('inspector').locator('h2').textContent()).toBe(name);
     await card.click();
     await page.getByRole('dialog').waitFor();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('goes on with the bots after an up-to choice is confirmed', async () => {
+    const { ctx, page, errors } = await newContext({ desktop: true, viewport: { width: 1366, height: 768 } });
+    // Promise of Loyalty (a bot's) asks us which creature keeps its vow counter; the bots act next.
+    // Reign of Dragons never gives us an up-to choice, so this save uses another 100% deck.
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 722, 'CounterBlitzFinalFantasyX_FIC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: /Promise of Loyalty/ });
+    await sheet.waitFor({ timeout: 6000 });
+    // Let the bot loop that showed the sheet finish, as a player taking a moment to choose would.
+    await page.waitForTimeout(3000);
+    await sheet.locator('button', { hasText: /^Scholar of New Horizons/ }).last().click();
+    expect(await page.getByTestId('my-life').innerText()).toMatch(/^47/);
+    await page.getByTestId('upto-done').click();
+    // Before the fix the game stopped here; now a bot's Tidus trigger resolves and hits us for 4.
+    await expect.poll(async () => (await page.getByTestId('my-life').innerText()).trim().slice(0, 2), { timeout: 15_000 }).toBe('43');
     expect(errors).toEqual([]);
     await ctx.close();
   });

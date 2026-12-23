@@ -3847,6 +3847,8 @@ export function applyAction(
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
+      // Named now: a destroyed or fought token is gone afterwards (Wakka destroying a Treasure).
+      const names = a.chosen.map((id) => s.objects[id]?.def.name ?? 'a token').join(', ');
       for (const id of a.chosen) {
         const c = s.objects[id];
         if (!c || !onBattlefield(s, c)) continue;
@@ -3874,7 +3876,6 @@ export function applyAction(
         else if (a.what === 'shield') c.shield = (c.shield ?? 0) + 1;
         else addCounters(s, c, a.n, a.player);
       }
-      const names = a.chosen.map((id) => obj(s, id).def.name).join(', ');
       log(s, !a.chosen.length ? `chooses no creature for ${a.sourceName}`
         : a.what === 'damage' ? `${a.sourceName} deals ${a.n} damage to ${names}`
         : a.what === 'noBlock' ? `${names} can't block this turn (${a.sourceName})`
