@@ -104,7 +104,7 @@ describe('Doom Prevails, batch 1', () => {
 
   it('Ultron pays {1} for a Robot Villain when a creature connives', () => {
     let s = blankGame();
-    giveLands(s, 0, ['C']);
+    giveLands(s, 0, ['U']);
     const u = give(s, 0, card('Ultron, Unlimited'), 'battlefield', { ready: true });
     give(s, 0, creature('Junk', 1, 1), 'hand');
     s = act(s, { type: 'PassMain' });

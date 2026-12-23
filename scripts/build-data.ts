@@ -3,10 +3,17 @@
  * Usage: npm run data:build  (after npm run data:fetch)
  * Writes public/data/cards.json, decks.json and meta.json.
  */
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { deckCoverage, validateDeck, type CardLibrary, type DeckEntry } from '../src/data/library';
 import { convertDeck, type RawDeck } from '../src/data/mtgjson';
 import { generatePracticeDecks } from '../src/data/practice';
+
+/**
+ * Practice decks are frozen in src/data/practice-decks.json: saved games and replays keep only deck ids and
+ * actions, so a deck list must not change when more cards become supported. Run with --regen-practice to
+ * generate them again from the supported cards (this changes every saved practice game).
+ */
+const FROZEN = 'src/data/practice-decks.json';
 
 const IN = 'data/cache/decks';
 const OUT = 'public/data';
@@ -36,7 +43,13 @@ for (const d of [...decks].sort((a, b) => Number(collector(a)) - Number(collecto
 for (const d of dropped) decks.splice(decks.indexOf(d), 1);
 if (dropped.length) console.log(`${dropped.length} duplicate decks left out: ${dropped.map((d) => d.id).join(', ')}`);
 
-const practice = generatePracticeDecks(lib);
+const regen = process.argv.includes('--regen-practice') || !existsSync(FROZEN);
+const practice: DeckEntry[] = regen ? generatePracticeDecks(lib) : JSON.parse(readFileSync(FROZEN, 'utf8'));
+if (regen) writeFileSync(FROZEN, `${JSON.stringify(practice, null, 1)}\n`);
+for (const d of practice) {
+  const unsupported = [...d.commanders, ...d.cards.map((c) => c[0])].filter((n) => !lib[n] || lib[n]?.flagged);
+  if (unsupported.length) throw new Error(`${d.id} has cards that are no longer supported: ${unsupported.join(', ')} (run with --regen-practice)`);
+}
 const all = [...practice, ...decks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name))];
 
 let bad = 0;

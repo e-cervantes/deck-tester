@@ -60,7 +60,9 @@ export function generatePracticeDecks(lib: CardLibrary, minSpells = 26): DeckEnt
         return mv >= 3 && mv <= 6 && !d.keywords?.includes('defender');
       })
       .sort((a, b) => strength(b) - strength(a) || a.name.localeCompare(b.name));
-    const cmdPool = legends.length ? legends : standIns;
+    // A legend of the deck's colours comes before a colourless one (a colourless 7-drop fits every deck).
+    const coloured = legends.filter((d) => (d.identity?.length ?? 0) > 0);
+    const cmdPool = coloured.length ? coloured : legends.length ? legends : standIns;
     const commander = cmdPool.sort((a, b) => strength(b) - strength(a) || a.name.localeCompare(b.name))[0];
     if (!commander) continue;
     const rest = pool.filter((d) => d.name !== commander.name);
