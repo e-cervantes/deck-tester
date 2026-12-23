@@ -1449,6 +1449,275 @@ export function compileCard(raw: RawCard): Compiled {
       triggers.push({ on: 'etb', effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, ...(type === 'creature' ? { other: true } : {}) }] });
       continue;
     }
+    // Revival Trance (Final Fantasy VI)
+    if (/^At the beginning of combat on your turn, mill two cards\. ~ gains flying until end of turn\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', effects: [{ k: 'mill', n: 2 }, { k: 'selfKeyword', keyword: 'flying' }] });
+      continue;
+    }
+    if (/^Whenever ~ deals combat damage to a player, you may pay \{2\}\. When you do, return target creature card with power 3 or less from your graveyard to the battlefield tapped\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, pay: { generic: 2 }, target: 'graveyardCreature', targetFilter: { maxPower: 3 }, effects: [{ k: 'reanimate', tapped: true }] });
+      continue;
+    }
+    if (/^When ~ enters, discard any number of cards, then draw that many cards plus one\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'rummageAny' }, { k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^Whenever one or more other creatures you control enter, if one or more of them entered from a graveyard or was cast from a graveyard, put a \+1\/\+1 counter on each creature you control\.?$/i.test(line)) {
+      triggers.push({ on: 'gyEnter', filter: { type: 'creature' }, effects: [{ k: 'countersAll', filter: { type: 'creature' } }] });
+      continue;
+    }
+    if (/^\{3\}\{W\}, \{T\}, Exile two creature cards from your graveyard, Sacrifice ~: An opponent chooses one of the exiled cards\. You put that card on the bottom of your library and return the other to the battlefield tapped\. You become the monarch\.?$/i.test(line)) {
+      activated.push({ mana: { generic: 3, W: 1 }, tap: true, sacrifice: true, cond: { gyCreatures: 2 }, effects: [{ k: 'coinOfFate' }] });
+      continue;
+    }
+    if (/^~ costs \{1\} less to cast for each creature card in your graveyard\.?$/i.test(line)) {
+      def.selfReduce = { count: { of: 'graveyard', filter: { type: 'creature' } }, per: 1 };
+      continue;
+    }
+    if (/^Whenever one or more creature cards leave your graveyard, put a \+1\/\+1 counter on ~\.?$/i.test(line)) {
+      triggers.push({ on: 'gyLeave', effects: [{ k: 'countersSelf', n: 1 }] });
+      continue;
+    }
+    if (/^When ~ enters, return up to one target creature card with mana value 3 or less from your graveyard to the battlefield\. Then put a \+1\/\+1 counter on ~ for each creature you control\.?$/i.test(line)) {
+      // The counter trigger goes on the stack first, so the return resolves before it.
+      triggers.push({ on: 'etb', effects: [{ k: 'countersSelf', n: 0, byX: 1, xFrom: { of: 'permanents', filter: { type: 'creature' } } }] });
+      triggers.push({ on: 'etb', target: 'graveyardCreature', mayTarget: true, targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }] });
+      continue;
+    }
+    if (/^Exile each opponent's graveyard\. When you do, choose up to one target creature card exiled this way\. Create a token that's a copy of that card, except it's an artifact and it loses all other card types\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'espers' }] };
+      continue;
+    }
+    if (/^Whenever ~ deals combat damage to a player, you may sacrifice it\. When you do, return target creature card from your graveyard to the battlefield\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, target: 'graveyardCreature', mayTarget: true, effects: [{ k: 'sacSelf' }, { k: 'reanimate' }] });
+      continue;
+    }
+    if ((m = /^(\{[^:]+\}): Return ~ from your graveyard to the battlefield tapped\.?$/i.exec(line))) {
+      activated.push({ mana: parseManaCost(m[1]).cost, tap: false, fromGraveyard: true, effects: [{ k: 'returnSelf', counters: 0, tapped: true }] });
+      continue;
+    }
+    if (/^Whenever you attack with one or more legendary creatures, you may pay \{2\}\{B\}\. If you do, return ~ from your graveyard to the battlefield tapped and attacking\.?$/i.test(line)) {
+      triggers.push({ on: 'youAttack', fromGraveyard: true, cond: { legendaryAttacker: true }, pay: { generic: 2, B: 1 }, effects: [{ k: 'returnSelf', counters: 0, tapped: true, attacking: true }] });
+      continue;
+    }
+    if (/^Mill three cards\. Then starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen\. Return each card chosen this way to the battlefield under your control\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'rejoin' }] };
+      continue;
+    }
+    if (/^Whenever ~ deals combat damage to a player, you may sacrifice another nonland permanent\. If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', self: true, effects: [{ k: 'throw' }] });
+      continue;
+    }
+    if (/^When ~ enters, mill three cards\. Then put X \+1\/\+1 counters on ~, where X is twice the number of creature cards in your graveyard\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'mill', n: 3 }, { k: 'countersSelf', n: 0, byX: 2, xFrom: { of: 'graveyard', filter: { type: 'creature' } } }] });
+      continue;
+    }
+    if (/^At the beginning of each end step, if a card left your graveyard this turn, ~ deals damage equal to its power to each opponent\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', who: 'any', cond: { gyLeft: true }, effects: [{ k: 'powerToEachOpp' }] });
+      continue;
+    }
+    if (/^At the beginning of combat on your turn, you may have ~ become a copy of another target creature you control until end of turn, except its name is ~\. If you do, ~ and that creature each get \+2\/\+0 and gain haste until end of turn and attack this turn if able\.?$/i.test(line)) {
+      triggers.push({ on: 'combatStart', target: 'otherOwnCreature', mayTarget: true, effects: [{ k: 'gogo' }] });
+      continue;
+    }
+    if ((m = /^Blitz—((?:\{[^}]+\})+)(, Discard a card)?\.?$/i.exec(line))) {
+      def.blitz = { cost: parseManaCost(m[1]).cost, ...(m[2] ? { discard: 1 } : {}) };
+      continue;
+    }
+    if (def.blitz && /^You may cast ~ from your graveyard using its blitz ability\.?$/i.test(line)) {
+      def.blitz = { ...def.blitz, fromGraveyard: true };
+      continue;
+    }
+    if ((m = /^Each player may discard their hand and draw (five|seven) cards\. Then ~ deals (\d+) damage to each opponent who discarded their hand this way\.?$/i.exec(line))) {
+      def.spell = { effects: [{ k: 'wheelMay', n: m[1] === 'five' ? 5 : 7, damage: Number(m[2]) }] };
+      continue;
+    }
+    if (/^When ~ dies, each player may discard their hand and draw seven cards\.?$/i.test(line)) {
+      triggers.push({ on: 'dies', effects: [{ k: 'wheelMay', n: 7 }] });
+      continue;
+    }
+    if (/^(?:Sketch and Lore — )?\{2\}\{R\}, \{T\}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card\. You may cast that card without paying its mana cost\. If you cast a creature spell this way, it gains haste and "At the beginning of the end step, sacrifice ~\." Activate only as a sorcery\.?$/i.test(line)) {
+      activated.push({ mana: { generic: 2, R: 1 }, tap: true, sorcery: true, target: 'opponent', effects: [{ k: 'strago' }] });
+      continue;
+    }
+    if (creatureSaga && /^Exile an instant or sorcery card from each graveyard\.?$/i.test(line)) {
+      (def.saga ??= []).push({ effects: [{ k: 'valigarmandaExile' }] });
+      continue;
+    }
+    if (creatureSaga && /^II, III, IV — Add \{R\} for each lore counter on this Saga\. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell\.?$/i.test(line)) {
+      const ch = { effects: [{ k: 'valigarmandaCast' as const }] };
+      (def.saga ??= []).push(ch, ch, ch);
+      continue;
+    }
+    if (/^At the beginning of combat on your turn, choose one at random —$/i.test(line)) {
+      const bullets: string[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*/, ''));
+      if (bullets.length === 3 && /other creatures you control get \+3\/\+0 and gain trample/i.test(bullets[0] as string) && /discard your hand, then draw four/i.test(bullets[1] as string) && /deals 5 damage to any target/i.test(bullets[2] as string)) {
+        triggers.push({
+          on: 'combatStart',
+          effects: [{ k: 'pickOne', random: true, options: [[{ k: 'pumpAll', power: 3, toughness: 0, keywords: ['trample'], others: true }], [{ k: 'discardHandDraw', n: 4 }], [{ k: 'damageBestAny', n: 5 }]] }],
+        });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn\.?$/i.test(line)) {
+      def.pray = { filter: { type: 'creature' }, thisTurn: true };
+      continue;
+    }
+    if (/^Once during each of your turns, you may cast an artifact spell from your graveyard\. If you cast a spell this way, that artifact enters tapped\.?$/i.test(line)) {
+      def.pray = { filter: { artifact: true }, tapped: true };
+      continue;
+    }
+    if (/^Whenever you attack, you may pay \{1\} and discard a card\. If you do, draw a card\.?$/i.test(line)) {
+      triggers.push({ on: 'youAttack', pay: { generic: 1 }, effects: [{ k: 'rummage', n: 1, must: true }] });
+      continue;
+    }
+    if (/^Whenever ~ attacks, it gets \+X\/\+0 until end of turn, where X is the greatest mana value among artifacts you control\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'pump', power: 0, toughness: 0, powerOnly: true, byX: 1, xFrom: { of: 'greatestArtifactMv' } }] });
+      continue;
+    }
+    if (/^At the beginning of your end step, exile a card at random from each opponent's graveyard\. You may cast any number of spells from among cards exiled this way without paying their mana costs\. Then each player who owns a spell you cast this way loses life equal to its mana value\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', effects: [{ k: 'kefka' }] });
+      continue;
+    }
+    if (/^~ can't be blocked by creatures with greater power\.?$/i.test(line)) {
+      keywords.add('notByGreater');
+      continue;
+    }
+    if (/^Whenever ~ attacks, each player mills a card\. If a land card was milled this way, create a Treasure token\. Until end of turn, you may cast a spell from among those cards\.?$/i.test(line)) {
+      triggers.push({ on: 'attacks', effects: [{ k: 'mug' }] });
+      continue;
+    }
+    if (/^At the beginning of your end step, each player may discard a card\. Each player who discarded a card this way draws a card\. If a creature card was discarded this way, you create a 1\/2 white Moogle creature token with lifelink\. Then if a noncreature card was discarded this way, put a \+1\/\+1 counter on each Moogle you control\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', effects: [{ k: 'mogDance' }] });
+      continue;
+    }
+    if (/^When ~ enters, create The Blackjack, a legendary 3\/3 colorless Vehicle artifact token with flying and crew 2\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'blackjack' }] });
+      continue;
+    }
+    if (/^Whenever a Vehicle you control deals combat damage to a player, flip a coin\.?$/i.test(line)) {
+      triggers.push({ on: 'combatDamage', filter: { subtype: 'Vehicle' }, effects: [{ k: 'coinTreasure' }] });
+      continue;
+    }
+    if (/^Whenever you win a coin flip, create two tapped Treasure tokens\.?$/i.test(line) && triggers.some((t) => t.effects.some((e) => e.k === 'coinTreasure'))) {
+      continue; // part of the coin flip trigger (its only coin)
+    }
+    if (/^As long as there are fewer than eight cards in your graveyard, ~ isn't a creature\.?$/i.test(line)) {
+      def.creatureIfGy = 8;
+      continue;
+    }
+    if (/^\{T\}, Mill a card: Target player adds one mana of any color\.?$/i.test(line)) {
+      mana = { colors: [], any: true, amount: 1, millOnTap: 1 };
+      continue;
+    }
+    if (/^\{T\}, Mill a card: Add \{C\}\.?$/i.test(line)) {
+      mana = { colors: [], amount: 1, millOnTap: 1 };
+      continue;
+    }
+    if ((m = /^(When ~ enters|Whenever ~ attacks), you may return target permanent card with mana value 3 or less from your graveyard to the battlefield\.?$/i.exec(line))) {
+      triggers.push({ on: /enters/i.test(m[1] as string) ? 'etb' : 'attacks', target: 'graveyardPermanent', mayTarget: true, targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }] });
+      continue;
+    }
+    if (/^For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker\. Then each player sacrifices all other nonland permanents they control\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'tragic' }] };
+      continue;
+    }
+    if (/^At the beginning of each opponent's end step, that player chooses up to two creatures they control, then sacrifices the rest\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', who: 'opp', effects: [{ k: 'keepTwo' }] });
+      continue;
+    }
+    if (/^Put target creature card from a graveyard onto the battlefield under your control\. You lose life equal to that card's mana value\.?$/i.test(line)) {
+      def.spell = { target: 'graveyardCreatureAny', effects: [{ k: 'reanimate', mine: true, loseMv: true }] };
+      continue;
+    }
+    if (/^Put all creature cards from all graveyards onto the battlefield under your control\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'riseAll' }] };
+      continue;
+    }
+    if (/^Intimidate$/i.test(line)) {
+      keywords.add('intimidate');
+      continue;
+    }
+    if (/^When ~ enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', perOpp: true, target: 'graveyardCreatureAny', effects: [{ k: 'reanimate', mine: true }] });
+      continue;
+    }
+    if (/^When ~ enters, target opponent may have you draw three cards\. If the player doesn't, you mill three cards, then ~ deals damage to that player equal to the total mana value of those cards\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'opponent', effects: [{ k: 'gearhulk' }] });
+      continue;
+    }
+    if (/^Undying$/i.test(line)) {
+      def.undying = true;
+      continue;
+    }
+    if (/^Whenever ~ or another creature enters from your graveyard, that creature deals damage equal to its power to any target\.?$/i.test(line)) {
+      triggers.push({ on: 'gyEnter', includeSelf: true, target: 'any', effects: [{ k: 'damage', n: 0, subjectPower: true }] });
+      continue;
+    }
+    if (/^Exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent\.?$/i.test(line)) {
+      def.spell = { target: 'opponentNonland', effects: [{ k: 'exileSameName' }] };
+      continue;
+    }
+    if ((m = /^\{T\}, Pay (\d+) life, Sacrifice ~: Return target creature card from your graveyard to the battlefield\. Activate only as a sorcery\.?$/i.exec(line))) {
+      activated.push({ tap: true, life: Number(m[1]), sacrifice: true, sorcery: true, target: 'graveyardCreature', effects: [{ k: 'reanimate' }] });
+      continue;
+    }
+    if (/^Destroy all nonland permanents your opponents control\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'destroyOppNonland' }] };
+      continue;
+    }
+    if (/^\{T\}, Discard a card: Up to one target creature can't be blocked this turn\.?$/i.test(line)) {
+      activated.push({ tap: true, discard: 1, target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] });
+      continue;
+    }
+    if (/^Whenever ~ becomes untapped, you may pay \{2\}\. If you do, draw a card\.?$/i.test(line)) {
+      triggers.push({ on: 'untaps', pay: { generic: 2 }, effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^When ~ enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', effects: [{ k: 'ramp', n: 1, tapped: true }] });
+      continue;
+    }
+    if (/^\{1\}\{W\}, \{T\}, Exile ~: Choose one —$/i.test(line)) {
+      const bullets: string[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*/, ''));
+      if (bullets.length === 2 && /^Return target creature card with mana value 4 or less from your graveyard to the battlefield tapped\.?$/i.test(bullets[0] as string) && /^Exile target Skeleton, Spirit, or Zombie\.?$/i.test(bullets[1] as string)) {
+        const cost = { mana: { generic: 1, W: 1 }, tap: true, exileSelf: true };
+        activated.push({ ...cost, target: 'graveyardCreature', targetFilter: { maxMv: 4 }, effects: [{ k: 'phoenixDown' }] });
+        activated.push({ ...cost, target: 'permanent', targetFilter: { subtypeAny: ['Skeleton', 'Spirit', 'Zombie'] }, effects: [{ k: 'phoenixDown' }] });
+      } else issues.push(line);
+      continue;
+    }
+    if (/^When ~ enters, exile target creature an opponent controls until an opponent becomes the monarch\.?$/i.test(line)) {
+      triggers.push({ on: 'etb', target: 'opponentCreature', effects: [{ k: 'jail' }] });
+      continue;
+    }
+    if (/^Whenever one or more other creatures die, draw a card\. This ability triggers only once each turn\.?$/i.test(line)) {
+      triggers.push({ on: 'anyDies', oncePerTurn: true, effects: [{ k: 'draw', n: 1 }] });
+      continue;
+    }
+    if (/^Whenever another creature you control dies, create a Treasure token\.?$/i.test(line)) {
+      triggers.push({ on: 'anyDies', yours: true, effects: [{ k: 'treasure', n: 1 }] });
+      continue;
+    }
+    if ((m = /^Return that card from your graveyard to the battlefield instead if there are (seven) or more cards in your graveyard\.?$/i.exec(line)) && def.spell?.effects[0]?.k === 'regrow') {
+      def.spell = { ...def.spell, effects: [{ k: 'regrow', fieldIfGy: 7 }] };
+      continue;
+    }
+    if ((m = /^When ~ enters or dies, mill (three|two|four) cards\.?$/i.exec(line))) {
+      const n = COUNT_WORDS[(m[1] as string).toLowerCase()] as number;
+      triggers.push({ on: 'etb', effects: [{ k: 'mill', n }] }, { on: 'dies', effects: [{ k: 'mill', n }] });
+      continue;
+    }
+    if (/^~ deals 2 damage to each opponent\. Each opponent sacrifices a creature with the greatest power among creatures that player controls\.?$/i.test(line)) {
+      def.spell = { effects: [{ k: 'burnOthers', n: 2 }, { k: 'sacrifice', who: 'eachOpp', greatest: true }] };
+      continue;
+    }
+    if (/^\{2\}, \{T\}, Sacrifice ~: Destroy target nonbasic land an opponent controls\. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle\. You may search your library for a basic land card, put it onto the battlefield, then shuffle\.?$/i.test(line)) {
+      activated.push({ mana: { generic: 2 }, tap: true, sacrifice: true, target: 'permanent', targetFilter: { type: 'land', nonbasic: true, notYours: true }, effects: [{ k: 'demolish' }] });
+      continue;
+    }
     // Doom Prevails, batch 2
     if (/^nonland cards in your hand have miracle \{0\}\.?$/i.test(line)) {
       def.miracleZero = true;
