@@ -111,7 +111,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - For effects, also check that the effect happens within the first two or three steps after Continue.
   - A spell arrow needs a spell already on the stack in the save, aimed at something visible: you, your permanents or the opponent shown.
 
-## 12. From v0.51.0: cycling, changeling and escalate
+## 12. From v0.52.0: cycling, changeling and escalate
 
 - **Cycling and landcycling** are `Activate` actions on a card in hand with `cycling: true`. The existing label "Cycle · {cost} · Discard this card" fits both. Landcycling then opens the land search sheet. (The same label is also shown for suspend, which is wrong: suspend should say "Suspend".)
 - **Changeling** is a keyword (`changeling`); the status list shows "Every creature type".
