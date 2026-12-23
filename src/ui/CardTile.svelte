@@ -19,6 +19,7 @@
     selected?: boolean;
     attacking?: boolean;
     battlefield?: boolean;
+    fullCard?: boolean;
     size?: 'xs' | 'sm' | 'md' | 'lg';
     showImages?: boolean;
     /** How many identical tokens this tile stands for. */
@@ -29,7 +30,7 @@
     commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
   const inspect = getInspector();
   const isC = $derived(creature ?? def.type === 'creature');
   // Power/toughness above or below the printed card shows in green or red.
@@ -69,6 +70,7 @@
 <button
   class="tile {size}"
   class:battlefield
+  class:fullCard
   class:tapped
   class:sick
   class:selected
@@ -86,7 +88,7 @@
   {#if src}
     <img {src} alt={def.name} draggable="false" />
   {/if}
-  {#if battlefield || !src}
+  {#if (battlefield && !fullCard) || !src}
     <span class="name">{def.name}</span>
     {#if !battlefield && def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
     {#if !battlefield}<span class="type">{def.type}</span>{/if}
@@ -171,4 +173,17 @@
     border-radius: 6px; background: #000d; font-size: 12px;
   }
   .battlefield.tapped:has(.pt)::after { display: none; }
+  /* Use the complete printing at the same 5:7 ratio as the hand. */
+  .tile.fullCard {
+    width: clamp(29px, calc((100cqh - 8px) * 5 / 7), 56px);
+    height: auto; aspect-ratio: 5 / 7; border-radius: 5px; border-width: 1px;
+  }
+  .fullCard img { inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
+  .tile.fullCard .name { padding: 2px 1px; overflow-wrap: anywhere; font-size: clamp(7px, 12cqh, 9px); -webkit-line-clamp: 3; line-clamp: 3; }
+  .tile.fullCard .pt { font-size: clamp(9px, 15cqh, 11px); padding: 0 2px; right: 1px; bottom: 1px; }
+  .fullCard:has(.note) .pt { bottom: 12px; }
+  .fullCard.stacked .pt { bottom: 14px; }
+  .fullCard.tapped { transform: rotate(10deg) scale(.94); filter: saturate(.65); opacity: .9; }
+  .fullCard.tapped::after { padding: 0 2px; font-size: 11px; }
+  .fullCard .badge.count { padding: 0 2px; font-size: 9px; }
 </style>

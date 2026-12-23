@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import TouchAim from './TouchAim.svelte';
+  import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
   import { handOffset, landStacks, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
@@ -926,6 +928,40 @@
     else peekId = id;
   }
 
+  let aim = $state.raw<Aim>();
+  const combatSources = $derived(new Set(desktop ? [] : legal.flatMap(a =>
+    a.type === 'Attack' ? [a.id] : a.type === 'Block' ? [a.blocker] : [])));
+  const plays = (id: number) => optionsFor(id).filter(a => destination(a) !== undefined);
+  const aiming = $derived(aim ? plays(aim.id) : []);
+  const targets = $derived(new Set(aiming.flatMap(a => destination(a) ?? [])));
+  const hovered = $derived(aim && hit(aim.x, aim.y, targets));
+  const hint = $derived.by(() => {
+    const action = aiming.find(a => destination(a) === hovered);
+    if (action) return optionLabel(action);
+    if (targets.has('field')) return 'Drag onto the battlefield';
+    if (aiming[0]?.type === 'Attack') return 'Aim at an opponent portrait';
+    if (aiming[0]?.type === 'Block') return 'Aim at an attacker';
+    return 'Aim at a glowing target';
+  });
+  const gesture: Gesture = {
+    canStart: id => !desktop && !sheet && !animating && (combatSources.has(id) ||
+      (me.hand.includes(id) && plays(id).length > 0)),
+    move: next => { aim = next; },
+    drop: point => {
+      if (desktop || sheet || animating || !aim || Math.hypot(point.startY - point.y, point.startX - point.x) < 24) return;
+      const key = hit(point.x, point.y, targets);
+      if (!key) return;
+      const matches = plays(point.id).filter(a => destination(a) === key);
+      const action = matches[0];
+      if (!action) return;
+      // Let the existing picker handle modes, variable costs and alternate casts.
+      if (matches.length > 1 || (action.type === 'Cast' && (action.mode !== undefined ||
+        action.x !== undefined || action.choose !== undefined || action.with !== undefined))) {
+        tapCard(point.id);
+      } else void act(action);
+    },
+  };
+
   let swipeX: number | null = null;
   const swipeStart = (e: PointerEvent) => (swipeX = desktop || (e.target as Element).closest('.host') ? null : e.clientX);
   function swipeEnd(e: PointerEvent) {
@@ -945,14 +981,14 @@
   {#each list as st (st.o.id)}
     {@const o = st.o}
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
-    <span class="host" data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
+    <span class="host" class:combatSource={combatSources.has(o.id)} data-drop={'object-' + o.id} class:aimable={targets.has('object-' + o.id)} class:locked={hovered === 'object-' + o.id} data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
         {@const exiled = a.heldBy === o.id || a.imprintedOn === o.id}
-        <span class="attached" data-peek={a.id} class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
-          <CardTile def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
+        <span class="attached" data-drop={'object-' + a.id} class:aimable={targets.has('object-' + a.id)} class:locked={hovered === 'object-' + a.id} data-peek={a.id} class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
+          <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile battlefield def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
         creature={isCreatureObj(o)} power={isCreatureObj(o) ? creatureStats(gs, o)[0] : undefined} toughness={isCreatureObj(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => {
@@ -977,17 +1013,24 @@
     <div class="row crit" class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" class:vacant={!b.lands.length && !b.support.length && !b.foretold.length} aria-label="Lands, artifacts and enchantments" data-testid={`${prefix}-resources`}>
-      {@render tiles(b.lands, 'sm')}
+    <div class="row support" class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
+      aria-label={desktop ? 'Lands, artifacts and enchantments' : 'Artifacts and enchantments'}
+      data-testid={`${prefix}-${desktop ? 'resources' : 'support'}`}>
+      {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
         {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
         <span class="foretold" class:can data-testid={`${prefix}-foretold`}>
-          <CardTile def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
+          <CardTile fullCard={!desktop} def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
           <span class="foretag">Foretold</span>
         </span>
       {/each}
     </div>
+    {#if !desktop && b.lands.length}
+      <div class="row lands" aria-label="Lands" data-testid={`${prefix}-resources`}>
+        {@render tiles(b.lands, 'sm')}
+      </div>
+    {/if}
   </div>
   <div class="leftcol">
     <ManaDisplay {gs} {player} {prefix} onOpen={() => (sheet = { kind: 'mana', zone: b.seat })} />
@@ -1014,7 +1057,7 @@
     {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
     {#each [...gs.stack].reverse() as item (item.id)}
       {@const src = gs.objects[item.objectId ?? item.source]}
-      <button class="item" onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
+      <button class="item" data-drop={'item-' + item.id} class:aimable={targets.has('item-' + item.id)} class:locked={hovered === 'item-' + item.id} onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
         {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
         <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
       </button>
@@ -1069,7 +1112,7 @@
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
       {#each oppSeats as p (p.id)}
-        <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
+        <button class="seat" role="tab" data-drop={'player-' + p.id} class:aimable={targets.has('player-' + p.id)} class:locked={hovered === 'player-' + p.id} aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
           onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
           <span class="avatar">
             <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
@@ -1084,7 +1127,7 @@
       <div class="backs" data-testid="opp-hand">
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
-      <button class="lifebadge" data-testid="opp-life" aria-label={`${names[oppId]}, ${oppP.life} life, player details`}
+      <button class="lifebadge" data-testid="opp-life" data-drop={'player-' + oppId} class:aimable={targets.has('player-' + oppId)} class:locked={hovered === 'player-' + oppId} aria-label={`${names[oppId]}, ${oppP.life} life, player details`}
         onclick={() => (sheet = { kind: 'seat', zone: oppId })}>{oppP.life}
         {#each centerFloats(oppId) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
       </button>
@@ -1098,7 +1141,7 @@
   </header>
   {/if}
 
-  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect)} class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
@@ -1122,13 +1165,13 @@
         {/each}
       </div>
     {:else}
-      <div class="half opp-half" aria-label="Opponent battlefield">
+      <div class="half opp-half" class:landing={targets.has('field')} aria-label="Opponent battlefield">
         {@render board(oppBoard, false, 'opp')}
         {@render zonePills(oppId, 'opp')}
       </div>
     {/if}
 
-    <div class="half my-half" aria-label="Your battlefield">
+    <div class="half my-half" class:landing={targets.has('field')} aria-label="Your battlefield">
       {@render board(myBoard, true, 'my')}
       {@render zonePills(HUMAN, 'my')}
     </div>
@@ -1146,7 +1189,7 @@
 
   <section class="me">
     <div class="mybadges">
-      <button class="avatar me-avatar" aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
+      <button class="avatar me-avatar" data-drop={'player-' + HUMAN} class:aimable={targets.has('player-' + HUMAN)} class:locked={hovered === 'player-' + HUMAN} aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
         <CommanderSeal player={me} commander={session.cfg.commanders?.[HUMAN]} {showImages} active={gs.active === HUMAN} />
         <span class="lifebadge mine" data-testid="my-life">{me.life}
           {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
@@ -1164,7 +1207,7 @@
         {/each}
       </div>
     {/if}
-    <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect)} style:--gaps={Math.max(1, me.hand.length - 1)}>
+    <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
         {const offset = $derived(handOffset(i, me.hand.length))}
@@ -1174,6 +1217,9 @@
     </div>
   </section>
 
+  {#if aim && !desktop}
+    <TouchAim {aim} label={hint} ready={!!hovered} />
+  {/if}
   {#if touchCard && !desktop}
     <aside class="touchCard" data-testid="touch-preview" inert>
       <CardTile def={touchCard} size="lg" {showImages} />
@@ -1937,8 +1983,8 @@
     box-shadow: 0 2px 4px #0006; color: #f6e8ca;
   }
   .field .zones button { min-height: 28px; }
-  .field .rows { padding-bottom: 32px; }
-  .desktop .field .rows { padding-bottom: 0; }
+  .field .rows { margin-bottom: 32px; }
+  .desktop .field .rows { margin-bottom: 0; }
   .field .row { align-items: safe center; overflow-y: auto; }
   .field .row.vacant { display: none; }
   @media (max-height: 740px) and (orientation: portrait) {
@@ -1949,16 +1995,14 @@
     .game:not(.desktop) .leftcol { padding: 0; width: 68px; gap: 3px; }
 
     .game:not(.desktop) .cmdzone { align-self: center; }
-    .field .rows { margin-right: 80px; padding: 0; }
+    .field .rows { margin-right: 80px; margin-bottom: 0; }
     .field .zones { flex-direction: column; }
     .field .zones button { padding: 0 4px; }
-    .game .field .rows { flex-direction: row; overflow-x: auto; }
     .field .stackbox { max-height: 46px; padding-block: 0; }
     .field .stackbox .stacktile { display: none; }
     .field .stackbox .item { min-height: 40px; }
     .field .stackbox .item br { display: none; }
     .field .stackbox .tgt { margin-left: 6px; }
-    .field .row.crit, .field .row.support { flex: none; overflow: visible; }
   }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
@@ -1972,6 +2016,31 @@
   .field .row { padding-inline: 3px; scrollbar-width: thin; scrollbar-color: #b8a07170 transparent; }
   .field .row::-webkit-scrollbar { display: block; height: 3px; width: 3px; }
   .field .row::-webkit-scrollbar-thumb { background: #b8a07170; }
+  /* Each mobile lane scrolls horizontally. Short screens can also pan between lanes. */
+  .game:not(.desktop) .rows {
+    overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b8a07180 transparent;
+  }
+  .game:not(.desktop) .rows .row {
+    container-type: size; flex: 1 0 56px; gap: 8px; justify-content: safe center;
+    padding-inline: 5px; scrollbar-width: none;
+  }
+  .game:not(.desktop) .rows .row::-webkit-scrollbar { display: none; }
+  .game:not(.desktop) .rows .row:not(.vacant) + .row:not(.vacant) {
+    border-top: 1px solid #ebcb8b26;
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .game:not(.desktop) .rows { scroll-snap-type: y proximity; }
+    .game:not(.desktop) .rows .row { scroll-snap-align: center; }
+  }
+  @media (orientation: portrait) and (max-height: 720px) {
+    .game:not(.desktop) .rows:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) {
+      margin-right: 78px; margin-bottom: 0;
+    }
+    .half:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) .zones {
+      flex-direction: column;
+    }
+    .game:not(.desktop) .rows .row { flex-basis: 48px; }
+  }
   .field .host { user-select: none; -webkit-touch-callout: none; }
   @media (orientation: landscape) and (max-height: 520px) {
     .field .row.crit { --piece: 68px; }
@@ -2074,6 +2143,16 @@
     scrollbar-width: none; user-select: none; -webkit-touch-callout: none; container-type: inline-size;
   }
   .slot { flex: none; margin-bottom: 14px; border-radius: 8px; transition: margin-bottom .12s; }
+  .game:not(.desktop) .combatSource {
+    touch-action: pan-x; border-radius: 8px; box-shadow: 0 0 7px #ffb04c;
+  }
+  .game:not(.desktop) .landing {
+    box-shadow: inset 0 0 24px #4de2ff33; outline: 1px dashed #90edff99; outline-offset: -3px;
+  }
+  .game:not(.desktop) .aimable {
+    outline: 2px solid #ffe19a; outline-offset: -2px; border-radius: 8px; box-shadow: 0 0 10px #ffac38;
+  }
+  .game:not(.desktop) .locked { outline-color: #afffff; box-shadow: 0 0 16px #42eaff; }
   .game:not(.desktop) .hand { touch-action: none; }
   .game:not(.desktop) .slot {
     /* Leave the centre of every card exposed. Longer hands scroll once the minimum size is reached. */

@@ -1,8 +1,13 @@
+import type { Aim, Gesture } from './mobileDrag';
+
 /** A quick tap keeps the normal button action. Holding only inspects, even on release. */
-export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
+export function inspectTouch(node: HTMLElement, show: (id?: number) => void, gesture?: Gesture) {
   let timer: ReturnType<typeof setTimeout>;
   let pointer: number | undefined;
   let startX = 0, startY = 0;
+  let source: number | undefined;
+  let dragging = false;
+  const aim = (e: PointerEvent): Aim => ({ id: source!, startX, startY, x: e.clientX, y: e.clientY });
   let holding = false;
   let scrollStart = 0;
   let sliding = false;
@@ -11,7 +16,9 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
   function finish() {
     clearTimeout(timer);
     if (holding) show();
-    sliding = holding = false;
+    if (dragging) gesture?.move();
+    dragging = sliding = holding = false;
+    source = undefined;
     pointer = undefined;
   }
 
@@ -22,6 +29,8 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
     scrollStart = node.scrollLeft;
     const tile = (e.target as Element).closest<HTMLElement>('[data-peek]');
     if (!tile) return;
+    const id = Number(tile.dataset.peek);
+    if (e.pointerType === 'touch' && gesture?.canStart(id)) source = id;
     startX = e.clientX;
     startY = e.clientY;
     pointer = e.pointerId;
@@ -35,6 +44,13 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
   function move(e: PointerEvent) {
     if (e.pointerId !== pointer) return;
     if (!holding) {
+      // Lock direction before the hold timer. Horizontal travel still scrolls crowded rows.
+      if (dragging || (source !== undefined && !sliding && startY - e.clientY > Math.max(9, Math.abs(e.clientX - startX)))) {
+        clearTimeout(timer);
+        dragging = suppressClick = true;
+        gesture?.move(aim(e));
+        return;
+      }
       if (sliding || Math.hypot(e.clientX - startX, e.clientY - startY) > 9) {
         if (!node.classList.contains('hand')) return finish();
         clearTimeout(timer);
@@ -50,7 +66,8 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
 
   function up(e: PointerEvent) {
     if (e.pointerId !== pointer) return;
-    if (holding) e.stopPropagation();
+    if (holding || dragging) e.stopPropagation();
+    if (dragging) gesture?.drop(aim(e));
     finish();
   }
 
@@ -62,7 +79,7 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
   }
 
   function menu(e: MouseEvent) {
-    if (holding) e.preventDefault();
+    if (holding || dragging) e.preventDefault();
   }
 
   const controller = new AbortController();
@@ -74,5 +91,6 @@ export function inspectTouch(node: HTMLElement, show: (id?: number) => void) {
   node.addEventListener('click', click, { ...opts, capture: true });
   node.addEventListener('contextmenu', menu, opts);
   window.addEventListener('blur', finish, opts);
-  return () => { clearTimeout(timer); controller.abort(); };
+  if (gesture) window.addEventListener('resize', finish, opts);
+  return () => { finish(); controller.abort(); };
 }
