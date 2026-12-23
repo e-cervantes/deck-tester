@@ -488,3 +488,33 @@ UI follow-ups (left for the UI work):
 - A "with mayhem" label for Cast `gy: 'mayhem'`.
 - The villainous choice reuses the punish up-to text ("sacrifice or take damage"); it should say "or lose 2 life and they draw two".
 - Suspended cards and their time counters (`Player.suspended`), and which player an Archnemesis enchants.
+
+## Round 42 – Revival Trance and Scions & Spellcraft at 100% (engine and data only)
+
+All four Final Fantasy Commander decks are now fully supported: Revival Trance (Final Fantasy VI, Terra) and Scions & Spellcraft (Final Fantasy XIV, Y'shtola) join Limit Break and Counter Blitz. Fully supported cards overall: 1,264 to 1,380 of 6,586; fully supported precons: 10 to 12. No previously supported card's data changed. No UI file changed except one-line effect texts in src/ui/describe.ts.
+
+Revival Trance (graveyard recursion):
+- Undying, intimidate, "can't be blocked by creatures with greater power", blitz (also from the graveyard), pray (Locke: cast from other graveyards, once per group).
+- Graveyard events: `gyEnter`, `gyLeave` triggers, `Player.gyLeftTurn` and `gyNew`; cards that are creatures only in the graveyard (`creatureIfGy`, `dormant` on the battlefield); `millOnTap` mana sources.
+- Triggers when a permanent untaps, at your second main phase, when an opponent loses life, when an opponent's land enters, and at each opponent's end step (`who: 'opp'`, aimed at that player).
+- Monarch jail (`jailedBy`, released by `setMonarch`), sacrifice at end step (`sacEnd`), temporary copies until end of turn (`copyEnd`).
+- Character cards: Celes, Shadow, Setzer's Coin of Fate, Gogo, Strago, Kefka, Locke's Mug, Mog's dance, Umaro's throw, Valigarmanda, Espers, Tragic Arrogance, Archfiend of the Dross keep, Phoenix Down and Demolition Field.
+
+Scions & Spellcraft (noncreature spells):
+- Life loss is an event (`lifeLost`: `Player.lostTurn`, `oppLoseLife` triggers); `dragonHits` for Estinien.
+- Second spell each turn (`Player.spellsTurn`: `secondSpellReduce`, `secondSpell` trigger condition), third draw each turn, attacks with N or more creatures or with a creature type.
+- Cost changes: spells cast from the graveyard cost less (`gyReduce`), cost reduction when an opponent has 7+ cards in the graveyard (`selfReduceIf`), delve, alternative costs paid in life (`altCost.life`, `ifSubtype`: Snuff Out), impulse casts with a reduction (Urianger).
+- Rebound (cast again at your next upkeep, with cast triggers), prowess and ward {N} in keyword lists, "Partner with" (tutor on entering).
+- Adventures (Murderous Rider, Hypnotic Sprite, Hildibrand Manderville) in the omen table: the instant half goes to exile and the creature can be cast from there. Hildibrand's adventure can be cast from the graveyard after it dies (`advGyUntil`).
+- Job select Equipment (a 1/1 Hero to attach to), Equipment that grows per its own counters (`perOwnCounter`), boosts other commanders (`otherCommanders`), Auras that remove abilities (`loseAll`) or goad (`goad`).
+- Opposing creatures enter tapped (Authority of the Consuls), Coveted Jewel changes hands when its owner is attacked and an attacker is unblocked, Thancred guards a legendary permanent, Good King Mog copies tokens, Blue Mage's Cane copies an instant or sorcery from the defender's graveyard for {3}, Sublime Epiphany, Torrential Gearhulk, Rite of Replication kicked.
+- `bounce` now returns any permanent, not only creatures. This also fixes Hammerhead Tyrant, whose target is any nonland permanent.
+- `castEvents` (spell counts and "whenever you cast" triggers) is shared by the Cast action and rebound casts.
+
+Known approximations (engine picks where no choice UI exists yet):
+- Celes's discard of any number of cards, Shadow and Rejoin's targets, Tragic Arrogance's kept permanents, Gearhulk-style picks, the wheel on Snort and Ruin Grinder, G'raha Tia's life payment (paid when you keep 15 or more life), Espers' pick, Coin of Fate's opponent.
+- Sublime Epiphany: the player chooses to counter a spell or bounce a nonland permanent; the other modes (counter an opposing ability, copy your best creature, draw) always happen.
+- Blue Mage's Cane copies the defender's most expensive instant or sorcery it can cast, paying {3} whenever it can.
+- Dig Through Time keeps the best two cards by a simple score. Archaeomancer's Map always puts a land onto the battlefield when it can.
+- Fandaniel's opponents sacrifice when the life loss would be 6 or more or lethal (they choose through the punish up-to ask).
+
