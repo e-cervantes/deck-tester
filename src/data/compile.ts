@@ -1206,6 +1206,7 @@ export function compileCard(raw: RawCard): Compiled {
   }
 
   const keywords = new Set<Keyword>();
+  let escalate: Ability['escalate'];
   const triggers: Trigger[] = [];
   /** Ancestral Communion: copied when cast while you control your commander. */
   let copyIfCommander = false;
@@ -1279,8 +1280,31 @@ export function compileCard(raw: RawCard): Compiled {
       def.entersTappedUnless = { types: [m[1] as string, ...(m[2] ? [m[2]] : [])] };
       continue;
     }
+    // Cycling {cost}: discard it from your hand to draw a card. Landcycling: search for a land card of that kind instead.
+    if ((m = /^(cycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling) ((?:\{[^}]+\})+)(?: \(.*\))?$/i.exec(line))) {
+      // Dismantling Wave: its "when you cycle" line makes the ability.
+      if (/When you cycle (?:this card|~)/i.test(raw.text ?? '')) continue;
+      const kind = (m[1] as string).toLowerCase();
+      const land = kind.replace(/cycling$/, '');
+      const search: Effect = land === 'basic land' ? { k: 'ramp', n: 0, tapped: false, toHand: 1 } : { k: 'ramp', n: 0, tapped: false, toHand: 1, types: [land.charAt(0).toUpperCase() + land.slice(1)] };
+      activated.push({ mana: parseManaCost(m[2] as string).cost, tap: false, fromHand: true, cycling: true, effects: land ? [search] : [{ k: 'draw', n: 1 }] });
+      continue;
+    }
     // Text that cannot change a game here is noted, not flagged.
-    if (/^(cycling|landcycling|basic landcycling|plainscycling|islandcycling|swampcycling|mountaincycling|forestcycling|changeling|devoid|~ can be your commander|ascend|companion|escalate)\b/i.test(line)) {
+    if (/^changeling(?: \(.*\))?$/i.test(line)) {
+      keywords.add('changeling');
+      continue;
+    }
+    if (/^~ is the chosen type in addition to its other types\.?$/i.test(line) && def.chooseType === 'type') {
+      def.chosenIsType = true;
+      continue;
+    }
+    // Escalate: an additional cost for each mode beyond the first (read by the "choose one or more" line).
+    if ((m = /^escalate(?: ((?:\{[^}]+\})+)|—tap an untapped creature you control\.)(?: \(.*\))?$/i.exec(line))) {
+      escalate = m[1] ? { mana: parseManaCost(m[1]).cost } : { tap: 1 };
+      continue;
+    }
+    if (/^(devoid|~ can be your commander|ascend|companion)\b/i.test(line)) {
       (def.notes ??= []).push(line);
       continue;
     }
@@ -1893,7 +1917,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{1\}: ~ becomes a 2\/2 creature with all creature types until end of turn\. It's still a land\.?$/i.test(line)) {
-      activated.push({ mana: { generic: 1 }, tap: false, effects: [{ k: 'animate', power: 2, toughness: 2, types: ['Shapeshifter'], keywords: [] }] });
+      activated.push({ mana: { generic: 1 }, tap: false, effects: [{ k: 'animate', power: 2, toughness: 2, types: [], keywords: ['changeling'] }] });
       continue;
     }
     if (/^Draw three cards, then put two cards from your hand on top of your library in any order\.?$/i.test(line)) {
@@ -2762,7 +2786,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (/^When you cycle ~, destroy all artifacts and enchantments\.?$/i.test(line)) {
       const cyc = /Cycling (\{[^}]+\}(?:\{[^}]+\})*)/.exec(raw.text ?? '');
       if (cyc) {
-        activated.push({ mana: parseManaCost(cyc[1] as string).cost, tap: false, fromHand: true, effects: [{ k: 'draw', n: 1 }, { k: 'destroyArtEnch' }] });
+        activated.push({ mana: parseManaCost(cyc[1] as string).cost, tap: false, fromHand: true, cycling: true, effects: [{ k: 'draw', n: 1 }, { k: 'destroyArtEnch' }] });
         continue;
       }
     }
@@ -5182,7 +5206,7 @@ export function compileCard(raw: RawCard): Compiled {
           issues.push(`• ${bullet}`);
         }
       }
-      // "One or more" with targets is still played as "choose one" (only one target per spell).
+      // "One or more": each mode keeps its own target (the others are chosen right after casting).
       const targeted = modes.some((x) => x.target);
       // Choose two with targets: every pair that has at most one target becomes a single mode (Cryptic Command).
       const pairs: Ability[] = [];
@@ -5199,7 +5223,7 @@ export function compileCard(raw: RawCard): Compiled {
       }
       if (pairs.length >= 2 && modes.length === 4) def.spell = { effects: [], modes: pairs };
       else if (ok && two && targeted) issues.push(line);
-      else if (ok && modes.length >= 2) def.spell = { effects: [], modes, ...(two ? { pick: 2 as const } : any && !targeted ? { pick: 'any' as const } : {}) };
+      else if (ok && modes.length >= 2) def.spell = { effects: [], modes, ...(two ? { pick: 2 as const } : any ? { pick: 'any' as const } : {}), ...(any && escalate ? { escalate } : {}) };
       else if (ok) issues.push(line);
       continue;
     }

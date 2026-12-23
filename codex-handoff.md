@@ -117,7 +117,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   | Defeat (human spells shown: 4) | 7 | 423 |
   | Strike arrow; reduced-motion life float | 1 | 114 |
   | Spell arrow (an opponent's Abrade aimed at our side) | 5 | 131 |
-  | Our up-to choice (a bot's Promise of Loyalty), then the bots act. Uses `CounterBlitzFinalFantasyX_FIC`, because Reign of Dragons never asks us an up-to choice | 3 | 722 |
+  | Our up-to choice (a bot's Promise of Loyalty), then the bots act. Uses `CounterBlitzFinalFantasyX_FIC`, because Reign of Dragons never asks us an up-to choice | 22 | 619 |
 | Our "choose one" trigger (Parapet Thrasher): tick a mode, Confirm | 3 | 298 |
 | Our Pay X sheet (Flameblast Dragon): lower X to 2, Pay. Uses `DraconicDestruction_SCD` | 192 | 302 |
 
@@ -126,3 +126,14 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - Check the state at each action count.
   - For effects, also check that the effect happens within the first two or three steps after Continue.
   - A spell arrow needs a spell already on the stack in the save, aimed at something visible: you, your permanents or the opponent shown.
+
+## 12. From v0.52.0: cycling, changeling and escalate
+
+- **Cycling and landcycling** are `Activate` actions on a card in hand with `cycling: true`. The existing label "Cycle · {cost} · Discard this card" fits both. Landcycling then opens the land search sheet. (The same label is also shown for suspend, which is wrong: suspend should say "Suspend".)
+- **Changeling** is a keyword (`changeling`); the status list shows "Every creature type".
+- **Escalate and "choose one or more" with several targets:**
+  - The mode sheet ticks the modes; Cast carries the first target.
+  - Then `pickAsks` asks each other mode's target with the kind "{target} (mode n)"; the sheet title reads "Collective Resistance — target enchantment (mode 2)".
+  - The escalate mana is in the set's `extraCost`, but the mode list shows no "(+{G})" per extra mode yet. It should show the escalate cost once more than one mode is ticked.
+  - Collective Effort's tap cost comes after the targets, as a tap choice.
+

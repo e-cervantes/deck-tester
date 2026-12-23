@@ -44,7 +44,9 @@ export type Keyword =
   /** Can't be blocked except by artifact creatures and/or creatures that share a colour with it. */
   | 'intimidate'
   /** Can't be blocked by creatures with greater power (Locke). */
-  | 'notByGreater';
+  | 'notByGreater'
+  /** Changeling: this card is every creature type. */
+  | 'changeling';
 
 /** Changes to a copy: a different name, legendary, extra types and keywords, a set power and toughness, a creature. */
 export interface CopyMods {
@@ -1107,7 +1109,9 @@ export type Effect = XScaled &
   /** A cell counter on the target; each modified creature you control has base 7/5 until end of turn. */
   | { k: 'sephiroth' }
   /** Exile the top card; it is playable until this source exiles another card. */
-  | { k: 'furiousRise' });
+  | { k: 'furiousRise' }
+  /** One of several chosen modes starts: the next `n` effects use its own target (-1: the Cast's, else `picks[pick]`); skipped if that target is no longer legal. */
+  | { k: 'modeTarget'; pick: number; n: number });
 
 /** Effects whose amounts can grow with X. Applied when the spell resolves: n (or pump power) += byX * X. */
 export interface XScaled {
@@ -1131,6 +1135,12 @@ export interface Ability {
   pick?: 2 | 'any';
   /** With pick 'any' over two modes: both only while you control a commander (Will of the Temur). */
   bothIfCommander?: boolean;
+  /** Escalate: pay this for each mode chosen beyond the first (mana, or tapping untapped creatures you control). */
+  escalate?: { mana?: Cost; tap?: number };
+  /** A set of "one or more" modes: untapped creatures you control to tap as an additional cost (escalate). */
+  tapCost?: number;
+  /** A set of "one or more" modes with several targets: the targets of the other targeted modes, chosen right after casting (`PickTarget`, kind "{label} (mode n)"). `target` is the first targeted mode's. */
+  extraTargets?: { target: TargetSpec; targetFilter?: CardFilter; kind: PickKind; friendly: boolean }[];
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
   /** "You may ... target": the controller may choose no target (`DeclineTarget`). */
@@ -1325,6 +1335,8 @@ export interface Activated extends Ability {
   sacArtifacts?: number;
   /** Activated from your hand by discarding the card (cycling). */
   fromHand?: boolean;
+  /** Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). */
+  cycling?: boolean;
   /** Cost: tap this many untapped artifacts you control (summoning sickness does not matter). */
   tapArtifacts?: number;
   /** Cost: pay life equal to the number of colours in your commander's identity. */
@@ -1540,6 +1552,8 @@ export interface CardDef {
   entersCounters?: Count;
   /** Nontoken creatures an opponent controls are exiled instead of dying, and you get a 2/2 Zombie. */
   exileOppDying?: boolean;
+  /** The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). */
+  chosenIsType?: boolean;
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
   /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
@@ -1768,7 +1782,7 @@ export interface CardDef {
   plainSaga?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
   flagged?: string;
-  /** Parts of the text that are ignored because they cannot change this engine's games (cycling, changeling...). */
+  /** Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). */
   notes?: string[];
   typeLine?: string;
   text?: string;
@@ -2146,8 +2160,10 @@ export interface StackItem {
   mode?: number;
   /** The spell was cast from exile (foretold or impulse). */
   fromExile?: boolean;
-  /** Decimate: the permanents its caster chose, one of each kind. */
+  /** Decimate: the permanents its caster chose, one of each kind. Several modes: the targets of `ability.extraTargets`, in order. */
   picks?: number[];
+  /** Several modes: the target chosen with the Cast, kept while `modeTarget` switches between the modes' targets. */
+  castTarget?: Target | null;
 }
 
 export interface PendingTrigger {
@@ -2320,7 +2336,8 @@ export interface PendingScry {
 }
 
 /** Decimate's kinds, or `tapped:N`: up to one tapped creature seat N controls (Blade Beam; may be skipped). */
-export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land' | `tapped:${number}`;
+/** Decimate's kinds, Blade Beam's tapped creature per player, and a mode's own target ("enchantment (mode 2)"). */
+export type PickKind = 'artifact' | 'creature' | 'enchantment' | 'land' | `tapped:${number}` | `${string} (mode ${number})`;
 
 export interface PendingPick {
   player: number;

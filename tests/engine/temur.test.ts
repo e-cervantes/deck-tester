@@ -377,7 +377,10 @@ describe('Temur Roar, batch 2', () => {
     const c = give(t, 0, creature('Boss', 3, 3, { cost: { generic: 6 } }), 'battlefield');
     t.objects[c]!.isCommander = true;
     const w2 = give(t, 0, card('Will of the Temur'), 'hand');
-    t = resolveAll(castIt(t, (a) => a.id === w2 && a.mode === 2 && a.target?.t === 'object' && a.target.id === c));
+    // Both modes: the player mode takes the Cast's target, the permanent is chosen right after casting.
+    t = castIt(t, (a) => a.id === w2 && a.mode === 2 && a.target?.t === 'player' && a.target.id === 0);
+    expect(legalActions(t)[0]).toEqual({ type: 'PickTarget', id: c });
+    t = resolveAll(act(t, { type: 'PickTarget', id: c }));
     // Both: a token copy of Boss, and the caster draws 6 (Boss's mana value).
     expect(t.players[0]!.battlefield.filter((id) => t.objects[id]!.isToken).length).toBe(1);
     expect(t.players[0]!.hand.length).toBe(6);
