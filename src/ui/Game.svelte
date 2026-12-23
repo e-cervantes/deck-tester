@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { groupCopies, handOffset, landStacks, visibleExile, type Stack } from './table';
+  import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -16,6 +16,7 @@
   import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
+    isCreature,
     legalActions,
     modeOptions,
     pickOneOf,
@@ -186,6 +187,7 @@
     const a = gs.upToAsks[0]!;
     return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
   });
+  const choicePrompt = $derived(!desktop && myUpTo ? mobilePrompt(myUpTo) : '');
   let upToHidden = $state<string | null>(null);
   const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
@@ -494,7 +496,16 @@
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
-        if (!desktop && ab?.fromHand) return `Cycle · ${costText(ab.mana ?? { generic: 0 })} · Discard this card`;
+        if (!desktop && ab?.station && a.crew?.length) {
+          const pilot = obj(a.crew[0]!);
+          return `Station · Tap ${pilot.def.name} (${creatureStats(gs, pilot)[0]} power)`;
+        }
+        if (!desktop && ab?.fromHand) {
+          const cost = costText(ab.mana ?? { generic: 0 });
+          if (ab.suspend) return `Suspend ${ab.suspend} · ${cost} · Exile this card`;
+          if (ab.target) return `Discard this card · ${cost} · ${abilityText(ab)}${t}`;
+          return `Cycle · ${cost} · Discard this card`;
+        }
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
         const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
@@ -519,7 +530,7 @@
       }
       case 'Unattack': return 'Cancel attack';
       case 'Unblock': return 'Cancel block';
-      case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})`;
+      case 'Block': return `Block ${obj(a.attacker).def.name} (${creatureStats(gs, obj(a.attacker)).join('/')})${!desktop && hasKeyword(obj(a.attacker), 'menace') ? ' · Menace needs 2 blockers' : ''}`;
       default: return a.type;
     }
   }
@@ -793,6 +804,10 @@
     return card && (!inExile(card) || canSee(card)) ? card : null;
   });
 
+  const fieldCreature = (o: GameObject) => desktop ? isCreatureObj(o) : isCreature(o);
+  const sheetOnField = $derived(sheetCard && gs.players.some(p => p.battlefield.includes(sheetCard!.id)));
+  const sheetCreature = $derived(sheetCard && (sheetOnField ? fieldCreature(sheetCard) : isCreatureObj(sheetCard)));
+
   const PHASES = [
     { k: 'main1', label: 'Main 1', icon: 'M12 2 21 12 12 22 3 12Z M12 7V17', help: 'Play a land or cast spells before combat.' },
     { k: 'attackers', label: 'Attack', icon: 'M4 20 20 4M15 4H20V9M4 14 10 20M4 4 20 20M9 4H4V9M14 20 20 14', help: 'Choose attackers and who they attack.' },
@@ -867,10 +882,11 @@
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
     const all = p.battlefield.map(obj).filter((o) => !isAttached(o));
+    const front = (o: GameObject) => o.def.type === 'planeswalker' || (desktop ? o.def.type === 'creature' : isCreature(o));
     return {
-      crit: arrange(stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker'))),
-      support: arrange(stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land'))),
-      lands: arrange(landStacks(all.filter((o) => o.def.type === 'land'), id =>
+      crit: arrange(stacksOf(all.filter(front))),
+      support: arrange(stacksOf(all.filter((o) => !front(o) && o.def.type !== 'land'))),
+      lands: arrange(landStacks(all.filter((o) => o.def.type === 'land' && !front(o)), id =>
         attachments.has(id) || held.has(id) || stackTargets.has(id))),
       seat: p.id,
       command: p.command.map(obj),
@@ -900,7 +916,11 @@
     const byTarget = new Map<number, Map<string, number>>();
     for (const a of c.attackers) {
       const o = obj(a.id);
-      const label = `${short(o)} ${creatureStats(gs, o).join('/')}`;
+      let label = `${short(o)} ${creatureStats(gs, o).join('/')}`;
+      if (!desktop && gs.step === 'blockers' && a.target === HUMAN && hasKeyword(o, 'menace')) {
+        const count = c.blocks.filter(b => b.attacker === a.id).length;
+        if (count < 2) label += count ? ' · Menace needs 1 more blocker' : ' · Menace needs 2 blockers';
+      }
       const m = byTarget.get(a.target) ?? new Map<string, number>();
       m.set(label, (m.get(label) ?? 0) + 1);
       byTarget.set(a.target, m);
@@ -1006,8 +1026,11 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
+      {#if !desktop && (o.def.station || o.charge !== undefined)}
+        <span class="charge" data-testid="charge">{o.charge ?? 0}{o.def.station ? '/' + o.def.station.at : ''}</span>
+      {/if}
       <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
-        creature={isCreatureObj(o)} power={isCreatureObj(o) ? creatureStats(gs, o)[0] : undefined} toughness={isCreatureObj(o) ? creatureStats(gs, o)[1] : undefined}
+        creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => {
           if (o.def.type === 'land') sheet = { kind: 'lands', zone: o.owner, stack: st.ids };
@@ -1457,7 +1480,11 @@
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
+      {#if choicePrompt}
+        {choicePrompt}
+      {:else}
       {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {/if}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
@@ -1467,7 +1494,7 @@
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
-            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({isCreatureObj(c) ? creatureStats(gs, c).join('/') : c.def.type}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})</span></span>
+            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({isCreatureObj(c) ? creatureStats(gs, c).join('/') : c.def.type}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}{#if !desktop && (myUpTo.what === 'copy' || myUpTo.what === 'assimilate')}{gs.players[c.owner]?.graveyard.includes(id) ? ' · Graveyard' : inExile(c) ? ' · Exile' : ''}{/if})</span></span>
           </button>
         </div>
       {/each}
@@ -1596,7 +1623,7 @@
     {/if}
     <div class="detail">
       <CardTile def={o.def} tapped={false} size="lg" {showImages} counters={o.counters} damage={o.damage}
-        creature={isCreatureObj(o)} power={isCreatureObj(o) ? creatureStats(gs, o)[0] : undefined} toughness={isCreatureObj(o) ? creatureStats(gs, o)[1] : undefined} />
+        creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
       <div class="grow rules">
         <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
         {#if o.def.text}
@@ -1613,6 +1640,7 @@
         <span class="chip">Conduit of Worlds · Cast from graveyard this turn</span>
       {/if}
     {/if}
+    {#if !desktop && gs.returns?.includes(o.id)}<span class="chip">Returns at the next end step</span>{/if}
     {#if inExile(o)}
       {#if o.rebound}<span class="chip">Rebound</span>{/if}
       {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
@@ -1632,12 +1660,21 @@
         {:else if tgt}<div class="small">Targets {targetLabel(gs, names, tgt)}</div>{/if}
       </div>
     {/each}
-    {#if gs.players.some((p) => p.battlefield.includes(o.id))}
+    {#if sheetOnField}
       {@const att = attachments.get(o.id) ?? []}
       {@const st = objectStatus(gs, o, att)}
       {@const host = o.attachedTo !== undefined ? gs.objects[o.attachedTo] : undefined}
       <div class="now" data-testid="now">
-        <div class="nowhead">On the battlefield{#if st.stats}<b class="nowstats">{st.stats}</b>{/if}</div>
+        <div class="nowhead">On the battlefield{#if st.stats && (desktop || isCreature(o))}<b class="nowstats">{st.stats}</b>{/if}</div>
+        {#if !desktop}
+          {#if o.def.station}
+            <div>Station · {o.charge ?? 0}/{o.def.station.at} charge counters · {isCreature(o) ? 'Artifact creature' : 'Spacecraft'}</div>
+          {:else if o.charge !== undefined}
+            <div>Counters · {o.charge}</div>
+          {/if}
+          {#if o.linked?.length}<div>Linked cards · {o.linked.length}</div>{/if}
+          {#if gs.bottoms?.includes(o.id)}<div>Next end step · Goes to the bottom of the library and its controller draws a card</div>{/if}
+        {/if}
         {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.counters}/6</div>{/if}
         {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
         {#if !desktop}
@@ -1820,6 +1857,13 @@
       </div>
     </div>
     {#if !desktop}
+      {#if player.vox?.turn === gs.turn}
+        {#if player.vox.creature}<span class="chip">Next artifact creature has undaunted</span>{/if}
+        {#if player.vox.craft}<span class="chip">Next Spacecraft has undaunted</span>{/if}
+      {/if}
+      {#if player.vengeanceTurn === gs.turn}<span class="chip">Right of Vengeance this turn</span>{/if}
+      {#if player.noAttackUntil !== undefined && gs.turn < player.noAttackUntil}<span class="chip">Can’t be attacked until turn {player.noAttackUntil}</span>{/if}
+      {#if player.diedIds?.turn === gs.turn}<span class="chip">Died this turn · {player.diedIds.ids.length}</span>{/if}
       {#if player.noSpellsTurn === gs.turn}<span class="chip">No more spells this turn</span>{/if}
       {#if player.galvanicTurn === gs.turn}<span class="chip">Next instant or sorcery is copied</span>{/if}
       {#if player.lumpkin && (player.lumpkin.turn === undefined || player.lumpkin.turn === gs.turn)}
@@ -2116,6 +2160,8 @@
   }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
+  .host > .charge { position: absolute; top: calc(var(--att) * 9px); left: 0; z-index: 2; pointer-events: none;
+    background: #101a2c; color: #ffdf93; border: 1px solid #b69353; border-radius: 4px; padding: 1px 3px; font: bold 11px/1.2 system-ui; }
   .host > :global(.tile) { position: relative; z-index: 1; }
   .attached { position: absolute; left: calc(4px + var(--i) * 3px); top: calc(var(--i) * 9px); z-index: 0; opacity: 0.95; }
   .attached :global(.tile) { filter: brightness(0.85); }

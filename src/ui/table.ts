@@ -1,4 +1,4 @@
-import type { GameObject } from '../engine';
+import type { GameObject, PendingUpTo } from '../engine';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
 
@@ -46,4 +46,21 @@ export function groupCopies(stacks: Stack[]): Stack[] {
     else groups.set(name, [stack]);
   }
   return [...groups.values()].flat();
+}
+
+export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'>): string {
+  switch (ask.what) {
+    case 'goad': return 'Goad the creatures you choose.';
+    case 'exile': return 'Exile the cards you choose.';
+    case 'tap': return 'Tap the permanents you choose.';
+    case 'untap': return 'Untap the permanents you choose.';
+    case 'assimilate': return 'Assimilate the card you choose from a graveyard or exile.';
+    case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
+    case 'toBattlefield': return [
+      `Put the chosen cards from your ${ask.zone ?? 'hand'} onto the battlefield${ask.tapped ? ' tapped' : ''}.`,
+      ask.bonus && `Each gets ${ask.bonus} extra counter${ask.bonus === 1 ? '' : 's'} (+1/+1 for creatures, charge for noncreature Spacecraft).`,
+      ask.farragut && 'They gain haste. At the next end step, put them on the bottom of the library and draw a card for each returned this way.',
+    ].filter(Boolean).join(' ');
+    default: return '';
+  }
 }
