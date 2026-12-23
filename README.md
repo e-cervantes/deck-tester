@@ -28,6 +28,8 @@ On phones, creatures and planeswalkers face the center. Artifacts and enchantmen
 
 Drag up from your hand to play a land or cast a spell. Aim at a highlighted card or portrait for targeted spells. Release away from the highlighted destinations to cancel. Spells with extra choices open the card sheet. In combat, drag an attacker to an opponent’s portrait or a blocker to an attacking creature. Tap controls remain available.
 
+At normal or fast speed, mobile cards move from the hand to the stack or battlefield. A colored spark traces manual mana taps to your meter. Instant speed, replay and reduced motion skip these effects. Tap a card or portrait for current effects and restrictions, or open the phase guide to check for extra combat.
+
 On a phone, hold a card to inspect it and slide across the hand to compare cards. Release to dismiss the preview. A quick tap opens the card’s actions. Available exile and graveyard plays appear beside your hand.
 
 At 1024 × 640 or larger, all three opponents share the battlefield. Hover over a card or focus it with Tab to inspect it. Click or tap to open its actions. The stack and the latest 80 game log entries stay visible on the right. Resize the window to switch layouts without restarting the game.

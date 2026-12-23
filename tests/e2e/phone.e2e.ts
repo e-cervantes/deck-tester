@@ -245,6 +245,54 @@ describe('desktop table', () => {
 });
 
 describe('phone portrait UI', () => {
+  it('animates a mobile land, manual mana, a cast and its arrival without blocking touches', async () => {
+    const { ctx, page, errors } = await newContext({ speed: 'normal', viewport: { width: 384, height: 824 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 16));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const pause = await page.addStyleTag({ content: '.flight, .flight > * { animation-play-state: paused !important; animation-delay: -170ms !important; }' });
+    const check = async (kind: string) => {
+      const cue = page.getByTestId('flight-' + kind).first();
+      await cue.waitFor({ state: 'attached', timeout: 5000 });
+      expect(await cue.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+    };
+    await page.locator('.hand [data-name="Mountain"]').first().tap();
+    await page.getByRole('button', { name: 'Play as land' }).tap({ timeout: 4000 });
+    await check('land');
+    await page.screenshot({ path: `${SHOTS}/flight-land.png` });
+    await page.getByTestId('my-mana').tap();
+    await page.getByRole('button', { name: 'Tap Mountain for Red' }).first().tap();
+    await check('mana');
+    await page.locator('.hand [data-name="Bitter Reunion"]').tap();
+    await page.getByRole('button', { name: 'Cast', exact: true }).tap({ timeout: 4000 });
+    await check('cast');
+    if (await page.getByTestId('primary').innerText() === 'Pass priority') await page.getByTestId('primary').tap();
+    await check('enter');
+    await pause.evaluate((el: Element) => el.remove());
+    await page.locator('.flight').first().waitFor({ state: 'detached', timeout: 4000 });
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await page.getByTestId('mobile-feedback').waitFor({ state: 'detached', timeout: 3000 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('skips mobile flights with reduced motion', async () => {
+    const { ctx, page, errors } = await newContext({ speed: 'normal' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(3, 16));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    await page.getByTestId('my-mana').tap();
+    await page.getByRole('button', { name: 'Tap Mountain for Red' }).first().tap();
+    await page.getByTestId('my-pool').waitFor();
+    expect(await page.getByTestId('mobile-feedback').count()).toBe(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows full uncropped printings in all three mobile rows', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
@@ -329,6 +377,7 @@ describe('phone portrait UI', () => {
     await page.reload();
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const close = () => page.getByRole('button', { name: 'Close', exact: true }).tap();
+    expect(await page.getByTestId('mobile-feedback').count()).toBe(0); // instant speed
     const track = page.getByTestId('phase-track');
     await track.waitFor();
     expect(await track.locator('[aria-current=step]').getAttribute('title')).toBe('Main 1');
@@ -998,6 +1047,7 @@ describe('phone portrait UI', () => {
     const second = await ctx.newPage();
     await second.goto(link);
     await second.getByLabel('Replay position').waitFor();
+    expect(await second.getByTestId('mobile-feedback').count()).toBe(0);
     const max = Number(await second.getByLabel('Replay position').getAttribute('max'));
     expect(max).toBeGreaterThan(5);
     await second.screenshot({ path: `${SHOTS}/replay.png` });
