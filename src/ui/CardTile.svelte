@@ -9,6 +9,7 @@
     tapped?: boolean;
     sick?: boolean;
     counters?: number;
+    charge?: number;
     /** Shield counters. */
     shield?: number;
     damage?: number;
@@ -30,9 +31,17 @@
     commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, charge, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
   const inspect = getInspector();
   const isC = $derived(creature ?? def.type === 'creature');
+  const mobileField = $derived(fullCard && battlefield);
+  const progress = $derived(def.station ? `${charge ?? 0}/${def.station.at}` : charge);
+  const description = $derived(mobileField ? [
+    commander && 'Commander', tapped && 'Tapped', count > 1 && `${count} copies`,
+    isC && `${power ?? def.power}/${(toughness ?? def.toughness) - damage}`,
+    counters && `+${counters} counters`, shield && `${shield} shield counters`,
+    progress !== undefined && `${def.station ? 'Station' : 'Counters'} ${progress}`, note,
+  ].filter(Boolean).join(', ') : undefined);
   // Power/toughness above or below the printed card shows in green or red.
   const pt = $derived.by(() => {
     if (!isC) return '';
@@ -83,25 +92,50 @@
   onpointerenter={() => inspect(def)}
   onfocus={() => inspect(def)}
   {onclick}
-  aria-label={def.name}
+  aria-label={description ? `${def.name}, ${description}` : def.name}
 >
   {#if src}
     <img {src} alt={def.name} draggable="false" />
   {/if}
-  {#if (battlefield && !fullCard) || !src}
-    <span class="name">{def.name}</span>
-    {#if !battlefield && def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
-    {#if !battlefield}<span class="type">{def.type}</span>{/if}
+  {#if mobileField}
+    <span class="markers">
+      {#if commander}<span class="leader" title="Commander">
+        <svg viewBox="0 0 16 14" aria-hidden="true"><path d="M1 3l4 3 3-5 3 5 4-3-2 8H3ZM3 12h10v1H3Z"/></svg>
+      </span>{/if}
+      {#if count > 1}<span class="count copies">×{count}</span>{/if}
+      {#if shield > 0}<span class="guard" title="Shield counters">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 2 3v5q0 4 6 7 6-3 6-7V3Z"/></svg>{shield}
+      </span>{/if}
+      {#if def.flagged}<span title={def.flagged}>⚠</span>{/if}
+      {#if tapped}
+        <span class="tap-mark" title="Tapped">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11V8a5 5 0 0 1 10 0v4m-3-3 3 3 3-3"/></svg>
+        </span>
+      {/if}
+    </span>
+    {#if !src}<span class="name">{def.name}</span>{/if}
+    <span class="readout">
+      {#if progress !== undefined}<span class="charge" data-testid="charge">{progress}</span>{/if}
+      {#if counters > 0}<span class="bonus">+{counters}</span>{/if}
+      {#if isC}<span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>{/if}
+    </span>
+    {#if note}<span class="note">{note}</span>{/if}
+  {:else}
+    {#if (battlefield && !fullCard) || !src}
+      <span class="name">{def.name}</span>
+      {#if !battlefield && def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
+      {#if !battlefield}<span class="type">{def.type}</span>{/if}
+    {/if}
+    {#if isC}
+      <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
+    {/if}
+    {#if counters > 0}<span class="badge counters">+{counters}</span>{/if}
+    {#if shield > 0}<span class="badge shield" title="Shield counters">🛡{shield > 1 ? shield : ''}</span>{/if}
+    {#if count > 1}<span class="badge count">×{count}</span>{/if}
+    {#if commander}<span class="crown" title="Commander" aria-label="Commander">👑</span>{/if}
+    {#if note}<span class="note">{note}</span>{/if}
+    {#if def.flagged}<span class="badge flag" title={def.flagged}>⚠</span>{/if}
   {/if}
-  {#if isC}
-    <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
-  {/if}
-  {#if counters > 0}<span class="badge counters">+{counters}</span>{/if}
-  {#if shield > 0}<span class="badge shield" title="Shield counters">🛡{shield > 1 ? shield : ''}</span>{/if}
-  {#if count > 1}<span class="badge count">×{count}</span>{/if}
-  {#if commander}<span class="crown" title="Commander" aria-label="Commander">👑</span>{/if}
-  {#if note}<span class="note">{note}</span>{/if}
-  {#if def.flagged}<span class="badge flag" title={def.flagged}>⚠</span>{/if}
 </button>
 
 <style>
@@ -182,10 +216,38 @@
   }
   .fullCard img { inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
   .tile.fullCard .name { padding: 2px 1px; overflow-wrap: anywhere; font-size: clamp(7px, 12cqh, 9px); -webkit-line-clamp: 3; line-clamp: 3; }
-  .tile.fullCard .pt { font-size: clamp(9px, 15cqh, 11px); padding: 0 2px; right: 1px; bottom: 1px; }
-  .fullCard:has(.note) .pt { bottom: 12px; }
-  .fullCard.stacked .pt { bottom: 14px; }
-  .fullCard.tapped { transform: rotate(10deg) scale(.94); filter: saturate(.65); opacity: .9; }
-  .fullCard.tapped::after { padding: 0 2px; font-size: 11px; }
-  .fullCard .badge.count { padding: 0 2px; font-size: 9px; }
+  /* Keep mobile status in flow. A narrow card can wrap counters above its stats. */
+  .tile.fullCard.battlefield {
+    container-type: inline-size; justify-content: flex-start; isolation: isolate;
+    font-variant-numeric: tabular-nums; line-height: 1; background-color: #0a1524;
+  }
+  .fullCard.battlefield .name {
+    min-height: 0; flex-shrink: 1; padding: 1px 2px; font-size: clamp(7px, 18cqw, 10px);
+    background: linear-gradient(#08101eba, #08101e45); text-wrap: balance;
+  }
+  .fullCard.battlefield .markers, .fullCard.battlefield .readout {
+    display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 1px; width: 100%;
+    position: relative; z-index: 2; pointer-events: none; font-weight: 800;
+    font-size: clamp(8px, 21cqw, 10px);
+  }
+  .fullCard .readout { margin-top: auto; justify-content: flex-end; }
+  .markers > span, .tile.fullCard .readout > span {
+    position: static; background: #07101df5; border-radius: 4px; padding: 2px;
+    white-space: nowrap; letter-spacing: -.25px; box-shadow: inset 0 0 0 1px #ffffff30;
+  }
+  .tile.fullCard .readout .pt { font-size: clamp(8px, 25cqw, 12px); }
+  .markers svg { display: block; width: 1.2em; height: 1.2em; fill: currentColor; }
+  .markers .leader, .readout .charge { color: #ffdd89; }
+  .markers .copies { color: #211907; background: #f4d28e; }
+  .markers .guard { display: flex; align-items: center; color: #abe4ff; }
+  .markers .tap-mark { margin-left: auto; color: #ffdea3; background: #26190af5; }
+  .tap-mark svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.3; }
+  .tile.fullCard .readout .bonus { color: #a3f6cc; background: #07392e; margin-right: auto; }
+  .tile.fullCard .note { position: relative; flex: none; width: 100%; padding: 1px; }
+  .tile.fullCard.tapped { transform: rotate(8deg) scale(.94); opacity: 1; filter: none; }
+  .fullCard.tapped img { filter: brightness(.76) saturate(.68); }
+  .tile.fullCard.tapped::after { content: none; }
+  .tile.fullCard.stacked { box-shadow: 2px 2px #38465d, 3px 3px #a9956b, 5px 4px #101827; }
+  .tile.fullCard.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 8px #ffcb65a8; }
+  .tile.fullCard.attacking { border-color: #ff9274; box-shadow: 0 0 0 1px #b33927, 0 0 7px #ea674a7a; }
 </style>

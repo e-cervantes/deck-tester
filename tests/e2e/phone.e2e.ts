@@ -534,6 +534,55 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('separates stats from counters and reaches the last card in a crowded mobile row', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(9, 515, 'CounterBlitzFinalFantasyX_FIC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const lane = page.locator('.my-half .crit');
+    const cards = lane.locator('.battlefield');
+    await cards.first().waitFor({ timeout: 5000 });
+    expect(await cards.count()).toBe(7);
+    const plant = lane.locator('[data-name="Rampant Rejuvenator"]');
+    expect(await plant.locator('.bonus').innerText()).toBe('+4');
+    expect(await plant.locator('.pt').innerText()).toBe('4/4');
+    for (const [width, height] of [[390, 780], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: `${SHOTS}/crowded-${width}.png` });
+      const metrics = await cards.evaluateAll((tiles: HTMLElement[]) => tiles.map(tile => {
+        const pt = tile.querySelector<HTMLElement>('.pt')!;
+        const bonus = tile.querySelector<HTMLElement>('.bonus');
+        return {
+          fits: pt.offsetWidth <= tile.clientWidth && tile.scrollHeight <= tile.clientHeight + 1,
+          separate: !bonus || bonus.offsetTop + bonus.offsetHeight <= pt.offsetTop ||
+            bonus.offsetLeft + bonus.offsetWidth <= pt.offsetLeft,
+        };
+      }));
+      expect(metrics.every((m: { fits: boolean; separate: boolean }) => m.fits && m.separate)).toBe(true);
+    }
+    const thumb = await lane.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--thumb')));
+    expect(thumb).toBeGreaterThan(0);
+    expect(thumb).toBeLessThan(100);
+    const box = await lane.boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    const swipe = (type: string, x?: number) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: x ? [{ x: box.x + x, y: box.y + box.height / 2 }] : [],
+    });
+    await swipe('touchStart', box.width - 18);
+    await swipe('touchMove', box.width - 50);
+    await swipe('touchMove', 20);
+    await swipe('touchEnd');
+    await expect.poll(() => lane.evaluate((el: HTMLElement) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => lane.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--offset')))).toBeGreaterThan(0);
+    await cards.last().tap({ timeout: 4000 });
+    await page.getByRole('dialog', { name: 'Tireless Tracker' }).waitFor({ timeout: 4000 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows full uncropped printings in all three mobile rows', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
@@ -1211,6 +1260,9 @@ describe('phone portrait UI', () => {
       const opponent = await page.locator('.opp-half').boundingBox();
       const mine = await page.locator('.my-half').boundingBox();
       expect(stack && opponent && mine && opponent.y + opponent.height <= stack.y + 1 && stack.y + stack.height <= mine.y + 1).toBe(true);
+      const tapped = page.locator('.field .battlefield.tapped');
+      expect(await tapped.count()).toBeGreaterThan(0);
+      expect(await tapped.locator('.tap-mark').count()).toBe(await tapped.count());
       for (const half of ['.my-half', '.opp-half']) {
         const rows = page.locator(half + ' .rows');
         const prefix = half === '.my-half' ? 'my' : 'opp';
