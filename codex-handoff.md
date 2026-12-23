@@ -1,0 +1,59 @@
+# UI handoff (engine → UI)
+
+Engine and card work happens in `src/engine`, `src/data` and the tests. The UI is built separately. This file lists the engine features from v0.39.0 (PR #39: Doom Prevails at 100%, Practice decks removed) that the UI does not show well yet. The engine side of each one is finished and tested, so each item is UI work only.
+
+The UI holds no rules. Read everything from `GameState` and `legalActions`, and never decide legality in the UI.
+
+## 1. Practice tab
+- Generated Practice decks are gone. The data now ships only the 178 precons.
+- The deck picker's **Practice** tab (`tab-practice` in `src/ui/DeckPicker.svelte`) now only holds decks the player made (`kind: 'practice'`, `custom-` ids), so it is empty for most players.
+- To do: rename it (for example "My decks"), or hide it, or show a "make a deck" hint when it is empty.
+- `src/ui/Setup.svelte` still adds `kind === 'practice'` decks to the Shuffle pool. That pool is now empty, so this is harmless and can be cleaned up.
+
+## 2. Cast labels (`castLabel` in `src/ui/Game.svelte`, around line 470)
+- **Mayhem**: a `Cast` with `gy: 'mayhem'` currently has no label. It should read " with mayhem (cost)", using `def.mayhem` for the cost. It casts a card you discarded this turn from your graveyard.
+- **Free or any-mana exile casts**: a `Cast` with `gy: 'exile'` reads " from exile". Two cases deserve more:
+  - When `obj.impulse.free` is set (Extract Power, Glorious Purpose), add "without paying its mana cost".
+  - When `obj.impulse.anyMana` is set (Klaw), add "(any mana)".
+- **Multikicker** (Batroc the Leaper: `def.xTimes === 2`): it is offered as an X cost (X = times kicked, {2} each). "Kick X times" reads better than "X".
+
+## 3. Cards you may play from another player's exile
+- `GameObject.impulse.by` is the player who may play the card, when that player is not its owner. Extract Power and Klaw put such cards in an opponent's exile.
+- `Cast` and `PlayLand` actions for them already appear in `legalActions` by card id. But the cards sit in the opponent's exile zone sheet, where nobody looks.
+  - Show them next to your hand, like the foretold-cards lane (Game.svelte around line 827).
+- These cards are exiled face down. Show the face to `impulse.by` (and the owner) only, and show `FACE_DOWN` to the other players. The same goes for `GameObject.stash` cards on Currency Converter.
+
+## 4. New state worth showing
+- **Suspended cards**: `Player.suspended?: { id: number; time: number }[]`. The cards are in their owner's exile with `time` counters left, and one comes off at each of that player's upkeeps. Show them in the exile zone with a "Suspended · N" badge, and maybe a small marker near the library.
+- **Archnemesis**: `GameObject.enchantedPlayer` is the opponent this Aura enchants. Show it on the card ("Enchanting P2"), or show the card beside that opponent's seat.
+- **Temporary control**: `GameObject.returnTurn2` is the turn when control goes back (Loki's Scepter, Stilt-Man). `realOwner` shows the card is borrowed. A "Returns at end of turn" or "Returns after your next turn" chip would help.
+- **Kang Dynasty marks**: `Player.dynasty?: { until; ids }`. When one of those creatures deals combat damage to a player, that player draws a card. These creatures are also goaded.
+- **Unearthed**: `GameObject.unearthed`. The creature is exiled at end of turn or if it would leave. Show an "Unearthed" chip.
+- **Flash for the next spell of a type**: `Player.flashType?: { turn; type }` (Progenitor's Icon).
+- **Glorious Purpose**: `GameObject.counters` on that enchantment are plan counters. At 6 the plan goes off.
+
+## 5. Choices that reuse existing UIs but need better text
+- **Villainous choice** (Damocles Base): an `upToAsks` entry with `what: 'punish'` and `loseDrawFor` set. Today it reads like Demanding Dragon ("sacrifice or take damage"). With `loseDrawFor` it should read: "Sacrifice a nontoken creature, or lose {n} life and {names[loseDrawFor]} draws two cards".
+- **"For each opponent, up to one target"** (Tri-Sentinel, Age of Ultron I, Kang Dynasty I and II): one `targetAsks` trigger per opponent, asked one after another, and each can be declined.
+  - The stack item's `ability.targetFilter.controller` is the opponent that ask is for.
+  - Put the opponent's name in the prompt ("Choose a creature P2 controls, or none").
+- **Typhoid Mary**: its "choose one" asks via `modeAsks` only if you discarded a card this turn. Otherwise the engine picks at random and logs "option N at random". Nothing to do beyond the existing mode UI, maybe a note in the card sheet.
+- **Black Market Connections**: "choose one or more" is offered as 7 `modeAsks` options, every non-empty combination of the three modes. A checkbox-style "select modes, then Confirm" UI fits the user's preferred pattern better than 7 long buttons. Map the chosen checkboxes to the option index (bit mask: mode 1 = 1, mode 2 = 2, mode 3 = 4, option index = mask − 1).
+
+## 6. Testing rules (also in CLAUDE.md)
+- E2E and other tests that play real decks use **only fully supported (100%) precons**. Never use generated decks or decks with flagged cards.
+- `effectSave(seed, actions)` in `tests/e2e/phone.e2e.ts` replays `ReignOfDragons_FDC` in all four seats. The current saves:
+
+  | Situation | Seed | Actions |
+  |---|---|---|
+  | Opponent's targeted Lightning Bolt waiting for us (desktop, populated board) | 18 | 211 |
+  | Victory (human spells shown: 9) | 11 | 361 |
+  | Defeat (human spells shown: 4) | 7 | 423 |
+  | Strike arrow; reduced-motion life float | 1 | 114 |
+  | Spell arrow (an opponent's Abrade aimed at our side) | 5 | 131 |
+
+- Engine or card changes can shift these. When one breaks, find a new seed and action count for the same situation with a 100% deck. Don't switch to an unsupported deck or loosen the assertion.
+  - Replay with the same loop as `effectSave`: bots, plus `makeBot(1, 31)` for the human.
+  - Check the state at each action count.
+  - For effects, also check that the effect happens within the first two or three steps after Continue.
+  - A spell arrow needs a spell already on the stack in the save, aimed at something visible: you, your permanents or the opponent shown.

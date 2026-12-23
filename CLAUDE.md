@@ -17,11 +17,14 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - Card definitions are immutable and shared between state copies. Only mutable fields are copied in `cloneState`.
 - Every new mechanic gets a scenario test, and the fuzz test (`checkInvariants` after every action) must stay green.
 - Unknown cards must fall back to a vanilla body and be flagged, never crash a game.
+- Tests that play real decks use only fully supported (100%) precons: the e2e seeded saves (`effectSave` in `tests/e2e/phone.e2e.ts`, currently `ReignOfDragons_FDC` in all four seats), unit and bot tests, and the simulator's default pod. Never use generated decks or decks with flagged cards there. When an engine or data change moves a seeded e2e situation, find a new seed and action count for the same situation with a 100% deck, instead of switching decks or loosening the test.
 - Keep the installable PWA mobile-first and offline. Preserve the touch-friendly portrait table and short landscape layout (740×360 and up). At 1024×640 and larger, show the desktop table with all three opponents, card preview, stack and history. Support pointer and keyboard inspection alongside touch. UI holds no rules.
 - Never bundle card images. Players fetch their own from Scryfall with caching and rate limiting.
 - Open a pull request for every set of changes (base `phase-1-core-engine`), not only when asked. PR #1 is merged and later work goes in new PRs. End PR descriptions with the Claude Code attribution lines.
 - Versioning: the app version (`package.json` "version", shown on the landing page and in the game menu as `v0.N.0`) is `0.<PR number>.0`. Every PR bumps it to its own number, so each merged PR increments it: check the next PR number (`gh api 'repos/e-cervantes/deck-tester/issues?state=all&per_page=1' --jq '.[0].number'` plus one) before committing.
 - Before every commit, scan the staged changes for secrets (API keys, tokens, passwords, private keys, `.env` files) and for personal details such as the user's email. Do not commit if anything is found.
+
+UI handover notes for the Codex UI work (engine features that still need UI) are in `codex-handoff.md`.
 
 ## Status
 
