@@ -256,6 +256,39 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  it('shows Station progress and taps the chosen pilot', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(2, 119, 'FederationFleet_TRC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const ship = page.locator('.my-half [data-oids="32"]');
+    await ship.getByTestId('charge').waitFor({ timeout: 5000 });
+    expect(await ship.getByTestId('charge').innerText()).toContain('/6');
+    await ship.locator('[data-name="U.S.S. Stargazer, Here and There"]').tap({ timeout: 5000 });
+    expect(await page.getByTestId('now').innerText()).toContain('/6 charge counters');
+    await page.getByRole('button', { name: /^Station · Tap/ }).first().tap({ timeout: 5000 });
+    expect(await actionAt(page, 119)).toMatchObject({ type: 'Activate', id: 32, crew: [28] });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('warns about Menace before declaring blockers', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+    }, effectSave(2, 126, 'WretchedRanks_FDC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const combat = page.getByTestId('combat');
+    await combat.waitFor({ timeout: 5000 });
+    expect(await combat.innerText()).toContain('Menace needs 2 blockers');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('confirms Equip on the selected creature when there are multiple targets', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => {

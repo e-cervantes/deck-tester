@@ -27,7 +27,7 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - Versioning: the app version (`package.json` "version", shown on the landing page and in the game menu as `v0.N.0`) is `0.<PR number>.0`. Every PR bumps it to its own number, so each merged PR increments it: check the next PR number (`gh api 'repos/e-cervantes/deck-tester/issues?state=all&per_page=1' --jq '.[0].number'` plus one) before committing.
 - Before every commit, scan the staged changes for secrets (API keys, tokens, passwords, private keys, `.env` files) and for personal details such as the user's email. Do not commit if anything is found.
 
-UI handover notes for the Codex UI work (engine features that still need UI) are in `codex-handoff.md`.
+Codex handles mobile UI and UX requests in `codex-handoff.md`. Claude handles engine tasks in `claude-handoff.md`.
 
 ## Status
 

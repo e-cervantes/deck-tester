@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { groupCopies, handOffset, landStacks, visibleExile } from '../../src/ui/table';
+import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -37,4 +37,16 @@ it('conceals foretold, stashed and borrowed face-down cards from other seats', (
   expect(visibleExile(card, 0, 0)).toBe(true);
   expect(visibleExile({ ...card, foretold: 1 }, 0)).toBe(false);
   expect(visibleExile(card, 0)).toBe(true);
+});
+
+describe('mobile choice instructions', () => {
+  it.each(['goad', 'exile', 'untap', 'tap', 'assimilate', 'sacThen'] as const)('names the %s effect', what => {
+    expect(mobilePrompt({ what }).toLowerCase()).toContain(what === 'sacThen' ? 'sacrifice' : what);
+  });
+
+  it('explains the source, entry conditions and delayed effect', () => {
+    const text = mobilePrompt({ what: 'toBattlefield', zone: 'graveyard', tapped: true, bonus: 2, farragut: true });
+    for (const word of ['graveyard', 'tapped', '2 extra counters', 'haste', 'bottom', 'end step']) expect(text).toContain(word);
+    expect(mobilePrompt({ what: 'counters' })).toBe('');
+  });
 });

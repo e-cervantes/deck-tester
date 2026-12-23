@@ -1,8 +1,24 @@
 # UI handoff (engine → UI)
 
-Engine and card work happens in `src/engine`, `src/data` and the tests. The UI is built separately. This file lists the engine features from v0.39.0 (PR #39: Doom Prevails at 100%, Practice decks removed) and v0.40.0 (PR #40: Revival Trance and Scions & Spellcraft at 100%) that the UI does not show well yet. The engine side of each one is finished and tested, so each item is UI work only.
+## Current review · v0.51.0
 
-The UI holds no rules. Read everything from `GameState` and `legalActions`, and never decide legality in the UI.
+Codex owns mobile browser UI, UX and browser tests. Claude owns engine rules, card data, bot decisions and engine tests. See [the engine handoff](claude-handoff.md) for requests from Codex. Keep the static PWA offline-capable. Use engine state, queries and legal actions for all decisions.
+
+| Area | Status |
+| --- | --- |
+| Sections 1–6 | See the v0.42 follow-up below. The optional Typhoid Mary reminder remains open. Additional human choices require engine support. |
+| Sections 7 and 11 | Bot continuation, mode confirmation and Pay X were fixed in #41 and #49. #50 fixed Equip confirmation and overlapping stack entries. Keep the regression tests. |
+| Section 8 | Mobile now warns about Menace during blocking and calls out a missing second blocker. |
+| Section 9 | Most status and cast labels shipped in #46. Copy badges and accurate discounted Equip prices await engine data. |
+| Section 10 | Mobile now shows Station actions and progress, current creature status, counters, linked counts, delayed moves and player effects. The choice sheet names the new effects and identifies graveyard and exile candidates. Suspend and targeted discard actions have distinct labels. |
+
+**Open mobile work.** Review “Attack with everything” against individual attack confirmation. The bulk action still allows cancellation before Done attacking. Preserve that opportunity until both paths have a consistent confirmation design. Add mobile controls when Claude returns new engine choices. Keep hidden information private.
+
+**Phone regression saves.** Use `effectSave(2, 119, 'FederationFleet_TRC')` for U.S.S. Stargazer and `effectSave(2, 126, 'WretchedRanks_FDC')` for God-Eternal Bontu attacking with Menace. Both use the same precon in all four seats.
+
+## Original handoff and version history
+
+The sections below record requests at the time each engine release shipped. Check the current review before reopening them.
 
 ## Phase 6 follow-up (v0.42.0)
 
