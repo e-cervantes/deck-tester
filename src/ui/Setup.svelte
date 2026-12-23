@@ -1,6 +1,7 @@
 <script lang="ts">
   import { deckCoverage, FOCUS_DECK_IDS, isLocked, type DeckEntry } from '../data/library';
-  import { COLORS } from '../engine';
+  import CommanderArt from './CommanderArt.svelte';
+  import Identity from './Identity.svelte';
   import type { Library } from './data';
   import { loadLibrary } from './data';
   import DeckPicker from './DeckPicker.svelte';
@@ -58,23 +59,11 @@
   let status = $state('');
   let busy = $state(false);
 
-  const pip = (identity: string[]) => COLORS.filter((c) => identity.includes(c)).join('') || '—';
   const shortName = (d: DeckEntry | undefined) => d?.name.replace(/^Practice: /, '') ?? 'Pick a deck';
   const mine = $derived(deckById(slots[0] as string));
   const mineCov = $derived(mine ? deckCoverage(mine, lib.cards) : null);
 
-  // Commander art for "your deck" (from the image cache; a text card without it).
-  let art = $state<string | null>(null);
-  $effect(() => {
-    art = null;
-    const id = mine ? lib.cards[mine.commanders[0] ?? '']?.scryfallId : undefined;
-    if (!id) return;
-    let live = true;
-    images.get(id, 'small').then((u) => live && (art = u));
-    return () => {
-      live = false;
-    };
-  });
+  const portrait = (d: DeckEntry | undefined) => lib.cards[d?.commanders[0] ?? '']?.scryfallId;
 
   function persist() {
     localStorage.setItem(SAVED, JSON.stringify({ slots, level }));
@@ -123,19 +112,25 @@
   async function downloadImages() {
     busy = true;
     const ids = new Set<string>();
+    const portraits = new Set<string>();
     for (const id of slots) {
       const d = deckById(id);
       if (!d) continue;
+      const art = portrait(d);
+      if (art) portraits.add(art);
       for (const n of [...d.commanders, ...d.cards.map((c) => c[0])]) {
         const sid = lib.cards[n]?.scryfallId;
         if (sid) ids.add(sid);
       }
     }
-    const all = [...ids];
+    const all = [
+      ...Array.from(portraits, (id) => [id, 'art_crop'] as const),
+      ...Array.from(ids, (id) => [id, 'small'] as const),
+    ];
     let done = 0;
     let failed = 0;
-    for (const id of all) {
-      const url = await images.get(id, 'small');
+    for (const [id, version] of all) {
+      const url = await images.get(id, version);
       if (!url) failed++;
       status = `Downloading card images ${++done}/${all.length}…`;
     }
@@ -165,11 +160,11 @@
   }
 </script>
 
-<main onpointerdown={edgeDown} onpointerup={edgeUp}>
+<main style:--accent={`var(--${mine?.identity[0] ?? 'gold'})`} onpointerdown={edgeDown} onpointerup={edgeUp}>
   <header class="top">
     <button class="ghost icon" onclick={() => (menu = true)} aria-label="Open menu" data-testid="menu-button">☰</button>
     <div class="grow">
-      <h1>Deck Tester</h1>
+      <h1 class="display">Deck Tester</h1>
       <p class="dim small">Commander pod vs 3 bots. Works offline.</p>
     </div>
   </header>
@@ -188,13 +183,13 @@
   {/if}
 
   <button class="card mydeck" onclick={() => (picking = 0)} data-testid="my-deck" aria-label={`Your deck: ${shortName(mine)}. Tap to change.`}>
-    <span class="art">{#if art}<img src={art} alt="" />{:else}<span class="noart">{mine?.commanders[0] ?? ''}</span>{/if}</span>
+    <CommanderArt id={portrait(mine)} identity={mine?.identity ?? []} />
     <span class="grow info">
       <span class="label">Your deck</span>
-      <b class="name">{shortName(mine)}</b>
-      <span class="small dim ellipsis">{mine?.commanders[0] ?? ''}</span>
+      <b class="name display">{shortName(mine)}</b>
+      <span class="small ellipsis">{mine?.commanders[0] ?? ''}</span>
       <span class="row chips">
-        <span class="chip">{pip(mine?.identity ?? [])}</span>
+        <Identity identity={mine?.identity ?? []} />
         {#if mineCov}{#if mineCov.fully}<span class="chip good">✓ supported</span>{:else}<span class="chip warn">{Math.round((100 * mineCov.supported) / mineCov.total)}%</span>{/if}{/if}
       </span>
       <span class="change">Change ›</span>
@@ -204,15 +199,20 @@
   <section class="card opps" aria-label="Opponents">
     <div class="row">
       <span class="label grow">Opponents</span>
-      <button class="ghost small" onclick={shuffle} aria-label="Random opponents">🎲 Shuffle</button>
+      <button class="ghost small" onclick={shuffle} aria-label="Random opponents">⤨ Shuffle</button>
     </div>
-    {#each [1, 2, 3] as i}
-      <button class="opp" onclick={() => (picking = i)} aria-label={`Bot ${i}: ${shortName(deckById(slots[i] as string))}. Tap to change.`}>
-        <span class="dim small seatno">Bot {i}</span>
-        <span class="grow ellipsis">{shortName(deckById(slots[i] as string))}</span>
-        <span class="dim">›</span>
-      </button>
-    {/each}
+    <div class="pod">
+      {#each slots.slice(1).map(deckById) as deck, index}
+        <button class="opp" onclick={() => (picking = index + 1)} aria-label={`Bot ${index + 1}: ${shortName(deck)}. Tap to change.`}>
+          <CommanderArt id={portrait(deck)} identity={deck?.identity ?? []} />
+          <span class="seatno">Bot {index + 1}</span>
+          <span class="caption">
+            <Identity identity={deck?.identity ?? []} />
+            <span class="oppname">{shortName(deck)}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
     <div class="row seg" role="radiogroup" aria-label="Bot level">
       <button class="grow" class:primary={level === 1} role="radio" aria-checked={level === 1} onclick={() => ((level = 1), persist())}>Normal bots</button>
       <button class="grow" class:primary={level === 2} role="radio" aria-checked={level === 2} onclick={() => ((level = 2), persist())}>Smart bots</button>
@@ -224,7 +224,7 @@
   </footer>
 
   <div class="startbar">
-    <button class="primary startbtn" onclick={start} disabled={slots.some((id) => !open(id))}>Start game</button>
+    <button class="primary gilded display startbtn" onclick={start} disabled={slots.some((id) => !open(id))}>Start game</button>
   </div>
 </main>
 
@@ -275,18 +275,28 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
   .label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
   .resume { display: flex; align-items: center; gap: 8px; border-color: var(--gold); }
-  .mydeck { display: flex; gap: 12px; align-items: stretch; text-align: left; width: 100%; min-height: 0; padding: 10px; white-space: normal; }
-  .art { flex: none; width: 92px; height: 128px; border-radius: 8px; overflow: hidden; background: var(--panel2); display: flex; align-items: flex-end; }
-  .art img { width: 100%; height: 100%; object-fit: cover; }
-  .noart { padding: 6px; font-size: 11px; color: var(--dim); }
-  .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .name { font-size: 18px; line-height: 1.2; }
-  .chips { gap: 6px; flex-wrap: wrap; }
-  .change { margin-top: auto; color: var(--gold); font-size: 13px; }
-  .opps { display: flex; flex-direction: column; gap: 6px; }
-  .opp { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; background: var(--panel2); }
-  .seatno { width: 40px; flex: none; }
-  .seg { gap: 6px; }
+  main { background: radial-gradient(ellipse 90% 50% at 50% 20%, color-mix(in srgb, var(--accent) 20%, transparent), transparent); }
+  h1 { color: #ffe0a3; }
+  .mydeck, .opp { position: relative; overflow: hidden; padding: 0; text-align: left; box-shadow: 0 8px 24px #0005; }
+  .mydeck { width: 100%; border-color: #e8c36a91; }
+  .info, .caption { position: relative; display: flex; flex-direction: column; justify-content: end; }
+  .info {
+    min-height: clamp(175px, 30svh, 255px); padding: 48px 16px 16px; gap: 4px; text-shadow: 0 1px 4px #000;
+    background: linear-gradient(8deg, #080b13 5%, #080b13cc 42%, transparent 80%);
+  }
+  .info .label { color: var(--gold); letter-spacing: .15em; }
+  .name { font-size: clamp(19px, 6vw, 26px); text-wrap: balance; line-height: 1.12; }
+  .chips { gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+  .change, .seatno { position: absolute; top: 8px; background: #070915cf; border: 1px solid #ffffff30; border-radius: 6px; padding: 4px 7px; }
+  .change { right: 8px; color: #ffe0a3; font-size: 12px; }
+  .opps { display: flex; flex-direction: column; gap: 8px; padding: 0; border: none; background: transparent; }
+  .pod { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .opp { display: flex; align-items: end; min-height: clamp(120px, 19svh, 165px); }
+  .seatno { left: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .caption { width: 100%; gap: 5px; padding: 32px 7px 9px; background: linear-gradient(transparent, #090e18ed 50%); }
+  .oppname { font-size: 12px; font-weight: 650; line-height: 1.25; min-height: 2.5em; overflow-wrap: anywhere; }
+  .seg { gap: 4px; background: var(--panel); padding: 4px; border-radius: 12px; }
+  .seg button.primary { color: #ffe0a3; background: #342b21; border-color: #997748; }
   .seg button { padding: 0 6px; min-height: 38px; }
   .small.ghost { min-height: 36px; }
   footer { margin-top: auto; padding: 4px 0; text-align: center; }
