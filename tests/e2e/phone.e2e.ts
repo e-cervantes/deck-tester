@@ -278,6 +278,30 @@ describe('phone portrait UI', () => {
     await ctx.close();
   }, 240_000);
 
+  it('keeps the deck picker usable without art and remembers the compact view', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await ctx.route('https://api.scryfall.com/cards/**', (route: any) =>
+      route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
+    await page.goto(URL);
+    const mine = page.getByTestId('my-deck');
+    await mine.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `${SHOTS}/setup-fallback.png` });
+    await mine.click();
+    const picker = page.getByTestId('deck-picker');
+    await picker.locator('.grid .deck').first().waitFor();
+    expect(await picker.locator('.deck img').count()).toBe(0);
+    expect(await picker.locator('.decks').evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await picker.getByText('List view').click();
+    await picker.getByRole('button', { name: 'Close deck list' }).click();
+    await mine.click();
+    await picker.getByText('Grid view').click();
+    await picker.locator('.grid .deck').first().click();
+    await startGame(page);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows the deck list with honest coverage badges and no horizontal overflow', async () => {
     const { ctx, page, errors } = await newContext();
     await page.goto(URL);
@@ -286,6 +310,8 @@ describe('phone portrait UI', () => {
     const vp = page.viewportSize() as { width: number; height: number };
     const startBox = await page.getByRole('button', { name: 'Start game' }).boundingBox();
     expect(startBox && startBox.y + startBox.height <= vp.height).toBe(true);
+    await page.locator('.pod img').nth(2).waitFor();
+    await page.locator('.mydeck img').waitFor();
     await page.screenshot({ path: `${SHOTS}/setup.png` });
     // Tapping your deck opens the deck list on the 100% tab: the five Foundations decks first.
     await page.getByTestId('my-deck').click();
@@ -455,10 +481,14 @@ describe('phone portrait UI', () => {
 
     await page.keyboard.press('Escape');
     await page.getByTestId('sidebar').waitFor({ state: 'detached' });
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     const count = stamps.length;
     await ctx.setOffline(true);
+    await page.reload(); // Discard in-memory blob URLs and read the persisted artwork.
+    await page.locator('.mydeck img').waitFor();
     await startGame(page);
     await page.locator('.hand .tile img, [data-testid=board] .tile img').first().waitFor({ timeout: 20_000 });
+    await page.locator('.avatar img').nth(3).waitFor();
     expect(stamps.length).toBe(count); // nothing was requested again
     await page.screenshot({ path: `${SHOTS}/game-images.png` });
     await ctx.close();

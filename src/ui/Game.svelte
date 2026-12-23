@@ -19,6 +19,7 @@
     type GameState,
     type Player,
   } from '../engine';
+  import CommanderArt from './CommanderArt.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
   import { abilityText, costText, rulesSummary, targetLabel } from './describe';
@@ -927,7 +928,9 @@
       {#each oppSeats as p (p.id)}
         <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
           onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
-          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>{p.life}
+          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>
+            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+            <span class="portrait-label">{p.life}</span>
             {#each floatsFor(p.id) as f (f.key)}<span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
           </span>
           <span class="seatname ellipsis">{names[p.id]}{#if p.monarch} ♛{/if}</span>
@@ -992,7 +995,10 @@
 
   <section class="me">
     <div class="mybadges">
-      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>You{#if me.monarch} ♛{/if}</span>
+      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>
+        {#if showImages}<CommanderArt id={session.cfg.commanders?.[HUMAN]?.scryfallId} identity={me.identity} />{/if}
+        <span class="portrait-label">You{#if me.monarch} ♛{/if}</span>
+      </span>
       <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
     {#each Object.entries(me.commanderDamage) as [id, n]}
@@ -1522,8 +1528,9 @@
     grid-template-rows: 72px minmax(0, 1fr) 58px 124px;
     grid-template-areas: 'top' 'field' 'actions' 'me';
     background:
-      radial-gradient(60% 40% at 50% 50%, #ffffff0c, transparent),
-      radial-gradient(130% 100% at 50% 40%, #3a2c4a 0%, #231a33 55%, #120d1c 100%);
+      repeating-linear-gradient(35deg, #ffffff03 0 1px, transparent 1px 4px),
+      radial-gradient(ellipse, #222338f2, #101320fc 75%),
+      url('./compass.svg') center / min(82%, 380px) auto no-repeat, #101320;
   }
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
@@ -1628,6 +1635,7 @@
 
   .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
   .mybadges { position: absolute; left: var(--edge); bottom: 6px; z-index: 4; display: flex; align-items: flex-end; gap: 6px; }
+  .portrait-label { position: relative; border-radius: 50%; padding: 1px 3px; background: #070a10a6; text-shadow: 0 1px 2px black; }
   .me-avatar { width: 50px; height: 50px; font-size: 11px; }
   .mypile { width: 34px; height: 46px; border: 1px solid #0008; padding: 0; min-height: 0; flex-direction: column; line-height: 1.1; }
   .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }

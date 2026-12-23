@@ -3,7 +3,7 @@
  * stored in the browser's Cache Storage, and requested no faster than
  * `intervalMs` apart (Scryfall asks clients to stay under 10 requests/second).
  */
-export type ImageVersion = 'small' | 'normal';
+export type ImageVersion = 'small' | 'normal' | 'art_crop';
 
 export interface ImageCacheOptions {
   fetchImpl?: typeof fetch;
