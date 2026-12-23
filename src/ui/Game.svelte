@@ -10,6 +10,7 @@
   import TableHistory from './TableHistory.svelte';
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
+  import MobileFeedback from './MobileFeedback.svelte';
   import TableEffects from './TableEffects.svelte';
   import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
@@ -226,6 +227,8 @@
   // A resumed game may be mid-combat. Wait for the next turn to announce it.
   const resumedTurn = untrack(() => session.actions.length ? session.state.turn : null);
   let effects: TableEffects;
+  let feedback = $state<MobileFeedback>();
+  const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
   const motion = $derived(!replay && speed !== 'instant');
 
   // Mobile has one visible opponent board. Desktop has a separate anchor for every seat.
@@ -265,6 +268,7 @@
       else if (next.active === HUMAN && gs.turn !== next.turn) chime('turn');
       else if (next.stack.length > gs.stack.length && next.stack.at(-1)?.kind === 'spell') chime('spell');
     }
+    feedback?.play(gs, next, session.actions.at(-1), speed === 'fast');
     showLandPlays(gs, next);
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
@@ -473,7 +477,7 @@
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
-          a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
+          a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)}${!desktop && o.def.flashbackLife ? ' + ' + o.def.flashbackLife + ' life' : ''})` :
           a.gy === 'mayhem' ? ` with mayhem (${costText(o.def.mayhem ?? o.def.cost)})` :
           a.gy === 'blitz' || a.gy === 'blitzGy' ? ` with blitz${a.gy === 'blitzGy' ? ' from graveyard' : ''} (${costText(o.def.blitz?.cost ?? o.def.cost)})` :
           a.gy === 'exile' ? ` from exile${o.impulse?.free ? ' without paying its mana cost' : ''}${o.impulse?.anyMana ? ' (any mana)' : ''}` :
@@ -488,6 +492,7 @@
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
+        if (!desktop && ab?.fromHand) return `Cycle · ${costText(ab.mana ?? { generic: 0 })} · Discard this card`;
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
         const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
@@ -578,7 +583,8 @@
       p.type === 'PassPriority' ? 'Pass priority' :
       p.type === 'DoneAttacking' ? (gs.combat?.attackers.length ? 'Done attacking' : 'Skip attack') :
       p.type === 'DoneBlocking' ? (gs.active === HUMAN ? 'No ninjutsu' : 'Done blocking') :
-      gs.step === 'main1' ? 'To combat' : 'End turn';
+      gs.step === 'main1' ? 'To combat' :
+      !desktop && gs.combatAfterMain === gs.turn ? 'Extra combat' : 'End turn';
     return { a: p, label };
   });
 
@@ -1076,6 +1082,9 @@
 
 <div class="game" class:desktop data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
+  {#if !desktop && motion && !reduced.current}
+    <MobileFeedback bind:this={feedback} />
+  {/if}
   {#if desktop}
     <CardInspector card={inspected ?? session.cfg.commanders?.[HUMAN] ?? me.hand.map(obj)[0]?.def} {showImages} />
     <aside class="activity" aria-label="Match activity">
@@ -1583,6 +1592,12 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
+    {#if !desktop}
+      {#if o.exileAfterCast}<span class="chip">Exile after casting</span>{/if}
+      {#if o.conduitTurn === gs.turn && gs.players[o.owner]?.graveyard.includes(o.id)}
+        <span class="chip">Conduit of Worlds · Cast from graveyard this turn</span>
+      {/if}
+    {/if}
     {#if inExile(o)}
       {#if o.rebound}<span class="chip">Rebound</span>{/if}
       {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
@@ -1610,6 +1625,20 @@
         <div class="nowhead">On the battlefield{#if st.stats}<b class="nowstats">{st.stats}</b>{/if}</div>
         {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.counters}/6</div>{/if}
         {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
+        {#if !desktop}
+          {#if o.finality}<div>Finality · Exile instead of putting this card into a graveyard</div>{/if}
+          {#if o.forcedAt && o.forcedAt.until >= gs.turn}
+            <div>Must attack {names[o.forcedAt.player]} if able through turn {o.forcedAt.until}</div>
+          {/if}
+          {#if o.tauntUntil !== undefined && gs.turn < o.tauntUntil}<div>Can’t block before turn {o.tauntUntil}</div>{/if}
+          {#if o.modesUsed?.length}<div>Modes used · {o.modesUsed.map(i => i + 1).join(', ')}</div>{/if}
+          {#if o.hitBy?.turn === gs.turn}
+            <div>Damaged this turn by {[...new Set(o.hitBy.ids)].map(id => gs.objects[id]?.def.name ?? 'Unknown source').join(', ')}</div>
+          {/if}
+          {#each o.portalIds ?? [] as id}
+            {#if gs.players.some(p => p.exile.includes(id))}<div>Exiled with portal · {obj(id).def.name}</div>{/if}
+          {/each}
+        {/if}
         {#if o.enchantedPlayer !== undefined}<div>Enchanting {names[o.enchantedPlayer]}</div>{/if}
         {#if o.returnTurn2 !== undefined}<div>Returns at the end of {o.returnTurn2 === gs.turn ? 'this turn' : `turn ${o.returnTurn2}`}</div>{/if}
         {#if o.unearthed}<div>Unearthed · Exile at end step or when it leaves</div>{/if}
@@ -1775,6 +1804,19 @@
         <div class="small">Hand {player.hand.length} · Library {player.library.length} · Graveyard {player.graveyard.length}</div>
       </div>
     </div>
+    {#if !desktop}
+      {#if player.noSpellsTurn === gs.turn}<span class="chip">No more spells this turn</span>{/if}
+      {#if player.galvanicTurn === gs.turn}<span class="chip">Next instant or sorcery is copied</span>{/if}
+      {#if player.lumpkin && (player.lumpkin.turn === undefined || player.lumpkin.turn === gs.turn)}
+        <div>Can’t attack {names[player.lumpkin.who]} {player.lumpkin.turn === undefined ? 'on their next turn' : 'this turn'}</div>
+      {/if}
+      {#if player.redirect?.turn === gs.turn}
+        {const target = $derived(gs.objects[player.redirect.id])}
+        {#if target && gs.players.some(p => p.battlefield.includes(target.id)) && isCreatureObj(target)}
+          <div>Damage to {names[seat]} and their creatures goes to {target.def.name} this turn.</div>
+        {/if}
+      {/if}
+    {/if}
     <b>Commander damage received</b>
     {#each Object.entries(player.commanderDamage) as [id, damage]}
       <div class="damage-line">
@@ -1787,6 +1829,8 @@
   </Sheet>
 {:else if sheet?.kind === 'phases'}
   <Sheet title={`Turn ${gs.turn} · ${names[gs.active]}`} onClose={() => (sheet = null)}>
+    {#if !desktop && gs.combatAfterMain === gs.turn}<span class="chip">Extra combat after this main phase</span>{/if}
+    {#if !desktop && gs.extraCombats}<span class="chip">Additional combats · {gs.extraCombats}</span>{/if}
     {#if gs.stack.length}<p class="small">Stack · {gs.stack.length} pending. The step stays active while players respond.</p>{/if}
     {#each PHASES as ph}
       <div class="phase-row" class:current={gs.step === ph.k}>
