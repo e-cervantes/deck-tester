@@ -371,3 +371,17 @@ export function resolvedSpell(prev: GameState, next: GameState) {
   const resolved = next.log.slice(prev.log.length).some((line) => line.endsWith(`: ${top.sourceName} resolves`));
   return entered || resolved ? top : null;
 }
+
+/** New damage marks on surviving combatants. No estimates from power or life loss. */
+export function combatMarks(prev: GameState, next: GameState): Map<number, number> {
+  const marks = new Map<number, number>();
+  const c = prev.combat;
+  if (!c || c.damageDone || prev.step !== 'blockers' || (next.combat && !next.combat.damageDone)) return marks;
+  const survivors = new Set(next.players.flatMap(p => p.battlefield));
+  for (const id of [...c.attackers.map(a => a.id), ...c.blocks.map(b => b.blocker)]) {
+    if (!survivors.has(id)) continue;
+    const added = next.objects[id]!.damage - prev.objects[id]!.damage;
+    if (added > 0) marks.set(id, added);
+  }
+  return marks;
+}

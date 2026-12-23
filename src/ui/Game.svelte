@@ -12,8 +12,9 @@
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
   import MobileFeedback from './MobileFeedback.svelte';
+  import CombatLinks from './CombatLinks.svelte';
   import TableEffects from './TableEffects.svelte';
-  import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
+  import { combatMarks, resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     isCreature,
@@ -238,6 +239,8 @@
   // A resumed game may be mid-combat. Wait for the next turn to announce it.
   const resumedTurn = untrack(() => session.actions.length ? session.state.turn : null);
   let effects: TableEffects;
+  let marks = $state.raw(new Map<number, number>());
+  let impactTimer: ReturnType<typeof setTimeout>;
   let feedback = $state<MobileFeedback>();
   const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
   const motion = $derived(!replay && speed !== 'instant');
@@ -281,6 +284,7 @@
     }
     feedback?.play(gs, next, session.actions.at(-1), speed === 'fast');
     showLandPlays(gs, next);
+    const hits = !desktop && motion && !reduced.current ? combatMarks(gs, next) : null;
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
     if (!counter) showResolution(gs, next);
@@ -310,6 +314,11 @@
       }
     }
     gs = next;
+    if (hits?.size && !dead) {
+      clearTimeout(impactTimer);
+      marks = hits;
+      impactTimer = setTimeout(() => marks = new Map(), speed === 'fast' ? 620 : 1000);
+    }
     if (moves) {
       await tick();
       void playLibraryMoves(moves, {
@@ -351,9 +360,10 @@
     for (const a of c.attackers) {
       const from = document.querySelector<HTMLElement>(`[data-oids~="${a.id}"]`);
       const blocker = c.blocks.find((b) => b.attacker === a.id)?.blocker;
-      const to =
-        (blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null) ??
-        anchor(a.target, 'life');
+      const guard = blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null;
+      // A hidden blocker is never a reason to show a strike against the player.
+      if (!desktop && !guard && (blocker !== undefined || c.blocked.includes(a.id))) continue;
+      const to = guard ?? anchor(a.target, 'life');
       if (from && to) out.push({ from, to });
     }
     return out;
@@ -452,6 +462,7 @@
   onMount(() => {
     void advance();
     return () => {
+      clearTimeout(impactTimer);
       dead = true;
     };
   });
@@ -1092,6 +1103,9 @@
           if (o.def.type === 'land') sheet = { kind: 'lands', zone: o.owner, stack: st.ids };
           else tapCard(o.id, st.ids);
         }} />
+      {#if !desktop && motion && !reduced.current && marks.has(o.id)}
+        <span class="damage-mark" data-testid="combat-damage" aria-hidden="true">−{marks.get(o.id)}</span>
+      {/if}
     </span>
   {/each}
 {/snippet}
@@ -1192,6 +1206,9 @@
 
 <div class="game" class:desktop data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
+  {#if !desktop && gs.combat?.attackers.length && !gs.combat.damageDone && !replay}
+    <CombatLinks combat={gs.combat} opponent={oppId} animate={motion && !reduced.current} fast={speed === 'fast'} />
+  {/if}
   {#if !desktop && motion && !reduced.current}
     <MobileFeedback bind:this={feedback} />
   {/if}
@@ -1298,7 +1315,7 @@
     {#if !desktop && gs.stack.length}
       {@render stackPanel()}
     {:else if matchups.length}
-      <button class="combat-review" data-testid="combat" onclick={() => sheet = { kind: 'combat' }}>
+      <button class="combat-review" class:linked={!!gs.combat?.blocks.length && !matchups.some(m => m.warning)} data-testid="combat" onclick={() => sheet = { kind: 'combat' }}>
         <b>⚔ {matchups.length} attacking</b>
         <span class="ellipsis" class:warning={matchups.some(m => m.warning)}>{combatHint}</span>
         <strong>Review ›</strong>
@@ -2320,6 +2337,19 @@
   }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
+  .damage-mark {
+    position: absolute; z-index: 4; left: 50%; top: 44%; pointer-events: none;
+    border: 1px solid #ff9371; border-radius: 50%; padding: 3px 5px;
+    font: 800 14px/1.1 Inter, sans-serif; color: #fff6de; background: #781c1c;
+    box-shadow: 0 0 12px #ff643baf; animation: mark-impact 1s ease-out both;
+  }
+  .fast .damage-mark { animation-duration: .62s; }
+  @keyframes mark-impact {
+    from { transform: translate(-50%, -50%) scale(.6); }
+    15% { transform: translate(-50%, -50%) scale(1.2); }
+    65% { opacity: 1; transform: translate(-50%, -60%); }
+    to { opacity: 0; transform: translate(-50%, -95%); }
+  }
   .host > :global(.tile) { position: relative; z-index: 1; }
   .attached { position: absolute; left: calc(4px + var(--i) * 3px); top: calc(var(--i) * 9px); z-index: 0; opacity: 0.95; }
   .attached :global(.tile) { filter: brightness(0.85); }
@@ -2327,10 +2357,15 @@
   .opp-half .rows { flex-direction: column-reverse; }
   .row.support { flex: 1; }
   .combat-review {
-    grid-row: 2; z-index: 3; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
+    grid-row: 2; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
     gap: 8px; padding: 0 10px; font-size: 12px; border: 1px solid #bf795a; border-radius: 12px;
     background: linear-gradient(110deg, #4c221eff, #191e33 60%); box-shadow: inset 0 1px #ffdbac40, 0 3px 12px #080e2080;
   }
+  /* Let combat links cross the bar behind its labels. */
+  .combat-review > * { position: relative; z-index: 3; text-shadow: 0 1px 2px #080f1d, 0 0 4px #080f1d; }
+  .combat-review.linked { display: grid; grid-template-columns: auto 1fr auto; gap: 0; text-align: left; }
+  .combat-review.linked span { grid-area: 2 / 1; color: #a0eaff; }
+  .combat-review.linked strong { grid-area: 1 / 3 / 3; }
   .combat-review b, .combat-review strong { flex: none; color: #ffe1ae; }
   .combat-review span { flex: 1; min-width: 0; }
   @media (max-width: 374px) {
