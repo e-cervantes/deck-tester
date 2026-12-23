@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { CardLibrary, DeckEntry } from '../../src/data/library';
+import { deckCoverage, type CardLibrary, type DeckEntry } from '../../src/data/library';
 import { replayGame } from '../../src/engine';
 import { abilityText, rulesSummary } from '../../src/ui/describe';
 import { ImageCache, imageUrl, pickToken, tokenKey, tokenSearchUrl } from '../../src/ui/images';
@@ -129,7 +129,7 @@ const have = existsSync('public/data/decks.json');
 (have ? describe : describe.skip)('Session', () => {
   const lib: CardLibrary = have ? JSON.parse(readFileSync('public/data/cards.json', 'utf8')) : {};
   const decks: DeckEntry[] = have ? JSON.parse(readFileSync('public/data/decks.json', 'utf8')) : [];
-  const ids = decks.filter((d) => d.kind === 'practice').slice(0, 4).map((d) => d.id);
+  const ids = decks.filter((d) => deckCoverage(d, lib).fully).slice(0, 4).map((d) => d.id);
   const game: SharedGame = { v: 1, seed: 9, decks: ids, level: 2, actions: [] };
 
   it('lets bots play until the human must decide, and the recorded actions replay exactly', () => {

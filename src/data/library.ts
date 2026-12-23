@@ -7,6 +7,7 @@ export interface DeckEntry {
   /** Set code, e.g. "WOC". */
   code: string;
   releaseDate: string;
+  /** 'practice': a deck the player made (custom-...); the shipped decks are all precons. */
   kind: 'precon' | 'practice';
   /** Commander names; the first one is the seat's commander, a second (partner) plays from the deck. */
   commanders: string[];

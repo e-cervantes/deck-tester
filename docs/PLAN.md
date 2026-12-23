@@ -468,7 +468,12 @@ Engine additions:
 - Enchant opponent (Archnemesis: `enchantedPlayer`, `attackEnchanted`). Graveyard triggers when your commander enters or attacks (Endless Ranks of HYDRA). Convoke creatures remembered on the stack (Lethal Scheme). Flash for the next spell of a chosen type (Progenitor's Icon). `firstMain` triggers (first main phase only).
 - Short names like "Batroc" for "Batroc the Leaper" in rules text.
 
-Practice decks are now frozen in src/data/practice-decks.json (the v0.38 lists). Saved games and replays store only deck ids and actions, so a Practice deck must not change each time more cards become supported. `npm run data:build -- --regen-practice` generates them again; the build stops if a frozen card is no longer supported. When they are regenerated, a legend of the deck's colours now comes before a colourless one (otherwise Tri-Sentinel, a colourless 7-drop, would lead almost every Practice deck).
+Practice decks are removed. With ten precons at 100%, the generated Practice decks are no longer needed, and they reshuffled every time more cards became supported. Tests and the simulator now use fully supported precons:
+- the simulator's default pod: Calling All Angels, Keen Engineering, Wretched Ranks and Reign of Dragons;
+- the unit tests: the first four 100% decks;
+- the seeded browser tests: Reign of Dragons in all four seats.
+
+The deck list's Practice tab now only holds decks the player made (`kind: 'practice'`, `custom-` ids).
 
 Known approximations:
 - "You may exile" discard triggers (Moonstone, Containment Construct, Currency Converter) always exile.
