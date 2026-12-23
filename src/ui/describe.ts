@@ -10,6 +10,9 @@ export function costText(c: Cost): string {
   return parts.join(' ') || '0';
 }
 
+/** "Up to N" counts that are X (byX) read as X, not as their base of 0. */
+const upToN = (e: Effect & { n?: number }) => (e.byX ? (e.n ? `${e.n} + X` : 'X') : `${e.n ?? 1}`);
+
 const EFFECT_TEXT = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n} damage`;
@@ -354,7 +357,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'fracture': return 'exile it; each other player creates a token copy of it';
     case 'beacon': return 'put your commander into your hand from the command zone';
     case 'noAttackYou': return "creatures can't attack you until your next turn";
-    case 'untapLands': return `untap up to ${e.n} lands`;
+    case 'untapLands': return `untap up to ${upToN(e)} lands`;
     case 'tokenForTarget': return `its controller creates a ${e.power}/${e.toughness} ${e.name}`;
     case 'kimGrow': return 'a +1/+1 counter here if it has greater power';
     case 'belanna': return 'reveal the top card: an artifact draws a card, otherwise two +1/+1 counters here';
@@ -364,8 +367,8 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'sacThen': return 'you may sacrifice another creature; if you do:';
     case 'reanimateAll': return 'return all other matching creature cards from your graveyard to the battlefield';
     case 'vengeance': return 'this turn, creatures that deal combat damage to you are destroyed and you get a 2/1 Klingon Warrior';
-    case 'goadUpTo': return `goad up to ${e.n} target creatures`;
-    case 'exileUpTo': return `exile up to ${e.n} target permanents`;
+    case 'goadUpTo': return `goad up to ${upToN(e)} target creatures`;
+    case 'exileUpTo': return `exile up to ${upToN(e)} target permanents`;
     case 'goadAll': return "goad all creatures you don't control";
     case 'tribbles': return 'each player creates two 1/1 Tribbles that can\'t block; all Tribbles are goaded';
     case 'alexander': return 'each player reveals the top card and draws; damage to a random opponent equal to the greatest mana value';
@@ -384,8 +387,8 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'spockReveal': return 'reveal the top card: cast it free or put a land tapped; if still on top, draw';
     case 'kirkSearch': return 'put a basic land or Starship Enterprise from your library or graveyard into your hand';
     case 'copySelf': return 'create a token copy of this';
-    case 'untapUpTo': return `untap up to ${e.n} other target creatures`;
-    case 'tapUpTo': return `tap up to ${e.n} other target creatures`;
+    case 'untapUpTo': return `untap up to ${upToN(e)} other target creatures`;
+    case 'tapUpTo': return `tap up to ${upToN(e)} other target creatures`;
     case 'uhura': return 'target opponent exiles the top cards; you may cast an instant or sorcery among them free';
     case 'janice': return 'a +1/+1 counter on it, then reveal until a land and put it onto the battlefield tapped';
     case 'tpring': return 'your creature may fight it; draw when either dies this turn';
