@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getInspector } from './inspection';
   import type { CardDef } from '../engine';
   import { costText } from './describe';
   import { images, tokenKey } from './images';
@@ -28,6 +29,7 @@
     onclick?: () => void;
   }
   let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  const inspect = getInspector();
   const isC = $derived(creature ?? def.type === 'creature');
   // Power/toughness above or below the printed card shows in green or red.
   const pt = $derived.by(() => {
@@ -72,6 +74,8 @@
   class:stacked={count > 1}
   data-color={color}
   data-name={def.name}
+  onpointerenter={() => inspect(def)}
+  onfocus={() => inspect(def)}
   {onclick}
   aria-label={def.name}
 >

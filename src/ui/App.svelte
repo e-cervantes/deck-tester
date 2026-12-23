@@ -3,7 +3,6 @@
   import { loadLibrary, saveCustomDeck, type Library } from './data';
   import { rememberDeck } from './collection';
   import { unlockAudio } from './preferences';
-  import Game from './Game.svelte';
   import { parseFragment } from './share';
   import { Session, configFor } from './session';
   import Setup, { type Resumable } from './Setup.svelte';
@@ -142,11 +141,17 @@
 {#if !lib}
   <div class="msg"><p class="dim">Loading…</p></div>
 {:else if session}
-  {#key session}
-    <Game {session} {replay} lib={lib} onExit={exitGame} onRematch={() => {
-      if (session) start({ ...session.game, seed: Math.floor(Math.random() * 2 ** 31), actions: [], mulligan: true });
-    }} />
-  {/key}
+  {#await import('./Game.svelte')}
+    <div class="msg">Loading table…</div>
+  {:then table}
+    {#key session}
+      <table.default {session} {replay} lib={lib} onExit={exitGame} onRematch={() => {
+        if (session) start({ ...session.game, seed: Math.floor(Math.random() * 2 ** 31), actions: [], mulligan: true });
+      }} />
+    {/key}
+  {:catch}
+    <div class="msg">Table unavailable. <button onclick={exitGame}>Back to decks</button></div>
+  {/await}
 {:else}
   <Setup {lib} {notice} {resume} onStart={start} onLibrary={(l) => (lib = l)} />
 {/if}

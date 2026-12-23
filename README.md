@@ -2,7 +2,7 @@
 
 Offline Commander deck tester with AI opponents. Unofficial fan project, free and non-commercial, not affiliated with or endorsed by Wizards of the Coast.
 
-You play seat 1 of a four-player Commander pod against three bots, on a phone-sized screen, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md).
+You play seat 1 of a four-player Commander pod against three bots, on a phone or desktop, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md).
 
 ## Status
 
@@ -15,6 +15,8 @@ All six phases of the plan are built. The honest summary of what that means:
 - **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
 
 ## At the table
+
+At 1024 × 640 or larger, all three opponents share the battlefield. Hover over a card or focus it with Tab to inspect it. Click or tap to open its actions. The stack and the latest 80 game log entries stay visible on the right. Resize the window to switch layouts without restarting the game.
 
 - Open the menu on the home screen or during a game to choose a playmat and turn on sound. The browser generates the tones offline. Sound starts off.
 - In the deck picker, tap ☆ to save a favorite or ⓘ to see the starting library and mana curve. Select colors to require all of them. The collection menu shows favorites or the last ten distinct decks you played on this device.

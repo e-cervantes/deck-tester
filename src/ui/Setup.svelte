@@ -310,4 +310,26 @@
   .item:not(:disabled):active { background: var(--panel2); }
   .sub { padding: 0 6px 4px; }
   .aboutbox { padding: 6px; line-height: 1.45; }
+  @media (min-width: 1024px) and (min-height: 640px) {
+    main {
+      max-width: 1160px; padding: 32px; display: grid; align-content: center;
+      grid-template-columns: 1.15fr 1fr; gap: 22px 28px;
+      background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--accent) 14%, transparent), transparent);
+    }
+    .top, main > p, .resume, footer { grid-column: 1 / -1; }
+    .top { gap: 16px; }
+    h1 { font-size: 32px; }
+    .mydeck { display: flex; border-radius: 20px; }
+    .info { padding: 30px; gap: 10px; }
+    .name { font-size: 34px; }
+    .info .small { font-size: 15px; }
+    .change { right: 18px; top: 18px; padding: 8px 14px; }
+    .opps { gap: 16px; }
+    .pod { gap: 12px; }
+    .opp { min-height: clamp(205px, 30vh, 325px); }
+    .caption { padding: 55px 12px 16px; gap: 9px; }
+    .oppname { font-size: 15px; }
+    .startbar { order: 1; position: static; padding: 0; grid-column: 1 / -1; justify-self: center; width: 360px; }
+    footer { order: 2; }
+  }
 </style>

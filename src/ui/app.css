@@ -47,3 +47,8 @@ button.gilded {
   border-color: #ffe9b9;
   box-shadow: inset 0 0 0 3px #ba803c, inset 0 0 0 4px #ffe9b9, 0 4px 20px #e6ad431f;
 }
+
+@media (hover: hover) {
+  button:not(:disabled) { cursor: pointer; }
+  button:not(:disabled):hover { filter: brightness(1.12); }
+}

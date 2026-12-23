@@ -188,4 +188,11 @@
   .legend { margin: 0; }
   @media (prefers-reduced-motion: reduce) { .picker { animation: none; } }
   @keyframes up { from { transform: translateY(24px); } }
+  @media (min-width: 1024px) and (min-height: 640px) {
+    .picker { max-width: 1060px; padding: 28px 36px; gap: 14px; box-shadow: 0 0 0 100vw #04070dcc; }
+    .decks.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid .deck { font-size: 15px; }
+    .filters { gap: 8px; }
+    .filters select { max-width: 210px; }
+  }
 </style>

@@ -41,12 +41,12 @@ async function waitForServer() {
   throw new Error('preview server did not start');
 }
 
-async function newContext(opts: { imageRequests?: string[]; viewport?: { width: number; height: number }; speed?: string } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
+async function newContext(opts: { desktop?: boolean; imageRequests?: string[]; viewport?: { width: number; height: number }; speed?: string } = {}): Promise<{ ctx: BrowserContext; page: Page; errors: string[] }> {
   const ctx = await browser.newContext({
     viewport: opts.viewport ?? { width: 390, height: 780 },
-    deviceScaleFactor: 2,
-    hasTouch: true,
-    isMobile: true,
+    deviceScaleFactor: opts.desktop ? 1 : 2,
+    hasTouch: !opts.desktop,
+    isMobile: !opts.desktop,
     permissions: ['clipboard-read', 'clipboard-write'],
     serviceWorkers: 'allow',
   });
@@ -146,6 +146,75 @@ function effectSave(seed: number, actions: number) {
   }
   return JSON.stringify(session.toShared());
 }
+
+describe('desktop table', () => {
+  it('shows every opponent and inspects cards without losing the stack on resize', async () => {
+    const { ctx, page, errors } = await newContext({ desktop: true, viewport: { width: 1440, height: 900 } });
+    // A targeted Lightning Bolt is waiting for our response.
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(1, 230));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const item = page.getByTestId('stack-item').first();
+    await item.waitFor({ timeout: 6000 });
+    const state = await item.textContent();
+    expect(state).toContain('Lightning Bolt');
+    const preview = page.getByTestId('inspector');
+    await item.hover();
+    await preview.getByRole('heading', { name: 'Lightning Bolt' }).waitFor();
+    const hand = page.getByTestId('hand').locator('button.tile').first();
+    await hand.focus();
+    expect(await preview.locator('h2').textContent()).toBe(await hand.getAttribute('data-name'));
+    await page.getByTestId('board-3').locator('.tile').first().hover();
+    expect(await preview.locator('h2').textContent()).toBe(await page.getByTestId('board-3').locator('.tile').first().getAttribute('data-name'));
+    for (const [width, height] of [[1440, 900], [1024, 640], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const id of ['board-1', 'board-2', 'board-3', 'inspector', 'history', 'stack', 'primary', 'hand']) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.x + box.width <= width + 1 && box.y >= 0 && box.y + box.height <= height + 1, id).toBe(true);
+      }
+      await page.screenshot({ path: `${SHOTS}/table-${width}.png` });
+    }
+    await page.getByTestId('opp-2-graveyard').click();
+    await page.getByRole('dialog', { name: /Bot 2.*graveyard/ }).waitFor();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 780 });
+    await preview.waitFor({ state: 'detached' });
+    expect(await page.locator('.opp-half').count()).toBe(1);
+    expect(await item.textContent()).toBe(state);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await preview.waitFor();
+    expect(await item.textContent()).toBe(state);
+    await page.getByTestId('primary').click();
+    await page.waitForFunction(() => !document.querySelector('[data-testid=stack-item]')?.textContent?.includes('Lightning Bolt'));
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('loads the desktop table offline and keeps the hand and preview usable', async () => {
+    const { ctx, page, errors } = await newContext({ desktop: true, viewport: { width: 1366, height: 768 } });
+    await page.goto(URL);
+    await page.getByTestId('my-deck').waitFor();
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.screenshot({ path: `${SHOTS}/desktop-setup.png` });
+    await page.getByTestId('my-deck').click();
+    await page.getByTestId('deck-picker').waitFor();
+    await page.getByRole('button', { name: 'Close deck list' }).click();
+    await ctx.setOffline(true);
+    await page.reload();
+    await startGame(page);
+    const card = page.getByTestId('hand').locator('.tile').first();
+    await card.hover();
+    const name = await card.getAttribute('data-name');
+    expect(await page.getByTestId('inspector').locator('h2').textContent()).toBe(name);
+    await card.click();
+    await page.getByRole('dialog').waitFor();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+});
 
 describe('phone portrait UI', () => {
   for (const [result, seed, steps, spells] of [['Victory', 20, 442, 10], ['Defeat', 9, 372, 4]] as const) {

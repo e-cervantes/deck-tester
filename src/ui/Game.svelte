@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { setInspector } from './inspection';
+  import CardInspector from './CardInspector.svelte';
+  import TableHistory from './TableHistory.svelte';
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
   import TableEffects from './TableEffects.svelte';
@@ -19,6 +23,7 @@
     replayGame,
     type Action,
     type GameObject,
+    type CardDef,
     type GameState,
     type Player,
   } from '../engine';
@@ -44,6 +49,10 @@
   const SPEED_MS: Record<Speed, number> = { normal: 450, fast: 80, instant: 0 };
 
   let gs = $state.raw<GameState>(session.state);
+  const wide = new MediaQuery('(min-width: 1024px) and (min-height: 640px)');
+  const desktop = $derived(wide.current);
+  let inspected = $state.raw<CardDef>();
+  setInspector((card) => { if (desktop) inspected = card; });
   let focus = $state(HUMAN);
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
@@ -215,6 +224,12 @@
   let effects: TableEffects;
   const motion = $derived(!replay && speed !== 'instant');
 
+  // Mobile has one visible opponent board. Desktop has a separate anchor for every seat.
+  function anchor(seat: number, zone: string) {
+    const key = seat === HUMAN ? `my-${zone}` : desktop ? `opp-${seat}-${zone}` : seat === oppId ? `opp-${zone}` : `opp-${seat}`;
+    return document.querySelector<HTMLElement>(`[data-testid="${key}"]`);
+  }
+
   function showResolution(prev: GameState, next: GameState) {
     if (!motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const spell = resolvedSpell(prev, next);
@@ -224,8 +239,7 @@
     const t = spell.target;
     const targets = new Set<Element>();
     if (t?.t === 'player') {
-      const seat = t.id === HUMAN ? 'my-life' : t.id === oppId ? 'opp-life' : `opp-${t.id}`;
-      const badge = document.querySelector(`[data-testid="${seat}"]`);
+      const badge = anchor(t.id, 'life');
       if (badge) targets.add(badge);
     }
     for (const id of [...(t?.t === 'object' ? [t.id] : []), ...(spell.picks ?? [])]) {
@@ -281,11 +295,9 @@
       await tick();
       void playLibraryMoves(moves, {
         ms: MOVE_MS[speed],
-        library: (pl) => document.querySelector<HTMLElement>(pl === HUMAN ? '[data-testid="my-library"]' : pl === oppId ? '[data-testid="opp-library"]' : `[data-testid="opp-${pl}"]`),
-        hand: (pl, id) =>
-          document.querySelector<HTMLElement>(`[data-hid="${id}"]`) ??
-          document.querySelector<HTMLElement>(pl === oppId ? '[data-testid="opp-hand"]' : `[data-testid="opp-${pl}"]`),
-        graveyard: (pl) => document.querySelector<HTMLElement>(pl === HUMAN ? '[data-testid="my-graveyard"]' : pl === oppId ? '[data-testid="opp-graveyard"]' : `[data-testid="opp-${pl}"]`),
+        library: (pl) => anchor(pl, 'library'),
+        hand: (pl, id) => document.querySelector<HTMLElement>(`[data-hid="${id}"]`) ?? anchor(pl, 'hand'),
+        graveyard: (pl) => anchor(pl, 'graveyard'),
         name: (id) => next.objects[id]?.def.name ?? '',
       });
     }
@@ -322,7 +334,7 @@
       const blocker = c.blocks.find((b) => b.attacker === a.id)?.blocker;
       const to =
         (blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null) ??
-        document.querySelector<HTMLElement>(a.target === HUMAN ? '[data-testid="my-life"]' : a.target === oppId ? '[data-testid="opp-life"]' : `[data-testid="opp-${a.target}"]`);
+        anchor(a.target, 'life');
       if (from && to) out.push({ from, to });
     }
     return out;
@@ -423,6 +435,7 @@
 
   // ---- replay ----
   function seek(n: number) {
+    inspected = undefined;
     step = n;
     gs = replayGame(session.cfg, session.actions.slice(0, n));
   }
@@ -874,7 +887,7 @@
     focus = ids[(i + dir + ids.length) % ids.length] as number;
   }
   let swipeX: number | null = null;
-  const swipeStart = (e: PointerEvent) => (swipeX = e.clientX);
+  const swipeStart = (e: PointerEvent) => (swipeX = desktop ? null : e.clientX);
   function swipeEnd(e: PointerEvent) {
     if (swipeX === null) return;
     const dx = e.clientX - swipeX;
@@ -907,7 +920,7 @@
   {/each}
 {/snippet}
 
-{#snippet zonePills(seat: number, who: 'opp' | 'my')}
+{#snippet zonePills(seat: number, who: string)}
   {@const pl = gs.players[seat] as Player}
   <div class="zones" data-testid={`${who}-zones`}>
     <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'graveyard' })} data-testid={`${who}-graveyard`} aria-label={`${names[seat]}'s graveyard: ${pl.graveyard.length}`}>Graveyard {pl.graveyard.length}</button>
@@ -915,7 +928,7 @@
   </div>
 {/snippet}
 
-{#snippet board(b: ReturnType<typeof boardOf>, mine: boolean)}
+{#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
   <div class="rows">
     <div class="row crit" aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
@@ -925,7 +938,7 @@
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
         {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
-        <span class="foretold" class:can data-testid={mine ? 'my-foretold' : 'opp-foretold'}>
+        <span class="foretold" class:can data-testid={`${prefix}-foretold`}>
           <CardTile def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
           <span class="foretag">Foretold</span>
         </span>
@@ -933,7 +946,7 @@
     </div>
   </div>
   <div class="leftcol">
-    <div class="manabar" aria-label="Untapped mana" data-testid={mine ? 'my-mana' : 'opp-mana'}>
+    <div class="manabar" aria-label="Untapped mana" data-testid={`${prefix}-mana`}>
       <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
       {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
       {#if MANA_ORDER.some((c) => b.pool[c])}
@@ -948,7 +961,7 @@
         {#if grp.list.length}
           {@const used = grp.list.filter((o) => o.tapped).length}
           <button class="landbtn" class:alltapped={used === grp.list.length} onclick={() => (sheet = { kind: 'lands', zone: b.seat, basic: grp.basic })}
-            data-testid={grp.basic ? (mine ? 'my-basics' : 'opp-basics') : mine ? 'my-nonbasics' : 'opp-nonbasics'}
+            data-testid={grp.basic ? (`${prefix}-basics`) : `${prefix}-nonbasics`}
             aria-label={`${grp.basic ? 'Basic' : 'Nonbasic'} lands: ${grp.list.length}, ${used} tapped`}>
             <span class="landkind">{grp.basic ? 'Basic' : 'Nonbasic'}</span>
             <b>×{grp.list.length}</b>
@@ -958,7 +971,7 @@
       {/each}
     </div>
     {#if b.command.length}
-      <div class="cmdzone" aria-label="Command zone" data-testid={mine ? 'my-command' : 'opp-command'}>
+      <div class="cmdzone" aria-label="Command zone" data-testid={`${prefix}-command`}>
         {#each b.command as o (o.id)}
           {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
           <span class="cmdslot" class:can>
@@ -972,8 +985,63 @@
   </div>
 {/snippet}
 
-<div class="game" data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
+{#snippet stackPanel()}
+  <aside class="stackbox" data-testid="stack">
+    <div class="stacktitle">Stack{#if desktop}<span class="chip">{gs.stack.length}</span>{/if}</div>
+    {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
+    {#each [...gs.stack].reverse() as item (item.id)}
+      {@const src = gs.objects[item.objectId ?? item.source]}
+      <button class="item" onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
+        {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
+        <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
+      </button>
+    {/each}
+    {#each landShow as l (l.key)}
+      {@const land = gs.objects[l.id]}
+      {#if land}
+        <button class="item landplay" onclick={() => tapCard(l.id)} data-testid="stack-land">
+          <span class="stacktile"><CardTile def={land.def} size="xs" {showImages} /></span>
+          <span class="grow"><b>{land.def.name}</b> <span class="dim">{names[l.owner]}</span><span class="fx">Land played (lands don't use the stack)</span></span>
+        </button>
+      {/if}
+    {/each}
+  </aside>
+{/snippet}
+
+<div class="game" class:desktop data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
+  {#if desktop}
+    <CardInspector card={inspected ?? session.cfg.commanders?.[HUMAN] ?? me.hand.map(obj)[0]?.def} {showImages} />
+    <aside class="activity" aria-label="Match activity">
+      <div class="tools">
+        <span class="display">Table</span>
+        <button class="ghost" onclick={() => (sheet = { kind: 'menu' })} aria-label="Menu">⚙ Menu</button>
+      </div>
+      {@render stackPanel()}
+      <TableHistory log={gs.log} {names} />
+    </aside>
+    <header class="opponents">
+      {#each oppSeats as p (p.id)}
+        <div class="opponent" class:active={p.id === gs.active} class:out={p.eliminated}>
+          <span class="avatar" data-testid={`opp-${p.id}`}>
+            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+            <b class="portrait-label" data-testid={`opp-${p.id}-life`}>{p.life}</b>
+            {#each floatsFor(p.id) as f (f.key)}
+              <span class="life-ring" class:gain={f.n > 0}></span>
+              <span class="lifefloat" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>
+            {/each}
+          </span>
+          <div class="seat-info">
+            <b>{names[p.id]}{p.monarch ? ' ♛' : ''}{p.eliminated ? ' · Out' : p.id === gs.active ? ' · Active' : ''}</b>
+            <span class="ellipsis" title={deckNames[p.id]}>{deckNames[p.id]}</span>
+            <span class="dim" data-testid={`opp-${p.id}-hand`}>Hand {p.hand.length}</span>
+          </div>
+          <button class="pile" data-testid={`opp-${p.id}-library`} aria-label={`${names[p.id]} library, graveyard and exile`}
+            onclick={() => (sheet = { kind: 'zone', zone: p.id })}>{p.library.length}</button>
+        </div>
+      {/each}
+    </header>
+  {:else}
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
       {#each oppSeats as p (p.id)}
@@ -1003,6 +1071,7 @@
       <button class="ghost icon" aria-label="Menu" onclick={() => (sheet = { kind: 'menu' })}>⚙</button>
     </div>
   </header>
+  {/if}
 
   <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
@@ -1019,36 +1088,29 @@
     {#if combatLines.length}
       <div class="combatbar" data-testid="combat" role="status">{#each combatLines as l}<div>{l}</div>{/each}</div>
     {/if}
-    <div class="half opp-half" aria-label="Opponent battlefield">
-      {@render board(oppBoard, false)}
-      {@render zonePills(oppId, 'opp')}
-    </div>
+    {#if desktop}
+      <div class="opponents">
+        {#each oppSeats as p (p.id)}
+          <div class="half opp-half" class:active={p.id === gs.active} aria-label={`${names[p.id]} battlefield`} data-testid={`board-${p.id}`}>
+            {@render board(boardOf(p), false, `opp-${p.id}`)}
+            {@render zonePills(p.id, `opp-${p.id}`)}
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="half opp-half" aria-label="Opponent battlefield">
+        {@render board(oppBoard, false, 'opp')}
+        {@render zonePills(oppId, 'opp')}
+      </div>
+    {/if}
 
     <div class="half my-half" aria-label="Your battlefield">
-      {@render board(myBoard, true)}
+      {@render board(myBoard, true, 'my')}
       {@render zonePills(HUMAN, 'my')}
     </div>
 
-    {#if gs.stack.length || landShow.length}
-      <aside class="stackbox" data-testid="stack">
-        <div class="small dim">Stack</div>
-        {#each [...gs.stack].reverse() as item (item.id)}
-          {@const src = gs.objects[item.objectId ?? item.source]}
-          <button class="item" data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
-            {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
-            <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
-          </button>
-        {/each}
-        {#each landShow as l (l.key)}
-          {@const land = gs.objects[l.id]}
-          {#if land}
-            <button class="item landplay" onclick={() => tapCard(l.id)} data-testid="stack-land">
-              <span class="stacktile"><CardTile def={land.def} size="xs" {showImages} /></span>
-              <span class="grow"><b>{land.def.name}</b> <span class="dim">{names[l.owner]}</span><span class="fx">Land played (lands don't use the stack)</span></span>
-            </button>
-          {/if}
-        {/each}
-      </aside>
+    {#if !desktop && (gs.stack.length || landShow.length)}
+      {@render stackPanel()}
     {/if}
   </section>
 
@@ -1066,7 +1128,7 @@
     <div class="hand" data-testid="hand">
       {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
-        <span class="slot" class:can style={fan(i, me.hand.length)} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
+        <span class="slot" class:can style={desktop ? undefined : fan(i, me.hand.length)} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
@@ -1733,6 +1795,7 @@
   .foretold :global(.tile) { outline: 1px dashed #b98cff; outline-offset: 1px; }
   .foretold.can :global(.tile) { outline: 2px solid var(--gold); }
   .foretag { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); padding: 0 5px; border-radius: 6px; background: #5a3d8acc; color: #f1e6ff; font-size: 9px; font-weight: 700; letter-spacing: 0.03em; pointer-events: none; white-space: nowrap; }
+  .stacktitle { font-size: 12px; color: var(--dim); }
   .stackbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 55%); max-height: 78%; overflow: hidden; padding: 6px 10px; border-radius: 12px; background: #0b1424f2; border: 1px solid #5d89c4; box-shadow: 0 6px 24px #000a; z-index: 3; font-size: 12px; }
   .stackbox { pointer-events: auto; overflow-y: auto; }
   .stackbox .item { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 0; padding: 3px 0; border: 0; border-top: 1px solid #ffffff14; border-radius: 0; background: transparent; text-align: left; font-size: 12px; color: inherit; }
@@ -1838,8 +1901,104 @@
   @media (orientation: landscape) and (max-height: 340px) {
     .game { grid-template-rows: 50px minmax(0, 1fr) 92px; }
   }
-  /* Wide, tall windows (desktop browsers) keep the phone layout in a centred column. */
+  /* Mid-size windows retain the portrait table. */
   @media (min-width: 640px) and (min-height: 521px) {
     .game { max-width: 520px; margin: 0 auto; box-shadow: 0 0 40px #000a; }
+  }
+  .game.desktop {
+    --side: clamp(208px, 19vw, 322px);
+    --edge: clamp(8px, 1vw, 20px);
+    max-width: 2080px;
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    grid-template-rows: 78px minmax(0, 1fr) 60px clamp(126px, 18vh, 194px);
+    grid-template-areas:
+      'inspect top activity'
+      'inspect field activity'
+      'inspect actions activity'
+      'inspect me activity';
+  }
+  .activity {
+    grid-area: activity; display: grid; grid-template-rows: auto minmax(145px, 32%) minmax(0, 1fr);
+    background: #0c1019f5; border-left: 1px solid var(--line);
+  }
+  .tools, .activity .stacktitle { display: flex; align-items: center; justify-content: space-between; }
+  .tools { height: 62px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); font-size: 18px; color: #ffe0a3; }
+  .tools button { padding: 0 10px; min-height: 36px; font-size: 13px; color: var(--text); }
+  .activity .stackbox {
+    position: static; transform: none; max-height: none; width: auto;
+    padding: 0 14px 12px; background: transparent; border: 0; box-shadow: none; scrollbar-width: thin;
+  }
+  .activity .stacktitle {
+    position: sticky; top: 0; z-index: 2; background: #0d111a; color: var(--text); padding: 14px 0;
+    font: 700 17px Cinzel, Georgia, serif;
+  }
+  .activity .stacktitle span { font: 600 12px Inter, sans-serif; padding: 2px 9px; color: var(--gold); }
+  .activity .item { padding: 9px 0; gap: 8px; overflow-wrap: anywhere; }
+  .activity .item:hover { background: #ffffff0b; }
+  .activity .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 18px 12px; text-align: center; margin: 0; }
+  .opponents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+  header.opponents { grid-area: top; padding: 8px var(--edge) 0; }
+  .opponent {
+    display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px;
+    background: #0a0d17b0; border: 1px solid #ffffff19; border-radius: 12px 12px 0 0;
+  }
+  .opponent .avatar { width: 42px; height: 42px; font-size: 17px; border: 2px solid #8c94a8; }
+  .opponent.active { border-color: #dcb47194; background: linear-gradient(115deg, #604125a8, #131521); color: #ffe2a6; }
+  .opponent.active .avatar { border-color: var(--gold); box-shadow: 0 0 12px #e6bd6344; }
+  .opponent.out { opacity: .48; }
+  .seat-info { flex: 1; min-width: 0; display: grid; font-size: 12px; }
+  .seat-info b { font-size: 13px; }
+  .desktop .field { grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .desktop .half { padding: 8px 6px 34px; border: 1px solid #ffffff18; background: #080d191c; }
+  .desktop .opp-half { border-radius: 0 0 12px 12px; border-top: 0; }
+  .desktop .opp-half.active { border-color: #dcb47170; }
+  .desktop .my-half { background: linear-gradient(0deg, #07102055, transparent); padding-inline: 12px; }
+  .desktop .leftcol, .desktop .row { scrollbar-width: thin; scrollbar-color: #655f70 transparent; }
+  .desktop .leftcol { overflow-y: auto; overflow-x: hidden; padding-top: 6px; }
+  .desktop .lands { flex: none; width: 100%; }
+  .desktop .landbtn { flex-direction: row; justify-content: space-around; flex-wrap: wrap; }
+  .desktop .landused { width: 100%; }
+  .desktop .row { align-items: safe center; overflow-y: auto; gap: 9px; padding-inline: 4px; }
+  .desktop .row::-webkit-scrollbar { display: block; height: 5px; }
+  .desktop .row::-webkit-scrollbar-thumb { background: #655f70; }
+  .desktop .row.support:empty { display: none; }
+  .desktop .row.crit { flex: 1.3; }
+  .desktop .zones { bottom: 4px; right: 6px; }
+  .desktop .zones button { font-size: 11px; min-height: 26px; }
+  .desktop .actions { background: #0d111a70; margin: 4px var(--edge); border-radius: 12px; }
+  .desktop .phases { flex-direction: row; gap: 10px; }
+  .desktop .turn { font-size: 13px; }
+  .desktop .pip { width: 28px; height: 28px; }
+  .desktop .orb { width: 154px; }
+  .desktop .mybadges { bottom: 28px; }
+  .desktop .hand {
+    min-width: 0; overflow-x: auto; margin: 0 16px 0 112px; padding: 0 8px;
+    justify-content: safe center; scrollbar-width: thin;
+  }
+  .desktop .slot { margin-left: 0; margin-right: 8px; }
+  .desktop .slot :global(.tile) { width: clamp(62px, calc(12.85vh - 28px), 110px); height: auto; aspect-ratio: 5 / 7; }
+  .desktop .slot:focus-within, .desktop .slot:hover { margin-bottom: 25px; outline: 2px solid var(--gold); }
+  .desktop .lifebadge.mine { left: 38px; bottom: 10px; }
+  .desktop .mull { width: min(890px, 90vw); padding: 24px; }
+  .desktop .mullcards { gap: 12px; }
+  .desktop .mullcards :global(.tile) { width: 102px; height: 143px; }
+  .desktop .combatbar { top: 49%; transform: translateY(-50%); max-height: 25%; overflow: auto; }
+  @media (max-height: 789px) {
+    .desktop .half { padding-block: 4px 32px; }
+    .desktop .leftcol { gap: 2px; }
+    .desktop .landbtn { padding: 1px 2px; margin-bottom: 2px; line-height: 1; }
+    .desktop .landbtn b { font-size: 11px; }
+    .desktop .landkind, .desktop .landused { font-size: 9px; }
+  }
+  @media (min-height: 790px) {
+    .desktop .crit :global(.tile) { width: 67px; height: 94px; }
+    .desktop .support :global(.tile) { width: 49px; height: 69px; }
+    .desktop .my-half .leftcol, .desktop .my-half .lands { width: 90px; }
+    .desktop .my-half .cmdslot :global(.tile) { width: 55px; height: 77px; }
+    .desktop .my-half .cmdzone { justify-content: center; }
+  }
+  @media (min-height: 960px) {
+    .desktop .crit :global(.tile) { width: 85px; height: 119px; }
+    .desktop .support :global(.tile) { width: 62px; height: 87px; }
   }
 </style>
