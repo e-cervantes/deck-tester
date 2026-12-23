@@ -18,6 +18,8 @@
     toughness?: number;
     selected?: boolean;
     attacking?: boolean;
+    battlefield?: boolean;
+    fullCard?: boolean;
     size?: 'xs' | 'sm' | 'md' | 'lg';
     showImages?: boolean;
     /** How many identical tokens this tile stands for. */
@@ -28,7 +30,7 @@
     commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
   const inspect = getInspector();
   const isC = $derived(creature ?? def.type === 'creature');
   // Power/toughness above or below the printed card shows in green or red.
@@ -67,12 +69,16 @@
 
 <button
   class="tile {size}"
+  class:battlefield
+  class:fullCard
   class:tapped
   class:sick
   class:selected
   class:attacking
   class:stacked={count > 1}
   data-color={color}
+  data-kind={def.type}
+  style:--land-color={def.type === 'land' ? `var(--${def.mana?.colors[0] ?? 'gold'}, var(--gold))` : undefined}
   data-name={def.name}
   onpointerenter={() => inspect(def)}
   onfocus={() => inspect(def)}
@@ -81,10 +87,11 @@
 >
   {#if src}
     <img {src} alt={def.name} draggable="false" />
-  {:else}
+  {/if}
+  {#if (battlefield && !fullCard) || !src}
     <span class="name">{def.name}</span>
-    {#if def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
-    <span class="type">{def.type}</span>
+    {#if !battlefield && def.type !== 'land'}<span class="cost">{costText(def.cost)}</span>{/if}
+    {#if !battlefield}<span class="type">{def.type}</span>{/if}
   {/if}
   {#if isC}
     <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
@@ -136,4 +143,47 @@
   .crown { position: absolute; top: 2px; right: 2px; padding: 1px 2px; border-radius: 6px; background: #000b; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 2px #000); pointer-events: none; z-index: 2; }
   .tile.xs .crown { font-size: 8px; top: 1px; right: 1px; padding: 0 1px; }
   .tile.lg .crown { font-size: 20px; top: 6px; right: 6px; }
+  /* Crop the cached small printing locally so offline games use the same artwork. */
+  .tile.battlefield {
+    width: var(--piece, 68px); height: calc(var(--piece, 68px) * .82);
+    padding: 0; border-radius: 7px; background: radial-gradient(ellipse at top, #334156, #101622);
+    box-shadow: 0 3px 5px #0008;
+  }
+  .battlefield img { inset: auto; left: -8%; top: -25%; width: 116%; height: auto; border-radius: 0; }
+  .battlefield .name {
+    padding: 2px 3px; width: 100%; font-size: clamp(9px, calc(var(--piece, 68px) * .14), 12px);
+    color: #fff9e8; text-shadow: 0 1px 2px #000; background: linear-gradient(#070910ed, #07091091);
+    -webkit-line-clamp: 2; line-clamp: 2;
+  }
+  .battlefield[data-color='land'] {
+    border-color: var(--land-color);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--land-color) 48%, #111a22), #09131e);
+  }
+  .battlefield.stacked { box-shadow: 3px 2px #495060, 5px 4px #101420, 6px 5px #a79978; }
+  .battlefield .badge.count { top: auto; bottom: 2px; }
+  .battlefield .badge.counters { font-size: 9px; padding: 0 2px; }
+  .battlefield.stacked .counters { bottom: 16px; }
+  .battlefield .pt { font-size: 11px; padding: 0 3px; background: #0a0d14ee; }
+  .battlefield:has(.note) .pt { bottom: 12px; }
+  .battlefield.selected { border-color: var(--gold); box-shadow: inset 0 0 6px var(--gold); }
+  .battlefield.attacking { border-color: var(--bad); }
+  .battlefield.tapped { transform: rotate(12deg) scale(.85); filter: brightness(.72) saturate(.45); }
+  .battlefield.tapped::after {
+    content: "↷"; position: absolute; right: 1px; bottom: 1px; color: #fff; padding: 0 3px;
+    border-radius: 6px; background: #000d; font-size: 12px;
+  }
+  .battlefield.tapped:has(.pt)::after { display: none; }
+  /* Use the complete printing at the same 5:7 ratio as the hand. */
+  .tile.fullCard {
+    width: clamp(29px, calc((100cqh - 8px) * 5 / 7), 56px);
+    height: auto; aspect-ratio: 5 / 7; border-radius: 5px; border-width: 1px;
+  }
+  .fullCard img { inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
+  .tile.fullCard .name { padding: 2px 1px; overflow-wrap: anywhere; font-size: clamp(7px, 12cqh, 9px); -webkit-line-clamp: 3; line-clamp: 3; }
+  .tile.fullCard .pt { font-size: clamp(9px, 15cqh, 11px); padding: 0 2px; right: 1px; bottom: 1px; }
+  .fullCard:has(.note) .pt { bottom: 12px; }
+  .fullCard.stacked .pt { bottom: 14px; }
+  .fullCard.tapped { transform: rotate(10deg) scale(.94); filter: saturate(.65); opacity: .9; }
+  .fullCard.tapped::after { padding: 0 2px; font-size: 11px; }
+  .fullCard .badge.count { padding: 0 2px; font-size: 9px; }
 </style>

@@ -97,7 +97,7 @@ async function playHumanTurn(page: Page) {
     const card = page.locator('.hand .slot.can button.tile').first();
     if (!(await card.count())) break;
     await card.click();
-    // A land plays straight away; anything else opens the card sheet with its options.
+    // Every card opens its action sheet, including lands.
     // A modal spell or a targeted ability: tick the first option or target, then confirm.
     const pick = page.locator('.sheet [data-testid=mode-option]:enabled, .sheet [data-testid=target-option]').first();
     if (await pick.count()) await pick.click();
@@ -178,6 +178,10 @@ describe('desktop table', () => {
       }
       await page.screenshot({ path: `${SHOTS}/table-${width}.png` });
     }
+    await page.getByTestId('opp-2').click();
+    await page.getByRole('dialog', { name: /Bot 2/ }).waitFor();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    expect(await page.getByTestId('primary').getAttribute('data-step')).toBe('priority');
     await page.getByTestId('opp-2-graveyard').click();
     await page.getByRole('dialog', { name: /Bot 2.*graveyard/ }).waitFor();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -241,6 +245,183 @@ describe('desktop table', () => {
 });
 
 describe('phone portrait UI', () => {
+  it('shows full uncropped printings in all three mobile rows', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'on');
+    }, effectSave(18, 211));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    for (const lane of ['crit', 'support', 'lands']) {
+      const tile = page.locator(`.my-half .${lane} .battlefield`).first();
+      const img = tile.locator('img');
+      await img.waitFor({ timeout: 15000 });
+      expect(await img.evaluate(async (el: HTMLImageElement) => {
+        await el.decode();
+        const css = getComputedStyle(el);
+        return css.objectFit === 'contain' && el.offsetTop === 0 && el.offsetLeft === 0 &&
+          el.offsetWidth === el.parentElement!.clientWidth && el.offsetHeight === el.parentElement!.clientHeight;
+      })).toBe(true);
+      expect(await tile.locator('.name').count()).toBe(0);
+    }
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  for (const [name, seed, step, from, to, expected] of [
+    ['land', 3, 16, '.hand [data-name="Mountain"]', '.my-half .rows', { type: 'PlayLand' }],
+    ['spell', 3, 17, '.hand [data-name="Bitter Reunion"]', '.my-half .rows', { type: 'Cast', id: 45 }],
+    ['target', 1, 28, '.hand [data-name="Lightning Bolt"]', '[data-testid="opp-2"]', { type: 'Cast', id: 52, target: { t: 'player', id: 2 } }],
+    ['attack', 2, 50, '.my-half [data-peek="28"]', '[data-testid="opp-1"]', { type: 'Attack', id: 28, target: 1 }],
+    ['block', 2, 131, '.my-half [data-peek="11"]', '.opp-half [data-peek="249"]', { type: 'Block', blocker: 11, attacker: 249 }],
+  ] as const) {
+    it(`mobile drag handles ${name} and cancels off target`, async () => {
+      const { ctx, page, errors } = await newContext({ viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
+      await page.addInitScript((save: string) => {
+        localStorage.setItem('deck-tester:current-game', save);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, effectSave(seed, step));
+      await page.goto(URL);
+      await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      const cdp = await ctx.newCDPSession(page);
+      const touch = (type: string, point?: { x: number; y: number }) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+      const center = async (selector: string) => {
+        const el = page.locator(selector).first();
+        await el.waitFor({ timeout: 4000 });
+        const b = await el.boundingBox();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      };
+      const saved = () => page.evaluate((n: number) => JSON.parse(localStorage.getItem('deck-tester:current-game')!).actions[n], step);
+      const start = await center(from);
+      const end = await center(to);
+      for (const cancel of [true, false]) {
+        await touch('touchStart', start);
+        await touch('touchMove', { x: start.x, y: start.y - 36 });
+        const guide = page.getByTestId('touch-aim');
+        await guide.waitFor({ timeout: 2500 });
+        await touch('touchMove', cancel ? await center('[data-testid="opp-library"]') : end);
+        if (!cancel) {
+          await page.locator('.guide.ready').waitFor({ timeout: 2500 });
+          if (name === 'target') await page.screenshot({ path: `${SHOTS}/aim.png` });
+        }
+        await touch('touchEnd');
+        await guide.waitFor({ state: 'detached', timeout: 2500 });
+        if (cancel) expect(await saved()).toBeUndefined();
+        expect(await page.getByRole('dialog').count()).toBe(0);
+      }
+      await expect.poll(saved, { timeout: 4000 }).toMatchObject(expected);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  it('opens commander details and phase help, then taps an available mana source offline', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 16));
+    await page.goto(URL);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const close = () => page.getByRole('button', { name: 'Close', exact: true }).tap();
+    const track = page.getByTestId('phase-track');
+    await track.waitFor();
+    expect(await track.locator('[aria-current=step]').getAttribute('title')).toBe('Main 1');
+    await track.tap();
+    await page.getByText('Main 1 · Now', { exact: true }).waitFor();
+    await close();
+    await page.getByTestId('my-life').tap();
+    expect(await page.getByTestId('seat-details').textContent()).toContain('Lathliss');
+    await page.getByText('No commander damage taken.').waitFor();
+    await close();
+    await page.getByTestId('opp-2').tap();
+    await page.getByTestId('opp-life').tap();
+    expect(await page.getByRole('dialog', { name: /Bot 2/ }).count()).toBe(1);
+    await close();
+    await page.getByTestId('opp-mana').tap();
+    expect(await page.getByRole('dialog').getByRole('button', { name: /^Tap / }).count()).toBe(0);
+    await close();
+    await page.getByTestId('my-mana').tap();
+    expect(await page.getByTestId('available-total').textContent()).toBe('1');
+    expect(await page.getByTestId('pool-total').textContent()).toBe('0');
+    await page.screenshot({ path: `${SHOTS}/mana-panel.png` });
+    await page.getByRole('button', { name: 'Tap Mountain for Red' }).tap();
+    await page.getByTestId('my-pool').waitFor();
+    await page.getByTestId('my-mana').tap();
+    expect(await page.getByTestId('available-total').textContent()).toBe('0');
+    expect(await page.getByTestId('pool-total').textContent()).toBe('1');
+    await close();
+    await page.screenshot({ path: `${SHOTS}/commander-hud.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('fans the hand, inspects by touch and plays and taps a stacked land', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 16));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const hand = page.getByTestId('hand');
+    const cards = hand.locator('.tile');
+    await cards.first().waitFor();
+    // Neighbouring cards in the fan must leave each button's centre tappable.
+    const covered = await cards.evaluateAll((tiles: Element[]) => tiles.filter(tile => {
+      const r = tile.getBoundingClientRect();
+      return !tile.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }).map(tile => tile.getAttribute('data-name')));
+    expect(covered).toEqual([]);
+    const cdp = await ctx.newCDPSession(page);
+    const touch = async (type: string, point?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    const point = async (tile: any) => {
+      const box = await tile.boundingBox();
+      return { x: box.x + 12, y: box.y + box.height / 2 };
+    };
+    const preview = page.getByTestId('touch-preview');
+    await touch('touchStart', await point(cards.first()));
+    await preview.waitFor({ timeout: 3000 });
+    expect(await preview.locator('strong').textContent()).toBe(await cards.first().getAttribute('data-name'));
+    await touch('touchMove', await point(cards.nth(2)));
+    await preview.getByText('Cursed Mirror', { exact: true }).last().waitFor({ timeout: 3000 });
+    await page.screenshot({ path: `${SHOTS}/inspect-hand.png` });
+    await touch('touchEnd');
+    await preview.waitFor({ state: 'detached' });
+    expect(await page.getByRole('dialog').count()).toBe(0);
+
+    const mountains = page.getByTestId('my-resources').locator('[data-name="Mountain"]');
+    const land = hand.locator('[data-name="Mountain"]').first();
+    const { x, y } = await point(land);
+    await page.touchscreen.tap(x, y);
+    await page.getByRole('button', { name: 'Play as land' }).tap({ timeout: 3000 });
+    await mountains.locator('.count').waitFor({ timeout: 3000 });
+    expect(await mountains.textContent()).toContain('×2');
+    await mountains.tap();
+    const view = page.getByTestId('land-view');
+    expect(await view.locator('.tile').count()).toBe(2);
+    await view.getByRole('button', { name: 'Tap R' }).first().tap();
+    await mountains.nth(1).waitFor({ timeout: 3000 });
+    expect(await mountains.count()).toBe(2);
+    expect(await page.getByTestId('my-resources').locator('.tile.tapped').count()).toBe(1);
+    await page.getByTestId('my-pool').waitFor();
+    await touch('touchStart', await point(mountains.first()));
+    await preview.waitFor({ timeout: 3000 });
+    expect(await preview.locator('strong').textContent()).toBe('Mountain');
+    await touch('touchEnd');
+    await preview.waitFor({ state: 'detached' });
+    expect(await page.getByRole('dialog').count()).toBe(0);
+    await page.screenshot({ path: `${SHOTS}/land-mana.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   for (const [result, seed, steps, spells] of [['Victory', 11, 361, 9], ['Defeat', 7, 423, 4]] as const) {
     it(`shows a ${result} summary after resuming and resets the pod for a rematch`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
@@ -698,6 +879,9 @@ describe('phone portrait UI', () => {
         await img.decode();
       }
     });
+    const resources = page.getByTestId('my-resources');
+    expect(await resources.locator('[data-name="Temple of the False God"]').count()).toBe(1);
+    expect(await resources.locator('[data-name="Haven of the Spirit Dragon"]').count()).toBe(1);
     for (const [width, height] of [[384, 824], [824, 384], [360, 640], [740, 360]] as const) {
       await page.setViewportSize({ width, height });
       for (const id of ['opp-2', 'opp-library', 'primary', 'my-library', 'my-graveyard']) {
@@ -710,6 +894,28 @@ describe('phone portrait UI', () => {
       const opponent = await page.locator('.opp-half').boundingBox();
       const mine = await page.locator('.my-half').boundingBox();
       expect(stack && opponent && mine && opponent.y + opponent.height <= stack.y + 1 && stack.y + stack.height <= mine.y + 1).toBe(true);
+      for (const half of ['.my-half', '.opp-half']) {
+        const rows = page.locator(half + ' .rows');
+        const groups = await rows.locator('.row').evaluateAll((lanes: HTMLElement[]) =>
+          lanes.map(lane => Array.from(lane.querySelectorAll<HTMLElement>('.battlefield'), tile => tile.dataset.kind)));
+        expect(groups).toHaveLength(3);
+        expect(groups[0].every((k: string) => ['creature', 'planeswalker'].includes(k))).toBe(true);
+        expect(groups[1].every((k: string) => ['artifact', 'enchantment'].includes(k))).toBe(true);
+        expect(groups[2].every((k: string) => k === 'land')).toBe(true);
+        expect(groups.every((g: string[]) => g.length > 0)).toBe(true);
+        const cards = await rows.locator('.battlefield').evaluateAll((tiles: HTMLElement[]) =>
+          tiles.map(tile => {
+            const box = tile.getBoundingClientRect();
+            const row = tile.closest('.row')!.getBoundingClientRect();
+            return { ratio: tile.offsetWidth / tile.offsetHeight, fits: box.top >= row.top - 1 && box.bottom <= row.bottom + 1 };
+          }));
+        for (const card of cards) {
+          expect(Math.abs(card.ratio - 5 / 7)).toBeLessThan(.02);
+          expect(card.fits).toBe(true);
+        }
+        await rows.locator('.lands .tile').first().click({ trial: true, timeout: 3000 });
+        await rows.locator('.crit .tile').first().click({ trial: true, timeout: 3000 });
+      }
       await page.screenshot({ path: `${SHOTS}/court-${width}.png` });
     }
     await page.getByTestId('primary').click();

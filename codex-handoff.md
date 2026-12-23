@@ -4,6 +4,17 @@ Engine and card work happens in `src/engine`, `src/data` and the tests. The UI i
 
 The UI holds no rules. Read everything from `GameState` and `legalActions`, and never decide legality in the UI.
 
+## Phase 6 follow-up (v0.42.0)
+
+Sections 1–6 below preserve the original handoff. The following changes are in the UI.
+
+- **My decks** now lists custom decks. Setup defaults use the supported precons.
+- Battlefield cards use local crops of the cached small printing. Matching basics share a tile by tap state unless they have counters, attachments or a targeted copy. Tap a tile for the individual land controls.
+- Hold a card to inspect it. Slide along the hand to compare cards. Exile and graveyard plays appear beside the hand. Foretold cards stay in their existing row. Hidden cards use a face-down placeholder.
+- Cast labels cover mayhem, blitz, adventure, multikicker and exile cost permissions. The UI shows extra exile, battlefield and turn statuses, identifies per-opponent targets, distinguishes damage from life loss, and presents the three Black Market Connections selections using the existing seven engine options.
+- Future work includes the optional Typhoid Mary reminder, additional Sublime Epiphany options if the engine exposes them, and the engine-controlled choices listed in section 6. Keep the v0.41.0 bot continuation fix and tests.
+- The touch and mana browser test uses `effectSave(3, 16)` with Reign of Dragons. The human has one Mountain on the battlefield and another in hand. Playing the second creates one stack, and tapping a copy splits it.
+
 ## 1. Practice tab
 - Generated Practice decks are gone. The data now ships only the 178 precons.
 - The deck picker's **Practice** tab (`tab-practice` in `src/ui/DeckPicker.svelte`) now only holds decks the player made (`kind: 'practice'`, `custom-` ids), so it is empty for most players.

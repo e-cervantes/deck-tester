@@ -45,9 +45,8 @@
   };
   const deckById = (id: string) => decks().find((d) => d.id === id);
   function defaultSlots(): string[] {
-    const practice = decks().filter((d) => d.kind === 'practice').map((d) => d.id);
     const focus = FOCUS_DECK_IDS.filter((id) => decks().some((d) => d.id === id));
-    const pool = [...focus, ...practice, ...decks().map((d) => d.id)];
+    const pool = [...focus, ...decks().map((d) => d.id)];
     return pool.slice(0, 4);
   }
   let slots = $state<string[]>(saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaultSlots());

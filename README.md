@@ -9,14 +9,26 @@ You play seat 1 of a four-player Commander pod against three bots, on a phone or
 All six phases of the plan are built. The honest summary of what that means:
 
 - **Engine**: stack and priority, triggered abilities, keywords, combat, commander tax and commander damage, four-seat turns and elimination. Deterministic from a seed; replays are exact.
-- **Cards**: 6,586 real cards from 178 Commander precons (Collector's Editions and Commander Anthology reprints repeat other decks and are left out) are compiled from their rules text. About 14% of them (943) are *fully* implemented. The rest play as the part we understand (usually a body with keywords) and are flagged. **All five Foundations Commander precons are fully supported: Keen Engineering, Wretched Ranks, Calling All Angels, Tramplesaurus Rex and Reign of Dragons** (basic lands not counted), so every other precon is unlocked too, but they run at 12-46% and show their coverage percentage in the deck list.
-- **Practice decks**: because of that, 15 generated "Practice" decks use only fully supported cards, so you and the bots play with nothing silently ignored. They are not legal Commander decks (they may repeat spells) and some use a stand-in commander.
+- **Cards** — The current data includes 6,586 cards from 178 Commander precons. Twelve decks are fully supported. The deck picker shows coverage, and partially implemented cards are flagged in play.
+- **My decks** — Custom decks appear here. Generated Practice decks were retired in v0.39.0.
 - **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware. Level 3 lookahead is not built.
 - **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
 
 ## At the table
 
 Astral Court is the default playmat. Its stone surface and brass inlay are available offline. Existing playmat choices are preserved. On phones, rotate to use the landscape controls. Pending spells appear between the two sides of the battlefield.
+
+Tap your portrait or the selected opponent’s life total to see commander damage and zone counts. On desktop, click an opponent’s portrait. The phase tracker opens a guide to the current turn.
+
+Tap the diamond mana counter to see untapped sources and pooled mana. You can tap your own sources for specific colors. Opponent panels are read-only. Unspent mana leaves the pool when the step changes.
+
+Tap a land in your hand during your main phase and choose **Play as land**. Matching basics stack by tap state. Tap a stack to see each land and its mana buttons. Swipe along crowded rows to see more cards.
+
+On phones, creatures and planeswalkers face the center. Artifacts and enchantments sit behind them, with lands in the back row. Empty rows collapse. Swipe vertically between rows on short screens. Battlefield cards use the full 5:7 frame and show the complete printing when images are available.
+
+Drag up from your hand to play a land or cast a spell. Aim at a highlighted card or portrait for targeted spells. Release away from the highlighted destinations to cancel. Spells with extra choices open the card sheet. In combat, drag an attacker to an opponent’s portrait or a blocker to an attacking creature. Tap controls remain available.
+
+On a phone, hold a card to inspect it and slide across the hand to compare cards. Release to dismiss the preview. A quick tap opens the card’s actions. Available exile and graveyard plays appear beside your hand.
 
 At 1024 × 640 or larger, all three opponents share the battlefield. Hover over a card or focus it with Tab to inspect it. Click or tap to open its actions. The stack and the latest 80 game log entries stay visible on the right. Resize the window to switch layouts without restarting the game.
 
@@ -34,7 +46,7 @@ npm run dev            # the web app
 npm run build && npm run preview   # production build with the service worker
 npm run test:e2e       # phone-profile browser tests (needs the build and a local Playwright)
 npm run sim -- 1000 7  # 1,000 four-deck games, win rates with 95% intervals
-npm run sim -- 600 3 --bots 0,1,2,2 --decks practice-W,practice-UB,practice-BR,practice-RG
+npm run sim -- 600 3 --bots 0,1,2,2 --decks CallingAllAngels_FDC,KeenEngineering_FDC,ReignOfDragons_FDC,TramplesaurusRex_FDC
 npm run sim -- --list  # deck ids
 ```
 
@@ -52,7 +64,7 @@ In the app, **Update precon list** fetches any newer precons straight from MTGJS
 ## Layout
 
 - `src/engine/` pure rules engine (state in, new state out)
-- `src/data/` oracle-text compiler, MTGJSON conversion, deck coverage and legality, practice deck generator
+- `src/data/` oracle-text compiler, MTGJSON conversion, deck coverage and legality
 - `src/ai/` bots
 - `src/sim/` headless batch simulator (worker threads)
 - `src/ui/` Svelte app, service worker config is in `vite.config.ts`

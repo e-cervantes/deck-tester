@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import TouchAim from './TouchAim.svelte';
+  import { destination, hit, type Aim, type Gesture } from './mobileDrag';
+  import { inspectTouch } from './inspectTouch';
+  import { handOffset, landStacks, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -15,11 +19,9 @@
     pickOneOf,
     explainUnavailable,
     hasKeyword,
-    manaAvailable,
     manaActions,
     xActions,
     undoActions,
-    poolOf,
     replayGame,
     type Action,
     type GameObject,
@@ -27,7 +29,8 @@
     type GameState,
     type Player,
   } from '../engine';
-  import CommanderArt from './CommanderArt.svelte';
+  import CommanderSeal from './CommanderSeal.svelte';
+  import ManaDisplay from './ManaDisplay.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
   import { abilityText, costText, rulesSummary, targetLabel } from './describe';
@@ -57,7 +60,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands'; id?: number; zone?: number; stack?: number[]; basic?: boolean; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -81,7 +84,8 @@
     const src = gs.objects[item.source];
     const bullets = (src?.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, ''));
     const labels = e.options.map((fx, i) => (bullets.length === e.options.length ? bullets[i] : abilityText({ effects: fx })) as string);
-    return { item, labels, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
+    const multi = item.sourceName === 'Black Market Connections' && bullets.length === 3 && e.options.length === 7;
+    return { item, labels, checks: multi ? bullets : [], actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
   });
   let modeHidden = $state<number | null>(null);
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
@@ -441,7 +445,7 @@
   }
   if (replay) seek(session.actions.length);
 
-  const FACE_DOWN = { id: 'face-down', name: 'Foretold card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
+  const FACE_DOWN = { id: 'face-down', name: 'Face-down card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
 
   // ---- describing things ----
   function optionLabel(a: Action): string {
@@ -452,7 +456,7 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        const x = a.x !== undefined ? ` X=${a.x}` : '';
+        const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : ` X=${a.x}`;
         const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
         const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
@@ -465,14 +469,17 @@
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${a.choose}` : '';
         const how =
+          a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)})` :
-          a.gy === 'exile' ? ' from exile' :
+          a.gy === 'mayhem' ? ` with mayhem (${costText(o.def.mayhem ?? o.def.cost)})` :
+          a.gy === 'blitz' || a.gy === 'blitzGy' ? ` with blitz${a.gy === 'blitzGy' ? ' from graveyard' : ''} (${costText(o.def.blitz?.cost ?? o.def.cost)})` :
+          a.gy === 'exile' ? ` from exile${o.impulse?.free ? ' without paying its mana cost' : ''}${o.impulse?.anyMana ? ' (any mana)' : ''}` :
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
-          a.gy === 'static' ? ' from your graveyard' :
+          a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.alt ? ' for its alternate cost' : '';
@@ -728,6 +735,25 @@
     return (gs.players[seat] as Player)[zone].map(obj);
   }
 
+  const stashed = $derived.by(() => {
+    const sources = new Map<number, number>();
+    for (const source of Object.values(gs.objects)) {
+      for (const card of source.stash ?? []) sources.set(card, source.owner);
+    }
+    return sources;
+  });
+  const canSee = (o: GameObject) => visibleExile(o, HUMAN, stashed.get(o.id));
+  const inExile = (o: GameObject) => gs.players.some(p => p.exile.includes(o.id));
+  const outside = $derived.by(() => {
+    const choices = new Set(legal.flatMap(a => a.type === 'Cast' || a.type === 'PlayLand' ? [a.id] : []));
+    return gs.players.flatMap(p => [
+      ...p.exile.map(obj).filter(o => o.foretold === undefined && canSee(o) && (choices.has(o.id) ||
+        (o.impulse && (o.impulse.by ?? o.owner) === HUMAN && o.impulse.until >= gs.turn)))
+        .map(o => ({ o, label: o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
+      ...p.graveyard.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Graveyard', can: true })),
+    ]);
+  });
+
   async function shareLink(note?: string) {
     const frag = await encodeGame(session.toShared(note ? { note } : {}));
     // Always copy: it is predictable, and the link is long enough that a share sheet can truncate it.
@@ -753,17 +779,22 @@
   }
 
   const attackingIds = $derived(new Set((gs.combat?.attackers ?? []).map((a) => a.id)));
-  const sheetCard = $derived(sheet?.kind === 'card' && sheet.id !== undefined ? obj(sheet.id) : null);
+  const sheetCard = $derived.by(() => {
+    if (sheet?.kind !== 'card' || sheet.id === undefined) return null;
+    const card = gs.objects[sheet.id];
+    return card && (!inExile(card) || canSee(card)) ? card : null;
+  });
 
   const PHASES = [
-    { k: 'main1', label: 'Main', icon: '◆' },
-    { k: 'attackers', label: 'Attack', icon: '⚔' },
-    { k: 'blockers', label: 'Block', icon: '🛡' },
-    { k: 'main2', label: 'Main 2', icon: '◇' },
+    { k: 'main1', label: 'Main 1', icon: 'M12 2 21 12 12 22 3 12Z M12 7V17', help: 'Play a land or cast spells before combat.' },
+    { k: 'attackers', label: 'Attack', icon: 'M4 20 20 4M15 4H20V9M4 14 10 20M4 4 20 20M9 4H4V9M14 20 20 14', help: 'Choose attackers and who they attack.' },
+    { k: 'blockers', label: 'Block', icon: 'M12 2 21 6V11Q21 18 12 22Q3 18 3 11V6ZM12 6V17', help: 'Defenders assign blockers before combat damage.' },
+    { k: 'main2', label: 'Main 2', icon: 'M12 2 21 12 12 22 3 12Z M10 9V15M14 9V15', help: 'Make remaining plays before ending the turn.' },
   ] as const;
+  const phase = $derived(PHASES.find(ph => ph.k === gs.step)!);
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
-  type Stack = { o: GameObject; n: number; ids: number[] };
+
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
   /** Cards exiled "until this leaves the battlefield" (Grasp of Fate) or imprinted (Duplicant), keyed by the permanent holding them. */
   const held = $derived.by(() => {
@@ -814,7 +845,6 @@
     }
     return out;
   }
-  const MANA_ORDER = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
 
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
@@ -822,10 +852,8 @@
     return {
       crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
       support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
-      basics: all.filter((o) => o.def.type === 'land' && o.def.basic),
-      nonbasics: all.filter((o) => o.def.type === 'land' && !o.def.basic),
-      mana: manaAvailable(gs, p.id),
-      pool: poolOf(gs, p),
+      lands: landStacks(all.filter((o) => o.def.type === 'land'), id =>
+        attachments.has(id) || held.has(id) || stackTargets.has(id)),
       seat: p.id,
       command: p.command.map(obj),
       /** Foretold cards: exiled face down, shown with the permanents so they are easy to find and cast. */
@@ -890,10 +918,54 @@
     const i = ids.indexOf(oppId);
     focus = ids[(i + dir + ids.length) % ids.length] as number;
   }
+  let peekId = $state<number>();
+  const touchCard = $derived.by(() => {
+    const card = peekId === undefined ? undefined : gs.objects[peekId];
+    return card && (!inExile(card) || canSee(card)) ? card.def : undefined;
+  });
+  function inspect(id?: number) {
+    if (desktop && id !== undefined) inspected = obj(id).def;
+    else peekId = id;
+  }
+
+  let aim = $state.raw<Aim>();
+  const combatSources = $derived(new Set(desktop ? [] : legal.flatMap(a =>
+    a.type === 'Attack' ? [a.id] : a.type === 'Block' ? [a.blocker] : [])));
+  const plays = (id: number) => optionsFor(id).filter(a => destination(a) !== undefined);
+  const aiming = $derived(aim ? plays(aim.id) : []);
+  const targets = $derived(new Set(aiming.flatMap(a => destination(a) ?? [])));
+  const hovered = $derived(aim && hit(aim.x, aim.y, targets));
+  const hint = $derived.by(() => {
+    const action = aiming.find(a => destination(a) === hovered);
+    if (action) return optionLabel(action);
+    if (targets.has('field')) return 'Drag onto the battlefield';
+    if (aiming[0]?.type === 'Attack') return 'Aim at an opponent portrait';
+    if (aiming[0]?.type === 'Block') return 'Aim at an attacker';
+    return 'Aim at a glowing target';
+  });
+  const gesture: Gesture = {
+    canStart: id => !desktop && !sheet && !animating && (combatSources.has(id) ||
+      (me.hand.includes(id) && plays(id).length > 0)),
+    move: next => { aim = next; },
+    drop: point => {
+      if (desktop || sheet || animating || !aim || Math.hypot(point.startY - point.y, point.startX - point.x) < 24) return;
+      const key = hit(point.x, point.y, targets);
+      if (!key) return;
+      const matches = plays(point.id).filter(a => destination(a) === key);
+      const action = matches[0];
+      if (!action) return;
+      // Let the existing picker handle modes, variable costs and alternate casts.
+      if (matches.length > 1 || (action.type === 'Cast' && (action.mode !== undefined ||
+        action.x !== undefined || action.choose !== undefined || action.with !== undefined))) {
+        tapCard(point.id);
+      } else void act(action);
+    },
+  };
+
   let swipeX: number | null = null;
-  const swipeStart = (e: PointerEvent) => (swipeX = desktop ? null : e.clientX);
+  const swipeStart = (e: PointerEvent) => (swipeX = desktop || (e.target as Element).closest('.host') ? null : e.clientX);
   function swipeEnd(e: PointerEvent) {
-    if (swipeX === null) return;
+    if (swipeX === null || touchCard) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
     if (Math.abs(dx) > 70) cycleOpp(dx < 0 ? 1 : -1);
@@ -909,17 +981,20 @@
   {#each list as st (st.o.id)}
     {@const o = st.o}
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
-    <span class="host" data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
+    <span class="host" class:combatSource={combatSources.has(o.id)} data-drop={'object-' + o.id} class:aimable={targets.has('object-' + o.id)} class:locked={hovered === 'object-' + o.id} data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
         {@const exiled = a.heldBy === o.id || a.imprintedOn === o.id}
-        <span class="attached" class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
-          <CardTile def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
+        <span class="attached" data-drop={'object-' + a.id} class:aimable={targets.has('object-' + a.id)} class:locked={hovered === 'object-' + a.id} data-peek={a.id} class:heldcard={exiled} style:--i={i} aria-label={exiled ? `${a.def.name}, exiled by ${o.def.name}` : `${a.def.name}, attached to ${o.def.name}`} data-testid={exiled ? 'held' : undefined}>
+          <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
         creature={isCreatureObj(o)} power={isCreatureObj(o) ? creatureStats(gs, o)[0] : undefined} toughness={isCreatureObj(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
-        {size} {showImages} onclick={() => tapCard(o.id, st.ids)} />
+        {size} {showImages} onclick={() => {
+          if (o.def.type === 'land') sheet = { kind: 'lands', zone: o.owner, stack: st.ids };
+          else tapCard(o.id, st.ids);
+        }} />
     </span>
   {/each}
 {/snippet}
@@ -933,46 +1008,34 @@
 {/snippet}
 
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
+  {const player = $derived(gs.players[b.seat]!)}
   <div class="rows">
     <div class="row crit" class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" class:vacant={!b.support.length && !b.foretold.length} aria-label="Artifacts and enchantments">
+    <div class="row support" class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
+      aria-label={desktop ? 'Lands, artifacts and enchantments' : 'Artifacts and enchantments'}
+      data-testid={`${prefix}-${desktop ? 'resources' : 'support'}`}>
+      {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
         {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
         <span class="foretold" class:can data-testid={`${prefix}-foretold`}>
-          <CardTile def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
+          <CardTile fullCard={!desktop} def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
           <span class="foretag">Foretold</span>
         </span>
       {/each}
     </div>
+    {#if !desktop && b.lands.length}
+      <div class="row lands" aria-label="Lands" data-testid={`${prefix}-resources`}>
+        {@render tiles(b.lands, 'sm')}
+      </div>
+    {/if}
   </div>
   <div class="leftcol">
-    <div class="manabar" aria-label="Untapped mana" data-testid={`${prefix}-mana`}>
-      <span class="manatotal" title="Mana you can make now">⚡{b.mana.total}</span>
-      {#each MANA_ORDER as c}{#if b.mana.colors[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`} title={`${c}: ${b.mana.colors[c]}`}>{c}{b.mana.colors[c]}</span>{/if}{/each}
-      {#if MANA_ORDER.some((c) => b.pool[c])}
-        <span class="pool" data-testid={mine ? 'my-pool' : undefined} title="Mana in your pool (spent first, empties when the step ends)">Pool
-          {#each MANA_ORDER as c}{#if b.pool[c]}<span class="mpip" style:--pip={`var(--${c === 'C' ? 'gold' : c})`}>{c}{b.pool[c]}</span>{/if}{/each}
-        </span>
-      {/if}
-    </div>
-    <!-- Lands are two buttons, Basic and Nonbasic, each opening a view of those lands (tap for mana, see Auras on them). -->
-    <div class="lands">
-      {#each [{ basic: true, list: b.basics }, { basic: false, list: b.nonbasics }] as grp (grp.basic)}
-        {#if grp.list.length}
-          {@const used = grp.list.filter((o) => o.tapped).length}
-          <button class="landbtn" class:alltapped={used === grp.list.length} onclick={() => (sheet = { kind: 'lands', zone: b.seat, basic: grp.basic })}
-            data-testid={grp.basic ? (`${prefix}-basics`) : `${prefix}-nonbasics`}
-            aria-label={`${grp.basic ? 'Basic' : 'Nonbasic'} lands: ${grp.list.length}, ${used} tapped`}>
-            <span class="landkind">{grp.basic ? 'Basic' : 'Nonbasic'}</span>
-            <b>×{grp.list.length}</b>
-            <span class="landused">{used ? `${used} used` : 'all up'}</span>
-          </button>
-        {/if}
-      {/each}
-    </div>
+    <ManaDisplay {gs} {player} {prefix} onOpen={() => (sheet = { kind: 'mana', zone: b.seat })} />
+    {#if player.flashType?.turn === gs.turn}<span class="turn-effect">Flash · {player.flashType.type}</span>{/if}
+    {#if player.mogCopyTurn === gs.turn}<span class="turn-effect">Noncreature spells copy a token</span>{/if}
     {#if b.command.length}
       <div class="cmdzone" aria-label="Command zone" data-testid={`${prefix}-command`}>
         {#each b.command as o (o.id)}
@@ -994,7 +1057,7 @@
     {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
     {#each [...gs.stack].reverse() as item (item.id)}
       {@const src = gs.objects[item.objectId ?? item.source]}
-      <button class="item" onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
+      <button class="item" data-drop={'item-' + item.id} class:aimable={targets.has('item-' + item.id)} class:locked={hovered === 'item-' + item.id} onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
         {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
         <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
       </button>
@@ -1026,14 +1089,15 @@
     <header class="opponents">
       {#each oppSeats as p (p.id)}
         <div class="opponent" class:active={p.id === gs.active} class:out={p.eliminated}>
-          <span class="avatar" data-testid={`opp-${p.id}`}>
-            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+          <button class="avatar" data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life, player details`}
+            onclick={() => (sheet = { kind: 'seat', zone: p.id })}>
+            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
             <b class="portrait-label" data-testid={`opp-${p.id}-life`}>{p.life}</b>
             {#each floatsFor(p.id) as f (f.key)}
               <span class="life-ring" class:gain={f.n > 0}></span>
               <span class="lifefloat" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>
             {/each}
-          </span>
+          </button>
           <div class="seat-info">
             <b>{names[p.id]}{p.monarch ? ' ♛' : ''}{p.eliminated ? ' · Out' : p.id === gs.active ? ' · Active' : ''}</b>
             <span class="ellipsis" title={deckNames[p.id]}>{deckNames[p.id]}</span>
@@ -1048,10 +1112,10 @@
   <header class="top">
     <div class="seats" role="tablist" aria-label="Opponents (tap or swipe to switch view)">
       {#each oppSeats as p (p.id)}
-        <button class="seat" role="tab" aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
+        <button class="seat" role="tab" data-drop={'player-' + p.id} class:aimable={targets.has('player-' + p.id)} class:locked={hovered === 'player-' + p.id} aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
           onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
-          <span class="avatar" style:--ring={`var(--${p.identity.length === 1 ? p.identity[0] : 'gold'})`}>
-            {#if showImages}<CommanderArt id={session.cfg.commanders?.[p.id]?.scryfallId} identity={p.identity} />{/if}
+          <span class="avatar">
+            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
             <span class="portrait-label">{p.life}</span>
             {#each floatsFor(p.id) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
           </span>
@@ -1063,9 +1127,10 @@
       <div class="backs" data-testid="opp-hand">
         {#each Array(Math.min(oppP.hand.length, 12)) as _, i}<span class="back" style={fan(i, Math.min(oppP.hand.length, 12), 2.4, 0.5)}></span>{/each}
       </div>
-      <div class="lifebadge" data-testid="opp-life">{oppP.life}
+      <button class="lifebadge" data-testid="opp-life" data-drop={'player-' + oppId} class:aimable={targets.has('player-' + oppId)} class:locked={hovered === 'player-' + oppId} aria-label={`${names[oppId]}, ${oppP.life} life, player details`}
+        onclick={() => (sheet = { kind: 'seat', zone: oppId })}>{oppP.life}
         {#each centerFloats(oppId) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0}>{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
-      </div>
+      </button>
     </div>
     <div class="topright">
       <span class="dim small ellipsis oppname">{names[oppId]} · {deckNames[oppId]}</span>
@@ -1076,7 +1141,7 @@
   </header>
   {/if}
 
-  <section class="field" class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+  <section class="field" aria-label="Battlefield" role="region" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
@@ -1100,13 +1165,13 @@
         {/each}
       </div>
     {:else}
-      <div class="half opp-half" aria-label="Opponent battlefield">
+      <div class="half opp-half" class:landing={targets.has('field')} aria-label="Opponent battlefield">
         {@render board(oppBoard, false, 'opp')}
         {@render zonePills(oppId, 'opp')}
       </div>
     {/if}
 
-    <div class="half my-half" aria-label="Your battlefield">
+    <div class="half my-half" class:landing={targets.has('field')} aria-label="Your battlefield">
       {@render board(myBoard, true, 'my')}
       {@render zonePills(HUMAN, 'my')}
     </div>
@@ -1124,37 +1189,60 @@
 
   <section class="me">
     <div class="mybadges">
-      <span class="avatar me-avatar" style:--ring={`var(--${me.identity.length === 1 ? me.identity[0] : 'gold'})`}>
-        {#if showImages}<CommanderArt id={session.cfg.commanders?.[HUMAN]?.scryfallId} identity={me.identity} />{/if}
-        <span class="portrait-label">You{#if me.monarch} ♛{/if}</span>
-      </span>
+      <button class="avatar me-avatar" data-drop={'player-' + HUMAN} class:aimable={targets.has('player-' + HUMAN)} class:locked={hovered === 'player-' + HUMAN} aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
+        <CommanderSeal player={me} commander={session.cfg.commanders?.[HUMAN]} {showImages} active={gs.active === HUMAN} />
+        <span class="lifebadge mine" data-testid="my-life">{me.life}
+          {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+        </span>
+        {#if Object.keys(me.commanderDamage).length}
+          <span class="cmdr" title="Highest commander damage">{Math.max(...Object.values(me.commanderDamage))}/21</span>
+        {/if}
+      </button>
       <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
-    {#each Object.entries(me.commanderDamage) as [id, n]}
-      <span class="chip warn cmdr">⚔ {n}/21 {obj(Number(id)).def.name.split(',')[0]}</span>
-    {/each}
-    <div class="hand" data-testid="hand">
+    {#if outside.length}
+      <div class="outside" data-testid="outside" aria-label="Exile and graveyard">
+        {#each outside as extra (extra.o.id)}
+          <CardTile def={extra.o.def} size="xs" note={extra.label} selected={extra.can} {showImages} onclick={() => tapCard(extra.o.id)} />
+        {/each}
+      </div>
+    {/if}
+    <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
         {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu') && a.id === id)}
-        <span class="slot" class:can style={desktop ? undefined : fan(i, me.hand.length)} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
+        {const offset = $derived(handOffset(i, me.hand.length))}
+        <span class="slot" class:can class:inspecting={peekId === id} style:--angle={offset.angle + 'deg'} style:--drop={offset.drop + 'px'} data-peek={id} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
       {#if me.hand.length === 0}<span class="dim small">Empty hand</span>{/if}
     </div>
-    <div class="lifebadge mine" data-testid="my-life" aria-label="Your life">{me.life}
-      {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
-    </div>
   </section>
 
+  {#if aim && !desktop}
+    <TouchAim {aim} label={hint} ready={!!hovered} />
+  {/if}
+  {#if touchCard && !desktop}
+    <aside class="touchCard" data-testid="touch-preview" inert>
+      <CardTile def={touchCard} size="lg" {showImages} />
+      <div>
+        <strong class="display">{touchCard.name}</strong>
+        <div class="small dim">{touchCard.typeLine ?? touchCard.type} {touchCard.type === 'land' ? '' : costText(touchCard.cost)}</div>
+        <p>{touchCard.text || rulesSummary(touchCard).join(' ')}</p>
+      </div>
+    </aside>
+  {/if}
+
   <footer class="actions">
-    <div class="phases" aria-label="Turn phase">
-      <span class="turn">T{gs.turn} · {names[gs.active]}</span>
+    <button class="phases" data-testid="phase-track" onclick={() => (sheet = { kind: 'phases' })}
+      aria-label={`Turn ${gs.turn}, ${names[gs.active]}, ${phase.label}. Show turn phases`}>
+      <span class="turn">T{gs.turn} · {names[gs.active]} <b>{phase.label}</b></span>
       <span class="pips">
         {#each PHASES as ph}
-          <span class="pip" title={ph.label} class:on={gs.step === ph.k && gs.stack.length === 0} class:mine={gs.active === HUMAN}>{ph.icon}</span>
+          <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === HUMAN} aria-current={gs.step === ph.k ? 'step' : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg>
+          </span>
         {/each}
-        {#if gs.stack.length}<span class="pip on stackpip" title="Stack">≡</span>{/if}
       </span>
-    </div>
+    </button>
     {#if replay}
       <input type="range" min="0" max={session.actions.length} value={step} oninput={(e) => seek(Number(e.currentTarget.value))} aria-label="Replay position" />
       <button onclick={onExit}>Close</button>
@@ -1207,7 +1295,7 @@
       {:else if gs.step === 'attackers' && attackAvailable.length}
         <button class="secondary" onclick={() => (sheet = { kind: 'attackAll' })}>All attack</button>
       {/if}
-      <button class="primary orb" onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
+      <button class="primary orb" data-step={primary.a.type === 'PassPriority' ? 'priority' : gs.step} onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
     {:else}
       <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
@@ -1274,13 +1362,25 @@
 </div>
 
 {#if myModeAsk && modeHidden !== myModeAsk.item.id}
-  <Sheet title={`${myModeAsk.item.sourceName} — choose one`} onClose={() => (modeHidden = myModeAsk.item.id)}>
+  {const checks = $derived(myModeAsk.checks)}
+  {const mask = $derived((triggerMode ?? -1) + 1)}
+  <Sheet title={`${myModeAsk.item.sourceName} — choose one${checks.length ? ' or more' : ''}`} onClose={() => (modeHidden = myModeAsk.item.id)}>
     <div data-testid="mode-choice" class="modepick">
-      {#each myModeAsk.actions as a (a.mode)}
-        <button class="modeopt" class:on={triggerMode === a.mode} aria-pressed={triggerMode === a.mode} onclick={() => (triggerMode = a.mode)} data-testid="mode-option">
-          <span class="tick radio">{triggerMode === a.mode ? '✓' : ''}</span><span>{myModeAsk.labels[a.mode]}</span>
-        </button>
-      {/each}
+      {#if checks.length}
+        {#each checks as label, i}
+          {const bit = $derived(1 << i)}
+          <button class="modeopt" class:on={!!(mask & bit)} aria-pressed={!!(mask & bit)}
+            onclick={() => (triggerMode = (mask ^ bit) - 1)} data-testid="mode-option">
+            <span class="tick">{mask & bit ? '✓' : ''}</span><span>{label}</span>
+          </button>
+        {/each}
+      {:else}
+        {#each myModeAsk.actions as a (a.mode)}
+          <button class="modeopt" class:on={triggerMode === a.mode} aria-pressed={triggerMode === a.mode} onclick={() => (triggerMode = a.mode)} data-testid="mode-option">
+            <span class="tick radio">{triggerMode === a.mode ? '✓' : ''}</span><span>{myModeAsk.labels[a.mode]}</span>
+          </button>
+        {/each}
+      {/if}
     </div>
     {@const sel = myModeAsk.actions.find((a) => a.mode === triggerMode)}
     <button class="primary" disabled={!sel} onclick={() => { if (sel) { triggerMode = null; act(sel); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
@@ -1331,9 +1431,9 @@
     <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
-  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? 'sacrifice or take damage' : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.' : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
@@ -1348,7 +1448,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={myUpTo.what === 'keep' && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={myUpTo.what === 'keep' && myUpTo.caster !== undefined && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
@@ -1437,7 +1537,9 @@
 {:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
   {@const g = groupTargets(myTargetAsk.actions)}
   <Sheet title={`${myTargetAsk.item.sourceName} — choose a target`} onClose={() => (targetHidden = myTargetAsk.item.id)}>
+    {const controller = $derived(myTargetAsk.item.ability.targetFilter?.controller)}
     <div data-testid="target-choice" class="modes">
+      {#if typeof controller === 'number' && myTargetAsk.decline}<p>Choose a creature controlled by {names[controller]}, or none.</p>{/if}
       <p class="dim small">{abilityText(myTargetAsk.item.ability)}</p>
       {#each g.groups as grp (grp.head)}
         <div class="grouphead">{grp.head}</div>
@@ -1481,6 +1583,14 @@
         {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       </div>
     </div>
+    {#if inExile(o)}
+      {#if o.rebound}<span class="chip">Rebound</span>{/if}
+      {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
+      {#if o.jailedBy !== undefined}<span class="chip">Held until the monarch changes</span>{/if}
+    {/if}
+    {#if o.advGyUntil !== undefined && o.advGyUntil >= gs.turn && gs.players[o.owner]?.graveyard.includes(o.id)}
+      <span class="chip">Adventure from graveyard through turn {o.advGyUntil}</span>
+    {/if}
     {#each gs.stack.filter((i) => (i.objectId ?? i.source) === o.id) as item (item.id)}
       {@const tgt = item.target}
       <div class="now" data-testid="on-stack">
@@ -1498,6 +1608,17 @@
       {@const host = o.attachedTo !== undefined ? gs.objects[o.attachedTo] : undefined}
       <div class="now" data-testid="now">
         <div class="nowhead">On the battlefield{#if st.stats}<b class="nowstats">{st.stats}</b>{/if}</div>
+        {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.counters}/6</div>{/if}
+        {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
+        {#if o.enchantedPlayer !== undefined}<div>Enchanting {names[o.enchantedPlayer]}</div>{/if}
+        {#if o.returnTurn2 !== undefined}<div>Returns at the end of {o.returnTurn2 === gs.turn ? 'this turn' : `turn ${o.returnTurn2}`}</div>{/if}
+        {#if o.unearthed}<div>Unearthed · Exile at end step or when it leaves</div>{/if}
+        {#if o.guarding !== undefined && gs.objects[o.guarding]}<div>Guarding {obj(o.guarding).def.name}</div>{/if}
+        {#each gs.players as p}
+          {#if p.dynasty && p.dynasty.until >= gs.turn && p.dynasty.ids.includes(o.id)}
+            <div>Kang Dynasty · {names[p.id]} {p.id === HUMAN ? 'draw' : 'draws'} when this deals combat damage to a player.</div>
+          {/if}
+        {/each}
         {#each st.parts as line}<div class="small">{line}</div>{/each}
         {#if st.keywords.length}<div class="small">Keywords: {st.keywords.join(', ')}{#if st.gained.length} <span class="gain">(gained: {st.gained.join(', ')})</span>{/if}</div>{/if}
         {#if st.flags.length}<div class="small dim">{st.flags.join(' · ')}</div>{/if}
@@ -1508,7 +1629,7 @@
     {/if}
     {#if xMax > 1}
       <div class="xpick" data-testid="x-pick">
-        <span>X =</span>
+        <span>{o.def.xTimes === 2 ? 'Kicks (2 each)' : 'X ='}</span>
         <button aria-label="Lower X" disabled={xNow <= 1} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
         <b data-testid="x-value">{xNow}</b>
         <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
@@ -1589,9 +1710,8 @@
     {/if}
   </Sheet>
 {:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
-  {@const lb = boardOf(gs.players[sheet.zone] as Player)}
-  {@const list = (sheet.basic ? lb.basics : lb.nonbasics).slice().sort((a, b) => a.def.name.localeCompare(b.def.name) || Number(a.tapped) - Number(b.tapped) || a.id - b.id)}
-  <Sheet title={`${names[sheet.zone]} · ${sheet.basic ? 'basic' : 'nonbasic'} lands (${list.length})`} onClose={() => (sheet = null)}>
+  {@const list = (sheet.stack ?? []).map(obj)}
+  <Sheet title={`${names[sheet.zone]} · ${list[0]?.def.name ?? 'Lands'} (${list.length})`} onClose={() => (sheet = null)}>
     <p class="dim small">{list.filter((o) => !o.tapped).length} untapped · {list.filter((o) => o.tapped).length} tapped{sheet.zone === HUMAN ? '. Tap a land for mana with its button, or open it.' : ''}</p>
     <div class="landview" data-testid="land-view">
       {#each list as o (o.id)}
@@ -1625,8 +1745,55 @@
     {#if sheet.part !== 'graveyard'}
     {#if !sheet.part}<h3 class="small dim">Exile</h3>{/if}
     {#if sheet.part && !zoneCards(sheet.zone, 'exile').length}<p class="dim small">Empty.</p>{/if}
-    <div class="lane wrap">{#each zoneCards(sheet.zone, 'exile') as o (o.id)}<CardTile def={o.foretold !== undefined && sheet.zone !== HUMAN ? FACE_DOWN : o.def} size="sm" {showImages} onclick={() => { if (o.foretold === undefined || sheet?.zone === HUMAN) tapCard(o.id); }} />{/each}</div>
+    {const suspended = $derived(gs.players[sheet.zone]?.suspended)}
+    <div class="lane wrap">
+      {#each zoneCards(sheet.zone, 'exile') as o (o.id)}
+        {const visible = $derived(canSee(o))}
+        {const timer = $derived(suspended?.find(c => c.id === o.id))}
+        <CardTile def={visible ? o.def : FACE_DOWN} size="sm" {showImages}
+          note={!visible ? '' : timer ? `Suspended · ${timer.time}` : o.rebound ? 'Rebound' : o.jailedBy !== undefined ? 'Jailed' : o.def.adventure && o.impulse ? 'Adventure' : ''}
+          onclick={() => { if (visible) tapCard(o.id); }} />
+      {/each}
+    </div>
     {/if}
+  </Sheet>
+{:else if sheet?.kind === 'mana' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  <Sheet title={`${names[seat]} · Mana`} onClose={() => (sheet = null)}>
+    <ManaDisplay {gs} player={gs.players[seat]!} prefix="details" details actions={seat === HUMAN ? manual : []} onTap={act} />
+  </Sheet>
+{:else if sheet?.kind === 'seat' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  {const player = $derived(gs.players[seat]!)}
+  {const commander = $derived(session.cfg.commanders?.[seat])}
+  <Sheet title={`${names[seat]} · ${player.life} life`} onClose={() => (sheet = null)}>
+    <div class="profile" data-testid="seat-details">
+      <span class="avatar"><CommanderSeal {player} {commander} {showImages} active={gs.active === seat} /></span>
+      <div class="grow">
+        <b class="display">{commander?.name ?? deckNames[seat]}</b>
+        <div class="small dim">{deckNames[seat]}{player.monarch ? ' · Monarch' : ''}{player.eliminated ? ' · Out' : gs.active === seat ? ' · Active' : ''}</div>
+        <div class="small">Hand {player.hand.length} · Library {player.library.length} · Graveyard {player.graveyard.length}</div>
+      </div>
+    </div>
+    <b>Commander damage received</b>
+    {#each Object.entries(player.commanderDamage) as [id, damage]}
+      <div class="damage-line">
+        <span>{obj(Number(id)).def.name}</span><b>{damage}/21</b>
+        <progress max="21" value={damage} aria-label={obj(Number(id)).def.name}></progress>
+      </div>
+    {:else}
+      <span class="dim small">No commander damage taken.</span>
+    {/each}
+  </Sheet>
+{:else if sheet?.kind === 'phases'}
+  <Sheet title={`Turn ${gs.turn} · ${names[gs.active]}`} onClose={() => (sheet = null)}>
+    {#if gs.stack.length}<p class="small">Stack · {gs.stack.length} pending. The step stays active while players respond.</p>{/if}
+    {#each PHASES as ph}
+      <div class="phase-row" class:current={gs.step === ph.k}>
+        <span class="pip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg></span>
+        <div><b>{ph.label}{gs.step === ph.k ? ' · Now' : ''}</b><div class="small">{ph.help}</div></div>
+      </div>
+    {/each}
   </Sheet>
 {:else if sheet?.kind === 'menu'}
   <Sheet title="Menu" onClose={() => (sheet = null)}>
@@ -1706,6 +1873,7 @@
   .back::after { content: "✧"; display: grid; height: 100%; place-items: center; color: #dfbc77; }
   .game .pile { padding: 0; width: 34px; }
   .game .lifebadge {
+    padding: 0; min-height: 0;
     background: radial-gradient(ellipse at top, #344656, #0a101a 80%);
     box-shadow: 0 3px 6px #000c, inset 0 0 0 2px #060c16, 0 0 15px #68dbec55;
     border-color: #edce8f; font-family: Georgia, serif; font-size: 24px;
@@ -1715,22 +1883,20 @@
     .top .icon { min-width: 34px; }
     .top .oppname { max-width: 95px; }
   }
-  .game:not(.desktop) .lifebadge.mine { left: calc(var(--edge) + 25px); bottom: 1px; }
-  .game:not(.desktop) .me-avatar { margin-bottom: 23px; }
   .game:not(.desktop) .mypile { margin-bottom: 6px; }
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
   .top { grid-area: top; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 2px var(--edge) 0; background: linear-gradient(#0a0710d0, transparent); z-index: 3; }
   .seats { display: flex; gap: 2px; }
-  .seat { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.7; }
-  .seat .avatar { width: 32px; height: 32px; font-size: 13px; border-width: 2px; }
+  .seat { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 46px; min-height: 0; padding: 2px 0; border: 0; background: transparent; opacity: 0.86; }
+  .seat .avatar { width: 38px; height: 38px; }
+  .seat.focus .seatname { color: #ffda8c; border-bottom: 2px solid currentColor; }
+  .seat.focus .portrait-label { border-color: #ffd587; }
   .seatname { font-size: 9px; max-width: 46px; color: var(--dim); }
   .seat.focus { opacity: 1; }
-  .seat.focus .avatar { width: 38px; height: 38px; box-shadow: 0 0 10px #e8c36a99; }
-  .seat.active .avatar { border-style: dashed; }
   .seat.out { opacity: 0.3; }
-  .avatar { position: relative; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 35% 30%, #5b4a7a, #1d1630); border: 3px solid var(--ring, var(--gold)); }
+  .avatar { position: relative; display: block; padding: 0; border: 0; background: none; flex: none; min-height: 0; border-radius: 50%; }
   .oppcenter { position: relative; height: 100%; display: flex; justify-content: center; overflow: hidden; }
   .backs { display: flex; justify-content: center; height: 100%; padding-top: 0; transform: translateY(-10px); }
   .back { width: 22px; height: 32px; margin-left: -13px; border-radius: 4px; border: 1px solid #0007; background: repeating-linear-gradient(45deg, #5a3d8a 0 4px, #3f2a66 4px 8px); box-shadow: 0 2px 4px #0008; transform-origin: 50% 160%; }
@@ -1786,7 +1952,7 @@
   @media (prefers-reduced-motion: reduce) {
     .game .lifefloat { animation: none; transform: translate(-50%, -12px); }
   }
-  .field { grid-area: field; position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 var(--edge); touch-action: pan-y; }
+  .field { grid-area: field; position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 var(--edge); touch-action: auto; }
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
   /* Reserve a scrollable strip for spells. A land notification never captures taps. */
   .field.pending { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px; }
@@ -1809,47 +1975,34 @@
     content: ""; position: absolute; inset: 50% 0 auto; height: 1px; pointer-events: none;
     background: linear-gradient(90deg, transparent, #f7cb84aa 12%, transparent 47% 53%, #f7cb84aa 88%, transparent);
   }
-  .field .host > :global(.tile:not(.selected):not(.attacking)), .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
-  .field .manabar { text-shadow: 0 1px 3px #000; }
+  .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
+  .turn-effect { font-size: 9px; color: #ffe1ac; background: #141929; border-radius: 4px; padding: 2px; overflow-wrap: anywhere; }
   .field .cmdzone { justify-content: center; border: 1px solid #dabe7e88; background: #09122299; }
-  .field .zones button, .field .landbtn {
+  .field .zones button {
     background: linear-gradient(#1c303def, #09111cf5); border: 1px solid #b69d7080;
     box-shadow: 0 2px 4px #0006; color: #f6e8ca;
   }
-  .field .landkind, .field .landused { color: #c6d9e3; }
   .field .zones button { min-height: 28px; }
-  .field .rows { padding-bottom: 32px; }
-  .desktop .field .rows { padding-bottom: 0; }
+  .field .rows { margin-bottom: 32px; }
+  .desktop .field .rows { margin-bottom: 0; }
   .field .row { align-items: safe center; overflow-y: auto; }
   .field .row.vacant { display: none; }
   @media (max-height: 740px) and (orientation: portrait) {
     .game .field .leftcol { gap: 2px; }
-    .field .landbtn { flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; padding: 2px 0; font-size: 9px; }
-    .field .landbtn b { font-size: 11px; }
-    .field .landused { width: 100%; }
-    .field .row.crit :global(.tile) { width: 42px; height: 59px; }
-    .field .row.support :global(.tile) { width: 34px; height: 47px; }
   }
   .game:not(.desktop) .leftcol { overflow: auto; scrollbar-width: none; padding-top: 6px; }
-  .game:not(.desktop) .lands { flex: none; overflow: visible; }
   @media (max-height: 520px) and (orientation: landscape) {
-    .game:not(.desktop) .leftcol { padding: 0; width: 142px; display: grid; grid-template-columns: 54px 1fr; gap: 2px 6px; grid-template-rows: auto 1fr; }
-    .manabar { grid-column: 1 / -1; }
-    .game:not(.desktop) .lands { width: auto; grid-column: 2; grid-row: 2; gap: 2px; }
-    .game:not(.desktop) .cmdzone { grid-column: 1; grid-row: 2; align-self: start; }
-    .field .landbtn { padding: 1px; flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; margin: 0; }
-    .field .landbtn b { font-size: 11px; }
-    .landused { width: 100%; font-size: 9px; }
-    .field .rows { padding: 0 80px 0 0; }
+    .game:not(.desktop) .leftcol { padding: 0; width: 68px; gap: 3px; }
+
+    .game:not(.desktop) .cmdzone { align-self: center; }
+    .field .rows { margin-right: 80px; margin-bottom: 0; }
     .field .zones { flex-direction: column; }
     .field .zones button { padding: 0 4px; }
-    .game .field .rows { flex-direction: row; overflow-x: auto; }
     .field .stackbox { max-height: 46px; padding-block: 0; }
     .field .stackbox .stacktile { display: none; }
     .field .stackbox .item { min-height: 40px; }
     .field .stackbox .item br { display: none; }
     .field .stackbox .tgt { margin-left: 6px; }
-    .field .row.crit, .field .row.support { flex: none; }
   }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
@@ -1858,7 +2011,46 @@
   :global(.lunging) { position: relative; z-index: 12; }
   .stackstrip { display: flex; flex-direction: column; gap: 2px; }
   .stackstrip .lane { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
-  .row.crit { flex: 1.25; }
+  .row.crit { flex: 1.25; --piece: clamp(62px, 9vh, 88px); }
+  .row.support { --piece: clamp(51px, 7.4vh, 68px); }
+  .field .row { padding-inline: 3px; scrollbar-width: thin; scrollbar-color: #b8a07170 transparent; }
+  .field .row::-webkit-scrollbar { display: block; height: 3px; width: 3px; }
+  .field .row::-webkit-scrollbar-thumb { background: #b8a07170; }
+  /* Each mobile lane scrolls horizontally. Short screens can also pan between lanes. */
+  .game:not(.desktop) .rows {
+    overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b8a07180 transparent;
+  }
+  .game:not(.desktop) .rows .row {
+    container-type: size; flex: 1 0 56px; gap: 8px; justify-content: safe center;
+    padding-inline: 5px; scrollbar-width: none;
+  }
+  .game:not(.desktop) .rows .row::-webkit-scrollbar { display: none; }
+  .game:not(.desktop) .rows .row:not(.vacant) + .row:not(.vacant) {
+    border-top: 1px solid #ebcb8b26;
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .game:not(.desktop) .rows { scroll-snap-type: y proximity; }
+    .game:not(.desktop) .rows .row { scroll-snap-align: center; }
+  }
+  @media (orientation: portrait) and (max-height: 720px) {
+    .game:not(.desktop) .rows:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) {
+      margin-right: 78px; margin-bottom: 0;
+    }
+    .half:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) .zones {
+      flex-direction: column;
+    }
+    .game:not(.desktop) .rows .row { flex-basis: 48px; }
+  }
+  .field .host { user-select: none; -webkit-touch-callout: none; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .field .row.crit { --piece: 68px; }
+    .field .row.support { --piece: 59px; }
+    .field .rows { scrollbar-width: thin; }
+  }
+  @media (min-height: 960px) {
+    .desktop .row.crit { --piece: 112px; }
+    .desktop .row.support { --piece: 84px; }
+  }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
   .host > :global(.tile) { position: relative; z-index: 1; }
@@ -1871,7 +2063,6 @@
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
   .lane.wrap { flex-wrap: wrap; overflow: visible; }
-  /* Lands stack up like Arena: a small overlapping pile at the left of each side. */
   .leftcol { order: -1; flex: none; width: 64px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
   .opp-half .leftcol { flex-direction: column-reverse; }
   .cmdzone { flex: none; position: relative; display: flex; gap: 3px; align-items: flex-end; padding: 2px; border-radius: 8px; border: 1px dashed #e8c36a66; background: #e8c36a12; }
@@ -1879,18 +2070,9 @@
   .cmdslot.can :global(.tile) { box-shadow: 0 0 0 2px #4cc3ff, 0 0 10px #4cc3ff99; }
   .tax { position: absolute; right: -3px; bottom: -3px; font-size: 9px; font-weight: 800; padding: 0 3px; border-radius: 5px; background: #000c; color: var(--gold); }
   .cmdlabel { position: absolute; top: -7px; left: 4px; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: var(--bg); padding: 0 2px; }
-  .lands { flex: 1; min-height: 0; width: 64px; justify-content: flex-start; display: flex; flex-wrap: wrap; align-content: flex-start; padding-top: 2px; overflow: hidden; }
-  .landbtn { display: flex; flex-direction: column; align-items: center; gap: 0; width: 100%; min-height: 0; padding: 3px 2px; margin-bottom: 3px; border-radius: 8px; font-size: 10px; line-height: 1.15; background: #2a3a2c; border-color: #4d6b50; }
-  .landbtn b { font-size: 14px; }
-  .landbtn.alltapped { opacity: 0.6; }
-  .landkind { font-weight: 700; color: var(--dim); }
-  .landused { color: var(--dim); }
   .landview { display: flex; flex-wrap: wrap; gap: 8px; }
   .landcell { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
   .tapbtn { min-height: 30px; padding: 0 8px; width: 100%; }
-  .manabar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 9px; font-weight: 800; }
-  .manatotal { color: var(--gold); }
-  .mpip { padding: 0 3px; border-radius: 6px; background: color-mix(in srgb, var(--pip) 70%, #000); color: #fff; line-height: 13px; }
   .zones { position: absolute; right: 4px; bottom: 3px; display: flex; gap: 4px; z-index: 2; }
   .zones button { min-height: 22px; font-size: 10px; padding: 0 8px; border-radius: 99px; }
   .foretold { position: relative; display: inline-block; flex: none; }
@@ -1908,16 +2090,26 @@
   .stackbox .fx { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: #b9c7dc; font-size: 11px; line-height: 1.3; }
   .stackbox :global(.countered) { position: relative; }
   .stackbox :global(.countered)::after { content: 'Countered'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); padding: 1px 6px; border: 2px solid #ff6b5b; border-radius: 4px; color: #ff6b5b; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
-  .pool { display: inline-flex; gap: 2px; align-items: center; padding: 0 3px; border-radius: 6px; background: #ffffff1a; }
   .stackbox.ghostbox { top: auto; bottom: 2px; transform: translateX(-50%); background: transparent; border: 0; box-shadow: none; pointer-events: none; text-align: center; }
 
   .me { grid-area: me; position: relative; display: flex; align-items: flex-end; overflow: visible; z-index: 2; }
   .mybadges { position: absolute; left: var(--edge); bottom: 6px; z-index: 4; display: flex; align-items: flex-end; gap: 6px; }
-  .portrait-label { position: relative; border-radius: 50%; padding: 1px 3px; background: #070a10a6; text-shadow: 0 1px 2px black; }
-  .me-avatar { width: 50px; height: 50px; font-size: 11px; }
+  .portrait-label {
+    position: absolute; bottom: -5px; left: 50%; translate: -50%; padding: 0 5px;
+    min-width: 29px; font: 700 14px/16px Georgia, serif; border: 1px solid #968975;
+    color: white; border-radius: 8px 8px 12px 12px; background: linear-gradient(#293549, #070914);
+    box-shadow: 0 2px 4px #000a; text-align: center;
+  }
+  .me-avatar { width: 52px; height: 52px; margin-bottom: 14px; }
+  .profile, .phase-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: #ffffff07; }
+  .profile .avatar { width: 64px; height: 64px; }
+  .profile b, .phase-row.current b { color: var(--gold); }
+  .phase-row.current { box-shadow: inset 0 0 0 1px var(--gold); background: #bf88371c; }
+  .damage-line { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  .damage-line progress { width: 100%; grid-column: 1/-1; accent-color: #f79d61; }
   .mypile { width: 34px; height: 46px; border: 1px solid #0008; padding: 0; min-height: 0; flex-direction: column; line-height: 1.1; }
   .mypile small { font-size: 8px; font-weight: 400; color: #cfe; }
-  .cmdr { position: absolute; left: calc(var(--edge) + 100px); top: -2px; z-index: 4; }
+  .cmdr { position: absolute; top: 1px; right: -15px; padding: 1px 4px; background: #631e14; color: white; border-radius: 8px; font-size: 10px; }
   .lifefloat { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); font-size: 16px; font-weight: 900; color: #ff5b4a; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; white-space: nowrap; z-index: 9; animation: lifefloat 1.5s ease-out forwards; }
   .lifefloat.big { font-size: 24px; }
   .lifefloat.gain { color: #6ee08a; }
@@ -1927,38 +2119,97 @@
     70% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
     100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
   }
-  .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
-  .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 8px 0 96px; height: 100%; overflow: visible; }
-  .slot { flex: none; margin-left: -22px; margin-bottom: 14px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
-  @media (max-width: 419px) {
-    .hand .slot:not(:first-child) { margin-left: -30px; }
+  .game .lifebadge.mine { top: auto; bottom: -15px; height: 29px; width: auto; min-width: 46px; padding: 0 5px; font-size: 21px; }
+  .outside {
+    position: absolute; left: var(--edge); top: 0; width: 90px; overflow-x: auto;
+    display: flex; padding: 3px; gap: 6px; z-index: 5; scrollbar-width: thin;
   }
-  .slot:first-child { margin-left: 0; }
+  .outside :global(.tile) { width: 52px; height: 44px; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .game .me:has(.outside) .hand { margin-left: 190px; }
+    .outside { left: 102px; top: 16px; }
+  }
+  .touchCard {
+    position: absolute; z-index: 20; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    pointer-events: none; display: flex; gap: 12px; align-items: center; padding: 12px;
+    width: min(94%, 460px); background: #0a101dfa; border: 1px solid #efd197;
+    border-radius: 14px; box-shadow: 0 10px 38px #000b; overflow-wrap: anywhere;
+  }
+  .touchCard p { font-size: 12px; margin: 6px 0 0; max-height: 30vh; overflow: hidden; }
+  .touchCard strong { color: #ffe1ac; }
+  .hand {
+    flex: 1; min-width: 0; display: flex; justify-content: safe center; align-items: flex-end;
+    height: 100%; overflow: auto hidden; margin-inline: 102px 2px; padding: 0 12px;
+    scrollbar-width: none; user-select: none; -webkit-touch-callout: none; container-type: inline-size;
+  }
+  .slot { flex: none; margin-bottom: 14px; border-radius: 8px; transition: margin-bottom .12s; }
+  .game:not(.desktop) .combatSource {
+    touch-action: pan-x; border-radius: 8px; box-shadow: 0 0 7px #ffb04c;
+  }
+  .game:not(.desktop) .landing {
+    box-shadow: inset 0 0 24px #4de2ff33; outline: 1px dashed #90edff99; outline-offset: -3px;
+  }
+  .game:not(.desktop) .aimable {
+    outline: 2px solid #ffe19a; outline-offset: -2px; border-radius: 8px; box-shadow: 0 0 10px #ffac38;
+  }
+  .game:not(.desktop) .locked { outline-color: #afffff; box-shadow: 0 0 16px #42eaff; }
+  .game:not(.desktop) .hand { touch-action: none; }
+  .game:not(.desktop) .slot {
+    /* Leave the centre of every card exposed. Longer hands scroll once the minimum size is reached. */
+    --width: clamp(50px, calc(100cqw / (1 + .58 * var(--gaps))), 68px);
+    transform: translateY(var(--drop)) rotate(var(--angle)); transform-origin: 50% 110%;
+  }
+  .game:not(.desktop) .slot:not(:first-child) {
+    margin-left: clamp(calc(-.42 * var(--width)), calc((100cqw - var(--width)) / var(--gaps) - var(--width)), 4px);
+  }
+  .game:not(.desktop) .slot :global(.tile) { width: var(--width); height: auto; aspect-ratio: 5 / 7; }
+  .hand .slot.inspecting { z-index: 5; outline: 2px solid #f4da96; }
   .slot.can { margin-bottom: 22px; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
-  .slot:active, .slot:hover { margin-bottom: 22px; z-index: 5; }
-  .slot.cmd { box-shadow: 0 0 0 2px #e8c36aaa; }
+  .slot:active { margin-bottom: 22px; z-index: 5; }
+  @media (hover: hover) { .slot:hover { margin-bottom: 22px; z-index: 5; } }
 
   .actions { grid-area: actions; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 4px max(10px, env(safe-area-inset-right)) 4px var(--edge); z-index: 5; }
-  .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .turn { font-size: 11px; font-weight: 650; text-shadow: 0 1px 3px #000; color: #ffe2ae; white-space: nowrap; }
-  .pips { display: flex; gap: 4px; align-items: center; }
-  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #0b1422da; color: #b2c6dc; border: 1px solid #b69d7066; border-radius: 50%; }
-  .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
-  .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
-  .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
+  .phases {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: transparent; border: 0; padding: 0; min-width: 0;
+  }
+  .turn { font-size: 10px; font-weight: 600; color: #dae7ee; white-space: nowrap; }
+  .turn b { color: #ffdb9c; margin-left: 3px; }
+  .pips { display: flex; gap: 5px; align-items: center; background: linear-gradient(transparent 47%, #a48455 48% 52%, transparent 53%); }
+  .pip {
+    flex: none; width: 22px; height: 22px; display: grid; place-items: center; color: #b3c3d5; border-radius: 50%;
+    background: #101829; border: 1px solid #7c6f58;
+  }
+  .pip svg { width: 72%; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .pip.on { background: radial-gradient(#ba6033, #682828); color: white; border-color: #ffc283; box-shadow: 0 0 8px #e37347ad; }
+  .pip.on.mine { background: radial-gradient(#319cbe, #153c72); border-color: #aff5ff; box-shadow: 0 0 10px #6fdefdb8; }
   .orb { width: 128px; flex: none; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
   .actions .orb:enabled {
     background: linear-gradient(#ffb65a, #d9501c 52%, #972a17);
     border-color: #ffda98; box-shadow: inset 0 0 0 2px #953815, 0 2px 5px #000b, 0 0 16px #ff903f88;
     text-shadow: 0 1px 3px #391208;
   }
+  .actions .orb[data-step="priority"]:enabled, .actions .orb[data-step="blockers"]:enabled {
+    background: linear-gradient(#38bfd4, #176a98 55%, #143868); border-color: #aff9ff;
+    box-shadow: inset 0 0 0 2px #194b71, 0 0 16px #37bcfa77;
+  }
+  .actions .orb[data-step="main2"]:enabled {
+    background: linear-gradient(#ffdc94, #e0a24d); border-color: #ffedbf; color: #371e0b;
+    text-shadow: none; box-shadow: inset 0 0 0 2px #aa6f2a, 0 0 14px #f1b45460;
+  }
   .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
-  .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
+  .secondary { min-height: 34px; padding: 0 5px; font-size: 12px; border-radius: 99px; }
   .actions input { width: 100%; padding: 0; }
   .result { font-size: 14px; text-align: center; }
   .discardask { grid-column: 2 / -1; font-size: 13px; color: var(--gold, #e6c15e); }
   .actions button { min-height: 40px; }
   .actions .orb { min-height: 46px; }
+  @media (max-width: 374px) {
+    .actions:has(.secondary) { gap: 4px; }
+    .actions:has(.secondary) .orb { width: 105px; font-size: 13px; }
+    .actions:has(.secondary) .pips { gap: 2px; }
+    .secondary { max-width: 74px; white-space: normal; }
+  }
   .lastlog { display: none; font-size: 9px; text-align: center; max-height: 24px; overflow: hidden; line-height: 1.2; }
   .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; z-index: 30; max-width: 70%; }
   .now { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; border: 1px solid var(--line); }
@@ -1995,12 +2246,16 @@
       grid-template-rows: 58px minmax(0, 1fr) 86px;
       grid-template-areas: 'top top' 'field actions' 'me actions';
     }
+    .seat .avatar { width: 32px; height: 32px; }
+    .game:not(.desktop) .leftcol { flex-direction: row; width: 126px; align-items: center; gap: 6px; }
+    .game:not(.desktop) .leftcol .cmdzone { flex: none; width: 54px; }
+    .turn-effect { display: block; min-width: 48px; }
     .top { grid-template-columns: 150px minmax(0, 1fr) 190px; }
     .oppcenter { overflow: visible; }
     .back { width: 30px; height: 42px; margin-left: -12px; }
     .oppname { max-width: 100px; }
-    .hand { padding: 0 12px 0 120px; }
-    .slot { margin-left: -14px; margin-bottom: -16px; }
+    .game:not(.desktop) .slot { --width: 58px; }
+    .slot { margin-bottom: -6px; }
     .slot.can, .slot:active, .slot:hover { margin-bottom: 0; }
     .actions { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; }
     .orb { width: 100%; }
@@ -2053,9 +2308,9 @@
     display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px;
     background: #0a0d17b0; border: 1px solid #ffffff19; border-radius: 12px 12px 0 0;
   }
-  .opponent .avatar { width: 42px; height: 42px; font-size: 17px; border: 2px solid #8c94a8; }
+  .opponent .avatar { width: 44px; height: 44px; }
+  .opponent .portrait-label { font-size: 16px; line-height: 18px; }
   .opponent.active { border-color: #dcb47194; background: linear-gradient(115deg, #604125a8, #131521); color: #ffe2a6; }
-  .opponent.active .avatar { border-color: var(--gold); box-shadow: 0 0 12px #e6bd6344; }
   .opponent.out { opacity: .48; }
   .seat-info { flex: 1; min-width: 0; display: grid; font-size: 12px; }
   .seat-info b { font-size: 13px; }
@@ -2065,9 +2320,6 @@
   .desktop .my-half { border: none; padding-inline: 12px; }
   .desktop .leftcol, .desktop .row { scrollbar-width: thin; scrollbar-color: #655f70 transparent; }
   .desktop .leftcol { overflow-y: auto; overflow-x: hidden; padding-top: 6px; }
-  .desktop .lands { flex: none; width: 100%; }
-  .desktop .landbtn { flex-direction: row; justify-content: space-around; flex-wrap: wrap; }
-  .desktop .landused { width: 100%; }
   .desktop .row { align-items: safe center; overflow-y: auto; gap: 9px; padding-inline: 4px; }
   .desktop .row::-webkit-scrollbar { display: block; height: 5px; }
   .desktop .row::-webkit-scrollbar-thumb { background: #655f70; }
@@ -2079,7 +2331,7 @@
   .desktop .turn { font-size: 13px; }
   .desktop .pip { width: 28px; height: 28px; }
   .desktop .orb { width: 154px; }
-  .desktop .mybadges { bottom: 28px; }
+  .desktop .mybadges { bottom: 5px; }
   .desktop .hand {
     min-width: 0; overflow-x: auto; margin: 0 16px 0 112px; padding: 0 8px;
     justify-content: safe center; scrollbar-width: thin;
@@ -2087,7 +2339,6 @@
   .desktop .slot { margin-left: 0; margin-right: 8px; }
   .desktop .slot :global(.tile) { width: clamp(62px, calc(12.85vh - 28px), 110px); height: auto; aspect-ratio: 5 / 7; }
   .desktop .slot:focus-within, .desktop .slot:hover { margin-bottom: 25px; outline: 2px solid var(--gold); }
-  .desktop .lifebadge.mine { left: 38px; bottom: 10px; }
   .desktop .mull { width: min(890px, 90vw); padding: 24px; }
   .desktop .mullcards { gap: 12px; }
   .desktop .mullcards :global(.tile) { width: 102px; height: 143px; }
@@ -2095,19 +2346,11 @@
   @media (max-height: 789px) {
     .desktop .half { padding-block: 4px 32px; }
     .desktop .leftcol { gap: 2px; }
-    .desktop .landbtn { padding: 1px 2px; margin-bottom: 2px; line-height: 1; }
-    .desktop .landbtn b { font-size: 11px; }
-    .desktop .landkind, .desktop .landused { font-size: 9px; }
   }
   @media (min-height: 790px) {
-    .desktop .crit :global(.tile) { width: 67px; height: 94px; }
-    .desktop .support :global(.tile) { width: 49px; height: 69px; }
-    .desktop .my-half .leftcol, .desktop .my-half .lands { width: 90px; }
+    .desktop .my-half .leftcol { width: 90px; }
     .desktop .my-half .cmdslot :global(.tile) { width: 55px; height: 77px; }
     .desktop .my-half .cmdzone { justify-content: center; }
   }
-  @media (min-height: 960px) {
-    .desktop .crit :global(.tile) { width: 85px; height: 119px; }
-    .desktop .support :global(.tile) { width: 62px; height: 87px; }
-  }
+
 </style>

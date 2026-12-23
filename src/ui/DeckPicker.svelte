@@ -6,7 +6,7 @@
   import Identity from './Identity.svelte';
   import type { Library } from './data';
 
-  /** Full-screen deck chooser: fully supported precons, precons not yet fully supported, and practice decks, with search. */
+  /** Full-screen deck chooser: fully supported precons, precons not yet fully supported, and custom decks, with search. */
   interface Props {
     lib: Library;
     title: string;
@@ -114,7 +114,7 @@
     <div class="row tabs">
       <button class="grow" class:primary={tab === 'full'} onclick={() => (tab = 'full')} data-testid="tab-full">✓ 100% ({fullCount})</button>
       <button class="grow" class:primary={tab === 'partial'} onclick={() => (tab = 'partial')} data-testid="tab-partial">Not yet</button>
-      <button class="grow" class:primary={tab === 'practice'} onclick={() => (tab = 'practice')} data-testid="tab-practice">Practice</button>
+      <button class="grow" class:primary={tab === 'practice'} onclick={() => (tab = 'practice')} data-testid="tab-practice">My decks</button>
     </div>
   {/if}
   <input type="search" placeholder="Search deck or commander" bind:value={query} />
@@ -129,6 +129,7 @@
     {#if featured.length + rest.length === 0}<li class="dim empty">
       {#if shelf === 'favorites' && !favorites.length}Tap ☆ on a deck to save it here.
       {:else if shelf === 'recent' && !recent.length}Start a game to see your deck here.
+      {:else if shelf === "all" && tab === "practice" && !query && !colors.length}Your custom decks will appear here.
       {:else}No decks match. <button onclick={() => { colors = []; query = ''; }}>Clear filters</button>{/if}
     </li>{/if}
   </ul>
