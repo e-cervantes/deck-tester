@@ -446,6 +446,8 @@ describe('phone portrait UI', () => {
     expect(await page.getByRole('dialog').count()).toBe(0);
 
     const mountains = page.getByTestId('my-resources').locator('[data-name="Mountain"]');
+    // A lone land can use the space freed by the empty rows.
+    expect(await mountains.first().evaluate((el: HTMLElement) => el.offsetWidth)).toBeGreaterThan(56);
     const land = hand.locator('[data-name="Mountain"]').first();
     const { x, y } = await point(land);
     await page.touchscreen.tap(x, y);
@@ -945,6 +947,23 @@ describe('phone portrait UI', () => {
       expect(stack && opponent && mine && opponent.y + opponent.height <= stack.y + 1 && stack.y + stack.height <= mine.y + 1).toBe(true);
       for (const half of ['.my-half', '.opp-half']) {
         const rows = page.locator(half + ' .rows');
+        const prefix = half === '.my-half' ? 'my' : 'opp';
+        if (width > height) {
+          // Counts include every basic in a stack, even when one tile represents several.
+          const total = await rows.locator('.lands .host').evaluateAll((hosts: HTMLElement[]) =>
+            hosts.reduce((n, el) => n + el.dataset.oids!.split(' ').length, 0));
+          expect(await page.getByTestId(prefix + '-jump-lands').innerText()).toBe(String(total));
+          for (const lane of ['lands', 'support', 'crit']) {
+            const jump = page.getByTestId(prefix + '-jump-' + lane);
+            await jump.tap({ timeout: 3000 });
+            await expect.poll(() => jump.getAttribute('aria-pressed')).toBe('true');
+            expect(await rows.locator('.' + lane).evaluate((el: HTMLElement) =>
+              Math.abs(el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top))).toBeLessThan(2);
+          }
+        } else {
+          expect(await page.getByTestId(prefix + '-jump-lands').count()).toBe(0);
+          expect(await rows.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
+        }
         const groups = await rows.locator('.row').evaluateAll((lanes: HTMLElement[]) =>
           lanes.map(lane => Array.from(lane.querySelectorAll<HTMLElement>('.battlefield'), tile => tile.dataset.kind)));
         expect(groups).toHaveLength(3);

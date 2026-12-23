@@ -175,7 +175,9 @@
   .battlefield.tapped:has(.pt)::after { display: none; }
   /* Use the complete printing at the same 5:7 ratio as the hand. */
   .tile.fullCard {
-    width: clamp(29px, calc((100cqh - 8px) * 5 / 7), 56px);
+    --fit-width: calc((100cqw - var(--reserved)) / var(--tiles));
+    --fit-height: calc((100cqh - 8px - var(--att, 0) * 9px) * 5 / 7);
+    width: clamp(29px, min(var(--fit-height), max(42px, var(--fit-width))), 76px);
     height: auto; aspect-ratio: 5 / 7; border-radius: 5px; border-width: 1px;
   }
   .fullCard img { inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }

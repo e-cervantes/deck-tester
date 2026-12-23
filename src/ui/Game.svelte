@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import RowNav from './RowNav.svelte';
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { handOffset, landStacks, visibleExile, type Stack } from './table';
+  import { groupCopies, handOffset, landStacks, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -55,6 +56,7 @@
   let gs = $state.raw<GameState>(session.state);
   const wide = new MediaQuery('(min-width: 1024px) and (min-height: 640px)');
   const desktop = $derived(wide.current);
+  const shortScreen = new MediaQuery('(orientation: landscape) and (max-height: 520px)');
   let inspected = $state.raw<CardDef>();
   setInspector((card) => { if (desktop) inspected = card; });
   let focus = $state(HUMAN);
@@ -832,7 +834,7 @@
     const out: Stack[] = [];
     const seen = new Map<string, Stack>();
     for (const o of list) {
-      if (!o.isToken || attachments.has(o.id)) {
+      if (!o.isToken || attachments.has(o.id) || (!desktop && (held.has(o.id) || stackTargets.has(o.id) || sacrificeIds.has(o.id)))) {
         out.push({ o, n: 1, ids: [o.id] });
         continue;
       }
@@ -852,14 +854,24 @@
     return out;
   }
 
+  const arrange = (list: Stack[]) => desktop ? list : groupCopies(list);
+  const countCards = (list: Stack[]) => list.reduce((total, st) => total + st.n, 0);
+  // Reserve space for the visible edges of stacked cards and the gaps between tiles.
+  function laneStyle(list: Stack[], extra = 0) {
+    const count = list.length + extra;
+    const gap = count >= 5 ? 5 : count >= 3 ? 8 : 12;
+    const edges = list.filter(st => st.n > 1).length * 6;
+    return `--tiles:${Math.max(count, 1)}; --gap:${gap}px; --reserved:${edges + Math.max(0, count - 1) * gap}px`;
+  }
+
   const boardOf = (p: Player) => {
     // Auras and Equipment are drawn tucked under the permanent they are attached to.
     const all = p.battlefield.map(obj).filter((o) => !isAttached(o));
     return {
-      crit: stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker')),
-      support: stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land')),
-      lands: landStacks(all.filter((o) => o.def.type === 'land'), id =>
-        attachments.has(id) || held.has(id) || stackTargets.has(id)),
+      crit: arrange(stacksOf(all.filter((o) => o.def.type === 'creature' || o.def.type === 'planeswalker'))),
+      support: arrange(stacksOf(all.filter((o) => o.def.type !== 'creature' && o.def.type !== 'planeswalker' && o.def.type !== 'land'))),
+      lands: arrange(landStacks(all.filter((o) => o.def.type === 'land'), id =>
+        attachments.has(id) || held.has(id) || stackTargets.has(id))),
       seat: p.id,
       command: p.command.map(obj),
       /** Foretold cards: exiled face down, shown with the permanents so they are easy to find and cast. */
@@ -1008,18 +1020,18 @@
 {#snippet zonePills(seat: number, who: string)}
   {@const pl = gs.players[seat] as Player}
   <div class="zones" data-testid={`${who}-zones`}>
-    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'graveyard' })} data-testid={`${who}-graveyard`} aria-label={`${names[seat]}'s graveyard: ${pl.graveyard.length}`}>Graveyard {pl.graveyard.length}</button>
-    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}>Exile {pl.exile.length}</button>
+    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'graveyard' })} data-testid={`${who}-graveyard`} aria-label={`${names[seat]}'s graveyard: ${pl.graveyard.length}`}><span class="zone-name">Graveyard</span>{#if !desktop}<span class="abbr">GY</span>{/if} {pl.graveyard.length}</button>
+    <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}><span class="zone-name">Exile</span>{#if !desktop}<span class="abbr">EX</span>{/if} {pl.exile.length}</button>
   </div>
 {/snippet}
 
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
   {const player = $derived(gs.players[b.seat]!)}
   <div class="rows">
-    <div class="row crit" class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
+    <div class="row crit" data-lane="crit" style={desktop ? undefined : laneStyle(b.crit)} class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
+    <div class="row support" data-lane="support" style={desktop ? undefined : laneStyle(b.support, b.foretold.length)} class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
       aria-label={desktop ? 'Lands, artifacts and enchantments' : 'Artifacts and enchantments'}
       data-testid={`${prefix}-${desktop ? 'resources' : 'support'}`}>
       {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
@@ -1033,11 +1045,14 @@
       {/each}
     </div>
     {#if !desktop && b.lands.length}
-      <div class="row lands" aria-label="Lands" data-testid={`${prefix}-resources`}>
+      <div class="row lands" data-lane="lands" style={laneStyle(b.lands)} aria-label="Lands" data-testid={`${prefix}-resources`}>
         {@render tiles(b.lands, 'sm')}
       </div>
     {/if}
   </div>
+  {#if shortScreen.current && [b.crit.length, b.support.length + b.foretold.length, b.lands.length].filter(Boolean).length > 1}
+    <RowNav {prefix} counts={[countCards(b.crit), countCards(b.support) + b.foretold.length, countCards(b.lands)]} />
+  {/if}
   <div class="leftcol">
     <ManaDisplay {gs} {player} {prefix} onOpen={() => (sheet = { kind: 'mana', zone: b.seat })} />
     {#if player.flashType?.turn === gs.turn}<span class="turn-effect">Flash · {player.flashType.type}</span>{/if}
@@ -2027,21 +2042,20 @@
     box-shadow: 0 2px 4px #0006; color: #f6e8ca;
   }
   .field .zones button { min-height: 28px; }
-  .field .rows { margin-bottom: 32px; }
-  .desktop .field .rows { margin-bottom: 0; }
+
   .field .row { align-items: safe center; overflow-y: auto; }
   .field .row.vacant { display: none; }
   @media (max-height: 740px) and (orientation: portrait) {
     .game .field .leftcol { gap: 2px; }
   }
-  .game:not(.desktop) .leftcol { overflow: auto; scrollbar-width: none; padding-top: 6px; }
+  .game:not(.desktop) .leftcol { justify-content: safe center; margin-bottom: 43px; overflow: auto; scrollbar-width: none; padding-top: 6px; }
   @media (max-height: 520px) and (orientation: landscape) {
-    .game:not(.desktop) .leftcol { padding: 0; width: 68px; gap: 3px; }
+    .game:not(.desktop) .leftcol { padding: 0; margin-block: 0; }
 
     .game:not(.desktop) .cmdzone { align-self: center; }
-    .field .rows { margin-right: 80px; margin-bottom: 0; }
-    .field .zones { flex-direction: column; }
-    .field .zones button { padding: 0 4px; }
+    .field .rows { margin-right: 0; }
+    .game:not(.desktop) .field .zones { position: static; flex-direction: column; justify-content: center; width: 74px; flex: none; }
+    .field .zones button { padding: 0 2px; font-size: 9px; }
     .field .stackbox { max-height: 46px; padding-block: 0; }
     .field .stackbox .stacktile { display: none; }
     .field .stackbox .item { min-height: 40px; }
@@ -2065,25 +2079,26 @@
     overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b8a07180 transparent;
   }
   .game:not(.desktop) .rows .row {
-    container-type: size; flex: 1 0 56px; gap: 8px; justify-content: safe center;
+    container-type: size; flex: 1 0 49px; gap: var(--gap); justify-content: safe center;
     padding-inline: 5px; scrollbar-width: none;
   }
   .game:not(.desktop) .rows .row::-webkit-scrollbar { display: none; }
-  .game:not(.desktop) .rows .row:not(.vacant) + .row:not(.vacant) {
-    border-top: 1px solid #ebcb8b26;
+  .game:not(.desktop) .rows .row:not(.vacant) ~ .row:not(.vacant) {
+    background: linear-gradient(90deg, transparent, #f5d59854, transparent) top / 100% 1px no-repeat;
   }
+  .game:not(.desktop) .opp-half .rows .row { background-position: bottom; }
   @media (orientation: landscape) and (max-height: 520px) {
-    .game:not(.desktop) .rows { scroll-snap-type: y proximity; }
-    .game:not(.desktop) .rows .row { scroll-snap-align: center; }
+    .game:not(.desktop) .rows { scroll-snap-type: y mandatory; }
+    .game:not(.desktop) .rows .row { flex-basis: 100%; scroll-snap-align: start; }
+    .abbr { display: none; }
   }
-  @media (orientation: portrait) and (max-height: 720px) {
-    .game:not(.desktop) .rows:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) {
-      margin-right: 78px; margin-bottom: 0;
+  @media (orientation: portrait), (min-height: 521px) {
+    .game:not(.desktop) .zones { left: 4px; right: auto; gap: 2px; }
+    .game:not(.desktop) .zones button {
+      width: 31px; padding: 0; min-height: 39px; border-radius: 9px; font-weight: 700; font-size: 12px;
     }
-    .half:has(.crit:not(.vacant) + .support:not(.vacant) + .lands) .zones {
-      flex-direction: column;
-    }
-    .game:not(.desktop) .rows .row { flex-basis: 48px; }
+    .game:not(.desktop) .zone-name { display: none; }
+    .abbr { display: block; color: #f3cf8b; font-size: 9px; letter-spacing: .05em; }
   }
   .field .host { user-select: none; -webkit-touch-callout: none; }
   @media (orientation: landscape) and (max-height: 520px) {

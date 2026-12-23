@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { handOffset, landStacks, visibleExile } from '../../src/ui/table';
+import { groupCopies, handOffset, landStacks, visibleExile } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -12,6 +12,14 @@ describe('table presentation', () => {
     const stacks = landStacks(cards, id => id === 7);
     expect(stacks.map(s => s.ids)).toEqual([[1, 3], [2], [4], [5], [6], [7], [8]]);
     expect(stacks.every(s => s.n === s.ids.length)).toBe(true);
+  });
+
+  it('groups mobile copies without losing distinct tap states, targets or individual controls', () => {
+    const stacks = landStacks([land(1), land(2, 'War Room', false, false), land(3, 'Island', true),
+      land(4, 'Forest'), land(5, 'War Room', false, false), land(6), land(7)], id => id === 6);
+    expect(groupCopies(stacks).map(s => s.ids)).toEqual([[1, 7], [3], [6], [2], [5], [4]]);
+    expect(stacks.map(s => s.o.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(groupCopies([])).toEqual([]);
   });
 
   it('centres one card and caps both ends of a long hand', () => {
