@@ -930,11 +930,10 @@
 
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
   <div class="rows">
-    <div class="row crit" aria-label="Creatures and planeswalkers">
+    <div class="row crit" class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
-      {#if b.crit.length === 0}<span class="dim small">No creatures</span>{/if}
     </div>
-    <div class="row support" aria-label="Artifacts and enchantments">
+    <div class="row support" class:vacant={!b.support.length && !b.foretold.length} aria-label="Artifacts and enchantments">
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
         {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
@@ -996,7 +995,7 @@
         <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
       </button>
     {/each}
-    {#each landShow as l (l.key)}
+    {#each (desktop ? landShow : []) as l (l.key)}
       {@const land = gs.objects[l.id]}
       {#if land}
         <button class="item landplay" onclick={() => tapCard(l.id)} data-testid="stack-land">
@@ -1073,7 +1072,7 @@
   </header>
   {/if}
 
-  <section class="field" data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
+  <section class="field" class:pending={!desktop && gs.stack.length > 0} data-testid="board" onpointerdown={swipeStart} onpointerup={swipeEnd}>
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
@@ -1083,7 +1082,6 @@
           </div>
         {/if}
       {/key}
-      <div class="turnmark" aria-hidden="true" data-testid="turn-mark">{gs.active === HUMAN ? 'Your turn' : `${names[gs.active]}'s turn`}</div>
     {/if}
     {#if combatLines.length}
       <div class="combatbar" data-testid="combat" role="status">{#each combatLines as l}<div>{l}</div>{/each}</div>
@@ -1109,8 +1107,14 @@
       {@render zonePills(HUMAN, 'my')}
     </div>
 
-    {#if !desktop && (gs.stack.length || landShow.length)}
+    {#if !desktop && gs.stack.length}
       {@render stackPanel()}
+    {:else if !desktop && landShow.length}
+      <div class="land-notice" role="status">
+        {#each landShow as l (l.key)}
+          {#if gs.objects[l.id]}<span>{names[l.owner]} played {obj(l.id).def.name}</span>{/if}
+        {/each}
+      </div>
     {/if}
   </section>
 
@@ -1651,6 +1655,19 @@
       radial-gradient(ellipse, var(--core, #222338f2), var(--rim, #101320fc) 75%),
       url('./compass.svg') center / min(82%, 380px) auto no-repeat, #101320;
   }
+  /* Fixed layers keep the inlay centred on the combat line in either orientation. */
+  .game[data-mat="Astral Court"] {
+    background:
+      linear-gradient(#050810ec, transparent 22% 62%, #040916f5),
+      radial-gradient(ellipse at 50% 42%, #518184 0%, #24505c 38%, #102436 72%, #090e19),
+      url('./slate.webp') center / cover;
+    background-blend-mode: normal, hard-light, normal;
+  }
+  .game[data-mat="Astral Court"] .field::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: url('./astrolabe.svg') 50% 50% / min(118%, 78vh) auto no-repeat;
+    opacity: .65;
+  }
   .game[data-mat="Dragon’s Forge"] {
     --core: #58261de8; --rim: #180e14fc;
     background-image:
@@ -1672,6 +1689,31 @@
     background-repeat: repeat, no-repeat, no-repeat;
   }
   .game[data-mat="Minimal"] { background: #101722; }
+  .top .icon {
+    min-width: 38px; min-height: 40px; color: #ffe1ac; border-radius: 50%;
+    background: radial-gradient(#223347, #09111b 70%); border: 1px solid #cfa56b80;
+  }
+  .top .seatname { color: #fff0d4; font-size: 10px; text-shadow: 0 1px 3px black; }
+  .top .oppname { position: absolute; top: 43px; right: var(--edge); max-width: 116px; font-size: 10px; color: #e2e5e9; text-shadow: 0 1px 3px black; }
+  .game .back, .game .pile {
+    background: radial-gradient(ellipse, #274260, #0c1529 80%); border: 1px solid #ae8b59;
+    box-shadow: inset 0 0 0 2px #0d121e, inset 0 0 0 3px #c498514f, 0 3px 5px #000a;
+  }
+  .back::after { content: "✧"; display: grid; height: 100%; place-items: center; color: #dfbc77; }
+  .game .pile { padding: 0; width: 34px; }
+  .game .lifebadge {
+    background: radial-gradient(ellipse at top, #344656, #0a101a 80%);
+    box-shadow: 0 3px 6px #000c, inset 0 0 0 2px #060c16, 0 0 15px #68dbec55;
+    border-color: #edce8f; font-family: Georgia, serif; font-size: 24px;
+  }
+  @media (max-width: 374px) {
+    .top .seat { width: 40px; }
+    .top .icon { min-width: 34px; }
+    .top .oppname { max-width: 95px; }
+  }
+  .game:not(.desktop) .lifebadge.mine { left: calc(var(--edge) + 25px); bottom: 1px; }
+  .game:not(.desktop) .me-avatar { margin-bottom: 23px; }
+  .game:not(.desktop) .mypile { margin-bottom: 6px; }
   .game > * { min-width: 0; min-height: 0; }
   .icon { min-height: 30px; min-width: 32px; padding: 0; border: 0; }
 
@@ -1740,14 +1782,71 @@
   @media (prefers-reduced-motion: reduce) {
     .game .lifefloat { animation: none; transform: translate(-50%, -12px); }
   }
-  .turnmark {
-    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 0;
-    font-size: clamp(28px, 11vw, 64px); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
-    color: #fff; opacity: 0.06; white-space: nowrap; user-select: none;
-  }
-  .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2px; padding: 0 var(--edge); touch-action: pan-y; }
+  .field { grid-area: field; position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 var(--edge); touch-action: pan-y; }
   .half { position: relative; display: flex; flex-direction: row; align-items: stretch; gap: 8px; min-height: 0; overflow: hidden; padding: 3px 4px; border-radius: 12px; }
-  .my-half { border-top: 1px solid #ffffff12; }
+  /* Reserve a scrollable strip for spells. A land notification never captures taps. */
+  .field.pending { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px; }
+  .field .stackbox {
+    grid-row: 2; position: static; transform: none; justify-self: center; width: min(100%, 410px);
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px;
+    max-height: min(14vh, 108px); padding: 2px 10px; border-radius: 12px;
+    border-color: #d5bc828f; background: #091522ee; scrollbar-width: thin;
+  }
+  .field .stacktitle { align-self: start; margin-top: 10px; color: #ffdb99; }
+  .field .stackbox .item { grid-column: 2; border-top: 0; overflow-wrap: anywhere; }
+  .field .stackbox .item + .item { border-top: 1px solid #ffffff24; }
+  .land-notice {
+    position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    pointer-events: none; display: grid; gap: 2px; text-align: center; width: max-content; max-width: 78%;
+    font-size: 11px; color: #ffedcc; background: #071221e8; padding: 4px 12px;
+    border-block: 1px solid #d1ae72a6; border-radius: 10px;
+  }
+  .field::after {
+    content: ""; position: absolute; inset: 50% 0 auto; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #f7cb84aa 12%, transparent 47% 53%, #f7cb84aa 88%, transparent);
+  }
+  .field .host > :global(.tile:not(.selected):not(.attacking)), .hand :global(.tile) { box-shadow: 0 3px 5px #0009; }
+  .field .manabar { text-shadow: 0 1px 3px #000; }
+  .field .cmdzone { justify-content: center; border: 1px solid #dabe7e88; background: #09122299; }
+  .field .zones button, .field .landbtn {
+    background: linear-gradient(#1c303def, #09111cf5); border: 1px solid #b69d7080;
+    box-shadow: 0 2px 4px #0006; color: #f6e8ca;
+  }
+  .field .landkind, .field .landused { color: #c6d9e3; }
+  .field .zones button { min-height: 28px; }
+  .field .rows { padding-bottom: 32px; }
+  .desktop .field .rows { padding-bottom: 0; }
+  .field .row { align-items: safe center; overflow-y: auto; }
+  .field .row.vacant { display: none; }
+  @media (max-height: 740px) and (orientation: portrait) {
+    .game .field .leftcol { gap: 2px; }
+    .field .landbtn { flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; padding: 2px 0; font-size: 9px; }
+    .field .landbtn b { font-size: 11px; }
+    .field .landused { width: 100%; }
+    .field .row.crit :global(.tile) { width: 42px; height: 59px; }
+    .field .row.support :global(.tile) { width: 34px; height: 47px; }
+  }
+  .game:not(.desktop) .leftcol { overflow: auto; scrollbar-width: none; padding-top: 6px; }
+  .game:not(.desktop) .lands { flex: none; overflow: visible; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .game:not(.desktop) .leftcol { padding: 0; width: 142px; display: grid; grid-template-columns: 54px 1fr; gap: 2px 6px; grid-template-rows: auto 1fr; }
+    .manabar { grid-column: 1 / -1; }
+    .game:not(.desktop) .lands { width: auto; grid-column: 2; grid-row: 2; gap: 2px; }
+    .game:not(.desktop) .cmdzone { grid-column: 1; grid-row: 2; align-self: start; }
+    .field .landbtn { padding: 1px; flex-direction: row; flex-wrap: wrap; justify-content: space-evenly; margin: 0; }
+    .field .landbtn b { font-size: 11px; }
+    .landused { width: 100%; font-size: 9px; }
+    .field .rows { padding: 0 80px 0 0; }
+    .field .zones { flex-direction: column; }
+    .field .zones button { padding: 0 4px; }
+    .game .field .rows { flex-direction: row; overflow-x: auto; }
+    .field .stackbox { max-height: 46px; padding-block: 0; }
+    .field .stackbox .stacktile { display: none; }
+    .field .stackbox .item { min-height: 40px; }
+    .field .stackbox .item br { display: none; }
+    .field .stackbox .tgt { margin-left: 6px; }
+    .field .row.crit, .field .row.support { flex: none; }
+  }
   .lane { display: flex; gap: 5px; align-items: center; min-height: 0; }
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
   .row { display: flex; gap: 5px; align-items: center; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -1763,8 +1862,7 @@
   .attached :global(.tile) { filter: brightness(0.85); }
   /* The opponent's half mirrors ours: their creatures sit next to the middle of the table. */
   .opp-half .rows { flex-direction: column-reverse; }
-  .opp-half .row.support { border-top: 0; padding-top: 0; border-bottom: 1px dashed #ffffff14; padding-bottom: 2px; }
-  .row.support { flex: 1; border-top: 1px dashed #ffffff14; padding-top: 2px; }
+  .row.support { flex: 1; }
   .combatbar { position: absolute; left: var(--edge); right: var(--edge); top: 2px; z-index: 6; pointer-events: none; padding: 4px 8px; border-radius: 10px; background: #2a0f0fd9; border: 1px solid #b34a38; font-size: 11px; line-height: 1.35; }
   .lane.main { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lane.main::-webkit-scrollbar { display: none; }
@@ -1828,6 +1926,9 @@
   .lifebadge.mine { top: auto; bottom: 0; transform: translateX(-50%); z-index: 6; pointer-events: none; }
   .hand { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding: 0 8px 0 96px; height: 100%; overflow: visible; }
   .slot { flex: none; margin-left: -22px; margin-bottom: 14px; transform-origin: 50% 180%; transition: margin-bottom 0.12s; border-radius: 8px; }
+  @media (max-width: 419px) {
+    .hand .slot:not(:first-child) { margin-left: -30px; }
+  }
   .slot:first-child { margin-left: 0; }
   .slot.can { margin-bottom: 22px; box-shadow: 0 0 0 2px #7fe0ffaa, 0 0 14px #4cc3ff88; }
   .slot:active, .slot:hover { margin-bottom: 22px; z-index: 5; }
@@ -1835,13 +1936,18 @@
 
   .actions { grid-area: actions; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 4px max(10px, env(safe-area-inset-right)) 4px var(--edge); z-index: 5; }
   .phases { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .turn { font-size: 10px; color: var(--dim); white-space: nowrap; }
+  .turn { font-size: 11px; font-weight: 650; text-shadow: 0 1px 3px #000; color: #ffe2ae; white-space: nowrap; }
   .pips { display: flex; gap: 4px; align-items: center; }
-  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #ffffff10; color: var(--dim); }
+  .pip { width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #0b1422da; color: #b2c6dc; border: 1px solid #b69d7066; border-radius: 50%; }
   .pip.on { background: linear-gradient(#7fd2ff, #2f7fc4); color: #fff; box-shadow: 0 0 8px #4cc3ffaa; }
   .pip.on:not(.mine) { background: linear-gradient(#e8806a, #b34a38); }
   .pip.stackpip { background: linear-gradient(#f3d27a, #c9902e); color: #241a05; }
   .orb { width: 128px; flex: none; height: 46px; border-radius: 24px; padding: 0 6px; font-size: 14px; font-weight: 800; line-height: 1.1; border: 2px solid #ffc08a; background: linear-gradient(#ff9a4d, #e2561a); color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 0 14px #ff8a3d66; white-space: normal; }
+  .actions .orb:enabled {
+    background: linear-gradient(#ffb65a, #d9501c 52%, #972a17);
+    border-color: #ffda98; box-shadow: inset 0 0 0 2px #953815, 0 2px 5px #000b, 0 0 16px #ff903f88;
+    text-shadow: 0 1px 3px #391208;
+  }
   .orb:disabled { background: linear-gradient(#3d4a6b, #232c44); border-color: #4a5880; color: #c9d4ee; box-shadow: none; text-shadow: none; font-weight: 600; font-size: 12px; }
   .secondary { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 99px; }
   .actions input { width: 100%; padding: 0; }
@@ -1882,19 +1988,20 @@
   @media (orientation: landscape) and (max-height: 520px) {
     .game {
       grid-template-columns: minmax(0, 1fr) 118px;
-      grid-template-rows: 58px minmax(0, 1fr) 104px;
+      grid-template-rows: 58px minmax(0, 1fr) 86px;
       grid-template-areas: 'top top' 'field actions' 'me actions';
     }
     .top { grid-template-columns: 150px minmax(0, 1fr) 190px; }
     .oppcenter { overflow: visible; }
     .back { width: 30px; height: 42px; margin-left: -12px; }
     .oppname { max-width: 100px; }
-    .lands, .leftcol { width: 120px; }
     .hand { padding: 0 12px 0 120px; }
     .slot { margin-left: -14px; margin-bottom: -16px; }
     .slot.can, .slot:active, .slot:hover { margin-bottom: 0; }
     .actions { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) 8px 0; }
     .orb { width: 100%; }
+    .pips { gap: 2px; }
+    .pip { width: 20px; height: 20px; }
     .lastlog { display: block; }
     .toast { left: 40%; }
   }
@@ -1948,11 +2055,10 @@
   .opponent.out { opacity: .48; }
   .seat-info { flex: 1; min-width: 0; display: grid; font-size: 12px; }
   .seat-info b { font-size: 13px; }
-  .desktop .field { grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .desktop .half { padding: 8px 6px 34px; border: 1px solid #ffffff18; background: #080d191c; }
+  .desktop .half { padding: 8px 6px 34px; border-inline: 1px solid #efce8c35; }
   .desktop .opp-half { border-radius: 0 0 12px 12px; border-top: 0; }
   .desktop .opp-half.active { border-color: #dcb47170; }
-  .desktop .my-half { background: linear-gradient(0deg, #07102055, transparent); padding-inline: 12px; }
+  .desktop .my-half { border: none; padding-inline: 12px; }
   .desktop .leftcol, .desktop .row { scrollbar-width: thin; scrollbar-color: #655f70 transparent; }
   .desktop .leftcol { overflow-y: auto; overflow-x: hidden; padding-top: 6px; }
   .desktop .lands { flex: none; width: 100%; }
@@ -1961,11 +2067,10 @@
   .desktop .row { align-items: safe center; overflow-y: auto; gap: 9px; padding-inline: 4px; }
   .desktop .row::-webkit-scrollbar { display: block; height: 5px; }
   .desktop .row::-webkit-scrollbar-thumb { background: #655f70; }
-  .desktop .row.support:empty { display: none; }
   .desktop .row.crit { flex: 1.3; }
   .desktop .zones { bottom: 4px; right: 6px; }
   .desktop .zones button { font-size: 11px; min-height: 26px; }
-  .desktop .actions { background: #0d111a70; margin: 4px var(--edge); border-radius: 12px; }
+  .desktop .actions { margin: 4px var(--edge); border-radius: 12px; }
   .desktop .phases { flex-direction: row; gap: 10px; }
   .desktop .turn { font-size: 13px; }
   .desktop .pip { width: 28px; height: 28px; }

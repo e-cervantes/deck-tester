@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-400 -400 800 800" fill="none" stroke="#e9bf82">
+  <defs>
+    <linearGradient id="brass" x2="0.25" y2="1">
+      <stop stop-color="#714a2c"/><stop offset=".4" stop-color="#fce7b6"/>
+      <stop offset=".7" stop-color="#966133"/><stop offset="1" stop-color="#dfaa70"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#85fcff" stop-opacity=".8"/><stop offset=".28" stop-color="#53dcd6" stop-opacity=".36"/><stop offset="1" stop-color="#164449" stop-opacity="0"/>
+    </radialGradient>
+    <g id="spoke">
+      <path d="M0-110 0-282M-38-236Q0-251 0-293Q0-251 38-236" opacity=".5"/>
+      <path d="M0-305 9-277 0-255-9-277Z" fill="#122633" stroke-width="3"/>
+      <path d="M0-293 4-278 0-265-4-278Z" fill="#9ce6dd" stroke="none"/>
+      <path d="M-89-215Q0-175 89-215L0-122Z" opacity=".45"/>
+      <path d="M0-224 15-112 0-85-15-112Z" fill="#c59255" fill-opacity=".18"/>
+      <path d="M0-224 0-86-15-112Z" fill="#efbf81" opacity=".28"/>
+    </g>
+    <g id="pair"><use xlink:href="#spoke"/><use xlink:href="#spoke" transform="rotate(45)"/></g>
+    <g id="quarter">
+      <use xlink:href="#pair"/>
+      <path d="M0-320A320 320 0 0 1 320 0L388-161 286-184 182-286 161-388Z" opacity=".22" fill="#101623" stroke-width="3"/>
+      <path d="M0-340Q173-332 260-260Q332-173 340 0" opacity=".48"/>
+      <path d="M264-264 243-242 215-215 242-243Z" stroke-width="6"/>
+    </g>
+  </defs>
+  <circle r="316" fill="#081c26" fill-opacity=".16" stroke="url(#brass)" stroke-width="7"/>
+  <circle r="306" opacity=".6"/>
+  <circle r="279" stroke-width="13" stroke-dasharray="2 8.956" opacity=".54"/>
+  <circle r="254" stroke="url(#brass)" stroke-width="4"/>
+  <circle r="244"/><circle r="233" opacity=".4"/>
+  <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+  <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+  <circle r="155" opacity=".6"/><circle r="128" stroke-dasharray="1 5"/>
+  <circle r="101" stroke="url(#brass)" stroke-width="4"/>
+  <circle r="92" fill="#092535" fill-opacity=".6"/>
+  <circle r="150" fill="url(#halo)" stroke="none"/>
+  <path d="M0-80 16-16 76 0 16 16 0 80-16 16-76 0-16-16Z" fill="url(#brass)"/>
+  <path d="M0-48 17 0 0 48-17 0Z" fill="#1d6774"/>
+  <path d="M0-40 11 0 0 40-11 0Z" fill="#affff0" stroke="white"/>
+</svg>

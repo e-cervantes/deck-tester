@@ -279,7 +279,7 @@ describe('phone portrait UI', () => {
       await page.getByLabel('Playmat').selectOption(theme);
       backgrounds.add(await page.getByTestId('game').evaluate((el: Element) => getComputedStyle(el).backgroundImage));
     }
-    expect(backgrounds.size).toBe(5);
+    expect(backgrounds.size).toBe(6);
     await page.getByLabel('Playmat').selectOption('Emerald Grove');
     await page.getByRole('button', { name: /Sound effects On/ }).click();
     await page.getByRole('button', { name: 'Leave game' }).click();
@@ -641,6 +641,7 @@ describe('phone portrait UI', () => {
       const fan = await box('.oppcenter');
       const lastSeat = seats[seats.length - 1];
       if (fan && lastSeat) expect(fan.x).toBeGreaterThanOrEqual(lastSeat.x + lastSeat.width - 1);
+      await page.screenshot({ path: `${SHOTS}/opening-${vp.width}.png` });
       // Opening a card (the commander in the command zone) shows its text without leaving the screen.
       await page.locator('[data-testid=my-command] button.tile').first().click();
       const sheet = await box('.sheet');
@@ -651,6 +652,47 @@ describe('phone portrait UI', () => {
       await ctx.close();
     });
   }
+
+  it('keeps the floating controls usable on a populated board when rotating offline', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(1, 230));
+    await page.goto(URL);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByTestId('stack-item').first().waitFor();
+    expect(await page.getByTestId('game').getAttribute('data-mat')).toBe('Astral Court');
+    // Decode both the surface and inlay from the production precache.
+    await page.evaluate(async () => {
+      const layers = [getComputedStyle(document.querySelector('.game')!), getComputedStyle(document.querySelector('.field')!, '::before')];
+      for (const layer of layers) {
+        const img = new Image();
+        img.src = layer.backgroundImage.match(/url\("([^"]+)"\)/)![1]!;
+        await img.decode();
+      }
+    });
+    for (const [width, height] of [[384, 824], [824, 384], [360, 640], [740, 360]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const id of ['opp-2', 'opp-library', 'primary', 'my-library', 'my-graveyard']) {
+        await page.getByTestId(id).click({ trial: true, timeout: 3000 });
+      }
+      await page.getByTestId('opp-2').click();
+      await page.getByTestId('opp-1').click();
+      expect(await page.getByTestId('stack-item').first().textContent()).toContain('Lightning Bolt');
+      const stack = await page.getByTestId('stack').boundingBox();
+      const opponent = await page.locator('.opp-half').boundingBox();
+      const mine = await page.locator('.my-half').boundingBox();
+      expect(stack && opponent && mine && opponent.y + opponent.height <= stack.y + 1 && stack.y + stack.height <= mine.y + 1).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/court-${width}.png` });
+    }
+    await page.getByTestId('primary').click();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
 
   it('works with the network off after the first visit', async () => {
     const { ctx, page, errors } = await newContext();

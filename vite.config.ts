@@ -19,7 +19,7 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         background_color: '#0a0e16',
         theme_color: '#0a0e16',
         icons: [
@@ -29,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         // The card library and precon list are part of the precache so the app works with the network off.
-        globPatterns: ['**/*.{js,css,html,json,svg,png,woff2,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,json,svg,png,webp,woff2,webmanifest}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
