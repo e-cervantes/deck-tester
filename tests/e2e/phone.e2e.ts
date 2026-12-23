@@ -256,6 +256,85 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  async function openHandChoice(save: string, name: string) {
+    const ctx = await newContext();
+    const { page } = ctx;
+    await page.addInitScript((game: string) => {
+      localStorage.setItem('deck-tester:current-game', game);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, save);
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    // Aim for the exposed left edge in the overlapping hand.
+    await page.locator(`.hand .can [data-name="${name}"]`).tap({ position: { x: 12, y: 32 }, timeout: 5000 });
+    await page.getByRole('dialog', { name, exact: true }).waitFor({ timeout: 4000 });
+    return ctx;
+  }
+
+  it('shows the Escalate mana and tracks the next target across skipped modes', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(1, 152, 'TramplesaurusRex_FDC'), 'Collective Resistance');
+    const options = page.getByTestId('mode-option');
+    const price = page.getByTestId('escalate-cost');
+    await options.nth(0).tap();
+    expect(await price.innerText()).toContain('No extra cost');
+    await options.nth(2).tap();
+    expect(await price.innerText()).toContain('+{G}');
+    await options.nth(1).tap();
+    expect(await price.innerText()).toContain('+{G}{G}');
+    expect(await page.getByTestId('cast-modes').isDisabled()).toBe(true);
+    await options.nth(1).tap();
+    await page.screenshot({ path: `${SHOTS}/escalate-mana.png` });
+    await page.getByTestId('cast-modes').first().tap();
+    expect(await actionAt(page, 152)).toMatchObject({ type: 'Cast', mode: 4 });
+    expect(await page.getByTestId('target-progress').innerText()).toContain('Target 2 of 2');
+    await page.getByTestId('pick-options').locator('button.primary').first().tap();
+    expect(await actionAt(page, 153)).toMatchObject({ type: 'PickTarget' });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('pays the Escalate tap cost after picking targets', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(33, 211, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
+    const options = page.getByTestId('mode-option');
+    await options.nth(0).tap();
+    await options.nth(1).tap();
+    await options.nth(2).tap();
+    expect(await page.getByTestId('escalate-cost').innerText()).toContain('Tap 2 creatures');
+    await page.setViewportSize({ width: 740, height: 360 });
+    await options.nth(2).tap();
+    expect(await page.getByTestId('escalate-cost').innerText()).toContain('Tap 1 creature');
+    await page.getByTestId('cast-modes').first().tap();
+    await page.getByTestId('pick-options').locator('button.primary').first().tap({ timeout: 4000 });
+    await page.getByRole('button', { name: 'Close', exact: true }).tap({ timeout: 4000 });
+    await page.locator('footer').getByRole('button', { name: 'Choose' }).tap({ timeout: 4000 });
+    await page.getByTestId('escalate-tap').first().tap({ timeout: 4000 });
+    expect(await actionAt(page, 213)).toMatchObject({ type: 'TapChoice' });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('labels basic landcycling and puts the chosen land in hand', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(3, 5, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
+    await page.getByRole('button', { name: /^Basic landcycling/ }).tap({ timeout: 4000 });
+    const land = page.getByTestId('search-options').locator('button.primary').first();
+    await land.waitFor({ timeout: 7000 });
+    const name = (await land.innerText()).split(' (')[0].trim();
+    const cards = page.locator(`.hand [data-name="${name}"]`);
+    const before = await cards.count();
+    await land.tap();
+    await expect.poll(() => cards.count()).toBe(before + 1);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('keeps Suspend distinct from cycling', async () => {
+    const { page, ctx, errors } = await openHandChoice(effectSave(8, 51, 'FederationFleet_TRC'), 'Chronomantic Escape');
+    await page.getByRole('button', { name: /^Suspend 3/ }).tap({ timeout: 4000 });
+    expect(await actionAt(page, 51)).toMatchObject({ type: 'Activate', id: 62 });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('shows Station progress and taps the chosen pilot', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {

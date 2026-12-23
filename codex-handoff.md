@@ -1,5 +1,20 @@
 # UI handoff (engine → UI)
 
+## Phase 12 · Mobile spell choices
+
+Section 12’s UI requests are covered in v0.54.0. Mobile hand highlights include legal hand activations. Cycling describes the draw, landcycling names the search, and Suspend keeps its separate exile action. Changeling already appears as “Every creature type” in status.
+
+- The mode picker reads the combined Escalate cost from `modeOptions`. It shows mana or creatures to tap, the remaining targets and unavailable combinations. The engine supplies all legal cast and payment actions.
+- Later target sheets show progress and the first target. When the engine asks which creatures to tap, the Escalate sheet lists eligible creatures. Close it to inspect the battlefield and tap Choose in the footer to reopen it.
+- Phone saves use the named fully supported precon in all seats.
+
+| Interaction | Precon | Seed | Actions |
+| --- | --- | ---: | ---: |
+| Collective Resistance, modes 1 and 3 | TramplesaurusRex_FDC | 1 | 152 |
+| Collective Effort, tap payment | CounterBlitzFinalFantasyX_FIC | 33 | 211 |
+| Ash Barrens, basic landcycling | CounterBlitzFinalFantasyX_FIC | 3 | 5 |
+| Chronomantic Escape, Suspend | FederationFleet_TRC | 8 | 51 |
+
 ## Phase 11 · Mobile combat review
 
 - The center strip summarizes attacks without covering battlefield cards. Tap Review to see each attacker, defender and assigned blockers. While spells or triggers are pending, tap the attack count beside the stack.
