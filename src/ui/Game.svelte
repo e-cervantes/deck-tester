@@ -1074,7 +1074,7 @@
 
 {#snippet stackPanel()}
   <aside class="stackbox" data-testid="stack">
-    <div class="stacktitle">Stack{#if desktop}<span class="chip">{gs.stack.length}</span>{/if}</div>
+    <div class="stacktitle">Stack{#if desktop || gs.stack.length > 1}<span class="chip">{gs.stack.length}</span>{/if}</div>
     {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
     {#each [...gs.stack].reverse() as item (item.id)}
       {@const src = gs.objects[item.objectId ?? item.source]}
@@ -1730,7 +1730,7 @@
           {/each}
         </div>
       {/each}
-      <button class="primary" disabled={!sel} onclick={() => { if (sel) { pickedAct = null; act(sel); } }} data-testid="confirm-target">{sel ? `Activate → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
+      <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { pickedAct = null; act(a); } }} data-testid="confirm-target">{sel ? `Activate → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
     {/each}
     {#each g.groups as grp (grp.head)}
       <div class="grouphead">{grp.head}</div>
@@ -2018,11 +2018,15 @@
   .field .stackbox {
     grid-row: 2; position: static; transform: none; justify-self: center; width: min(100%, 410px);
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px;
+    /* Keep trigger rows at their full content height. A capped grid otherwise
+       shrinks the tracks while their buttons and text paint over each other. */
+    grid-auto-rows: max-content; align-content: start; overscroll-behavior: contain;
     max-height: min(14vh, 108px); padding: 2px 10px; border-radius: 12px;
     border-color: #d5bc828f; background: #091522ee; scrollbar-width: thin;
   }
-  .field .stacktitle { align-self: start; margin-top: 10px; color: #ffdb99; }
-  .field .stackbox .item { grid-column: 2; border-top: 0; overflow-wrap: anywhere; }
+  .field .stacktitle { position: sticky; top: 2px; align-self: start; text-align: center; color: #ffdb99; }
+  .field .stacktitle .chip { display: block; margin-top: 2px; padding: 0 4px; color: var(--gold); }
+  .field .stackbox .item { grid-column: 2; min-height: max-content; border-top: 0; overflow-wrap: anywhere; }
   .field .stackbox .item + .item { border-top: 1px solid #ffffff24; }
   .land-notice {
     position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%);
