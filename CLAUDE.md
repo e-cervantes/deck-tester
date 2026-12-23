@@ -9,6 +9,7 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - `npm run sim -- 200 1` runs 200 headless games from base seed 1 (`--decks`, `--bots`, `--list`)
 - `npm run data:fetch` then `npm run data:build` regenerate `public/data/` from MTGJSON
 - `npm run build` builds the PWA; `npm run test:e2e` runs the phone and desktop browser tests against the build
+- `npm run test:human` plays games through the real UI on a phone profile, clicking like a person against three bots (`tests/e2e/human.e2e.ts`; `HUMAN_GAMES`, `HUMAN_TURNS`, `HUMAN_SEED`). It fails on page errors, stalls and bots that stop, and leaves a screenshot, save and replay link in `test-results/`. `test:e2e` runs one short game of it
 
 ## Rules for working here
 
@@ -16,6 +17,7 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
 - Same seed + same decks + same actions must always give the same game. Keep `replayGame` equality tests passing.
 - Card definitions are immutable and shared between state copies. Only mutable fields are copied in `cloneState`.
 - Every new mechanic gets a scenario test, and the fuzz test (`checkInvariants` after every action) must stay green.
+- Human play is tested in the mobile browser: after engine or UI changes that touch choices, run a `npm run test:human` soak (for example `HUMAN_GAMES=10 HUMAN_TURNS=40`) and fix any stall it reports.
 - Unknown cards must fall back to a vanilla body and be flagged, never crash a game.
 - Tests that play real decks use only fully supported (100%) precons: the e2e seeded saves (`effectSave` in `tests/e2e/phone.e2e.ts`, currently `ReignOfDragons_FDC` in all four seats), unit and bot tests, and the simulator's default pod. Never use generated decks or decks with flagged cards there. When an engine or data change moves a seeded e2e situation, find a new seed and action count for the same situation with a 100% deck, instead of switching decks or loosening the test.
 - Keep the installable PWA mobile-first and offline. Preserve the touch-friendly portrait table and short landscape layout (740×360 and up). At 1024×640 and larger, show the desktop table with all three opponents, card preview, stack and history. Support pointer and keyboard inspection alongside touch. UI holds no rules.

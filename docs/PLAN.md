@@ -576,3 +576,16 @@ Known approximations (engine picks where no choice UI exists yet):
 - Klingon Fury: Merciful Mandate never ends combat; Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; Concerted Effort shares keywords but not protection; The Promise of Kahless and Kor take the player's pick.
 - Landing Party: Captain Kirk's search, Commander Spock's free cast (cast when it can), Uhura's spell, Brainstorm's two cards, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
 - We Are the Borg: Borg Incursion gives no protection; One gives no ward; Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Bitter Triumph discards a spare land or pays the life; Gift of Perfection's card; Disallow counters spells only.
+
+## Round 46 – Human-like play in the mobile browser
+
+`tests/e2e/human.e2e.ts` (`npm run test:human`) plays real games through the built PWA on a phone touch profile. Seat 0 clicks only what a person can see: hand cards, board cards, buttons in open sheets and the footer, never the menu. Three level 1 bots play the other seats with fully supported precons.
+
+After every click the test reads the app's own save (it fires `visibilitychange`, which saves) and replays it in Node. So it knows exactly what the engine is waiting for, without any test hook in the UI. It fails on:
+- page errors, and error toasts (the only toast during play is `act()` catching an action the engine rejected);
+- a stall: the engine waits for the human, random clicks have not moved the game for a while, and a methodical pass (each footer button, then each card and every button in its sheet, Close last) does not either;
+- bots that stop: a bot decides and nothing happens for 30 seconds.
+
+Each failure leaves a screenshot, the save and a replay link in `test-results/`. `npm run test:e2e` runs one short game (8 turns). Soak with `HUMAN_GAMES=10 HUMAN_TURNS=40 HUMAN_SEED=1 npm run test:human`.
+
+Why: the engine treats both seats the same (no human or bot branches), and bots have played thousands of games, but the human path also goes through the choice sheets, which the other browser tests barely covered.
