@@ -7,7 +7,7 @@ export interface SharedGame {
   seed: number;
   /** Deck ids per seat; seat 0 is the human. */
   decks: string[];
-  level: 1 | 2;
+  level: 1 | 2 | 3;
   actions: Action[];
   /** Decks that are not part of the shipped list, embedded so the replay works anywhere. */
   custom?: DeckEntry[];

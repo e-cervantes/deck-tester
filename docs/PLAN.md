@@ -23,7 +23,7 @@ State and zones, turn structure and priority, legal-action generator, stack and 
 
 ## AI
 
-Level 0 random (tests), level 1 heuristic (default), level 2 threat-aware, level 3 optional lookahead. Bots see only visible state and choose from the legal-action list.
+Level 0 random (tests), level 1 heuristic (default), level 2 threat-aware, level 3 lookahead (Round 55). Bots see only visible state and choose from the legal-action list.
 
 ## Phases and gates
 
@@ -52,7 +52,7 @@ All six gates were met, with these results and deviations:
 2. **Stack and triggers**: done, with scenario tests for LIFO order, responses, fizzling, APNAP trigger order, counterspells, ETB, dies, attack, landfall, upkeep and draw triggers.
 3. **Commander and four seats**: done (command zone, tax, commander damage 21, 40 life, elimination, turn order).
 4. **Data and first precons**: the gate said "5 to 10 precons show fully supported". That was **not achievable honestly**: only about 5% of real precon cards compile to implemented rules, and the best real precon is 30% supported (median 17%, worst 7%). Instead the app shows a coverage percentage per deck, and ships 15 generated **Practice decks** made only of fully supported cards. Raising real-deck coverage needs equipment and auras, modal and X spells, planeswalkers, and a long tail of one-off cards.
-5. **AI and batch simulator**: done. A 1,000-game pod runs in about 12 seconds on four workers and prints win rates with 95% intervals; seats rotate so seat bias cancels. In a mirror match the threat-aware bot (level 2) beat the heuristic bot (level 1) 59% to 41%; random bots win about 4%. Level 3 lookahead is not built.
+5. **AI and batch simulator**: done. A 1,000-game pod runs in about 12 seconds on four workers and prints win rates with 95% intervals; seats rotate so seat bias cancels. In a mirror match the threat-aware bot (level 2) beat the heuristic bot (level 1) 59% to 41%; random bots win about 4%. Level 3 (lookahead) came in Round 55.
 6. **Web UI**: done. Phone-profile Playwright tests play several turns by taps, play with the network off after the first visit, cache images with rate limiting, and reopen a shared replay link.
 
 ## Known limitations
@@ -734,3 +734,13 @@ The engine's old pick stays first, so bots play as before except where noted.
 - Signpost and Portal Mage now also work on an opponent's attacker, and trigger only in the declare attackers step (`cond.attackersStep`). Bots take the biggest attacker coming at them and send it at the opponent with the lowest life.
 - Abilities that target an attacking creature respect hexproof and ward (`attackingCreature`).
 - Tests: `tests/engine/redirect.test.ts` and three seeded phone tests. `effectSave` can keep a card in seat 0's hand (`hold`), as a person keeps a flash card for combat.
+
+## Round 55 – Level 3 lookahead bots (claude-todo.md item 11)
+
+- `src/ai/lookahead.ts`: the bot takes the level 2 choice, tries up to five others on a copy of the game, plays each one forward with level 2 bots in every seat, scores the position (board, lands, hand, life, opponents) and changes its mind only for a clear gain. It looks ahead in the main phases, when attacking (every opponent, all-in, or staying home, up to its own next turn), blocking, answering the stack and picking targets and modes. Everything else is the level 2 choice.
+- It plays fair: `visibleTo` replaces what the player can't see (other hands and libraries, face-down cards, its own library order, the random numbers) with made-up cards. The work is limited by engine steps, not a clock, so games replay exactly.
+- In the app: **Expert bots** on the home screen. The bot thinks in slices (`Session.botThink`), so the screen keeps answering. Soaks can use it with `HUMAN_LEVEL=3`.
+- Strength, one level 3 bot against three level 2 bots with the same deck (fair share 25%): 92 of 200 games, 46% (95% interval 39-53%): Reign of Dragons 38%, The Fantastic Four 53%, Keen Engineering 55%. The simulator runs about 5 to 6 times slower with one level 3 seat.
+- Engine fix: `cloneState` shared empty choice lists between copies, so `applyAction` could change the state it was given (a discard or an up-to choice also appeared in the old state). They are always copied now.
+- Known limits: it plays its opponents as level 2 bots with plain unknown cards, so it does not guess at tricks or board wipes, and it does not plan over several of its own turns.
+- Tests: `tests/ai/lookahead.test.ts`, `tests/engine/purity.test.ts` and a phone test that plays against Expert bots. The phone tests' tapping helper now answers Grasp of Fate's sheet, which stopped about 1 random deal in 20.

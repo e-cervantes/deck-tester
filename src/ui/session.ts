@@ -2,7 +2,7 @@
  * A game in progress. All rules live in the engine: this class only holds the
  * state, the list of actions taken (for replay and sharing), and the bots.
  */
-import { makeBot } from '../ai';
+import { makeBot, type ThinkingBot } from '../ai';
 import { buildDeck, type CardLibrary, type DeckEntry } from '../data/library';
 import {
   applyAction,
@@ -73,6 +73,26 @@ export class Session {
     if (this.state.status !== 'playing' || this.state.decider === HUMAN) return false;
     const bot = this.bots[this.state.decider] as Bot;
     this.apply(bot(this.state, this.legal()));
+    return true;
+  }
+
+  /**
+   * `botStep` for the table: a bot that looks ahead thinks in slices, with a pause after each, so the screen stays
+   * alive. It plays the same action. Nothing is played if the game went on (or `stop` says so) in the meantime.
+   */
+  async botThink(pause: () => Promise<void>, stop: () => boolean = () => false): Promise<boolean> {
+    const s = this.state;
+    if (s.status !== 'playing' || s.decider === HUMAN) return false;
+    const bot = this.bots[s.decider] as Bot & Partial<ThinkingBot>;
+    if (!bot.think) return this.botStep();
+    const thinking = bot.think(s, this.legal());
+    let r = thinking.next();
+    while (!r.done) {
+      await pause();
+      if (stop() || this.state !== s) return false;
+      r = thinking.next();
+    }
+    this.apply(r.value);
     return true;
   }
 

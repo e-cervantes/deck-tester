@@ -206,13 +206,18 @@ function mainPhase(s: GameState, actions: Action[], me: number, level: BotLevel)
   let best: Action | null = null;
   let bestScore = 0;
   for (const a of actions) {
-    const score = a.type === 'Cast' ? scoreCast(s, a, me, level) : a.type === 'Activate' ? scoreActivate(s, a, me, level) : 0;
+    const score = scoreMain(s, a, me, level);
     if (score > bestScore) {
       bestScore = score;
       best = a;
     }
   }
   return best ?? (actions.find((a) => a.type === 'PassMain') as Action);
+}
+
+/** How much the bot wants this main phase action; 0 or less: not at all. */
+export function scoreMain(s: GameState, a: Action, me: number, level: BotLevel): number {
+  return a.type === 'Cast' ? scoreCast(s, a, me, level) : a.type === 'Activate' ? scoreActivate(s, a, me, level) : 0;
 }
 
 function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayLand' }>[]): Action {
@@ -464,7 +469,8 @@ function duel(s: GameState, atk: GameObject, blocker: GameObject): { kills: bool
   return { kills, survives };
 }
 
-function declareAttackers(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
+/** `at`: attack this player instead of the bot's own choice (the lookahead bot compares them). */
+export function declareAttackers(s: GameState, actions: Action[], me: number, level: BotLevel, at?: number): Action {
   const attacks = actions.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack');
   // A creature that must attack (or is goaded, or Territorial Hellkite) leaves no way to stop: attack the weakest player with it.
   const done: Action =
@@ -480,7 +486,7 @@ function declareAttackers(s: GameState, actions: Action[], me: number, level: Bo
   const attackers = attackerIds.map((id) => obj(s, id));
   const totalPower = attackers.reduce((n, o) => n + power(s, o), 0) + [...declared].reduce((n, id) => n + power(s, obj(s, id)), 0);
 
-  const target = chooseAttackTarget(s, me, level, totalPower);
+  const target = at ?? chooseAttackTarget(s, me, level, totalPower);
   if (target === null) return done;
   const defender = s.players[target] as Player;
   const blockers = creaturesOf(s, target).filter((b) => !b.tapped);

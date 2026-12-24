@@ -1,4 +1,4 @@
-import { makeBot } from '../ai';
+import { makeBot, type BotLevel } from '../ai';
 import { buildDeck, type CardLibrary, type DeckEntry } from '../data/library';
 import { makeTestCommander, makeTestDeck, runGame, type CardDef, type GameConfig } from '../engine';
 
@@ -6,8 +6,8 @@ export interface PodDeck {
   name: string;
   commander: CardDef;
   cards: CardDef[];
-  /** Bot level driving this deck: 0 random, 1 heuristic, 2 threat-aware. */
-  level: 0 | 1 | 2;
+  /** Bot level driving this deck: 0 random, 1 heuristic, 2 threat-aware, 3 lookahead. */
+  level: BotLevel;
 }
 
 export interface PodStats {
@@ -79,23 +79,23 @@ export function playPod(decks: PodDeck[], baseSeed: number, from: number, to: nu
 }
 
 /** Build a pod from deck ids in the shipped data. */
-export function podFromData(ids: string[], levels: (0 | 1 | 2)[], lib: CardLibrary, decks: DeckEntry[]): PodDeck[] {
+export function podFromData(ids: string[], levels: BotLevel[], lib: CardLibrary, decks: DeckEntry[]): PodDeck[] {
   return ids.map((id, i) => {
     const entry = decks.find((d) => d.id === id);
     if (!entry) throw new Error(`Unknown deck "${id}". Use --list to see ids.`);
     const b = buildDeck(entry, lib);
-    return { name: entry.name, commander: b.commander, cards: b.cards, level: levels[i % levels.length] as 0 | 1 | 2 };
+    return { name: entry.name, commander: b.commander, cards: b.cards, level: levels[i % levels.length] as BotLevel };
   });
 }
 
 /** Synthetic decks, used when no card data has been built yet. */
-export function syntheticPod(levels: (0 | 1 | 2)[], seats = 4): PodDeck[] {
+export function syntheticPod(levels: BotLevel[], seats = 4): PodDeck[] {
   const colors = [['R', 'G'], ['U', 'B'], ['W', 'U'], ['B', 'R']] as const;
   return Array.from({ length: seats }, (_, i) => ({
     name: `Synthetic ${i + 1}`,
     commander: makeTestCommander(100 + i, [...colors[i % 4]!]),
     cards: makeTestDeck(200 + i, 99, [...colors[i % 4]!]),
-    level: levels[i % levels.length] as 0 | 1 | 2,
+    level: levels[i % levels.length] as BotLevel,
   }));
 }
 

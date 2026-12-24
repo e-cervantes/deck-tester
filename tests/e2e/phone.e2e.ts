@@ -68,7 +68,7 @@ async function primaryEnabled(page: Page) {
     '[data-testid=scry-top]', '[data-testid=search-options] button.primary',
     '[data-testid=target-choice] button.primary', '[data-testid=upto-done]:enabled',
     '[data-testid=mode-choice] button', '[data-testid=search-none]',
-    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]', '[data-testid=play-none]',
+    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]', '[data-testid=play-none]', '[data-testid=hold-none]', '[data-testid=pick-none]',
     '[data-testid=name-done]:enabled', '[data-testid=name-options]:not(:has([aria-pressed=true])) [data-testid=name-option]',
     // Exact choices need ticks before Confirm enables. The adjacent picture only previews the card.
     '.sheet:has([data-testid=upto-done]:disabled) [data-testid=upto-options] [aria-pressed=false]:enabled',
@@ -1746,6 +1746,35 @@ describe('phone portrait UI', () => {
     expect(await page.getByTestId('attack-trail').count()).toBe(0);
     expect(await page.getByTestId('combat-damage').count()).toBe(0);
     expect(await page.getByTestId('turn-banner').isVisible()).toBe(false);
+    await ctx.close();
+  });
+
+  it('plays against Expert bots, which look ahead without freezing the screen', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    const level = page.getByRole('radiogroup', { name: 'Bot level' });
+    await level.getByRole('radio', { name: 'Expert bots' }).tap();
+    expect(await level.getByRole('radio', { name: 'Expert bots' }).getAttribute('aria-checked')).toBe('true');
+    expect(await level.evaluate((el: HTMLElement) => [...el.children].every((b) => b.scrollWidth <= b.clientWidth))).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/bot-level.png` });
+    await startGame(page);
+    // Three rounds: the bots answer each time and the turn comes back.
+    for (let n = 0; n < 3; n++) await playHumanTurn(page);
+    await primaryEnabled(page);
+    const save = await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      return JSON.parse(localStorage.getItem('deck-tester:current-game')!);
+    });
+    expect(save.level).toBe(3);
+    expect(save.actions.length).toBeGreaterThan(12);
+    expect(errors).toEqual([]);
+    // The choice is remembered, and the saved game goes on with the same bots.
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    await page.getByTestId('game').waitFor();
+    await playHumanTurn(page);
+    await primaryEnabled(page);
+    expect(errors).toEqual([]);
     await ctx.close();
   });
 
