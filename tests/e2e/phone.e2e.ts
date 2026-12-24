@@ -260,6 +260,108 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  for (const [seed, start, windows] of [
+    [1, 30, [['end', 'End step', 31], ['upkeep', 'Upkeep', 32], ['draw', 'Draw step', 33]]],
+    [3, 210, [['attack', 'Attackers declared', 211], ['block', 'Blockers declared', 215]]],
+  ] as const) {
+    it(`honours mobile priority stops offline from ${windows[0][1]}`, async () => {
+      const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+      try {
+        await page.addInitScript((save: string) => {
+          if (!localStorage.getItem('deck-tester:current-game')) localStorage.setItem('deck-tester:current-game', save);
+          localStorage.setItem('deck-tester:images', 'off');
+        }, effectSave(seed, start));
+        await page.goto(URL);
+        await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+        const resume = () => page.getByRole('button', { name: 'Continue', exact: true }).tap();
+        const close = () => page.getByRole('button', { name: 'Close', exact: true }).tap();
+        const settings = page.locator('summary').filter({ hasText: 'Priority stops' });
+        const primary = page.getByTestId('primary');
+        const track = page.getByTestId('phase-track');
+        await resume();
+        await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+        await settings.tap();
+        for (const [key] of windows) {
+          const toggle = page.getByTestId('stop-' + key);
+          expect(await toggle.getAttribute('aria-pressed')).toBe('false');
+          await toggle.tap();
+          expect(await toggle.getAttribute('aria-pressed')).toBe('true');
+        }
+        await page.screenshot({ path: `${SHOTS}/priority-settings-${seed}.png` });
+        await close();
+        await ctx.setOffline(true);
+        await primary.tap();
+        for (const [key, label, index] of windows) {
+          const badge = page.getByTestId('priority-window');
+          await expect.poll(() => badge.textContent({ timeout: 3000 })).toBe(label);
+          if (index === start + 1) {
+            expect(await actionAt(page, index)).toBeNull();
+            await page.reload();
+            await resume();
+            expect(await badge.textContent({ timeout: 4000 })).toBe(label);
+          }
+          if (key === 'block') await page.setViewportSize({ width: 740, height: 360 });
+          expect(await primary.innerText()).toBe('Pass priority');
+          expect(await actionAt(page, index)).toBeNull();
+          await page.screenshot({ path: `${SHOTS}/priority-${key}.png` });
+          await track.tap();
+          await page.getByText(label + ' · Now', { exact: true }).waitFor({ timeout: 3000 });
+          await settings.tap();
+          const toggle = page.getByTestId('stop-' + key);
+          expect(await toggle.getAttribute('aria-pressed')).toBe('true');
+          await toggle.tap();
+          expect(await toggle.getAttribute('aria-pressed')).toBe('false');
+          await close();
+          await primary.tap();
+          await expect.poll(() => actionAt(page, index)).toEqual({ type: 'PassPriority' });
+        }
+        expect(errors).toEqual([]);
+      } finally { await ctx.close(); }
+    });
+  }
+
+  it('casts an instant during a selected upkeep and leaves other defaults alone', async () => {
+    const { ctx, page, errors } = await newContext();
+    try {
+      await page.addInitScript((save: string) => {
+        localStorage.setItem('deck-tester:current-game', save);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, effectSave(1, 30));
+      await page.goto(URL);
+      await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      await page.getByTestId('phase-track').tap();
+      await page.locator('summary').filter({ hasText: 'Priority stops' }).tap();
+      await page.getByTestId('stop-upkeep').tap();
+      await page.getByRole('button', { name: 'Close', exact: true }).tap();
+      await page.getByTestId('primary').tap();
+      await page.getByTestId('priority-window').filter({ hasText: 'Upkeep' }).waitFor({ timeout: 5000 });
+      expect(await actionAt(page, 31)).toEqual({ type: 'PassPriority' });
+      await page.locator('.hand [data-name="Lightning Bolt"]').tap();
+      await page.getByRole('button', { name: /^Cast.*Bot 2/ }).tap({ timeout: 5000 });
+      await expect.poll(() => actionAt(page, 32)).toMatchObject({ type: 'Cast', id: 52, target: { t: 'player', id: 2 } });
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
+  it('restores default mobile passes after resetting priority stops', async () => {
+    const { ctx, page, errors } = await newContext();
+    try {
+      await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 30));
+      await page.goto(URL);
+      await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      await page.getByTestId('phase-track').tap();
+      await page.locator('summary').filter({ hasText: 'Priority stops' }).tap();
+      await page.getByTestId('stop-upkeep').tap();
+      await page.getByTestId('stop-end').tap();
+      await page.getByRole('button', { name: 'Restore default stops' }).tap();
+      expect(await page.locator('[data-testid^="stop-"][aria-pressed=true]').count()).toBe(0);
+      await page.getByRole('button', { name: 'Close', exact: true }).tap();
+      await page.getByTestId('primary').tap();
+      await expect.poll(() => actionAt(page, 33)).toEqual({ type: 'PassPriority' });
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
   it("orders Ponder's cards: yes/no sheet, then Confirm waits for every card to be ticked", async () => {
     // Landing Party in all four seats: our Ponder asks whether to shuffle (the 5-game soak stalled on its order sheet).
     const { ctx, page, errors } = await newContext();
