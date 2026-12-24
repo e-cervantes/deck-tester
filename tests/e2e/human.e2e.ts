@@ -299,6 +299,9 @@ async function playGame(g: number): Promise<string | null> {
         // What the human was asked, by kind, for the summary line.
         for (let i = lastCount; i < session.actions.length; i++) {
           const a = session.actions[i]!;
+          if (a.type === 'Attack' && a.pw !== undefined && humanActs.has(i)) {
+            decided.AttackPlaneswalker = (decided.AttackPlaneswalker ?? 0) + 1;
+          }
           if (!['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type) && humanActs.has(i)) decided[a.type] = (decided[a.type] ?? 0) + 1;
         }
         lastCount = session.actions.length;

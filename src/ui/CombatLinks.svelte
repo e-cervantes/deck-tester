@@ -51,8 +51,10 @@
       }
       if (!animate || blocks.length || combat.blocked.includes(attack.id)) continue;
       const target = attack.target === HUMAN ? '.me-avatar' : `[data-testid="opp-${attack.target}"] .avatar`;
-      const seat = layer.parentElement?.querySelector(target)?.getBoundingClientRect();
-      if (seat) connect(`a-${attack.id}-${attack.target}`, attacker, seat, false);
+      const defender = attack.pw === undefined
+        ? layer.parentElement?.querySelector(target)?.getBoundingClientRect()
+        : card(attack.pw);
+      if (defender) connect(`a-${attack.id}-${attack.target}-${attack.pw ?? 'seat'}`, attacker, defender, false);
     }
     links = next;
   }

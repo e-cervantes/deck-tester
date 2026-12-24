@@ -68,6 +68,10 @@ async function primaryEnabled(page: Page) {
     '[data-testid=scry-top]', '[data-testid=search-options] button.primary',
     '[data-testid=target-choice] button.primary', '[data-testid=upto-done]:enabled',
     '[data-testid=mode-choice] button', '[data-testid=search-none]',
+    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]',
+    '[data-testid=name-done]:enabled', '[data-testid=name-options]:not(:has([aria-pressed=true])) [data-testid=name-option]',
+    // Exact choices need ticks before Confirm enables. The adjacent picture only previews the card.
+    '.sheet:has([data-testid=upto-done]:disabled) [data-testid=upto-options] [aria-pressed=false]:enabled',
   ].join(', ');
   for (;;) {
     await page.locator(`[data-testid=primary]:enabled, [data-testid=discard-prompt], ${choice}`).first().waitFor({ timeout: 60_000 });
@@ -771,17 +775,24 @@ describe('phone portrait UI', () => {
     ['spell', 3, 17, '.hand [data-name="Bitter Reunion"]', '.my-half .rows', { type: 'Cast', id: 45 }],
     ['target', 1, 28, '.hand [data-name="Lightning Bolt"]', '[data-testid="opp-2"]', { type: 'Cast', id: 52, target: { t: 'player', id: 2 } }],
     ['attack', 2, 62, '.my-half [data-peek="28"]', '[data-testid="opp-1"]', { type: 'Attack', id: 28, target: 1 }],
+    ['planeswalker', 12, 214, '.my-half [data-peek="15"]', '.opp-half [data-peek="314"]', { type: 'Attack', id: 15, target: 3, pw: 314 }],
+    ['controller', 15, 220, '.my-half [data-peek="6"]', '[data-testid="opp-2"]', { type: 'Attack', id: 6, target: 2 }],
     ['block', 2, 145, '.my-half [data-peek="11"]', '.opp-half [data-peek="249"]', { type: 'Block', blocker: 11, attacker: 249 }],
   ] as const) {
     it(`mobile drag handles ${name} and cancels off target`, async () => {
-      const { ctx, page, errors } = await newContext({ viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
+      const { ctx, page, errors } = await newContext({ speed: name === 'planeswalker' ? 'normal' : 'instant', viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
       await page.addInitScript((save: string) => {
         // Seed once so reloading tests the app's own saved declaration.
         if (!localStorage.getItem('deck-tester:current-game')) localStorage.setItem('deck-tester:current-game', save);
         localStorage.setItem('deck-tester:images', 'off');
-      }, effectSave(seed, step));
+      }, effectSave(seed, step, name === 'planeswalker' || name === 'controller' ? 'DraconicDestruction_SCD' : DECK));
       await page.goto(URL);
       await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      if (name === 'planeswalker' || name === 'controller') {
+        await page.getByTestId('opp-' + expected.target).tap({ timeout: 5000 });
+        await page.getByTestId('loyalty').first().waitFor({ timeout: 3000 });
+        await ctx.setOffline(true);
+      }
       const cdp = await ctx.newCDPSession(page);
       const touch = (type: string, point?: { x: number; y: number }) =>
         cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
@@ -802,6 +813,10 @@ describe('phone portrait UI', () => {
         await touch('touchMove', cancel ? await center('[data-testid="opp-library"]') : end);
         if (!cancel) {
           await page.locator('.guide.ready').waitFor({ timeout: 2500 });
+          if (name === 'planeswalker') {
+            expect(await guide.innerText()).toContain('Attack Sarkhan');
+            await page.screenshot({ path: `${SHOTS}/walker-aim.png` });
+          }
           if (name === 'target') await page.screenshot({ path: `${SHOTS}/aim.png` });
         }
         await touch('touchEnd');
@@ -810,6 +825,36 @@ describe('phone portrait UI', () => {
         expect(await page.getByRole('dialog').count()).toBe(0);
       }
       await expect.poll(saved, { timeout: 4000 }).toMatchObject(expected);
+      if (name === 'planeswalker' || name === 'controller') {
+        expect(await saved()).toEqual(expected);
+        if (name === 'planeswalker') {
+          const trail = page.getByTestId('attack-trail');
+          await trail.waitFor({ timeout: 3500 });
+          const endPoint = await trail.evaluate((el: Element) => {
+            const path = el.querySelector('path')!;
+            const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM()!);
+            return { x: point.x, y: point.y };
+          });
+          const tile = await page.locator(to + ' .battlefield').boundingBox();
+          expect(Math.abs(endPoint.x - tile.x - tile.width / 2)).toBeLessThan(3);
+          expect(Math.abs(endPoint.y - tile.y - tile.height)).toBeLessThan(3);
+        }
+        const review = page.getByTestId('combat');
+        await page.getByRole('button', { name: 'Done attacking' }).waitFor({ timeout: 4000 });
+        await page.screenshot({ path: `${SHOTS}/review-${name}.png` });
+        await review.tap({ timeout: 4000 });
+        const dialog = page.getByRole('dialog', { name: 'Combat review' });
+        const target = name === 'planeswalker' ? 'Sarkhan, the Dragonspeaker' : 'Bot 2';
+        expect(await dialog.innerText()).toContain('You → ' + target);
+        await dialog.getByRole('button', { name: 'Undo attack' }).tap();
+        expect(await actionAt(page, step + 1)).toMatchObject({ type: 'Unattack' });
+        await page.getByRole('button', { name: 'All attack' }).tap();
+        await page.screenshot({ path: `${SHOTS}/all-${name}.png` });
+        await page.getByRole('button', { name: new RegExp('^Attack ' + target) }).tap({ timeout: 4000 });
+        expect(await actionAt(page, step + 2)).toEqual(expected);
+        await page.getByRole('button', { name: 'Done attacking' }).tap({ timeout: 4000 });
+        expect(await actionAt(page, step + 3)).toMatchObject({ type: 'DoneAttacking' });
+      }
       if (name === 'attack' || name === 'block') {
         const review = page.getByTestId('combat');
         await page.getByRole('button', { name: name === 'attack' ? 'Done attacking' : 'Done blocking' }).waitFor({ timeout: 4000 });

@@ -2,6 +2,13 @@
 
 Codex owns mobile browser UI, interaction design and browser coverage. Claude owns game rules, card compilation, bot decisions, replay and engine tests. Please add engine changes and reproducible saves to [codex-handoff.md](codex-handoff.md) when the UI can use them. Keep decisions in the engine and expose them through the public API.
 
+## Phase 17 · Check planeswalker targets when attacks change
+
+Source review at `b8c47a7` found two cases in `src/engine/game.ts` for scenario tests. The mobile review and trails use `Combat.attackers[].pw` as supplied by the engine.
+
+- Ninjutsu replaces the unblocked attacker with an entry containing only the defending player and the Ninja. Check that a Ninja taking over an attack on a planeswalker still hits that planeswalker and leaves the controller’s life unchanged.
+- The `redirect` effect changes `atk.target` without clearing `atk.pw`. Check that redirecting an attack from a planeswalker to a player removes the old planeswalker target, as `reselect` already does.
+
 ## ~~1. Check Equip across creature type changes~~ (done in v0.57.0)
 
 ~~**Priority high.** Source review at `e3468d0` found inconsistent checks in `src/engine/game.ts`. This is separate from the mobile target confirmation error fixed in PR #50. I reproduced the animated artifact failure with the shipped cards and `tests/helpers/scenario.ts`. Vehicle cleanup still needs a regression test.~~

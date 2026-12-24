@@ -367,7 +367,9 @@
       const guard = blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null;
       // A hidden blocker is never a reason to show a strike against the player.
       if (!desktop && !guard && (blocker !== undefined || c.blocked.includes(a.id))) continue;
-      const to = guard ?? anchor(a.target, 'life');
+      const to = guard ?? (!desktop && a.pw !== undefined
+        ? document.querySelector<HTMLElement>(`[data-oids~="${a.pw}"]`)
+        : anchor(a.target, 'life'));
       if (from && to) out.push({ from, to });
     }
     return out;
@@ -653,12 +655,14 @@
     refresh();
   }
 
-  async function attackAll(target: number) {
+  const walkerTargets = $derived([...new Set(attackAvailable.flatMap(a => a.pw === undefined ? [] : [a.pw]))]);
+
+  async function attackAll(target: number, pw?: number) {
     sheet = null;
     // An earlier attack can spend mana needed to attack this defender.
     for (const choice of attackAvailable) {
-      if (choice.target !== target) continue;
-      const current = session.legal().find(a => a.type === 'Attack' && a.id === choice.id && a.target === target);
+      if (choice.target !== target || choice.pw !== pw) continue;
+      const current = session.legal().find(a => a.type === 'Attack' && a.id === choice.id && a.target === target && a.pw === pw);
       if (current) session.apply(current);
     }
     await refresh();
@@ -914,7 +918,7 @@
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
-      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', desktop ? '' : atk?.pw ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
       if (hit) {
         hit.n++;
@@ -959,12 +963,18 @@
   const oppBoard = $derived(boardOf(gs.players[focus === HUMAN ? 1 : focus] as Player));
   const short = (o: GameObject) => o.def.name.split(',')[0] as string;
 
+  function defenderLabel(a: { target: number; pw?: number }, full = false) {
+    const walker = a.pw !== undefined ? gs.objects[a.pw] : undefined;
+    if (!walker || desktop) return names[a.target];
+    return full ? `${walker.def.name} · ${names[a.target]} · ${walker.loyalty} loyalty` : short(walker);
+  }
+
   /** What each creature in combat is doing, so it can be labelled on its tile. */
   function combatNote(o: GameObject): string {
     const c = gs.combat;
     if (!c) return '';
     const atk = c.attackers.find((a) => a.id === o.id);
-    if (atk) return `⚔ ${names[atk.target]}`;
+    if (atk) return `⚔ ${defenderLabel(atk)}`;
     const blk = c.blocks.find((b) => b.blocker === o.id);
     return blk ? `🛡 ${short(obj(blk.attacker))}` : '';
   }
@@ -989,7 +999,7 @@
   const combatHint = $derived(matchups.find(m => m.warning && m.blocks.length)?.warning ||
     matchups.find(m => m.warning)?.warning ||
     (gs.combat?.blocks.length ? `${gs.combat.blocks.length} blocking` :
-      [...new Set(matchups.map(m => names[m.target]))].join(', ')));
+      [...new Set(matchups.map(m => defenderLabel(m)))].join(', ')));
 
   const combatLines = $derived.by(() => {
     const c = gs.combat;
@@ -1053,9 +1063,12 @@
   const hovered = $derived(aim && hit(aim.x, aim.y, targets));
   const hint = $derived.by(() => {
     const action = aiming.find(a => destination(a) === hovered);
+    if (action?.type === 'Attack' && action.pw !== undefined) {
+      return `Attack ${short(obj(action.pw))} · ${obj(action.pw).loyalty} loyalty`;
+    }
     if (action) return optionLabel(action);
     if (targets.has('field')) return 'Drag onto the battlefield';
-    if (aiming[0]?.type === 'Attack') return 'Aim at an opponent portrait';
+    if (aiming[0]?.type === 'Attack') return aiming.some(a => a.type === 'Attack' && a.pw !== undefined) ? 'Aim at a portrait or planeswalker' : 'Aim at an opponent portrait';
     if (aiming[0]?.type === 'Block') return 'Aim at an attacker';
     return 'Aim at a glowing target';
   });
@@ -1105,6 +1118,7 @@
         </span>
       {/each}
       <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
+        loyalty={!desktop && o.def.type === 'planeswalker' ? o.loyalty : undefined}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => {
@@ -1854,6 +1868,7 @@
       <div class="now" data-testid="now">
         <div class="nowhead">On the battlefield{#if st.stats && (desktop || isCreature(o))}<b class="nowstats">{st.stats}</b>{/if}</div>
         {#if !desktop}
+          {#if o.def.type === 'planeswalker'}<div>Loyalty · {o.loyalty}</div>{/if}
           {#if o.def.station}
             <div>Station · {o.charge ?? 0}/{o.def.station.at} charge counters · {isCreature(o) ? 'Artifact creature' : 'Spacecraft'}</div>
           {:else if o.charge !== undefined}
@@ -2015,7 +2030,7 @@
     {#each matchups as m (m.id)}
       <div class="matchup">
         <div class="fighter">
-          {@render combatCard(obj(m.id), `${names[gs.active]} → ${names[m.target]}${m.taxed ? ' · Attack tax paid' : ''}`)}
+          {@render combatCard(obj(m.id), `${names[gs.active]} → ${defenderLabel(m, true)}${m.taxed ? ' · Attack tax paid' : ''}`)}
           {#each undo.filter(a => a.type === 'Unattack' && a.id === m.id) as action}
             <button onclick={() => act(action)}>Undo attack</button>
           {/each}
@@ -2046,6 +2061,14 @@
     {#if !desktop}<p class="small dim">Choose a defender. You can review attacks before finishing. Attacks that pay a tax can’t be undone.</p>{/if}
     {#each attackTargets as t}
       <button class="primary" onclick={() => attackAll(t)}>Attack {names[t]} ({(gs.players[t] as Player).life} life)</button>
+      {#if !desktop}
+        {#each walkerTargets.filter(id => attackAvailable.some(a => a.target === t && a.pw === id)) as pw}
+          <button class="walker-target" onclick={() => attackAll(t, pw)}>
+            Attack {obj(pw).def.name}
+            <small>{names[t]} · {obj(pw).loyalty} loyalty</small>
+          </button>
+        {/each}
+      {/if}
     {/each}
   </Sheet>
 {:else if sheet?.kind === 'log'}
@@ -2436,6 +2459,8 @@
   /* The opponent's half mirrors ours: their creatures sit next to the middle of the table. */
   .opp-half .rows { flex-direction: column-reverse; }
   .row.support { flex: 1; }
+  .walker-target { border-color: #bca1ff; background: #302749; padding: 8px; }
+  .walker-target small { display: block; color: #d9cbff; margin-top: 3px; }
   .combat-review {
     grid-row: 2; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
     gap: 8px; padding: 0 10px; font-size: 12px; border: 1px solid #bf795a; border-radius: 12px;
