@@ -5,6 +5,7 @@
 ## Open mobile work
 
 - Retire `storedCounterKind` in `Game.svelte`. Since v0.70.0 every named counter is in `GameObject.charge`, and `namedCounters(object)` returns its kind and count (see “Returned in v0.70.0” in `claude-handoff.md`).
+- Review the v0.72.0 choice of what a redirected creature attacks (Misleading Signpost, Portal Mage, Tuvok): up-to kind `name`, goal `redirect`. It uses the generic name sheet. `PendingUpTo.attack` holds the creature (`id`) and the player or planeswalker behind each option (`to`; the first keeps the attack as it is). Saves: the Misleading Signpost and Tuvok tests in `tests/e2e/phone.e2e.ts`.
 - Review Ward, end-combat prompts and the legend rule in section 13.
 - Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
 - Review the v0.69.0 choices on mobile. They work with these sheets today:

@@ -784,6 +784,10 @@
       const text = chapterText(gs.objects[ask.source]?.def.text, k);
       return text ? `${label}: ${text}` : label;
     }
+    if (ask.goal === 'redirect') {
+      const to = ask.attack?.to[k];
+      if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
+    }
     if (ask.goal === 'counterAbility') {
       const item = gs.stack.find((i) => i.id === ask.carry?.[k]);
       if (item) return `${stackName(item)} (${names[item.controller]}): ${abilityText(item.ability)}`;
@@ -1671,7 +1675,7 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal)}</p>
+    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
     <div class="holdlist" data-testid="name-options">
       {#each myUpTo.names ?? [] as label, k (k)}
         <button class="modeopt grow" class:on={namePick === k} aria-pressed={namePick === k} onclick={() => (namePick = k)} data-testid="name-option">

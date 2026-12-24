@@ -28,7 +28,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 ## Engine: requests from Codex (`claude-handoff.md`)
 
 22. ~~Attacks on planeswalkers that change (ninjutsu, redirect) and a query for named counters.~~ Done in v0.70.0.
-23. Redirected attacks (Portal Mage, Misleading Signpost, Tuvok): the engine picks the new player, and planeswalkers are not offered.
+23. ~~Redirected attacks (Portal Mage, Misleading Signpost, Tuvok): the engine picks the new player, and planeswalkers are not offered.~~ Done in v0.72.0. They work on opponents' attackers too.
 
 ## Docs
 

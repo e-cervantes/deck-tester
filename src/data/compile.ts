@@ -2254,7 +2254,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^When ~ enters during the declare attackers step, choose up to two target attacking creatures\. For each of them, you may reselect which player or permanent that creature is attacking\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', effects: [{ k: 'reselect', n: 2 }] });
+      triggers.push({ on: 'etb', cond: { attackersStep: true }, effects: [{ k: 'reselect', n: 2 }] });
       continue;
     }
     if (/^Whenever you draw your second card each turn, create two tapped Treasure tokens\.?$/i.test(line)) {
@@ -5127,7 +5127,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     // Misleading Signpost
     if (/^when ~ enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', target: 'attackingCreature', effects: [{ k: 'redirect' }] });
+      triggers.push({ on: 'etb', cond: { attackersStep: true }, target: 'attackingCreature', effects: [{ k: 'redirect' }] });
       continue;
     }
     // Graaz, Unstoppable Juggernaut

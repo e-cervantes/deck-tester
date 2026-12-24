@@ -384,6 +384,7 @@ function condOk(s: GameState, controller: number, c: NonNullable<Trigger['cond']
   if (c.secondSpell && !(p.spellsTurn?.turn === s.turn && p.spellsTurn.n === 2)) return false;
   if (c.attackers !== undefined && (s.combat?.attackers.length ?? 0) < c.attackers) return false;
   if (c.attackerSubtype && !s.combat?.attackers.some((a) => subs(obj(s, a.id)).includes(c.attackerSubtype as string))) return false;
+  if (c.attackersStep && (s.step !== 'attackers' || !s.combat)) return false;
   if (c.thirdDraw && p.drawsThisTurn !== 3) return false;
   if (c.legendaryAttacker && !s.combat?.attackers.some((a) => obj(s, a.id).def.legendary)) return false;
   if (c.oppMoreLands) {
@@ -2150,7 +2151,11 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
       }
       break;
     case 'attackingCreature':
-      for (const a of s.combat?.attackers ?? []) out.push({ t: 'object', id: a.id });
+      for (const a of s.combat?.attackers ?? []) {
+        const o = obj(s, a.id);
+        if (shielded(o, controller) || (checkWard && !wardOk(s, o, controller))) continue;
+        out.push({ t: 'object', id: a.id });
+      }
       break;
     case 'nontokenCreature':
       for (const o of battlefieldCreatures(s)) {
@@ -2236,11 +2241,17 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
   const hurts = ability.effects.some((e) => ['damage', 'destroy', 'exile', 'bounce', 'lose', 'duplicate', 'exileCard', 'chaosWarp', 'dieBurn', 'stunTarget', 'exileHeldWeaker', 'detour', 'landfallDamage', 'punish', 'payXDamage', 'smelt', 'fightTarget', 'copyToken', 'stealMuted', 'manifest'].includes(e.k));
   const dmg = ability.effects.find((e) => e.k === 'damage');
   const bog = ability.effects.some((e) => e.k === 'exileGraveyard');
+  const redirect = ability.effects.some((e) => e.k === 'redirect');
   let best: Target | null = null;
   let bestScore = -Infinity;
   for (const t of options) {
     let score: number;
-    if (t.t === 'object') {
+    if (redirect && t.t === 'object') {
+      // The biggest attacker coming at you, then your own, then the rest.
+      const o = obj(s, t.id);
+      const atMe = s.combat?.attackers.some((a) => a.id === t.id && a.target === controller);
+      score = creatureValue(s, o) + (atMe ? 2000 : o.owner === controller ? 1000 : 0);
+    } else if (t.t === 'object') {
       const o = obj(s, t.id);
       const val = o.def.type === 'creature' ? creatureValue(s, o) : 1;
       const mine = o.owner === controller;
@@ -2506,14 +2517,30 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
 }
 
 /**
- * The player an attacker would attack instead when `chooser` reselects it: another player than its controller and
- * its current target, not the chooser if anyone else is left, the lowest life first.
+ * What a creature may be reselected to attack: any other player than its controller, or a planeswalker they control.
+ * Requirements, restrictions and costs of attacking do not matter. What it attacks now is left out.
  */
-function reselectTo(s: GameState, atk: { id: number; target: number }, chooser: number): number | undefined {
+function reselectOptions(s: GameState, atk: { id: number; target: number; pw?: number }): { target: number; pw?: number }[] {
   const ctl = obj(s, atk.id).owner;
-  const opts = s.players.filter((q) => !q.eliminated && q.id !== ctl && q.id !== atk.target && !(q.noAttackUntil !== undefined && s.turn < q.noAttackUntil));
-  const pool = opts.some((q) => q.id !== chooser) ? opts.filter((q) => q.id !== chooser) : opts;
-  return pool.sort((a, b) => a.life - b.life || a.id - b.id)[0]?.id;
+  return s.players
+    .filter((q) => !q.eliminated && q.id !== ctl)
+    .flatMap((q) => [{ target: q.id }, ...attackablePlaneswalkers(s, q).map((pw) => ({ target: q.id, pw }))])
+    .filter((o: { target: number; pw?: number }) => o.target !== atk.target || o.pw !== atk.pw);
+}
+
+/** Ask `me` what the attacking creature attacks instead; the first option leaves the attack as it is. */
+function askReselect(s: GameState, me: Player, atk: { id: number; target: number; pw?: number }, sourceName: string, resume: PendingUpTo['resume']): void {
+  const to = [{ target: atk.target, ...(atk.pw !== undefined ? { pw: atk.pw } : {}) }, ...reselectOptions(s, atk)];
+  // The engine's pick: your own attacker, and one coming at you, goes to the opponent with the lowest life.
+  let best = 0;
+  if (obj(s, atk.id).owner === me.id || atk.target === me.id) {
+    const low = to
+      .filter((o) => o.target !== me.id && o.pw === undefined)
+      .sort((a, b) => player(s, a.target).life - player(s, b.target).life || a.target - b.target)[0];
+    if (low) best = to.indexOf(low);
+  }
+  const names = to.map((o) => (o.pw !== undefined ? `${obj(s, o.pw).def.name} (P${o.target})` : `P${o.target}`));
+  askName(s, me.id, sourceName, 'redirect', names, best, { attack: { id: atk.id, to }, ...(resume ? { resume } : {}) });
 }
 
 /** Open a priority window with an empty stack (see `GameState.window`). */
@@ -4994,16 +5021,11 @@ export function applyAction(
         break;
       }
       if (a.what === 'reselect') {
-        for (const id of a.chosen) {
-          const atk = s.combat?.attackers.find((x) => x.id === id);
-          const to = atk && reselectTo(s, atk, asker.id);
-          if (!atk || to === undefined) continue;
-          atk.target = to;
-          atk.pw = undefined;
-          log(s, `${obj(s, id).def.name} now attacks P${to} (${a.sourceName})`);
-        }
+        const atks = a.chosen.map((id) => s.combat?.attackers.find((x) => x.id === id)).filter((x) => x !== undefined);
         if (!a.chosen.length) log(s, `reselects nothing (${a.sourceName})`);
-        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        // One question for each creature; the ability goes on after the last.
+        atks.forEach((atk, k) => askReselect(s, asker, atk, a.sourceName, k === atks.length - 1 ? a.resume : undefined));
+        if (!atks.length && a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
       if (a.what === 'goad' || a.what === 'exile') {
@@ -6499,7 +6521,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         // Only while attackers are being declared (Tuvok flashed in during the declare attackers window).
         const combat = s.combat;
         if (s.step !== 'attackers' || !combat) break;
-        const atks = combat.attackers.filter((x) => s.objects[x.id] && onBattlefield(s, obj(s, x.id)) && reselectTo(s, x, me.id) !== undefined);
+        const atks = combat.attackers.filter((x) => s.objects[x.id] && onBattlefield(s, obj(s, x.id)) && reselectOptions(s, x).length > 0);
         if (!atks.length) break;
         // The engine's pick: the biggest attackers coming at you.
         const best = atks.filter((x) => x.target === me.id).map((x) => obj(s, x.id)).sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id).slice(0, e.n).map((c) => c.id);
@@ -6507,14 +6529,10 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'redirect': {
-        const atk = s.combat?.attackers.find((a) => tObj && a.id === tObj.id);
-        if (!atk || !tObj || tObj.owner !== me.id) break;
-        const others = s.players.filter((q) => !q.eliminated && q.id !== me.id).sort((x, y) => x.life - y.life || x.id - y.id);
-        if (others[0]) {
-          atk.target = others[0].id;
-          atk.pw = undefined;
-        }
-        break;
+        const atk = tObj && s.combat?.attackers.find((a) => a.id === tObj.id);
+        if (!atk || s.step !== 'attackers' || !reselectOptions(s, atk).length) break;
+        askReselect(s, me, atk, item.sourceName, { item, next: i + 1 });
+        return;
       }
       case 'exileSelfFromGy': {
         const src = s.objects[item.source];
@@ -10287,6 +10305,19 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
         setLore(saga, (x ?? 0) + 1);
         log(s, `starts ${saga.def.name} at ${a.names?.[x ?? 0]}`);
         queueChapter(s, saga);
+      }
+      break;
+    }
+    case 'redirect': {
+      const atk = s.combat?.attackers.find((q) => q.id === a.attack?.id);
+      const to = a.attack?.to[x ?? 0];
+      if (!atk || !to || player(s, to.target).eliminated) break;
+      const name = obj(s, atk.id).def.name;
+      if (!x) log(s, `${name} keeps attacking ${a.names?.[0]} (${a.sourceName})`);
+      else {
+        atk.target = to.target;
+        atk.pw = to.pw;
+        log(s, `${name} now attacks ${a.names?.[x]} (${a.sourceName})`);
       }
       break;
     }
