@@ -200,7 +200,7 @@ Known approximations: filter lands and "{1}, {T}: add two" lands act as dual lan
 
 ## Round 17 – version, mulligan, stack preview, attack animation
 
-- The app version (`0.<PR number>.0`, from `package.json` through Vite's `__APP_VERSION__`) is shown on the landing page and in the game menu. Every PR bumps it.
+- The app version (`0.N.0`, from `package.json` through Vite's `__APP_VERSION__`) is shown on the landing page and in the game menu. Each revision (PR) adds 1 to N, counting on from 0.60.0 rather than using the PR number.
 - Opening hand: before turn 1 you see your 7 cards and choose Keep or Mulligan (`GameState.mulligan`, `GameConfig.chooseMulligan`, actions `Keep`, `Mulligan`, `PutBack`). The first mulligan is free; after N mulligans in total you keep 7 and put N - 1 cards on the bottom of your library (then it is shuffled). Bots and the simulator keep the old automatic mulligan.
 - Tapping any stack (tokens, basic lands, the nonbasic land pile) shows "In this stack (n)" at the top of the card sheet; each mini card previews that card. This replaces the old nonbasic lands sheet.
 - Combat damage is animated: before the damage is shown, each attacker lunges in turn at its blocker or at the player it attacks (skipped at instant speed, in replays and with reduced motion).
