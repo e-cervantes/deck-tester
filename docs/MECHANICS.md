@@ -54,7 +54,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Harmonize** | Cast it from your graveyard for its harmonize cost; you may tap a creature to reduce the cost by its power. Then it is exiled. | A cast option from the graveyard, one per creature that can be tapped. | Built | `f:harmonize` | Temur Roar | Zenith Festival |
 | **Haste** | Can attack and use {T} abilities the turn it comes under your control. | Automatic: the engine applies it; no choice. | Built | `k:haste` | 12 decks | Alexander, Ship's Fool, Anger, Cloud, Ex-SOLDIER, Commander William Riker, Glorybringer, Goddric, Cloaked Reveler (+17 more) |
 | **Hexproof** | Can't be the target of spells or abilities your opponents control. | Automatic: the engine applies it; no choice. | Built | `k:hexproof` | Tramplesaurus Rex | Carnage Tyrant, Dungrove Elder |
-| **Hideaway** | When it enters, look at the top N cards, exile one face down and put the rest on the bottom. A later condition lets you play the hidden card free. | The engine picks the card to hide (the best permanent card); playing it is an Activate action. Choice: up-to choice. | Partly: the engine decides | `e:hideaway` `e:playHidden` | 5 decks | Fight Rigging, Mosswort Bridge, Spinerock Knoll |
+| **Hideaway** | When it enters, look at the top N cards, exile one face down and put the rest on the bottom. A later condition lets you play the hidden card free. | The player chooses the card to hide (a 'cards' ask, goal hideaway); playing it is an Activate action: a permanent goes onto the battlefield, an instant or sorcery is cast. Choice: up-to choice. Choice: up-to choice. | Built | `e:hideaway` `e:playHidden` | 5 decks | Fight Rigging, Mosswort Bridge, Spinerock Knoll |
 | **Improvise** | Your artifacts can help cast this spell: each one tapped pays for {1}. | Automatic: the engine taps artifacts to pay. | Built | `f:improvise` | Keen Engineering | Kappa Cannoneer |
 | **Indestructible** | Damage and "destroy" effects don't destroy it. | Automatic: the engine applies it; no choice. | Built | `k:indestructible` | 8 decks | Bast, Panther Goddess, Captain Marvel, Apex Avenger, Darksteel Citadel, Darksteel Juggernaut, Darksteel Plate, Galactus, Devourer of Worlds (+2 more) |
 | **Intimidate** | Can only be blocked by artifact creatures and creatures that share a colour with it. | Automatic: the engine applies it; no choice. | Built | `k:intimidate` | Revival Trance (FINAL FANTASY VI) | Sepulchral Primordial |
@@ -77,7 +77,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Protection** | Protection from X: can't be blocked, targeted, dealt damage or enchanted/equipped by anything X. | Automatic: spells and abilities of that colour can't target it, its creatures can't block it, their damage (combat, fights, sweepers, burn) is prevented, and an Aura or Equipment of that colour falls off. Borg Incursion asks the colour as a mode when cast. | Built | `f:protection` `e:protectAll` | Temur Roar | Stormbreath Dragon |
 | **Prowess** | Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn. | Automatic: the engine applies it; no choice. | Built | `t:cast` `e:pump` | Scions & Spellcraft (FINAL FANTASY XIV) | Lyse Hext |
 | **Reach** | Can block creatures with flying. | Automatic: the engine applies it; no choice. | Built | `k:reach` | 8 decks | Ancient Greenwarden, Arasta of the Endless Web, Barret Wallace, Barret, Avalanche Leader, Bast, Panther Goddess, Bugenhagen, Wise Elder (+13 more) |
-| **Read Ahead** | As this Saga enters, choose the chapter it starts on; earlier chapters don't trigger. | The engine picks the chapter that helps most right now. | Partly: the engine decides | `f:saga` | Reign of Dragons | The Elder Dragon War |
+| **Read Ahead** | As this Saga enters, choose the chapter it starts on; earlier chapters don't trigger. | The player chooses the chapter (a 'name' ask, goal readAhead). Choice: up-to choice. | Built | `f:saga` | Reign of Dragons | The Elder Dragon War |
 | **Rebound** | If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it free from exile. | Automatic: it is cast again at your next upkeep. | Built | `f:rebound` | Klingon Fury, Scions & Spellcraft (FINAL FANTASY XIV), The Fantastic Four | Fantastic Elasticity, Flame On!, Into the Time Vortex, Invisible Force Field, It's Clobberin' Time!, Quantum Misalignment (+4 more) |
 | **Riot** | It enters with your choice of a +1/+1 counter or haste. | A "choose one" mode sheet as it enters (`ChooseMode`). | Built | `e:pickOne` | Temur Roar | Skarrgan Hellkite |
 | **Squad** | As you cast it, pay the squad cost any number of times; when it enters, create that many token copies of it. | Like X: the largest count is offered, smaller ones with the X buttons. Choice: up-to choice. | Built | `e:squad` `f:xCost` | Klingon Fury | Imperial Hullbreachers |
@@ -171,7 +171,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Vehicles** | Artifacts that become creatures when crewed. | Crew is an Activate action. | Built | `a:crew` | 7 decks | Avengers Quinjet, Cid, Freeflier Pilot, Cultivator's Caravan, Damocles Base, Sword of Kang, N'Yami-Class Mother Ship, Nakia, Wakandan Operative (+7 more) |
 | **Spacecraft** | Star Trek artifacts with Station: creatures once they have enough charge counters. | Station is an Activate action; see Station. | Built | `f:station` | 4 decks | Borg Scout Sphere, Captain Kirk, Boldly Going, Chief Montgomery Scott, Class-4 Tactical Cube, Geordi La Forge, Innovator, I.K.S. Negh'Var, Imperial Flagship (+18 more) |
 | **Planets** | Star Trek lands with the Planet type; some cards count differently named lands. | Automatic: the engine applies it; no choice. | Built |  | Landing Party, We Are the Borg | Earth, Sector 001, Risa, Shore Leave Planet, Vulcan |
-| **Sagas** | Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter. | Automatic; read ahead Sagas start at the engine's chosen chapter. | Built | `f:saga` | 10 decks | Age of Ultron, Balance of Terror, Kang Dynasty, Sins of the Father, Summon: Esper Valigarmanda, Summon: Good King Mog XII (+8 more) |
+| **Sagas** | Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter. | Automatic; read ahead Sagas start at the chapter the player chooses. | Built | `f:saga` | 10 decks | Age of Ultron, Balance of Terror, Kang Dynasty, Sins of the Father, Summon: Esper Valigarmanda, Summon: Good King Mog XII (+8 more) |
 | **Planeswalkers and emblems** | Permanents with loyalty abilities; emblems are permanent effects in the command zone. | Loyalty abilities are Activate actions. Creatures can attack an opponent's planeswalker (an `Attack` action with `pw`, listed after the one for its player); its combat damage removes loyalty and the planeswalker's controller can block. | Built |  | 15 decks | Annie Joins Up, Archangel of Tithes, Bedevil, Bite Down, Bitter Triumph, Clan Defiance (+25 more) |
 | **Adventures** | A card with an instant or sorcery half; cast that half, then cast the creature later from exile. | Built for three cards only (the omen table). | Partly: the engine decides |  | Scions & Spellcraft (FINAL FANTASY XIV) | Hildibrand Manderville // Gentleman's Rise |
 | **Legendary permanents** | The legend rule: if you control two legendary permanents with the same name, put one into the graveyard. | A state-based check: the controller chooses the one to keep in the up-to sheet (`legend`, no option to keep both); the others go to the graveyard. Bots keep the one that is ready and carries the most. Council of Reeds and similar cards turn it off (`noLegendRule`). | Built | `f:noLegendRule` | all | Abomination, World Ravager, Academy Ruins, Aerith, Last Ancient, Alexander, Ship's Fool, Alhammarret's Archive, Alicia Masters, Skilled Sculptor (+301 more) |
@@ -369,7 +369,7 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 - Darksteel Citadel: indestructible. Reliquary Tower: no maximum hand size.
 
 **How this engine plays them differently**
-- Hideaway: the engine picks the hidden card (the most expensive nonland permanent card, else a land), and playing it puts it onto the battlefield instead of casting it, so an instant or sorcery is never hidden.
+- Hideaway: playing the hidden card puts a permanent onto the battlefield instead of casting it (an Aura stays hidden); a hidden instant or sorcery is cast, and the engine picks its target.
 - "Any colour" means the colours of your commander's identity.
 
 ## 4. Targets
@@ -391,7 +391,7 @@ When one of these queues holds an entry for the human, the game waits. The foote
 | `targetAsks` | `ChooseTarget`, `DeclineTarget` | "{card}: choose a target", sheet `target-choice` with `target-option` | Triggers only (section 4). |
 | `modeAsks` | `ChooseMode` | "{card}: choose one", sheet `mode-choice`: tick a `mode-option`, then `confirm-mode` | Asked before the target. Black Market Connections ticks several. Some modes are "do nothing" (`pass`). |
 | `discards` | `Discard`, `DeclineDiscard` | "Choose N cards to discard: tap a card in your hand" (`discard-prompt`); hand cards show "Discard this card" | Optional discards add "Don't discard". Hand size at cleanup, rummage, connive, discard costs. |
-| `sacrifices` | `SacrificeChoice` | "Sacrifice a creature: tap one of yours" (`sacrifice-prompt`) | "Each player sacrifices a creature of their choice". `nontoken` limits it. |
+| `sacrifices` | `SacrificeChoice` | "Sacrifice a creature: tap one of yours" (`sacrifice-prompt`) | "Each player sacrifices a creature of their choice". `nontoken` limits it. `greatest`: "a creature with the greatest power" offers only the creatures tied for it (asked only when two or more tie: Crackling Doom, Papalymo Totolymo, Consumed by Greed). |
 | `tapAsks` | `TapChoice` | "Tap N more creatures for the cost" (`tap-prompt`) | Alternative costs that tap creatures (Sephara), and escalate by tapping (Collective Effort). |
 | `holdAsks` | `HoldChoice` | "{card}: exile a permanent of {player}" (`hold-prompt`, `hold-options`, `hold-none`) | Grasp of Fate: one ask per opponent. |
 | `pickAsks` | `PickTarget` | "{card}: choose the target {kind}" (`pick-prompt`, `pick-options`, `pick-none`) | Decimate-like spells, and the other targets of several chosen modes (kind "enchantment (mode 2)"). Asked before the escalate tap choice. |
@@ -407,11 +407,11 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 |---|---|---|
 | (none) / `counters` | Put +1/+1 counters on each chosen creature | SOLDIER Military Program |
 | `damage` | Deal damage to each chosen creature | |
-| `divide` | Divide N damage among up to `maxTargets` targets (`divide-options`, `divide-plus`, `divide-minus`, `divide-done`) | |
+| `divide` | Divide N damage among up to `maxTargets` targets (`divide-options`, `divide-plus`, `divide-minus`, `divide-done`) | Monstrous Onslaught (X: the greatest power among your creatures as it resolves) |
 | `noBlock` | The chosen creatures can't block this turn | |
 | `shield` | Shield counters (and maybe life) | |
 | `move` / `moveFrom` | Move a counter: first the creature it comes off, then where it goes | |
-| `destroy` / `exile` | Destroy or exile the chosen permanent(s) | |
+| `destroy` / `exile` | Destroy or exile the chosen permanent(s) | Angel of the Ruins (the second artifact or enchantment, after the trigger's target) |
 | `fight` | The source fights the chosen creature | |
 | `sacrifice` / `sacThen` | Sacrifice one; `sacThen`: "you may sacrifice; if you do, the rest happens" | Kor, The Promise of Kahless |
 | `keep` | Keep the chosen ones; the rest are sacrificed (vows) | Promise of Loyalty |
@@ -433,9 +433,9 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `endCombat` | End the combat phase (`x: 1`) or keep fighting: attackers and blockers leave combat and the stack is exiled | Merciful Mandate |
 | `putBack` | Exactly `max` (two) cards from your hand go back on top of your library, the second one chosen on top; no stopping early | Brainstorm |
 | `search` | One card from your library or graveyard (one of each name and zone) goes into your hand; the library is shuffled if it came from there | Captain Kirk, Boldly Going |
-| `cards` | Generic card pick for one effect (its `goal`): from hand, graveyard, library, exile or the battlefield, up to `max` (or exactly, with `exact`); chained asks pass earlier picks on in `carry` | Celes, Rune Knight; The Elder Dragon War; Shadow, Mysterious Assassin; Rejoin the Fight; Tragic Arrogance; Espers to Magicite; Coin of Fate; Blue Mage's Cane; Dig Through Time; Heart-Shaped Herb; Wakanda Forever!; T'Chaka; Communion; Avengers Quinjet; Scarlet Witch; West Coast Avengers; Invisible Force Field; Uhura; Ponder; Satyr Wayfinder; S.S. Botany Bay; Gift of Perfection; Seven of Nine |
+| `cards` | Generic card pick for one effect (its `goal`): from hand, graveyard, library, exile or the battlefield, up to `max` (or exactly, with `exact`); chained asks pass earlier picks on in `carry` | Celes, Rune Knight; The Elder Dragon War; Shadow, Mysterious Assassin; Rejoin the Fight; Tragic Arrogance; Espers to Magicite; Coin of Fate; Blue Mage's Cane; Dig Through Time; Heart-Shaped Herb; Wakanda Forever!; T'Chaka; Communion; Avengers Quinjet; Scarlet Witch; West Coast Avengers; Invisible Force Field; Uhura; Ponder; Satyr Wayfinder; S.S. Botany Bay; Gift of Perfection; Seven of Nine; hideaway (Mosswort Bridge, Spinerock Knoll: the card to exile face down, exactly one); Master Transmuter (the artifact returned as the cost, then the artifact put from hand); Sai, Master Thopterist (the two artifacts sacrificed as the cost, exactly two); Myr Battlesphere (the Myr to tap). Cost picks are answered right after activating, before anyone gets priority |
 | `may` | Yes or no (`x: 1` is yes): each player for a wheel, the damaged player for Lumpkin, Spock's revealed card, Ponder's shuffle, replicate (asked again while payable) and every "you may pay" trigger | Snort; Ruin Grinder; Willie Lumpkin; Commander Spock; Ponder; Hugh, First of Many; Speed, Young Avenger; Combustible Gearhulk; G'raha Tia |
-| `name` | One option from `names` (`x` is its index): Photon's mana colour, "any combination of colours" mana, the colour or creature type a permanent chooses as it enters without a cast choice, Chekov's draw mode | Photon; lands that choose a colour or type; Pavel Chekov |
+| `name` | One option from `names` (`x` is its index): Photon's mana colour, "any combination of colours" mana, the colour or creature type a permanent chooses as it enters without a cast choice, Chekov's draw mode, the chapter a read ahead Saga starts at (no lore counters until chosen), the ability Sublime Epiphany counters (on the stack as it resolves, any controller) | Photon; lands that choose a colour or type; Pavel Chekov; The Elder Dragon War; Sublime Epiphany |
 
 ## 6. Combat
 
@@ -453,11 +453,9 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 
 ## 7. Where the engine still decides for the player
 
-Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists are in `docs/PLAN.md` ("Known approximations" in each round) and `codex-handoff.md`. Common ones:
-- "greatest power" sacrifices;
-- the card hideaway hides;
-- some targets and modes from the earlier rounds (Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead);
-- Master Transmuter's and Sai's artifact costs, Myr Battlesphere's Myr.
+Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists are in `docs/PLAN.md` ("Known approximations" in each round) and `codex-handoff.md`. The ones listed here before v0.69.0 ("greatest power" sacrifices, hideaway, Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead, Master Transmuter, Sai, Myr Battlesphere, Sublime Epiphany's ability) are all asked now. Still the engine's:
+- targets of spells cast for free (a hidden instant or sorcery, Witch's and Uhura's free casts): `autoTarget` picks them;
+- Sublime Epiphany chooses the ability to counter as it resolves, not as it is cast.
 
 If a card does something the player expected to choose, check there first. A missing choice screen is a UI follow-up, not a rules bug.
 
@@ -571,7 +569,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | up-to choice | Jurati, Cordial Queen, Quantum Misalignment, Reg Barclay, Fidgety Fantasist (+3) |
 | `copyTrigger` | copy a triggered ability you control twice. Copy the triggered ability you control nearest the top of the stack this many times (Mister Fantastic). | — | Mister Fantastic |
 | `counter` | counter spell | up-to choice | An Offer You Can't Refuse, Counterspell, Cryptic Command (+15) |
-| `counterAbility` | counter the top opposing activated or triggered ability. Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). | — | Sublime Epiphany |
+| `counterAbility` | counter the top opposing activated or triggered ability. Counter an activated or triggered ability on the stack that the caster chooses as it resolves (Sublime Epiphany). | up-to choice | Sublime Epiphany |
 | `counters` | +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+54) |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron, Ardbert, Warrior of Darkness, Celes, Rune Knight (+13) |
 | `countersByPower` | +1/+1 counters equal to this creature's power on it. +1/+1 counters equal to the source's power on the target (Maester Seymour). | — | Maester Seymour |
@@ -622,7 +620,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `discardHandDraw` | discard your hand, draw 4. Discard your hand, then draw this many cards. | up-to choice | Umaro, Raging Yeti |
 | `discover` | discover 4. Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. | up-to choice | Breaching Dragonstorm, Data, Exploring Humanity, Franklin Richards, Ascendant (+1) |
 | `divide` | 2 damage divided as you choose among up to 2 targets. n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. | up-to choice (divide) | Dragonlord Atarka, Skarrgan Hellkite |
-| `divideDamage` | deal damage split among opposing creatures. Deal damage equal to your greatest power, split among opposing creatures. | — | Monstrous Onslaught |
+| `divideDamage` | deal damage split among opposing creatures. Deal damage equal to your greatest power, divided as the caster chooses among any number of creatures. | up-to choice (divide) | Monstrous Onslaught |
 | `doubleAll` | double the power and toughness of your creatures. Double the power and toughness of each of your creatures until end of turn. | — | Unnatural Growth |
 | `doubleCounters` | put counters on it equal to its power. Put counters on the target creature equal to its power. | — | Thickest in the Thicket |
 | `doubleCountersAll` | double the counters on permanents you control. Double the counters (not stun counters) on each permanent you control (The Thing). | — | The Thing |
@@ -648,7 +646,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `exileAllTypes` | exile all artifacts. Exile every permanent of these types (Farewell). | up-to choice | Farewell, Final Judgment, False Prophet |
 | `exileCard` | exile target card from a graveyard. Exile the target card from a graveyard. | up-to choice | Cemetery Reaper, Return to Nature, Soul-Guide Lantern (+3) |
 | `exileDiscarded` | you may exile the discarded card. The discarded card (the subject) may be exiled: playable until the end of your next turn ('next'), this turn ('turn'), or kept with the source ('stash'). | up-to choice | Containment Construct, Currency Converter, Moonstone, Harsh Mistress |
-| `exileExtra` | also exile up to 1 more artifacts or enchantments. Exile up to n more opposing artifacts and enchantments besides the target. | up-to choice | Angel of the Ruins, Sylvan Reclamation |
+| `exileExtra` | also exile up to 1 more artifacts or enchantments. Exile up to n more artifacts and enchantments besides the target (the player chooses them). | up-to choice (exile) | Angel of the Ruins, Sylvan Reclamation |
 | `exileGraveyard` | exile target player's graveyard | — | Angel of Finality, Bojuka Bog, Jund Charm (+3) |
 | `exileHeld` | exile it until this leaves the battlefield. Exile the target until the source leaves the battlefield (Summon: Ixion). | up-to choice | Malfunctioning Holodeck, Summon: Ixion, White Auracite (+5) |
 | `exileHeldWeaker` | exile it until this leaves the battlefield, if its power is less than this one's. Exile the target until the source leaves, if its power is still less than the source's (Auron). | up-to choice | Auron, Venerated Guardian |
@@ -701,7 +699,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `hasteOnlyBlock` | it can't be blocked this turn except by creatures with haste. The target creature can't be blocked this turn except by creatures with haste (Speed). | — | Speed, Young Avenger |
 | `herb` | sacrifice a creature and return it with three +1/+1 counters; become the monarch. Heart-Shaped Herb: blink one of your creatures with three +1/+1 counters, then become the monarch. | up-to choice | Heart-Shaped Herb |
 | `heroicSacrifice` | damage to you and your creatures goes to it this turn. Damage dealt to you and your creatures this turn is dealt to the target instead (Heroic Sacrifice). | — | Heroic Sacrifice |
-| `hideaway` | hideaway 4. Hideaway: exile the best permanent card among the top n face down, the rest to the bottom. | — | Fight Rigging, Mosswort Bridge, Spinerock Knoll |
+| `hideaway` | hideaway 4. Hideaway: the player exiles one of the top n face down, the rest go to the bottom in a random order. | up-to choice | Fight Rigging, Mosswort Bridge, Spinerock Knoll |
 | `holdExile` | exile a permanent from each opponent until this leaves. For each opponent, exile their best nonland permanent until the source leaves the battlefield. | hold choice | Grasp of Fate |
 | `hughReplicate` | pay {2}{U} to copy the artifact spell. Hugh: replicate {2}{U} for the artifact spell cast (paid once when affordable; the engine decides). | up-to choice | Hugh, First of Many |
 | `ignite` | the creature deals damage equal to its power to each other creature and each opponent. The target creature you control deals damage equal to its power to each other creature and each opponent. | — | Chandra's Ignition |
@@ -787,7 +785,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `pilgrimage` | sacrifice a creature; if you do, draw, then put a creature card and/or a land card from your hand onto the battlefield. Sacrifice a creature (chosen); if you do, draw, then put a creature card and/or a land card from your hand onto the battlefield. | up-to choice (sacrifice) | Yuna's Decision |
 | `plan` | put a +1/+1 counter on that creature and a plan counter here. Glorious Purpose: +1/+1 counter on the subject and a plan counter here; the sixth sacrifices this and exiles four cards to cast free. | up-to choice | Glorious Purpose |
 | `planetKiller` | a +1/+1 counter here for each land that player controls. A +1/+1 counter on the source for each land the damaged player controls. | — | Planet Killer |
-| `playHidden` | put the hidden card onto the battlefield. Put the hidden card onto the battlefield. | up-to choice | Mosswort Bridge, Spinerock Knoll |
+| `playHidden` | put the hidden card onto the battlefield. Play the hidden card free: a permanent goes onto the battlefield, an instant or sorcery is cast. | up-to choice | Mosswort Bridge, Spinerock Knoll |
 | `playHiddenIfPower` | play the hidden card free if you control a creature with power 7 or more. Play the hideaway card if you control a creature with this much power. | — | Fight Rigging |
 | `ponder` | look at the top three and reorder them, or shuffle. Ponder: look at the top three, keep them in the best order or shuffle (the engine decides). | up-to choice | Ponder |
 | `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | up-to choice | Baxter Building, Command Chair, Cosmic Crucible (+8) |
@@ -806,7 +804,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `pumpBySourcePower` | it gets +X/+0 and gains flying, X = this one's power. The target gets +X/+0 and these keywords, X = the source's power (Storm). | — | Storm, Queen of Wakanda |
 | `pumpPerDefenderArtifact` | gets +1/+0 for each artifact defending player controls. Killmonger: +1/+0 for each artifact the defending player controls. | — | Killmonger, Ruthless Usurper |
 | `punish` | 5 damage to target opponent unless they sacrifice a creature of their choice. The target opponent takes n damage unless they sacrifice a creature of their choice. | up-to choice (punish) | Demanding Dragon |
-| `putArtifact` | put an artifact from hand onto the battlefield. Put the best artifact card from your hand onto the battlefield. | up-to choice | Master Transmuter |
+| `putArtifact` | put an artifact from hand onto the battlefield. You may put an artifact card from your hand onto the battlefield (the player chooses it). | up-to choice | Master Transmuter |
 | `putDragonAttacking` | put a Dragon from your hand onto the battlefield tapped and attacking. Put the best Dragon creature card from your hand onto the battlefield tapped and attacking. | up-to choice | Minion of the Mighty |
 | `putFromHand` | you may put a permanent card with mana value up to that damage from your hand onto the battlefield. You may put a permanent card with mana value up to the trigger's X from your hand onto the battlefield (Broodcaller Scourge). | up-to choice (toBattlefield) | Broodcaller Scourge |
 | `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Chief Montgomery Scott, Curzon Dax, Bound by Blood, Growth Spiral (+3) |
@@ -841,7 +839,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `rummageAny` | discard spare lands, then draw that many cards. Discard lands you have no use for, then draw that many cards. | up-to choice | Celes, Rune Knight, The Elder Dragon War |
 | `sacArtifact` | that player sacrifices an artifact and you create a Treasure. The damaged player sacrifices an artifact of their choice. | up-to choice | Killmonger, Ruthless Usurper |
 | `sacColored` | each player sacrifices all coloured permanents. Each player sacrifices every coloured permanent they control. | up-to choice | All Is Dust |
-| `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices their weakest creature. | sacrifice choice; up-to choice | Consumed by Greed, Crackling Doom, Fleshbag Marauder (+8) |
+| `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices a creature of their choice (with `greatest`, one tied for the greatest power). | sacrifice choice; up-to choice | Consumed by Greed, Crackling Doom, Fleshbag Marauder (+8) |
 | `sacSelf` | sacrifice it. Sacrifice the source. | up-to choice | The Falcon, Airship Restored |
 | `sacThen` | you may sacrifice another creature; if you do:. You may sacrifice another creature (matching the filter); the rest of the ability happens only if you do. | up-to choice (sacThen) | Kor, Cause of Vengeance, The Promise of Kahless |
 | `satyr` | reveal the top four: a land into your hand, the rest into your graveyard. Satyr Wayfinder: reveal the top four, a land into your hand, the rest into your graveyard. | up-to choice | Satyr Wayfinder |
@@ -886,7 +884,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `sweep` | 13 damage to each creature. Damage to every matching creature (and optionally each opponent). | — | Blasphemous Act, Breath Weapon, Chain Reaction (+8) |
 | `syphon` | each other player discards a card; you draw a card for each card discarded this way. Each other player discards a card; you draw a card for each card discarded this way (Syphon Mind). | discard choice; up-to choice | Syphon Mind |
 | `tapAttached` | tap enchanted creature. Tap the creature this Aura enchants. | — | Fall from Favor |
-| `tapMyr` | tap Myr for +X/+0 and X damage. Tap your untapped Myr: this gets +X/+0 and deals X damage to the player it attacks. | — | Myr Battlesphere |
+| `tapMyr` | tap Myr for +X/+0 and X damage. Tap the untapped Myr the player chooses: this gets +X/+0 and deals X damage to the player it attacks. | up-to choice | Myr Battlesphere |
 | `tapOppCreatures` | tap all creatures your opponents control. Tap all creatures your opponents control. | — | Cryptic Command |
 | `tapTarget` | tap target. Tap the target permanent. | — | Dispatch, The Wasp, Winsome Avenger |
 | `tapUpTo` | tap up to 2 other target creatures. Tap up to N other target creatures. | up-to choice (tap) | Fleet Captain Christopher Pike |

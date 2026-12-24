@@ -275,7 +275,7 @@ export type Effect = XScaled &
   | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean; /** Not the source itself. */ other?: boolean; /** Only opponents' creatures, which are also tapped (Thundermaw Hellkite). */ oppTap?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
-  /** Target opponent, or each opponent, sacrifices their weakest creature. */
+  /** Target opponent, or each opponent, sacrifices a creature of their choice (with `greatest`, one tied for the greatest power). */
   | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; nontoken?: boolean; zombies?: boolean; greatest?: boolean; /** Only opponents who lost life this turn (Papalymo). */ lostLife?: boolean }
   | { k: 'monarch' }
   | { k: 'investigate'; n: number; who?: 'targetOwner' }
@@ -310,11 +310,11 @@ export type Effect = XScaled &
   | { k: 'thirst' }
   /** A +1/+1 counter on each of your creatures that match. */
   | { k: 'countersAll'; filter: CardFilter }
-  /** Put the best artifact card from your hand onto the battlefield. */
+  /** You may put an artifact card from your hand onto the battlefield (the player chooses it). */
   | { k: 'putArtifact' }
   /** Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. */
   | { k: 'digArtifact'; n: number }
-  /** Tap your untapped Myr: this gets +X/+0 and deals X damage to the player it attacks. */
+  /** Tap the untapped Myr the player chooses: this gets +X/+0 and deals X damage to the player it attacks. */
   | { k: 'tapMyr' }
   /** Destroy each nonland permanent with mana value X controlled by a player this source dealt combat damage to this turn. */
   | { k: 'destroyMvDamaged' }
@@ -340,7 +340,7 @@ export type Effect = XScaled &
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
   | { k: 'bontu' }
-  /** Exile up to n more opposing artifacts and enchantments besides the target. */
+  /** Exile up to n more artifacts and enchantments besides the target (the player chooses them). */
   | { k: 'exileExtra'; n: number }
   /** For each opponent, exile their best nonland permanent until the source leaves the battlefield. */
   | { k: 'holdExile' }
@@ -380,13 +380,13 @@ export type Effect = XScaled &
   | { k: 'doubleAll' }
   /** Put counters on the target creature equal to its power. */
   | { k: 'doubleCounters' }
-  /** Deal damage equal to your greatest power, split among opposing creatures. */
+  /** Deal damage equal to your greatest power, divided as the caster chooses among any number of creatures. */
   | { k: 'divideDamage' }
   /** A +1/+1 counter on each of your two best creatures. */
   | { k: 'countersUpTo2' }
-  /** Hideaway: exile the best permanent card among the top n face down, the rest to the bottom. */
+  /** Hideaway: the player exiles one of the top n face down, the rest go to the bottom in a random order. */
   | { k: 'hideaway'; n: number }
-  /** Put the hidden card onto the battlefield. */
+  /** Play the hidden card free: a permanent goes onto the battlefield, an instant or sorcery is cast. */
   | { k: 'playHidden' }
   /** Exile every graveyard. */
   | { k: 'exileAllGraveyards' }
@@ -654,7 +654,7 @@ export type Effect = XScaled &
   | { k: 'landFromHand' }
   /** Look at the top `n` cards; `take` go to your hand, the rest to the bottom. */
   | { k: 'dig'; n: number; take: number }
-  /** Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). */
+  /** Counter an activated or triggered ability on the stack that the caster chooses as it resolves (Sublime Epiphany). */
   | { k: 'counterAbility' }
   /** Pavel Chekov: ask how this player's draws go until their next upkeep (`Player.chekovMode`). */
   | { k: 'chekovAsk' }
@@ -2328,7 +2328,7 @@ export interface PendingSearch {
 /** "Up to N creatures" (+1/+1 counters, Kujata's damage or can't-block): the player picks them one by one, or stops early. */
 /** What a generic up-to ask ('cards', 'may' or 'name') is for. */
 export type UpToGoal =
-  | 'celes' | 'throw' | 'rejoin' | 'tragic' | 'espers' | 'coinExile' | 'coinPick' | 'blueMage' | 'dig' | 'herb'
+  | 'hideaway' | 'readAhead' | 'counterAbility' | 'returnArtifact' | 'sacArtifacts' | 'battlesphere' | 'celes' | 'throw' | 'rejoin' | 'tragic' | 'espers' | 'coinExile' | 'coinPick' | 'blueMage' | 'dig' | 'herb'
   | 'wakandaField' | 'wakandaHand' | 'tchaka' | 'communion' | 'heroToField' | 'witch' | 'westCoast' | 'indestructible'
   | 'uhura' | 'ponderOrder' | 'satyr' | 'botany' | 'botanyOwn' | 'gift' | 'sevenCharge'
   | 'wheel' | 'lumpkin' | 'spockLand' | 'spockCast' | 'ponderShuffle' | 'replicate' | 'payTrigger'
@@ -2455,6 +2455,8 @@ export interface PendingSacrifice {
   zombiesFor?: number;
   /** Only nontoken creatures. */
   nontoken?: boolean;
+  /** Only creatures tied for the greatest power ("sacrifices a creature with the greatest power"). */
+  greatest?: boolean;
 }
 
 export interface PendingDiscard {

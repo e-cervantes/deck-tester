@@ -4,11 +4,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Engine: choices the engine still makes for the player
 
-1. "Greatest power" sacrifices: the engine picks the creature.
-2. Hideaway: the engine picks the hidden card, and playing it puts it onto the battlefield instead of casting it.
-3. Older targets and modes: Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead.
-4. Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.
-5. The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").
+1. ~~"Greatest power" sacrifices: the engine picks the creature.~~ (v0.69.0)
+2. ~~Hideaway: the engine picks the hidden card, and playing it puts it onto the battlefield instead of casting it.~~ (v0.69.0: the player picks; a hidden instant or sorcery is cast)
+3. ~~Older targets and modes: Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead.~~ (v0.69.0)
+4. ~~Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.~~ (v0.69.0)
+5. ~~The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").~~ (v0.69.0)
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 

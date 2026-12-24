@@ -5,7 +5,7 @@
 ## Open mobile work
 
 - Review Ward, end-combat prompts and the legend rule in section 13.
-- Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
+- Review the choices in sections 14, 15 and 16 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10, and the last engine picks from claude-todo.md (section 16).
 
 ## ~~Phase 19 · Mobile Equip prices, copies and counter names~~
 
@@ -260,3 +260,18 @@ Every "engine pick" in sections 6, 9 and 10 is now asked. Three new up-to kinds 
 - The 5-game soak stalled on Ponder's order: `rescue` in `tests/e2e/human.e2e.ts` pressed sheet buttons by position, and the first one is a card picture that opens a preview, so nothing was ticked. It now ticks options (`aria-pressed=false`) until a disabled main button enables, then presses it, as a person would. New sheets with a disabled Confirm should keep `aria-pressed` on their options.
 - UI touches: the footer prompt (`upto-prompt`) no longer says "creatures" for card, yes/no and option asks; an exact sheet's title and disabled button say "choose 3" / "Choose 3" instead of "up to" / "Choose none".
 
+
+## 16. From v0.69.0: the last engine picks in claude-todo.md
+
+Each of these is now a player choice through an existing queue or up-to kind, so no new sheet is needed. The engine's old pick comes first (`best`), so bots behave as before. `mobilePrompt` / `namePrompt` in `src/ui/table.ts` have a sentence for each new goal.
+
+- **"Sacrifices a creature with the greatest power"** (Crackling Doom, Papalymo Totolymo, Consumed by Greed): a `sacrifices` entry with `greatest: true`, asked only when two or more creatures tie. `SacrificeChoice` offers only the tied creatures. "Sacrifice a creature with the greatest power" would read better than the generic prompt.
+- **Hideaway** (Mosswort Bridge, Spinerock Knoll, Fight Rigging): `cards`, goal `hideaway`, `exact`, max 1, among the top four library cards (`looked`). A hidden instant or sorcery is now cast when played (the engine picks its target).
+- **Read ahead** (The Elder Dragon War): `name`, goal `readAhead`, names "Chapter I" to "Chapter III". The Saga has no lore counters until the chapter is chosen.
+- **Monstrous Onslaught**: the existing `divide` sheet, `n` = X, with any creature as a candidate (opponents' first).
+- **Angel of the Ruins**: after the trigger's target, an `exile` up-to ask (max 1) for the second artifact or enchantment. The Angel itself is a candidate (it is an artifact creature).
+- **Master Transmuter**: the artifact returned as the cost is `cards`, goal `returnArtifact` (`exact`, max 1, battlefield cards), answered right after `Activate` and before anyone gets priority. Then the artifact put from hand reuses goal `heroToField` (zone hand, optional).
+- **Sai, Master Thopterist**: the two artifacts sacrificed as the cost: `cards`, goal `sacArtifacts`, `exact`, max 2, right after `Activate`. Asked only when there are more artifacts than the cost needs.
+- **Myr Battlesphere**: `cards`, goal `battlesphere`, the untapped Myr to tap (optional, any number). The engine's pick is all of them.
+- **Sublime Epiphany**'s "counter target activated or triggered ability": `name`, goal `counterAbility`, asked as the spell resolves; `names` are "{source} (yours / seat N)", top of the stack first, and `candidates` hold the stack item ids in the same order. Highlighting the stack item for the focused option would help.
+- Already asked before this round (no change): Ram Through's biting creature (`Cast.with`), Summon: Kujata's chapters (`damage` and `noBlock` asks, then a discard), Elder Gargaroth's mode (`modeAsks`).

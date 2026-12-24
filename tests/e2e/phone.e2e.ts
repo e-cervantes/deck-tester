@@ -817,11 +817,12 @@ describe('phone portrait UI', () => {
 
   it('confirms the mode of a "choose one" trigger', async () => {
     const { ctx, page, errors } = await newContext();
-    // Parapet Thrasher's attack trigger asks us to choose one (Reign of Dragons, seed 3).
+    // Parapet Thrasher's attack trigger asks us to choose one (Reign of Dragons, seed 3; one action later since
+    // Spinerock Knoll's hideaway became a choice in v0.69.0).
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 450));
+    }, effectSave(3, 451));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByTestId('mode-choice');
@@ -831,7 +832,7 @@ describe('phone portrait UI', () => {
     // Before the fix the confirm read the ticked mode after clearing it: an error toast, and the choice never applied.
     await sheet.waitFor({ state: 'detached' });
     expect(await page.locator('.toast').count()).toBe(0);
-    await expect.poll(async () => (await actionAt(page, 450))?.type).toBe('ChooseMode');
+    await expect.poll(async () => (await actionAt(page, 451))?.type).toBe('ChooseMode');
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -1197,6 +1198,177 @@ describe('phone portrait UI', () => {
     await page.screenshot({ path: `${SHOTS}/land-mana.png` });
     expect(errors).toEqual([]);
     await ctx.close();
+  });
+
+  describe('choices the engine used to make (claude-todo.md)', () => {
+    async function loadAt(seed: number, n: number, deck: string) {
+      const c = await newContext({ viewport: { width: 390, height: 780 } });
+      await c.page.addInitScript((game: string) => {
+        localStorage.setItem('deck-tester:current-game', game);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, effectSave(seed, n, deck));
+      await c.page.goto(URL);
+      await c.page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      return c;
+    }
+    /** Tap "Pass priority" (as a person would) until `target` shows. */
+    async function passUntil(page: Page, target: ReturnType<Page['locator']>) {
+      for (let k = 0; k < 20 && !(await target.isVisible()); k++) {
+        const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
+        if (await pass.isVisible()) await pass.tap();
+        await page.waitForTimeout(400);
+      }
+      await target.waitFor({ timeout: 6000 });
+    }
+
+    it('sacrifices one of the creatures tied for the greatest power', async () => {
+      // Revival Trance: an opponent's Crackling Doom, and two of our creatures share the greatest power.
+      const { ctx, page, errors } = await loadAt(4, 272, 'RevivalTranceFinalFantasyVi_FIC');
+      await page.getByTestId('sacrifice-prompt').waitFor({ timeout: 6000 });
+      const tied = page.locator('.my-half .tile.selected');
+      expect(await tied.count()).toBeGreaterThan(1);
+      await tied.first().tap();
+      await page.getByRole('button', { name: 'Sacrifice this creature' }).tap({ timeout: 4000 });
+      expect(await actionAt(page, 272)).toMatchObject({ type: 'SacrificeChoice' });
+      expect(await page.locator('.toast').allTextContents()).toEqual([]);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it('chooses the card Spinerock Knoll hides', async () => {
+      const { ctx, page, errors } = await loadAt(1, 206, 'ReignOfDragons_FDC');
+      const sheet = page.getByRole('dialog', { name: /Spinerock Knoll — choose 1/ });
+      await sheet.waitFor({ timeout: 6000 });
+      const options = sheet.getByTestId('upto-option');
+      expect(await options.count()).toBe(4);
+      expect(await page.getByTestId('upto-done').isDisabled()).toBe(true);
+      await options.nth(1).tap();
+      await page.getByTestId('upto-done').tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      expect(await actionAt(page, 206)).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it('chooses the chapter The Elder Dragon War starts at', async () => {
+      const { ctx, page, errors } = await loadAt(18, 491, 'ReignOfDragons_FDC');
+      const sheet = page.getByRole('dialog', { name: 'The Elder Dragon War' });
+      await sheet.waitFor({ timeout: 6000 });
+      const options = sheet.getByTestId('name-option');
+      expect((await options.allInnerTexts()).map((t: string) => t.trim())).toEqual(['Chapter I', 'Chapter II', 'Chapter III']);
+      await options.nth(1).tap();
+      await sheet.getByTestId('name-done').tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      expect(await actionAt(page, 491)).toEqual({ type: 'UpToChoice', x: 1 });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it('divides Monstrous Onslaught\'s damage', async () => {
+      const { ctx, page, errors } = await loadAt(67, 345, 'TramplesaurusRex_FDC');
+      const sheet = page.getByRole('dialog', { name: /Monstrous Onslaught — divide \d+ damage/ });
+      await sheet.waitFor({ timeout: 6000 });
+      const done = sheet.getByTestId('divide-done');
+      const plus = sheet.getByTestId('divide-plus');
+      // One point on the first two creatures, the rest on the first.
+      await plus.nth(1).tap();
+      for (let k = 0; k < 30 && (await done.isDisabled()); k++) await plus.nth(0).tap();
+      await done.tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      const first = await actionAt(page, 345);
+      expect(first).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it("chooses Angel of the Ruins' second artifact or enchantment", async () => {
+      const { ctx, page, errors } = await loadAt(5, 354, 'CallingAllAngels_FDC');
+      const sheet = page.getByRole('dialog', { name: /Angel of the Ruins — choose up to 1/ });
+      await sheet.waitFor({ timeout: 6000 });
+      await sheet.getByTestId('upto-option').first().tap();
+      await page.getByTestId('upto-done').tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      expect(await actionAt(page, 354)).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it("chooses the two artifacts Sai's cost sacrifices", async () => {
+      const { ctx, page, errors } = await loadAt(1, 185, 'KeenEngineering_FDC');
+      const sheet = page.getByRole('dialog', { name: /Sai, Master Thopterist — choose 2/ });
+      await sheet.waitFor({ timeout: 6000 });
+      const done = page.getByTestId('upto-done');
+      const options = sheet.getByTestId('upto-option');
+      await options.nth(0).tap();
+      expect(await done.isDisabled()).toBe(true);
+      await options.nth(1).tap();
+      expect(await done.innerText()).toBe('Confirm (2)');
+      await done.tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      expect(await actionAt(page, 185)).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      expect(await actionAt(page, 186)).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it('declines to tap Myr for Myr Battlesphere', async () => {
+      const { ctx, page, errors } = await loadAt(4, 204, 'KeenEngineering_FDC');
+      const sheet = page.getByRole('dialog', { name: /Myr Battlesphere — choose up to/ });
+      await sheet.waitFor({ timeout: 6000 });
+      const done = page.getByTestId('upto-done');
+      expect(await done.innerText()).toBe('Choose none');
+      await done.tap();
+      await sheet.waitFor({ state: 'hidden', timeout: 4000 });
+      expect(await actionAt(page, 204)).toEqual({ type: 'UpToChoice' });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it('activates Master Transmuter: the artifact to return, then the one to put onto the battlefield', async () => {
+      const { ctx, page, errors } = await loadAt(2, 1130, 'KeenEngineering_FDC');
+      await page.locator('.my-half [data-name="Master Transmuter"]').first().tap({ timeout: 6000 });
+      const activate = page.locator('.sheet button.primary:enabled').first();
+      await activate.tap({ timeout: 4000 });
+      expect(await actionAt(page, 1130)).toMatchObject({ type: 'Activate' });
+      const pay = page.getByRole('dialog', { name: /Master Transmuter — choose 1/ });
+      await pay.waitFor({ timeout: 6000 });
+      // Return Thought Vessel (a card, not a token), then put it back onto the battlefield.
+      await pay.getByTestId('upto-option').filter({ hasText: 'Thought Vessel' }).first().tap();
+      await page.getByTestId('upto-done').tap();
+      expect(await actionAt(page, 1131)).toMatchObject({ type: 'UpToChoice', id: expect.any(Number) });
+      const put = page.getByRole('dialog', { name: /Master Transmuter — choose up to 1/ });
+      await passUntil(page, put);
+      expect(await put.getByTestId('upto-option').allInnerTexts()).toEqual([expect.stringContaining('Thought Vessel')]);
+      await put.getByTestId('upto-option').first().tap();
+      await page.getByTestId('upto-done').tap();
+      await put.waitFor({ state: 'hidden', timeout: 4000 });
+      const save = JSON.parse(await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); return localStorage.getItem('deck-tester:current-game') ?? '{}'; }));
+      expect(save.actions.slice(1132).some((a: { type: string; id?: number }) => a.type === 'UpToChoice' && a.id !== undefined)).toBe(true);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+
+    it("chooses the ability Sublime Epiphany counters", async () => {
+      const { ctx, page, errors } = await loadAt(5, 1260, 'ScionsSpellcraftFinalFantasyXiv_FIC');
+      await page.locator('.hand .can [data-name="Sublime Epiphany"]').tap({ position: { x: 12, y: 32 }, timeout: 6000 });
+      const cast = page.getByRole('dialog', { name: 'Sublime Epiphany', exact: true });
+      await cast.waitFor({ timeout: 4000 });
+      await cast.getByTestId('mode-option').nth(1).tap();
+      await page.getByTestId('cast-modes').first().tap();
+      expect(await actionAt(page, 1260)).toMatchObject({ type: 'Cast', mode: 1 });
+      const pick = page.getByRole('dialog', { name: 'Sublime Epiphany' });
+      await passUntil(page, pick.getByTestId('name-option').first());
+      // Thancred Waters' and Authority of the Consuls' abilities are on the stack.
+      const names = (await pick.getByTestId('name-option').allInnerTexts()).join(' | ');
+      expect(names).toMatch(/Thancred Waters|Authority of the Consuls/);
+      await pick.getByTestId('name-option').first().tap();
+      await pick.getByTestId('name-done').tap();
+      await pick.waitFor({ state: 'hidden', timeout: 4000 });
+      const save = JSON.parse(await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); return localStorage.getItem('deck-tester:current-game') ?? '{}'; }));
+      expect(save.actions.slice(1261)).toContainEqual({ type: 'UpToChoice', x: 0 });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
   });
 
   it('taps a pain land for colourless mana without damage', async () => {

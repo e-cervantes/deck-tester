@@ -59,6 +59,10 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   coinPick: 'Choose the card that goes to the bottom of its owner\'s library. The other returns to the battlefield tapped.',
   blueMage: 'You may exile an instant or sorcery card from the defending player\'s graveyard and pay {3} to cast a copy of it.',
   dig: 'Choose the cards to put into your hand. The rest go to the bottom of your library.',
+  returnArtifact: 'Choose the artifact to return to its owner\'s hand to pay for this ability.',
+  sacArtifacts: 'Choose the artifacts to sacrifice to pay for this ability.',
+  battlesphere: 'You may tap any number of untapped Myr. This creature gets +1/+0 and deals 1 damage to the player or planeswalker it attacks for each.',
+  hideaway: 'Choose the card to exile face down. You may play it later without paying its mana cost. The rest go to the bottom of your library in a random order.',
   herb: 'You may sacrifice a creature. It returns to the battlefield with three +1/+1 counters.',
   wakandaField: 'Choose a permanent card to put onto the battlefield with an indestructible counter.',
   wakandaHand: 'Choose a permanent card to put into your hand. The rest go to your graveyard.',
@@ -100,6 +104,8 @@ export function namePrompt(goal: UpToGoal | undefined): string {
     case 'poolMix': return 'Choose the colours of the mana.';
     case 'chosen': return 'Choose for this permanent as it enters.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
+    case 'counterAbility': return 'Choose the ability to counter.';
+    case 'readAhead': return 'Read ahead: choose the chapter to start at. Earlier chapters are skipped.';
     default: return 'Choose one.';
   }
 }
