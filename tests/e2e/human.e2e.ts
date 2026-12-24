@@ -282,8 +282,14 @@ async function playGame(g: number): Promise<string | null> {
     save = await readSave(page);
     if (!save) return false; // the game is over (the save is removed)
     for (let i = session.actions.length; i < save.actions.length; i++) {
-      if (session.state.decider === 0) humanActs.add(i);
-      session.apply(save.actions[i]!);
+      const action = save.actions[i]!;
+      if (session.state.decider === 0) {
+        humanActs.add(i);
+        if (action.type === 'Activate' && session.state.objects[action.id]?.def.activated?.[action.ability]?.effects.some(e => e.k === 'attach')) {
+          decided.Equip = (decided.Equip ?? 0) + 1;
+        }
+      }
+      session.apply(action);
     }
     return true;
   };

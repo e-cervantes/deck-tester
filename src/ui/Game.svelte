@@ -22,6 +22,8 @@
     creatureStats,
     isCreature,
     legalActions,
+    activationQuote,
+    counterKind,
     modeOptions,
     pickOneOf,
     explainUnavailable,
@@ -496,6 +498,35 @@
   const FACE_DOWN = { id: 'face-down', name: 'Face-down card', type: 'sorcery', cost: { generic: 0 }, power: 0, toughness: 0 } as const;
 
   // ---- describing things ----
+  function equipPrice(a: Action) {
+    if (desktop || a.type !== 'Activate' || !a.target) return '';
+    const ab = gs.objects[a.id]?.def.activated?.[a.ability];
+    if (!ab?.effects.some(e => e.k === 'attach')) return '';
+    const quote = activationQuote(gs, a);
+    if (!quote) return '';
+    const mana = costText(quote.mana);
+    return [mana !== '0' && `{${mana.replace(/ /g, '}{')}}`, quote.life && `${quote.life} life`].filter(Boolean).join(' + ') || 'Free';
+  }
+
+  function copyLabel(item: GameState['stack'][number]) {
+    return desktop || !item.copy ? '' : item.copy.of === 'spell' ? 'Spell copy' : 'Ability copy';
+  }
+
+  function stackName(item: GameState['stack'][number]) {
+    return copyLabel(item) ? item.sourceName.replace(/ \(copy\)$/i, '') : item.sourceName;
+  }
+
+  function targetPromptName(item: GameState['stack'][number]) {
+    return [copyLabel(item), stackName(item)].filter(Boolean).join(' · ');
+  }
+
+  // Older noncreature cards such as Dragon's Hoard keep named counters in counters.
+  // Never relabel a creature's +1/+1 counters or combine separate pools.
+  function storedCounterKind(o: GameObject) {
+    if (desktop || o.charge !== undefined || !o.counters || o.def.station || o.def.type === 'creature' || isCreature(o)) return;
+    return counterKind(o.def);
+  }
+
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
@@ -549,8 +580,10 @@
           return `Discard this card · ${cost} · ${abilityText(ab)}`;
         }
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
-        // Equip names its cost, and its restriction when a card has more than one (Wrecking Ball Arm: legendary {3} or {7}).
-        const equip = ab?.effects.some((e) => e.k === 'attach') ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''} {${ab.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : '';
+        // Group headings have no target. Quote only real actions on mobile.
+        const price = desktop ? `{${ab?.mana ? costText(ab.mana).replace(/ /g, '}{') : '0'}}` : equipPrice(a);
+        const equip = ab?.effects.some(e => e.k === 'attach')
+          ? `Equip${ab.targetFilter?.legendary ? ' legendary creature' : ''}${price ? ' ' + price : ''}` : '';
         // Zack Fair: name the creature in the sentence instead of a trailing arrow.
         if (ab?.effects.some((e) => e.k === 'zackPass')) {
           return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
@@ -1122,6 +1155,7 @@
 {#snippet tiles(list: Stack[], size: 'xs' | 'sm' | 'md')}
   {#each list as st (st.o.id)}
     {@const o = st.o}
+    {const stored = $derived(storedCounterKind(o))}
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
     <span class="host" class:combatSource={combatSources.has(o.id)} data-drop={'object-' + o.id} class:aimable={targets.has('object-' + o.id)} class:locked={hovered === 'object-' + o.id} data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
@@ -1130,7 +1164,7 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={stored ? 0 : o.counters} shield={o.shield ?? 0} damage={o.damage} charge={stored ? o.counters : o.charge}
         loyalty={!desktop && o.def.type === 'planeswalker' ? o.loyalty : undefined}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
@@ -1222,9 +1256,16 @@
     {#if !gs.stack.length && desktop}<p class="empty small dim">No spells or abilities pending.</p>{/if}
     {#each [...gs.stack].reverse() as item (item.id)}
       {@const src = gs.objects[item.objectId ?? item.source]}
+      {const copy = $derived(copyLabel(item))}
       <button class="item" data-drop={'item-' + item.id} class:aimable={targets.has('item-' + item.id)} class:locked={hovered === 'item-' + item.id} onpointerenter={() => src && desktop && (inspected = src.def)} onfocus={() => src && desktop && (inspected = src.def)} data-item={item.id} onclick={() => src && tapCard(src.id)} data-testid="stack-item">
         {#if src}<span class="stacktile"><CardTile def={src.def} size="xs" {showImages} /></span>{/if}
-        <span class="grow"><b>{item.sourceName}</b> <span class="dim">{names[item.controller]}</span>{#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {stackEffect(item)}</span>{/if}{#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}{#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}</span>
+        <span class="grow">
+          {#if copy}<span class="copybadge" data-testid="stack-copy">{copy}</span>{/if}
+          <b>{stackName(item)}</b> <span class="dim">{names[item.controller]}</span>
+          {#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{#if !copy}{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {/if}{stackEffect(item)}</span>{/if}
+          {#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}
+          {#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}
+        </span>
       </button>
     {/each}
     {#each (desktop ? landShow : []) as l (l.key)}
@@ -1456,7 +1497,7 @@
     {:else if mySacrifice}
       <b class="result discardask" data-testid="sacrifice-prompt">Sacrifice {mySacrifice.n > 1 ? `${mySacrifice.n} creatures` : 'a creature'}: tap one of yours</b>
     {:else if myTargetAsk}
-      <b class="result discardask">{myTargetAsk.item.sourceName}: choose a target</b>
+      <b class="result discardask">{targetPromptName(myTargetAsk.item)}: choose a target</b>
       <button class="primary orb" onclick={() => (targetHidden = null)} data-testid="primary-target">Choose</button>
     {:else if myModeAsk}
       <b class="result discardask">{myModeAsk.item.sourceName}: choose one</b>
@@ -1776,11 +1817,14 @@
   </Sheet>
 {:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
   {@const g = groupTargets(myTargetAsk.actions)}
-  <Sheet title={`${myTargetAsk.item.sourceName} — choose a target`} onClose={() => (targetHidden = myTargetAsk.item.id)}>
+  <Sheet title={`${targetPromptName(myTargetAsk.item)} — choose a target`} onClose={() => (targetHidden = myTargetAsk.item.id)}>
     {const controller = $derived(myTargetAsk.item.ability.targetFilter?.controller)}
     <div data-testid="target-choice" class="modes">
       {#if typeof controller === 'number' && myTargetAsk.decline}<p>Choose a creature controlled by {names[controller]}, or none.</p>{/if}
       <p class="dim small">{abilityText(myTargetAsk.item.ability)}</p>
+      {#if !desktop && myTargetAsk.item.copy && myTargetAsk.item.target}
+        <div>Original target · {targetLabel(gs, names, myTargetAsk.item.target)}</div>
+      {/if}
       {#each g.groups as grp (grp.head)}
         <div class="grouphead">{grp.head}</div>
         {#each grp.items as a}<button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>{/each}
@@ -1790,6 +1834,7 @@
   </Sheet>
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
+  {const stored = $derived(sheetOnField && storedCounterKind(o))}
   {@const allOpts = optionsFor(o.id)}
   {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
@@ -1815,7 +1860,7 @@
       {/if}
     {/if}
     <div class="detail" class:compact={!desktop}>
-      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
+      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={stored ? 0 : o.counters} damage={o.damage}
         creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
       {#if desktop}
         <div class="grow rules">
@@ -1870,7 +1915,7 @@
     {#each gs.stack.filter((i) => (i.objectId ?? i.source) === o.id) as item (item.id)}
       {@const tgt = item.target}
       <div class="now" data-testid="on-stack">
-        <div class="nowhead">On the stack · {names[item.controller]}</div>
+        <div class="nowhead">{copyLabel(item) || 'On the stack'} · {names[item.controller]}</div>
         {#if tgt?.t === 'object' && gs.objects[tgt.id]}<button class="ghost small linkish" onclick={() => tapCard(tgt.id)}>Targets {targetLabel(gs, names, tgt)} ›</button>
         {:else if tgt?.t === 'item'}
           {@const hit = gs.stack.find((i) => i.id === tgt.id)}
@@ -1888,8 +1933,10 @@
           {#if o.def.type === 'planeswalker'}<div>Loyalty · {o.loyalty}</div>{/if}
           {#if o.def.station}
             <div>Station · {o.charge ?? 0}/{o.def.station.at} charge counters · {isCreature(o) ? 'Artifact creature' : 'Spacecraft'}</div>
+          {:else if stored && stored !== 'plan' && stored !== 'soul'}
+            <div>{o.counters} {stored} {o.counters === 1 ? 'counter' : 'counters'}</div>
           {:else if o.charge !== undefined}
-            <div>Counters · {o.charge}</div>
+            <div>{o.charge} {counterKind(o.def) ?? ''} {o.charge === 1 ? 'counter' : 'counters'}</div>
           {/if}
           {#if o.linked?.length}<div>Linked cards · {o.linked.length}</div>{/if}
           {#if gs.bottoms?.includes(o.id)}<div>Next end step · Goes to the bottom of the library and its controller draws a card</div>{/if}
@@ -1997,13 +2044,16 @@
         <div class="modepick" data-testid="target-pick">
           {#each tg.items as a}
             {@const k = `${key}|${JSON.stringify((a as Extract<Action, { type: 'Activate' }>).target)}`}
+            {const price = $derived(equipPrice(a))}
             <button class="modeopt" class:on={pickedAct === k} aria-pressed={pickedAct === k} onclick={() => (pickedAct = pickedAct === k ? null : k)} data-testid="target-option">
               <span class="tick radio">{pickedAct === k ? '✓' : ''}</span><span>{targetLabel(gs, names, (a as Extract<Action, { type: 'Activate' }>).target!)}</span>
+              {#if price}<span class="equipprice">{price}</span>{/if}
             </button>
           {/each}
         </div>
       {/each}
-      <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { pickedAct = null; act(a); } }} data-testid="confirm-target">{sel ? `Activate → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
+      {const selectedPrice = $derived(sel && equipPrice(sel))}
+      <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { pickedAct = null; act(a); } }} data-testid="confirm-target">{sel ? `${selectedPrice ? 'Equip ' + selectedPrice : 'Activate'} → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
     {/each}
     {#each g.groups as grp (grp.head)}
       <div class="grouphead">{grp.head}</div>
@@ -2314,6 +2364,9 @@
   .choice-summary strong { color: #b6f2dc; font-size: 15px; }
   .choice-summary span { flex-basis: 100%; color: #d2def0; line-height: 1.4; }
   .modeopt { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff08; color: inherit; }
+  .equipprice, .copybadge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+  .equipprice { margin-left: auto; flex: none; color: var(--gold); background: #e8c36a20; }
+  .copybadge { color: #bceaff; background: #235070; }
   .modeopt.on { border-color: var(--gold); background: #e8c36a22; }
   .modeopt:disabled { opacity: 0.45; }
   .abilityhead { font-weight: 650; margin: 10px 0 2px; line-height: 1.35; }

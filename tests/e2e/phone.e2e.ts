@@ -654,6 +654,109 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  async function resumePhoneGame(seed: number, index: number, deck: string, speed = 'instant') {
+    const game = await newContext({ speed });
+    await game.page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(seed, index, deck));
+    await game.page.goto(URL);
+    await game.page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    return game;
+  }
+
+  it('quotes a single free Equip before tapping Helitrooper', async () => {
+    const { ctx, page, errors } = await resumePhoneGame(8, 134, 'LimitBreakFinalFantasyVii_FIC');
+    await page.getByTestId('my-support').locator('[data-name="Hero\'s Heirloom"]').tap({ timeout: 5000 });
+    await page.getByRole('button', { name: /Equip Free.*Helitrooper/ }).tap({ timeout: 4000 });
+    expect(await actionAt(page, 134)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('updates the Equip quote when switching between free and paid targets', async () => {
+    const { ctx, page, errors } = await resumePhoneGame(8, 216, 'LimitBreakFinalFantasyVii_FIC');
+    await page.locator('.my-half [data-oids="6"] [data-name="Helitrooper"]').tap({ timeout: 5000 });
+    await page.getByRole('button', { name: /Equipped with Hero's Heirloom/ }).tap({ timeout: 4000 });
+    const opts = page.getByTestId('target-option');
+    const free = opts.filter({ hasText: 'Helitrooper' });
+    const paid = opts.filter({ hasText: 'Zack Fair' });
+    expect(await free.innerText()).toContain('Free');
+    expect(await paid.innerText()).toContain('{2}');
+    const confirm = page.getByTestId('confirm-target');
+    await paid.tap();
+    expect(await confirm.innerText()).toContain('Equip {2}');
+    await paid.tap();
+    expect(await confirm.isDisabled()).toBe(true);
+    await free.tap();
+    expect(await confirm.innerText()).toContain('Equip Free');
+    await page.screenshot({ path: `${SHOTS}/equip-prices.png` });
+    await confirm.tap();
+    expect(await actionAt(page, 216)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('distinguishes two ability copies from the original trigger', async () => {
+    const { ctx, page, errors } = await resumePhoneGame(26, 300, 'TheFantasticFour_MSC', 'normal');
+    await page.locator('.my-half [data-oids="1"] [data-name="Mister Fantastic"]').tap({ timeout: 5000 });
+    await page.getByRole('button', { name: /copy a triggered ability you control twice/i }).tap({ timeout: 5000 });
+    const rows = page.getByTestId('stack-item').filter({ hasText: 'Namor, Atlantean King' });
+    const badges = rows.getByTestId('stack-copy');
+    await badges.nth(1).waitFor({ timeout: 10000 });
+    expect(await badges.allTextContents()).toEqual(['Ability copy', 'Ability copy']);
+    expect(await rows.count()).toBe(3);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('marks a spell copy on the stack and in the card sheet', async () => {
+    const { ctx, page, errors } = await resumePhoneGame(3, 368, 'TheFantasticFour_MSC');
+    const badge = page.getByTestId('stack-copy');
+    await badge.waitFor({ timeout: 5000 });
+    expect(await badge.innerText()).toBe('Spell copy');
+    const copy = page.getByTestId('stack-item').filter({ has: badge });
+    expect(await copy.innerText()).toContain('Deep Analysis');
+    expect(await copy.innerText()).not.toContain('Trigger:');
+    await page.screenshot({ path: `${SHOTS}/spell-copy.png` });
+    await copy.tap();
+    expect(await page.getByTestId('on-stack').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Spell copy')]));
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  for (const bot of [1, 2]) {
+    it(`lets a spell copy ${bot === 1 ? 'keep' : 'change'} its original target`, async () => {
+      const { ctx, page, errors } = await resumePhoneGame(10, 576, 'TheFantasticFour_MSC');
+      const dialog = page.getByRole('dialog', { name: /Spell copy · Recurring Insight/ });
+      await dialog.waitFor({ timeout: 5000 });
+      expect(await dialog.innerText()).toContain('Original target · Bot 1');
+      await dialog.getByRole('button', { name: `Bot ${bot}`, exact: true }).tap();
+      expect(await actionAt(page, 576)).toMatchObject({ type: 'ChooseTarget', item: 85, target: { t: 'player', id: bot } });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  for (const [seed, index, deck, card, kind] of [
+    [4, 206, 'WeAreTheBorg_TRC', 'Conquest Mission', 'quest'],
+    [12, 152, 'DraconicDestruction_SCD', "Dragon's Hoard", 'gold'],
+    [10, 322, 'CallingAllAngels_FDC', 'Tome of Legends', 'page'],
+  ] as const) {
+    it(`names ${kind} counters on the battlefield and in the card sheet`, async () => {
+      const { ctx, page, errors } = await resumePhoneGame(seed, index, deck);
+      const tile = page.locator(`.my-half [data-name="${card}"]`);
+      await tile.waitFor({ timeout: 5000 });
+      const chip = tile.getByTestId('charge');
+      expect(await chip.innerText()).toBe(`1 ${kind}`);
+      expect(await chip.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await tile.tap();
+      expect(await page.getByTestId('now').innerText()).toContain(`1 ${kind} counter`);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
   it('confirms Equip on the selected creature when there are multiple targets', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => {
@@ -687,6 +790,7 @@ describe('phone portrait UI', () => {
     const items = stack.getByTestId('stack-item');
     await items.first().waitFor({ timeout: 5000 });
     expect(await items.count()).toBe(4);
+    expect(await stack.getByTestId('stack-copy').count()).toBe(0);
     await stack.getByRole('button', { name: 'Review combat' }).tap({ timeout: 4000 });
     const review = page.getByRole('dialog', { name: 'Combat review' });
     expect(await review.locator('.matchup').count()).toBeGreaterThan(1);
