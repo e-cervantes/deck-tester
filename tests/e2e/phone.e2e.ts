@@ -68,7 +68,7 @@ async function primaryEnabled(page: Page) {
     '[data-testid=scry-top]', '[data-testid=search-options] button.primary',
     '[data-testid=target-choice] button.primary', '[data-testid=upto-done]:enabled',
     '[data-testid=mode-choice] button', '[data-testid=search-none]',
-    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]',
+    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]', '[data-testid=play-none]',
     '[data-testid=name-done]:enabled', '[data-testid=name-options]:not(:has([aria-pressed=true])) [data-testid=name-option]',
     // Exact choices need ticks before Confirm enables. The adjacent picture only previews the card.
     '.sheet:has([data-testid=upto-done]:disabled) [data-testid=upto-options] [aria-pressed=false]:enabled',
@@ -1223,6 +1223,254 @@ describe('phone portrait UI', () => {
   });
 
   /** Open a seeded game on the phone at our decision, images off. */
+  // Choices the engine used to make (claude-todo.md items 1-5 and 16), each met by seat 0 with a 100% deck in all four seats.
+  describe('choices the engine used to make', () => {
+    /** The saved game opened on the phone, with the actions the app saves from then on. */
+    async function openSave(save: string) {
+      const c = await newContext();
+      const start = JSON.parse(save).actions.length as number;
+      await c.page.addInitScript((game: string) => {
+        localStorage.setItem('deck-tester:current-game', game);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, save);
+      await c.page.goto(URL);
+      await c.page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      await c.page.getByTestId('game').waitFor();
+      const saved = async (): Promise<any[]> =>
+        c.page.evaluate((n: number) => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          return JSON.parse(localStorage.getItem('deck-tester:current-game') ?? '{"actions":[]}').actions.slice(n);
+        }, start);
+      /** The app wrote an action like this one after the save was opened. */
+      const did = async (like: Record<string, unknown>) =>
+        expect.poll(async () => (await saved()).some((a) => Object.entries(like).every(([k, v]) => JSON.stringify(a[k]) === JSON.stringify(v))), { timeout: 8000 }).toBe(true);
+      const sheet = (name: RegExp) => c.page.getByRole('dialog', { name });
+      /** Tick this option of a "choose cards" sheet (the picture beside it only previews the card). */
+      const tick = (name: string, nth = 0) => c.page.getByTestId('upto-option').filter({ hasText: name }).nth(nth).tap();
+      const done = async () => {
+        expect(await c.page.locator('.toast').allTextContents()).toEqual([]);
+        expect(c.errors).toEqual([]);
+        await c.ctx.close();
+      };
+      /** Tap one of our permanents, which opens its sheet. */
+      const permanent = async (name: string) => {
+        await c.page.locator(`.my-half [data-name="${name}"]`).first().tap({ timeout: 8000 });
+        await sheet(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).waitFor();
+      };
+      /** Our spell or ability is on the stack: pass priority until this shows. */
+      const resolve = async (shown: any) => {
+        for (let k = 0; k < 6; k++) {
+          if (await shown.waitFor({ timeout: 2000 }).then(() => true, () => false)) return;
+          const pass = c.page.locator('[data-testid=primary]:enabled');
+          if (await pass.count()) await pass.tap({ timeout: 2000 }).catch(() => {});
+        }
+        await shown.waitFor({ timeout: 2000 });
+      };
+      return { ...c, saved, did, sheet, tick, done, permanent, resolve };
+    }
+
+    it('sacrifices the chosen one of two creatures tied for the greatest power', async () => {
+      const g = await openSave(effectSave(4, 272, 'RevivalTranceFinalFantasyVi_FIC'));
+      expect(await g.page.getByTestId('sacrifice-prompt').innerText()).toContain('greatest power');
+      await g.permanent('The Blackjack');
+      await g.page.getByRole('button', { name: 'Sacrifice this creature' }).tap();
+      await g.did({ type: 'SacrificeChoice', id: 401 });
+      await g.done();
+    });
+
+    it('hides the chosen card with hideaway, and only its player sees it in exile', async () => {
+      const g = await openSave(effectSave(2, 373, 'TramplesaurusRex_FDC'));
+      await g.sheet(/Mosswort Bridge — choose 1/).waitFor();
+      expect(await g.page.getByTestId('upto-option').count()).toBe(4);
+      expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
+      await g.tick('Ram Through');
+      await g.page.getByTestId('upto-done').tap();
+      await g.did({ type: 'UpToChoice', id: 56 });
+      await g.page.getByTestId('my-library').tap();
+      const zones = g.sheet(/Graveyard & exile/);
+      await zones.getByRole('button', { name: /^Exile/ }).tap();
+      expect(await zones.innerText()).toMatch(/Ram Through[\s\S]*Face down|Face down[\s\S]*Ram Through/);
+      await g.done();
+    });
+
+    for (const cast of [true, false]) {
+      it(`${cast ? 'casts' : "doesn't cast"} the hidden card when Mosswort Bridge offers it`, async () => {
+        const g = await openSave(effectSave(6, 327, 'TramplesaurusRex_FDC'));
+        await g.page.getByTestId('my-resources').locator('[data-name="Mosswort Bridge"]').first().tap({ timeout: 8000 });
+        await g.page.getByTestId('land-view').locator('[data-name="Mosswort Bridge"]').tap();
+        await g.page.getByRole('button', { name: /play the hidden card/i }).first().tap({ timeout: 5000 });
+        await g.resolve(g.page.getByTestId('play-prompt'));
+        if (cast) {
+          const option = g.page.getByTestId('play-option').first();
+          if ((await option.getAttribute('aria-pressed')) !== 'true') await option.tap();
+          await g.page.getByTestId('play-done').tap();
+          await g.did({ type: 'Cast', gy: 'exile' });
+        } else {
+          await g.page.getByTestId('play-none').tap();
+          await expect.poll(async () => (await g.saved()).some((a) => a.type === 'UpToChoice' && a.id === undefined)).toBe(true);
+          expect((await g.saved()).some((a) => a.type === 'Cast')).toBe(false);
+        }
+        await g.done();
+      });
+    }
+
+    it('taps only the chosen Myr for Myr Battlesphere', async () => {
+      const g = await openSave(effectSave(4, 204, 'KeenEngineering_FDC'));
+      await g.sheet(/Myr Battlesphere — choose up to 4/).waitFor();
+      await g.tick('Myr', 0);
+      await g.tick('Myr', 1);
+      await g.page.getByTestId('upto-done').tap();
+      await g.did({ type: 'UpToChoice', id: 403 });
+      const ids = (await g.saved()).filter((a) => a.type === 'UpToChoice').map((a) => a.id);
+      expect(ids.slice(0, 3)).toEqual([402, 403, undefined]);
+      await g.done();
+    });
+
+    it("pays Sai's cost with the two chosen artifacts", async () => {
+      const g = await openSave(effectSave(1, 678, 'KeenEngineering_FDC'));
+      await g.permanent('Sai, Master Thopterist');
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.sheet(/Sai, Master Thopterist — choose 2/).waitFor({ timeout: 8000 });
+      const names = await g.page.getByTestId('upto-option').allInnerTexts();
+      expect(names.length).toBeGreaterThan(2);
+      await g.page.getByTestId('upto-option').nth(names.length - 1).tap();
+      expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
+      await g.page.getByTestId('upto-option').nth(names.length - 2).tap();
+      await g.page.getByTestId('upto-done').tap();
+      await expect.poll(async () => (await g.saved()).filter((a) => a.type === 'UpToChoice' && a.id !== undefined).length).toBe(2);
+      await g.done();
+    });
+
+    it('returns the chosen artifact for Master Transmuter', async () => {
+      const g = await openSave(effectSave(6, 756, 'KeenEngineering_FDC'));
+      await g.permanent('Master Transmuter');
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.sheet(/Master Transmuter — choose 1/).waitFor({ timeout: 8000 });
+      await g.tick('Mazemind Tome');
+      await g.page.getByTestId('upto-done').tap();
+      await g.did({ type: 'UpToChoice', id: 20 });
+      // The Tome is in hand now, and may go straight back to the battlefield. We decline.
+      await g.resolve(g.sheet(/Master Transmuter — choose up to 1/));
+      expect(await g.page.getByTestId('upto-option').filter({ hasText: 'Mazemind Tome' }).count()).toBe(1);
+      await g.page.getByTestId('upto-done').tap();
+      await expect.poll(() => g.page.locator('.hand [data-name="Mazemind Tome"]').count()).toBe(1);
+      await g.done();
+    });
+
+    it('taps the chosen artifacts for Whirler Rogue', async () => {
+      const g = await openSave(effectSave(5, 360, 'KeenEngineering_FDC'));
+      await g.permanent('Whirler Rogue');
+      await g.page.getByTestId('target-option').first().tap();
+      await g.page.getByTestId('confirm-target').tap();
+      await g.sheet(/Whirler Rogue — choose 2/).waitFor({ timeout: 8000 });
+      const options = g.page.getByTestId('upto-option');
+      expect(await options.count()).toBeGreaterThan(2);
+      await options.nth(1).tap();
+      await options.nth(2).tap();
+      await g.page.getByTestId('upto-done').tap();
+      await expect.poll(async () => (await g.saved()).filter((a) => a.type === 'UpToChoice' && a.id !== undefined).length).toBe(2);
+      await g.done();
+    });
+
+    it("exiles the chosen second target of Angel of the Ruins", async () => {
+      const g = await openSave(effectSave(23, 286, 'RevivalTranceFinalFantasyVi_FIC'));
+      await g.sheet(/Angel of the Ruins — choose up to 1/).waitFor();
+      await g.tick('Talisman of Conviction');
+      await g.page.getByTestId('upto-done').tap();
+      await g.did({ type: 'UpToChoice', id: 177 });
+      await g.done();
+    });
+
+    it('divides the damage of Monstrous Onslaught', async () => {
+      const g = await openSave(effectSave(67, 345, 'TramplesaurusRex_FDC'));
+      await g.sheet(/Monstrous Onslaught — divide 12 damage/).waitFor();
+      // Only opponents' creatures name their player beside the size.
+      const row = (name: string) => g.page.locator('[data-testid=divide-options] .holdrow').filter({ hasText: name }).filter({ hasText: '·' }).getByTestId('divide-plus');
+      for (let k = 0; k < 11; k++) await row('Ghalta, Primal Hunger').tap();
+      await row('Scavenging Ooze').tap();
+      await g.page.getByTestId('divide-done').tap();
+      await g.did({ type: 'UpToChoice', id: 300, x: 11 });
+      await g.did({ type: 'UpToChoice', id: 320, x: 1 });
+      await g.done();
+    });
+
+    it('starts The Elder Dragon War at the chosen chapter', async () => {
+      const g = await openSave(effectSave(34, 77, 'ReignOfDragons_FDC'));
+      await g.sheet(/The Elder Dragon War/).waitFor();
+      expect(await g.page.getByTestId('name-prompt').innerText()).toContain('Read ahead');
+      const options = g.page.getByTestId('name-option');
+      expect(await options.nth(1).innerText()).toContain('Chapter II: Discard any number of cards');
+      await options.nth(1).tap();
+      await g.page.getByTestId('name-done').tap();
+      await g.did({ type: 'UpToChoice', x: 1 });
+      // Chapter II resolves: choose the cards to discard.
+      await g.page.getByTestId('upto-options').waitFor({ timeout: 8000 });
+      await g.done();
+    });
+
+    it('counters the chosen ability with Sublime Epiphany', async () => {
+      const g = await openSave(effectSave(28, 724, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      await g.page.locator('.hand .can [data-name="Sublime Epiphany"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.getByTestId('mode-option').nth(1).tap();
+      await g.page.getByTestId('cast-modes').first().tap();
+      await g.page.getByTestId('name-prompt').waitFor({ timeout: 8000 });
+      expect(await g.page.getByTestId('name-prompt').innerText()).toContain('ability to counter');
+      const option = g.page.getByTestId('name-option').nth(1);
+      expect(await option.innerText()).toMatch(/Bastion of Remembrance \(.+\):/);
+      await option.tap();
+      await g.page.getByTestId('name-done').tap();
+      await g.did({ type: 'UpToChoice', x: 1 });
+      await g.done();
+    });
+
+    it('returns the chosen creature card with the gift of Consumed by Greed', async () => {
+      const g = await openSave(effectSave(19, 129, 'WretchedRanks_FDC'));
+      await g.page.locator('.hand .can [data-name="Consumed by Greed"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.getByRole('button', { name: /gift promised/ }).first().tap();
+      await g.sheet(/Consumed by Greed — choose 1/).waitFor({ timeout: 8000 });
+      const last = g.page.getByTestId('upto-option').last();
+      const name = ((await last.innerText()).split(' (')[0] ?? '').replace('✓', '').trim();
+      await last.tap();
+      await g.page.getByTestId('upto-done').tap();
+      await expect.poll(() => g.page.locator(`.hand [data-name="${name}"]`).count()).toBeGreaterThan(0);
+      await g.done();
+    });
+
+    it('asks before Ruin Grinder discards the hand', async () => {
+      const g = await openSave(effectSave(2, 704, 'RevivalTranceFinalFantasyVi_FIC'));
+      await g.page.getByTestId('may-prompt').waitFor();
+      expect(await g.page.getByTestId('may-prompt').innerText()).toContain('Discard your hand and draw 7 cards');
+      await g.page.getByTestId('may-yes').tap();
+      await g.did({ type: 'UpToChoice', x: 1 });
+      await expect.poll(() => g.page.locator('.hand .slot').count()).toBeGreaterThanOrEqual(7);
+      await g.done();
+    });
+
+    it("sets Pavel Chekov's draws", async () => {
+      const g = await openSave(effectSave(1, 583, 'LandingParty_TRC'));
+      await g.sheet(/Pavel Chekov/).waitFor();
+      await g.page.getByTestId('name-option').filter({ hasText: 'Reveal until a nonland card' }).tap();
+      await g.page.getByTestId('name-done').tap();
+      await g.did({ type: 'UpToChoice', x: 2 });
+      await g.done();
+    });
+
+    it('puts the two chosen cards of Dig Through Time into the hand', async () => {
+      const g = await openSave(effectSave(2, 1053, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      await g.page.locator('.hand .can [data-name="Dig Through Time"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.resolve(g.sheet(/Dig Through Time — choose 2/));
+      const options = g.page.getByTestId('upto-option');
+      expect(await options.count()).toBe(7);
+      await options.nth(5).tap();
+      expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
+      await options.nth(6).tap();
+      await g.page.getByTestId('upto-done').tap();
+      await expect.poll(async () => (await g.saved()).filter((a) => a.type === 'UpToChoice' && a.id !== undefined).length).toBe(2);
+      await g.done();
+    });
+  });
+
   async function openLands(save: string) {
     const c = await newContext({ viewport: { width: 390, height: 780 } });
     await c.page.addInitScript((s: string) => {

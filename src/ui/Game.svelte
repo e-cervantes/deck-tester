@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
+  import { chapterText, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -778,6 +778,21 @@
   }
   /** The ticked option of a 'name' ask (colour, type or mode), confirmed with its button. */
   let namePick = $state<number | null>(null);
+  /** What an option of a 'name' ask stands for, where its name alone does not say (a Saga's chapter, an ability on the stack). */
+  function nameLabel(ask: NonNullable<typeof myUpTo>, label: string, k: number): string {
+    if (ask.goal === 'readAhead' && ask.source !== undefined) {
+      const text = chapterText(gs.objects[ask.source]?.def.text, k);
+      return text ? `${label}: ${text}` : label;
+    }
+    if (ask.goal === 'counterAbility') {
+      const item = gs.stack.find((i) => i.id === ask.carry?.[k]);
+      if (item) return `${stackName(item)} (${names[item.controller]}): ${abilityText(item.ability)}`;
+    }
+    return label;
+  }
+  /** Hideaway: the ways to play the hidden card now, and the ticked one. */
+  const playNow = $derived(myUpTo?.what === 'play' ? legal.filter((a) => a.type === 'Cast' || a.type === 'PlayLand') : []);
+  let playPick = $state<number | null>(null);
   /** A trigger's "choose one" waiting on the mode sheet: the ticked option. */
   let triggerMode = $state<number | null>(null);
   const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
@@ -1475,7 +1490,7 @@
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myUpTo}
-      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
       <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
@@ -1495,7 +1510,7 @@
     {:else if myTapAsk}
       <b class="result discardask" data-testid="tap-prompt">Tap {myTapAsk.n} more creature{myTapAsk.n > 1 ? 's' : ''} for the cost: tap one of yours</b>
     {:else if mySacrifice}
-      <b class="result discardask" data-testid="sacrifice-prompt">Sacrifice {mySacrifice.n > 1 ? `${mySacrifice.n} creatures` : 'a creature'}: tap one of yours</b>
+      <b class="result discardask" data-testid="sacrifice-prompt">Sacrifice {mySacrifice.n > 1 ? `${mySacrifice.n} creatures` : mySacrifice.greatest ? 'a creature with the greatest power' : 'a creature'}: tap one of yours</b>
     {:else if myTargetAsk}
       <b class="result discardask">{targetPromptName(myTargetAsk.item)}: choose a target</b>
       <button class="primary orb" onclick={() => (targetHidden = null)} data-testid="primary-target">Choose</button>
@@ -1660,11 +1675,29 @@
     <div class="holdlist" data-testid="name-options">
       {#each myUpTo.names ?? [] as label, k (k)}
         <button class="modeopt grow" class:on={namePick === k} aria-pressed={namePick === k} onclick={() => (namePick = k)} data-testid="name-option">
-          <span class="tick">{namePick === k ? '✓' : ''}</span><span>{label}</span>
+          <span class="tick">{namePick === k ? '✓' : ''}</span><span>{nameLabel(myUpTo, label, k)}</span>
         </button>
       {/each}
     </div>
     <button class="primary" disabled={namePick === null} onclick={() => { const x = namePick ?? 0; namePick = null; act({ type: 'UpToChoice', x }); }} data-testid="name-done">Confirm</button>
+  </Sheet>
+{:else if myUpTo && myUpTo.what === 'play' && upToHidden !== upToKey(myUpTo)}
+  {@const hidden = gs.objects[myUpTo.candidates[0] ?? -1]}
+  {@const picked = playNow.length === 1 ? 0 : playPick}
+  <Sheet title={`${myUpTo.sourceName} — hidden card`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small" data-testid="play-prompt">You may play {hidden?.def.name ?? 'the hidden card'} without paying its mana cost. If you don't, it stays hidden.</p>
+    {#if hidden}
+      <CardTile def={hidden.def} tapped={false} size="sm" {showImages} onclick={() => preview(hidden.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+    {/if}
+    <div class="holdlist" data-testid="play-options">
+      {#each playNow as a, k (k)}
+        <button class="modeopt grow" class:on={picked === k} aria-pressed={picked === k} onclick={() => (playPick = k)} data-testid="play-option">
+          <span class="tick">{picked === k ? '✓' : ''}</span><span>{optionLabel(a)}</span>
+        </button>
+      {/each}
+    </div>
+    <button class="primary" disabled={picked === null || !playNow[picked]} onclick={() => { const a = playNow[picked ?? 0]!; playPick = null; void act(a); }} data-testid="play-done">{hidden?.def.type === 'land' ? 'Play it' : 'Cast it'}</button>
+    <button class="ghost" onclick={() => { playPick = null; void act({ type: 'UpToChoice' }); }} data-testid="play-none">Don't play it</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
   {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}

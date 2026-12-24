@@ -4,11 +4,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Engine: choices the engine still makes for the player
 
-1. "Greatest power" sacrifices: the engine picks the creature.
-2. Hideaway: the engine picks the hidden card, and playing it puts it onto the battlefield instead of casting it.
-3. Older targets and modes: Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead.
-4. Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.
-5. The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").
+1. ~~"Greatest power" sacrifices: the engine picks the creature.~~ Done in v0.69.0.
+2. ~~Hideaway: the engine picks the hidden card, and playing it puts it onto the battlefield instead of casting it.~~ Done in v0.69.0.
+3. ~~Older targets and modes: Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead.~~ Done in v0.69.0. Ram Through, Elder Gargaroth and Summon: Kujata already asked.
+4. ~~Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.~~ Done in v0.69.0. Also the permanents tapped as a cost (Whirler Rogue, Relic of Legends, Captain Janeway, Endgame).
+5. ~~The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").~~ Done in v0.69.0. All five modes were built in v0.57.0; the caster now also picks the ability it counters.
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 
@@ -27,19 +27,19 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Docs
 
-15. Stale lines in `docs/PLAN.md` "Known limitations":
+15. ~~Stale lines in `docs/PLAN.md` "Known limitations":
     - "Creatures cannot attack planeswalkers yet" (built in Round 49).
     - "Effects with up to N targets beyond the first still pick for you" (mostly player choices now).
-    - "No layers or replacement effects beyond the commander one" (life-gain replacement exists).
+    - "No layers or replacement effects beyond the commander one" (life-gain replacement exists).~~ Done in v0.69.0.
 
 ## Tests
 
-16. Seeded phone tests for three v0.62.0 choices (on hold). Seeds, with that deck in all four seats:
-    - Ruin Grinder (`may:wheel`): RevivalTranceFinalFantasyVi_FIC, seed 9, action 499.
-    - Chekov (`name:chekov`): LandingParty_TRC, seed 1, action 582.
-    - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 6, action 813.
+16. ~~Seeded phone tests for three v0.62.0 choices.~~ Done in v0.69.0, at new seeds:
+    - Ruin Grinder (`may:wheel`): RevivalTranceFinalFantasyVi_FIC, seed 2, action 704.
+    - Chekov (`name:chekov`): LandingParty_TRC, seed 1, action 583.
+    - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 2, action 1053.
 17. The phone tests "mobile drag handles attack and cancels off target" and "mobile drag handles controller and cancels off target" failed on the base at v0.66.0. Both passed in the full run at v0.68.0 (after PR #68); "attack" has been intermittent, so watch it.
-18. The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.
+18. ~~The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.~~ Done in v0.69.0. The soak names up-to kinds and goals, mana colours, and the cards cast, used or choosing.
 
 ## UI (Codex, `codex-handoff.md`)
 
