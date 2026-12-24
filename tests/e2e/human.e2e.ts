@@ -262,6 +262,12 @@ async function playGame(g: number): Promise<string | null> {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByTestId('game').waitFor();
 
+  if (process.env.HUMAN_STOPS === '1') {
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    await page.locator('summary').filter({ hasText: 'Priority stops' }).tap();
+    for (const key of ['upkeep', 'draw', 'attack', 'block', 'end']) await page.getByTestId('stop-' + key).tap();
+    await page.getByRole('button', { name: 'Close', exact: true }).tap();
+  }
   const name = `human-${seed}`;
   const clicks: string[] = [];
   const session = Session.resume(start, cards, decks);
@@ -295,6 +301,10 @@ async function playGame(g: number): Promise<string | null> {
       const st = session.state;
       if (st.turn > TURNS || st.players[0]!.eliminated) break;
       const progressed = session.actions.length !== lastCount;
+      if (progressed && st.decider === 0 && st.window && !st.stack.length && await page.getByTestId('priority-window').isVisible()) {
+        const label = 'window-' + st.window;
+        decided[label] = (decided[label] ?? 0) + 1;
+      }
       if (progressed) {
         // What the human was asked, by kind, for the summary line.
         for (let i = lastCount; i < session.actions.length; i++) {
