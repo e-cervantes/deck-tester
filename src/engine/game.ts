@@ -4526,7 +4526,8 @@ export function applyAction(
       }
       if (a.exileSelf && removeIfIn(p.graveyard, o.id)) place(s, o.id, 'exile', 'graveyard');
       else if (a.exileSelf && p.battlefield.includes(o.id)) move(s, o.id, 'battlefield', 'exile');
-      if (a.returnArtifact) payCost(s, p, o.def.name, 'costReturn', artifactsFor(s, p, o.id, false), 1);
+      // A token returned to hand stops existing, so the engine's pick returns a card when there is one.
+      if (a.returnArtifact) payCost(s, p, o.def.name, 'costReturn', artifactsFor(s, p, o.id, false).sort((x, y) => Number(obj(s, x).isToken) - Number(obj(s, y).isToken)), 1);
       if (a.sacArtifacts) payCost(s, p, o.def.name, 'costSac', artifactsFor(s, p, o.id, false), a.sacArtifacts);
       if (a.loyalty !== undefined) {
         o.loyalty += a.loyalty;

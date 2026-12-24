@@ -242,6 +242,19 @@ describe('artifact and tap costs', () => {
     expect(choose(s, y).players[0]!.battlefield).toContain(y);
     expect(none(s).players[0]!.hand).toEqual(expect.arrayContaining([relic, x, y]));
   });
+  it("Master Transmuter: the engine's pick returns a card, not a token that would stop existing", () => {
+    const s0 = blankGame();
+    giveLands(s0, 0, ['U']);
+    const thopter = give(s0, 0, { ...artifact('Thopter', 0), token: true } as CardDef, 'battlefield');
+    s0.objects[thopter]!.isToken = true;
+    const mt = give(s0, 0, card('Master Transmuter'), 'battlefield');
+    const vessel = give(s0, 0, artifact('Vessel', 2), 'battlefield');
+    const s = use(s0, mt);
+    expect(ask(s).candidates).toContain(thopter);
+    expect(ask(s).best).not.toEqual([thopter]);
+    expect(ask(s).candidates.indexOf(thopter)).toBe(ask(s).candidates.length - 1);
+    expect([mt, vessel]).toContain(ask(s).best?.[0]);
+  });
   it('Sai: the player picks both artifacts before anyone can respond', () => {
     const s0 = blankGame();
     giveLands(s0, 0, ['U', 'U']);
