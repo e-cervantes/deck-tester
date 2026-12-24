@@ -488,6 +488,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'uriangerPlay': return 'play the cards exiled with this this turn, spells for {2} less';
     case 'landFromHand': return 'put a land from your hand onto the battlefield';
     case 'dig': return `look at the top ${e.n}, put ${e.take} into your hand`;
+    case 'chekovAsk': return 'choose how your draws go until your next upkeep (reveal until a land, a nonland card, or draw normally)';
     case 'counterAbility': return "counter the top opposing activated or triggered ability";
     case 'castFreeExile': return 'cast it free, then exile it';
     case 'bottomSelf': return "put it on the bottom of its owner's library";

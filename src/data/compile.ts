@@ -1829,6 +1829,8 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. Put that card into your hand and put all other cards revealed this way on the bottom of your library in a random order\.?$/i.test(line)) {
       def.chekov = true;
+      // Each of your upkeeps: choose how your draws go until your next one.
+      triggers.push({ on: 'upkeep', effects: [{ k: 'chekovAsk' }] });
       continue;
     }
     if (/^(?:Kal-if-fee — )?When (?:~|T'Pring) enters, choose another target creature you control and target creature an opponent controls\. You may have the chosen creatures fight each other\. Whenever a creature that fought this way dies this turn, you draw a card\.?$/i.test(line)) {

@@ -63,3 +63,11 @@ Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md
   - **Copy targets**: a copy with one target asks its controller through `targetAsks`, the original's target first, whenever another target is legal.
   - Still the engine's: lands that choose on entering (Secluded Courtyard, Unclaimed Territory), the artifact for Seven of Nine's counters, and the other cards in codex-handoff sections 6, 9 and 10.
 
+## Returned in v0.62.0
+
+- **4, completed: every remaining engine pick from the inventories in codex-handoff sections 6, 9 and 10 is a player choice.** Also done: lands that choose a colour or type on entering, and the artifact Seven of Nine charges.
+  - Three generic up-to kinds with a `goal`: `cards` (pick cards from any zone, up to or exactly `max`), `may` (yes/no) and `name` (one of `names`). The engine's old pick stays as `best`, the first legal action, so bots, the simulator and replays are unchanged apart from where a trigger now waits for its answer.
+  - Ultimate Nullification has one cast per creature (`Cast.sac`), and Galactus may attack any opponent tied for the most life.
+  - The full list is in docs/PLAN.md Round 50 and codex-handoff section 15. Tests: `tests/engine/goals.test.ts` (22 scenarios: accept, decline where legal, chained asks, bots taking `best`); fuzz and replay tests stay green.
+  - Fully supported precons for a manual check: Landing Party (`LandingParty_TRC`) has Ponder, Satyr Wayfinder, Commander Spock, Uhura and Pavel Chekov; Revival Trance (`RevivalTranceFinalFantasyVi_FIC`) has Celes, Rejoin the Fight and Espers to Magicite. No seeded phone save moved. The 5-game soak found one stall (the test script couldn't tick Ponder's exact order sheet); the script now ticks options like a person, and a seeded phone test covers it (`effectSave(3, 345, 'LandingParty_TRC')`).
+

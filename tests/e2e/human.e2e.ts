@@ -136,6 +136,31 @@ async function closeSheets(page: Page) {
 }
 
 /**
+ * Like a person: a sheet whose main button waits for picks (an exact number of cards, one option) gets its options
+ * ticked one by one until that button can be pressed, then it is pressed. True once the game moved on.
+ */
+async function tickThenConfirm(page: Page, title: string, clicks: string[], moved: () => Promise<boolean>): Promise<boolean> {
+  const sheet = page.locator('.sheet[role=dialog]:visible').first();
+  const waiting = sheet.locator('button.primary:disabled');
+  if (!(await waiting.count())) return false;
+  // A handle, not a locator: the locator for disabled buttons stops matching once it enables.
+  const done = await waiting.last().elementHandle();
+  if (!done) return false;
+  for (let k = 0; k < 12 && (await done.isDisabled().catch(() => false)); k++) {
+    const tick = sheet.locator('button[aria-pressed=false]:enabled').first();
+    if (!(await tick.count())) break;
+    clicks.push(`rescue:[${title.slice(0, 30)}] tick ${await describeButton(tick)}`);
+    await tick.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(100);
+  }
+  if (!(await done.isEnabled().catch(() => false))) return false;
+  clicks.push(`rescue:[${title.slice(0, 30)}] ${await describeButton(done)}`);
+  await done.click({ timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(150);
+  return moved();
+}
+
+/**
  * A methodical player: close sheets, then press each footer button, then open each card and press every
  * button in its sheet except Close (re-reading the screen each time). True once the game moved on.
  */
@@ -144,6 +169,7 @@ async function rescue(page: Page, session: Session, sync: () => Promise<boolean>
   // An open choice sheet first: its own buttons, Close last.
   const first = await candidates(page);
   if (first.sheet) {
+    if (await tickThenConfirm(page, first.title, clicks, moved)) return true;
     for (let i = 0; i < first.buttons.length; i++) {
       const now = await candidates(page);
       if (!now.sheet) break;
@@ -169,7 +195,9 @@ async function rescue(page: Page, session: Session, sync: () => Promise<boolean>
     await b.click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
     if (await moved()) return true;
-    // A sheet opened: press each of its buttons except Close.
+    // A sheet opened: tick its options if its main button waits for them, else press each of its buttons except Close.
+    const opened = await candidates(page);
+    if (opened.sheet && (await tickThenConfirm(page, opened.title, clicks, moved))) return true;
     for (let j = 0; j < 12; j++) {
       const s = await candidates(page);
       if (!s.sheet) break;

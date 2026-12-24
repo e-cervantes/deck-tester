@@ -1,4 +1,4 @@
-import type { GameObject, PendingUpTo } from '../engine';
+import type { GameObject, PendingUpTo, UpToGoal } from '../engine';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
 
@@ -48,8 +48,65 @@ export function groupCopies(stacks: Stack[]): Stack[] {
   return [...groups.values()].flat();
 }
 
-export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'>): string {
+/** What a generic 'cards' ask is for, by its goal. */
+const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
+  celes: 'Discard any number of cards from your hand, then draw that many.',
+  throw: 'You may sacrifice another nonland permanent. If you do, draw two cards and each opponent loses life equal to its mana value.',
+  rejoin: 'Choose a creature card in their graveyard that no one has chosen yet. Each chosen card returns to the battlefield.',
+  tragic: 'Choose the permanent of this kind this player keeps. Every other nonland permanent is sacrificed.',
+  espers: 'You may choose a creature card exiled this way. You create a token copy of it that is an artifact, not a creature.',
+  coinExile: 'Exile two creature cards from your graveyard. An opponent chooses one to put on the bottom of your library; the other returns tapped.',
+  coinPick: 'Choose the card that goes to the bottom of its owner\'s library. The other returns to the battlefield tapped.',
+  blueMage: 'You may exile an instant or sorcery card from the defending player\'s graveyard and pay {3} to cast a copy of it.',
+  dig: 'Choose the cards to put into your hand. The rest go to the bottom of your library.',
+  herb: 'You may sacrifice a creature. It returns to the battlefield with three +1/+1 counters.',
+  wakandaField: 'Choose a permanent card to put onto the battlefield with an indestructible counter.',
+  wakandaHand: 'Choose a permanent card to put into your hand. The rest go to your graveyard.',
+  tchaka: 'You may put an artifact or land card milled this way into your hand.',
+  communion: 'Choose another permanent card from your graveyard to return to your hand.',
+  heroToField: 'You may put the card you choose from your hand onto the battlefield.',
+  witch: 'You may cast the card you choose without paying its mana cost.',
+  westCoast: 'You may cast the Hero you choose without paying its mana cost.',
+  indestructible: 'The permanents you choose gain indestructible until end of turn.',
+  uhura: 'You may cast an instant or sorcery card exiled this way without paying its mana cost. The rest go to the bottom of that library.',
+  ponderOrder: 'Put the cards back in the order you choose. The first card you choose ends on top.',
+  satyr: 'You may put a land card into your hand. The rest go to your graveyard.',
+  botany: 'Exile a card from your graveyard.',
+  botanyOwn: 'You may exile a card from your graveyard. It can be cast while it stays exiled.',
+  gift: 'Choose the creature card to assimilate. The others go to the bottom of their libraries.',
+  sevenCharge: 'You may put two charge counters on the artifact you choose.',
+};
+
+/** The question a yes/no ('may') ask puts, by its goal. */
+export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'>): { text: string; yes: string; no: string } {
+  switch (ask.goal) {
+    case 'wheel': return { text: `Discard your hand and draw ${ask.n} cards?${ask.damage ? ` If you do, you take ${ask.damage} damage (unless you cast it).` : ''}`, yes: 'Discard and draw', no: 'Keep my hand' };
+    case 'lumpkin': return { text: "Draw a card? If you do, you can't attack this player during your next turn.", yes: 'Draw', no: "Don't draw" };
+    case 'spockLand': return { text: 'Put the revealed land onto the battlefield tapped? Otherwise you draw it.', yes: 'Put it onto the battlefield', no: 'Draw it' };
+    case 'spockCast': return { text: 'Cast the revealed card without paying its mana cost? Otherwise you draw it.', yes: 'Cast it', no: 'Draw it' };
+    case 'ponderShuffle': return { text: 'Shuffle your library? Otherwise you put the three cards back in any order.', yes: 'Shuffle', no: 'Put them back' };
+    case 'replicate': return { text: 'Pay replicate {2}{U} to copy the spell?', yes: 'Pay and copy', no: "Don't pay" };
+    case 'gearhulk': return { text: 'Let the caster draw three cards? If not, they mill three cards and you take damage equal to the total mana value of those cards.', yes: 'Let them draw', no: 'Take the damage' };
+    case 'graha': return { text: `Pay ${ask.n} life to create a 1/1 Hero token with ${ask.n} +1/+1 counters?`, yes: `Pay ${ask.n} life`, no: "Don't pay" };
+    case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
+    default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
+  }
+}
+
+/** The question a 'name' ask puts, by its goal. */
+export function namePrompt(goal: UpToGoal | undefined): string {
+  switch (goal) {
+    case 'poolColor': return 'Choose the colour of the mana.';
+    case 'poolMix': return 'Choose the colours of the mana.';
+    case 'chosen': return 'Choose for this permanent as it enters.';
+    case 'chekov': return 'Until your next upkeep, when you would draw a card:';
+    default: return 'Choose one.';
+  }
+}
+
+export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal }): string {
   switch (ask.what) {
+    case 'cards': return (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
     case 'goad': return 'Goad the creatures you choose.';
     case 'exile': return 'Exile the cards you choose.';
     case 'tap': return 'Tap the permanents you choose.';

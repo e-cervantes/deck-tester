@@ -511,10 +511,10 @@ Scions & Spellcraft (noncreature spells):
 - `castEvents` (spell counts and "whenever you cast" triggers) is shared by the Cast action and rebound casts.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Celes's discard of any number of cards, Shadow and Rejoin's targets, Tragic Arrogance's kept permanents, Gearhulk-style picks, the wheel on Snort and Ruin Grinder, G'raha Tia's life payment (paid when you keep 15 or more life), Espers' pick, Coin of Fate's opponent.
+- ~~Celes's discard of any number of cards, Shadow and Rejoin's targets, Tragic Arrogance's kept permanents, Gearhulk-style picks, the wheel on Snort and Ruin Grinder, G'raha Tia's life payment (paid when you keep 15 or more life), Espers' pick, Coin of Fate's opponent.~~ Player choices since v0.62.0 (Round 50).
 - Sublime Epiphany: "counter target activated or triggered ability" counters the top opposing ability (abilities on the stack can't be targeted).
-- Blue Mage's Cane copies the defender's most expensive instant or sorcery it can cast, paying {3} whenever it can.
-- Dig Through Time keeps the best two cards by a simple score. Archaeomancer's Map always puts a land onto the battlefield when it can.
+- ~~Blue Mage's Cane copies the defender's most expensive instant or sorcery it can cast, paying {3} whenever it can.~~ ~~Dig Through Time keeps the best two cards by a simple score.~~ Player choices since v0.62.0.
+- Archaeomancer's Map always puts a land onto the battlefield when it can.
 - Fandaniel's opponents sacrifice when the life loss would be 6 or more or lethal (they choose through the punish up-to ask).
 
 ## Round 43 – Fix: the game stopped after confirming an up-to choice
@@ -548,9 +548,9 @@ Fixes:
 - New object fields are declared in `newObject` so every object keeps one shape. With two more sparse fields, `cloneState` got 3x slower (too many object shapes for V8's inline cache). Keep new per-object fields either declared there or rare.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Wakanda: Scourglass only in the first main phase, Heart-Shaped Herb's creature, Wakanda Forever!'s permanents, T'Chaka's pick, Fight for the Throne gives the monarch only if the creature dies at once, Ancestral Communion's copy, Loyal Retainers at sorcery speed.
-- Avengers: Quinjet's regrow, Photon's colour, Scarlet Witch's card, West Coast Expansion's Hero, Heroic Sacrifice's counters, Arcane Denial always draws two, Raise the Palisade's type, Speed's payment, Living Legend counts only attacks, Avengers Tower's Hero mana is not for abilities, Captain Marvel always copies.
-- Fantastic Four: Invisible Force Field's four permanents, Ultimate Nullification's sacrificed legend, Galactus's opponent among ties, Willie Lumpkin's opponent always draws, Power Pack always casts, the copies keep their original targets, mana "in any combination of colours" follows the cards in hand, Mister Fantastic copies the top triggered ability of yours, Council of Reeds' legend-rule line does nothing (no legend rule).
+- Wakanda: Scourglass only in the first main phase, Fight for the Throne gives the monarch only if the creature dies at once, Loyal Retainers at sorcery speed. (Heart-Shaped Herb's creature, Wakanda Forever!'s permanents, T'Chaka's pick and Ancestral Communion's copy are player choices since v0.62.0.)
+- Avengers: Arcane Denial always draws two, Living Legend counts only attacks, Avengers Tower's Hero mana is not for abilities, Captain Marvel always copies. (Photon's colour, Scarlet Witch's card, West Coast Expansion's Hero, Raise the Palisade's type, Speed's payment and Quinjet's card from hand are player choices since v0.62.0; Heroic Sacrifice's counters go to a chosen target.)
+- Fantastic Four: Power Pack always casts, Mister Fantastic copies the top triggered ability of yours. (Invisible Force Field's four permanents, Ultimate Nullification's sacrificed legend, Galactus's opponent among ties, Willie Lumpkin's opponent's draw, copy targets and mana "in any combination of colours" are player choices since v0.57.0 and v0.62.0; the legend rule exists since v0.57.0.)
 
 ## Round 45 – Star Trek: Federation Fleet, Klingon Fury, Landing Party and We Are the Borg at 100% (engine and data only)
 
@@ -571,10 +571,10 @@ Fixes:
 - Scute Swarm stops copying itself at 32 copies. Its copies double with every land, and a simulated game ran out of time with thousands of them.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Lieutenant Barclay's discard, the artifact Seven of Nine charges, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
+- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
 - Klingon Fury: Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; The Promise of Kahless and Kor take the player's pick.
-- Landing Party: Commander Spock's free cast (cast when it can), Uhura's spell, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
-- We Are the Borg: Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Gift of Perfection's card; Disallow counters spells only.
+- Landing Party: Heroic Intervention covers creatures only. (Commander Spock's free cast, Uhura's spell, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland and S.S. Botany Bay's exiles are player choices since v0.62.0.)
+- We Are the Borg: Queen's Diamond's mana can be spent on anything; Disallow counters spells only.
 
 ## Round 46 – Human-like play in the mobile browser
 
@@ -679,4 +679,25 @@ Two engine bugs from `claude-handoff.md`:
   - Bots pass in windows, except at the end step of the player just before them, where they cast a flash creature or a draw instant.
 - **Tuvok, Chief Tactical Officer** now works: flashed in after attackers are declared, its controller chooses up to two attacking creatures (up-to kind `reselect`); each attacks another player (not its controller; the lowest life, not the chooser if anyone else is left).
 - **Merciful Mandate** can end the combat phase (up-to kind `endCombat`, a yes/no): attackers and blockers leave combat, and the stack and the spell are exiled. The engine's pick is yes when creatures are attacking its caster.
+
+## Round 50 – The last engine picks become player choices (claude-handoff.md)
+
+The inventories in `codex-handoff.md` sections 6, 9 and 10 listed decisions the engine still made for the player. Each is now asked, with the engine's old pick kept as `best`: bots take it, and it is the first legal action. Three generic up-to kinds carry them, each with a `goal` naming the effect (`UpToGoal`):
+
+- **`cards`**: choose cards from any zone, up to `max`, or exactly `max` with `exact` (no stopping early). Chained asks pass the cards chosen so far in `carry`.
+  - Celes's and The Elder Dragon War's discard; Shadow, Mysterious Assassin's sacrifice; Rejoin the Fight (each opponent in turn picks a creature card not chosen yet); Tragic Arrogance (one ask per player and kind, where that player has a choice).
+  - Espers to Magicite; Coin of Fate (two cards, then an opponent picks the one for the bottom); Blue Mage's Cane; Dig Through Time (exactly two).
+  - Heart-Shaped Herb; Wakanda Forever! (the battlefield card, then the hand card); T'Chaka; Ancestral Communion's copy; Avengers Quinjet's card from hand; Scarlet Witch; West Coast Expansion; Invisible Force Field (up to four).
+  - Uhura's spell; Ponder's order; Satyr Wayfinder; S.S. Botany Bay (each opponent picks their own card, and the controller may exile one of theirs); Gift of Perfection; the artifact Seven of Nine charges.
+- **`may`**: yes (`x: 1`) or no.
+  - Snort and Ruin Grinder ask each player in turn order; Willie Lumpkin's opponent decides whether to draw; Commander Spock's land or free cast; Ponder's shuffle.
+  - Hugh's replicate, asked again while it can be paid; Combustible Gearhulk's opponent decides; G'raha Tia's life payment.
+  - Every "you may pay" trigger (`TriggerDef.pay`: Speed, Hellkite Charger, the Spellbombs and the others) now asks before paying.
+- **`name`**: one of `names` (`x` is its index).
+  - Photon's colour; "add mana in any combination of colours" (the engine's mix, or all of one colour).
+  - The colour or creature type of a permanent that chooses as it enters without a cast choice (lands such as Secluded Courtyard, and permanents put onto the battlefield).
+  - Pavel Chekov: a compiled upkeep trigger asks how draws go until the next upkeep (`Player.chekovMode`: land, nonland, draw normally, or the engine's pick each time).
+- **Elsewhere:** Ultimate Nullification's sacrifice is a cast variant (`Cast.sac`, one per legendary creature). Galactus may attack any opponent tied for the most life (`mustAttackP.or`).
+- UI touch: a yes/no sheet for `may`, an option list with Confirm for `name`, and a prompt per goal for `cards` (`mobilePrompt`, `mayPrompt` and `namePrompt` in `src/ui/table.ts`). Confirm stays disabled on an exact ask until enough cards are ticked.
+- Tests: `tests/engine/goals.test.ts`.
 

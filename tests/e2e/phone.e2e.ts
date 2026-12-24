@@ -256,6 +256,46 @@ describe('phone portrait UI', () => {
       return g.actions[n] ?? null;
     }, i);
 
+  it("orders Ponder's cards: yes/no sheet, then Confirm waits for every card to be ticked", async () => {
+    // Landing Party in all four seats: our Ponder asks whether to shuffle (the 5-game soak stalled on its order sheet).
+    const { ctx, page, errors } = await newContext();
+    const save = effectSave(3, 345, 'LandingParty_TRC');
+    const start = JSON.parse(save).actions.length as number;
+    await page.addInitScript((game: string) => {
+      localStorage.setItem('deck-tester:current-game', game);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, save);
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const ask = page.getByRole('dialog', { name: 'Ponder' });
+    await ask.waitFor({ timeout: 6000 });
+    expect(await page.getByTestId('may-prompt').innerText()).toContain('Shuffle your library');
+    await page.getByTestId('may-no').tap();
+    const order = page.getByRole('dialog', { name: /Ponder — choose 3/ });
+    await order.waitFor({ timeout: 4000 });
+    const done = page.getByTestId('upto-done');
+    expect(await done.innerText()).toBe('Choose 3');
+    expect(await done.isDisabled()).toBe(true);
+    const options = order.getByTestId('upto-option');
+    expect(await options.count()).toBe(3);
+    const names: string[] = [];
+    for (let k = 2; k >= 0; k--) {
+      names.push(((await options.nth(k).innerText()).split(' (')[0] ?? '').replace('✓', '').trim());
+      await options.nth(k).tap();
+      if (k > 0) expect(await done.isDisabled()).toBe(true);
+    }
+    expect(await done.innerText()).toBe('Confirm (3)');
+    await done.tap();
+    await order.waitFor({ state: 'hidden', timeout: 4000 });
+    // The app's own save: no to the shuffle, then the three cards in the order tapped (the first ends on top).
+    expect(await actionAt(page, start)).toEqual({ type: 'UpToChoice' });
+    const picks = await Promise.all([1, 2, 3].map((k) => actionAt(page, start + k)));
+    expect(picks.every((x) => x?.type === 'UpToChoice' && typeof x.id === 'number')).toBe(true);
+    expect(names).toHaveLength(3);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   async function openHandChoice(save: string, name: string) {
     const ctx = await newContext();
     const { page } = ctx;

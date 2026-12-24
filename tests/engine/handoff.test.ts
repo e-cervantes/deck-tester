@@ -333,10 +333,13 @@ describe("choices that used to be the engine's", () => {
     const t = act(cloneState(s), { type: "Discard", id: land });
     expect(t.objects[rock]!.charge ?? 0).toBe(0);
     expect(t.objects[seven]!.charge ?? 0).toBe(0);
-    const u = act(cloneState(s), { type: "Discard", id: bear });
-    expect(
-      (u.objects[rock]!.charge ?? 0) + (u.objects[seven]!.charge ?? 0),
-    ).toBe(2);
+    let u = act(cloneState(s), { type: "Discard", id: bear });
+    // "Up to one target artifact": the player chooses which (here the Signet, not Seven of Nine).
+    expect(u.upToAsks[0]).toMatchObject({ what: "cards", goal: "sevenCharge" });
+    expect(u.upToAsks[0]!.candidates).toEqual(expect.arrayContaining([rock, seven]));
+    u = act(u, { type: "UpToChoice", id: rock });
+    expect(u.objects[rock]!.charge).toBe(2);
+    expect(u.objects[seven]!.charge ?? 0).toBe(0);
   });
 
   it("Bitter Triumph: the caster pays 3 life or discards a card of their choice", () => {

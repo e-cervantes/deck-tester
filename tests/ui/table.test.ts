@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile, zoneResults } from '../../src/ui/table';
+import { groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -48,6 +48,17 @@ describe('mobile choice instructions', () => {
     const text = mobilePrompt({ what: 'toBattlefield', zone: 'graveyard', tapped: true, bonus: 2, farragut: true });
     for (const word of ['graveyard', 'tapped', '2 extra counters', 'haste', 'bottom', 'end step']) expect(text).toContain(word);
     expect(mobilePrompt({ what: 'counters' })).toBe('');
+  });
+
+  it('says what each generic card, yes/no and option ask is for', () => {
+    expect(mobilePrompt({ what: 'cards', goal: 'dig' })).toContain('bottom of your library');
+    expect(mobilePrompt({ what: 'cards', goal: 'ponderOrder' })).toContain('ends on top');
+    expect(mobilePrompt({ what: 'cards' })).toBe('Choose the cards.');
+    const wheel = mayPrompt({ goal: 'wheel', n: 5, damage: 5 });
+    expect(wheel.text).toContain('draw 5');
+    expect(wheel.text).toContain('5 damage');
+    expect(mayPrompt({ goal: 'replicate', n: 0 }).yes).toBe('Pay and copy');
+    expect(namePrompt('chekov')).toContain('next upkeep');
   });
 });
 
