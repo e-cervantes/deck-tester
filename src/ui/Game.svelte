@@ -9,6 +9,8 @@
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
+  import PriorityStops from './PriorityStops.svelte';
+  import { loadStops, saveStops, windows, type PriorityWindow } from './priority';
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
   import MobileZones, { type ZoneView } from './MobileZones.svelte';
@@ -420,6 +422,12 @@
     }
   }
 
+  let stops = $state.raw(loadStops());
+  function changeStops(next: PriorityWindow[]) {
+    stops = next;
+    if (!saveStops(next)) flash('Priority stops apply to this game only. Storage is unavailable.');
+  }
+
   async function advance() {
     if (busy || replay) return;
     busy = true;
@@ -427,6 +435,10 @@
       let n = 0;
       while (!dead && session.state.status === 'playing') {
         const auto = session.autoAction();
+        // Only override a suggested pass. Legal actions, stack responses and bots stay unchanged.
+        const state = session.state;
+        if (!desktop && auto?.type === 'PassPriority' && !state.stack.length &&
+            state.window && stops.includes(state.window)) break;
         // On mobile let the player review the last reversible declaration,
         // including after reloading. Empty combat steps still pass automatically.
         if (!desktop && (auto?.type === 'DoneAttacking' || auto?.type === 'DoneBlocking') &&
@@ -878,6 +890,7 @@
     { k: 'main2', label: 'Main 2', icon: 'M12 2 21 12 12 22 3 12Z M10 9V15M14 9V15', help: 'Make remaining plays before ending the turn.' },
   ] as const;
   const phase = $derived(PHASES.find(ph => ph.k === gs.step)!);
+  const priorityWindow = $derived(!desktop && gs.window ? windows[gs.window] : undefined);
   const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
 
@@ -1397,15 +1410,19 @@
 
   <footer class="actions">
     <button class="phases" data-testid="phase-track" onclick={() => (sheet = { kind: 'phases' })}
-      aria-label={`Turn ${gs.turn}, ${names[gs.active]}, ${phase.label}. Show turn phases`}>
-      <span class="turn">T{gs.turn} · {names[gs.active]} <b>{phase.label}</b></span>
-      <span class="pips">
-        {#each PHASES as ph}
-          <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === HUMAN} aria-current={gs.step === ph.k ? 'step' : undefined}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg>
-          </span>
-        {/each}
-      </span>
+      aria-label={`Turn ${gs.turn}, ${names[gs.active]}, ${priorityWindow?.label ?? phase.label}. Show turn phases`}>
+      <span class="turn">T{gs.turn} · {names[gs.active]} {#if !priorityWindow}<b>{phase.label}</b>{/if}</span>
+      {#if priorityWindow}
+        <span class="window-label" data-testid="priority-window" aria-current="step">{priorityWindow.label}</span>
+      {:else}
+        <span class="pips">
+          {#each PHASES as ph}
+            <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === HUMAN} aria-current={gs.step === ph.k ? 'step' : undefined}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg>
+            </span>
+          {/each}
+        </span>
+      {/if}
     </button>
     {#if replay}
       <input type="range" min="0" max={session.actions.length} value={step} oninput={(e) => seek(Number(e.currentTarget.value))} aria-label="Replay position" />
@@ -2158,10 +2175,14 @@
     {#if !desktop && gs.combatAfterMain === gs.turn}<span class="chip">Extra combat after this main phase</span>{/if}
     {#if !desktop && gs.extraCombats}<span class="chip">Additional combats · {gs.extraCombats}</span>{/if}
     {#if gs.stack.length}<p class="small">Stack · {gs.stack.length} pending. The step stays active while players respond.</p>{/if}
+    {#if priorityWindow}
+      <div class="phase-row current"><div><b>{priorityWindow.label} · Now</b><div class="small">{priorityWindow.help}</div></div></div>
+    {/if}
+    {#if !desktop && !replay}<PriorityStops {stops} change={changeStops} />{/if}
     {#each PHASES as ph}
-      <div class="phase-row" class:current={gs.step === ph.k}>
+      <div class="phase-row" class:current={!priorityWindow && gs.step === ph.k}>
         <span class="pip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg></span>
-        <div><b>{ph.label}{gs.step === ph.k ? ' · Now' : ''}</b><div class="small">{ph.help}</div></div>
+        <div><b>{ph.label}{!priorityWindow && gs.step === ph.k ? ' · Now' : ''}</b><div class="small">{ph.help}</div></div>
       </div>
     {/each}
   </Sheet>
@@ -2172,6 +2193,7 @@
         <button class="grow" class:primary={speed === sp} onclick={() => setSpeed(sp)}>{sp}</button>
       {/each}
     </div>
+    {#if !desktop && !replay}<PriorityStops {stops} change={changeStops} />{/if}
     <TableSettings />
     <button onclick={toggleImages}>Card images: {showImages ? 'on' : 'off'}</button>
     <button onclick={() => shareLink()}>Share replay link</button>
@@ -2605,6 +2627,7 @@
     background: transparent; border: 0; padding: 0; min-width: 0;
   }
   .turn { font-size: 10px; font-weight: 600; color: #dae7ee; white-space: nowrap; }
+  .window-label { max-width: 100%; padding: 4px 8px; font-weight: 700; font-size: 12px; line-height: 1.15; color: #c1f7ff; border: 1px solid #5cbfdc; background: #11334c; border-radius: 10px; }
   .turn b { color: #ffdb9c; margin-left: 3px; }
   .pips { display: flex; gap: 5px; align-items: center; background: linear-gradient(transparent 47%, #a48455 48% 52%, transparent 53%); }
   .pip {

@@ -1,12 +1,18 @@
 # UI handoff (engine → UI)
 
-~~Strikethrough~~ marks completed mobile work through Phase 17. Test instructions and regression saves remain active.
+~~Strikethrough~~ marks completed mobile work through Phase 18. Test instructions and regression saves remain active.
 
 ## Open mobile work
 
 - Show copy badges, target-specific activation prices and named counters using the queries in section 14.
-- Review priority windows, stops, Ward, end-combat prompts and the legend rule in section 13.
+- Review Ward, end-combat prompts and the legend rule in section 13.
 - Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
+
+## ~~Phase 18 · Mobile priority windows and stops~~
+
+- ~~The footer and turn sheet identify Upkeep, Draw step, Attackers declared, Blockers declared and End step. Tap the turn or open Menu, then expand Priority stops.~~
+- ~~Each switch pauses on any player’s turn when the engine offers a response with an empty stack. Off preserves the usual automatic passes. Changing a switch affects future passes. Use Pass priority to leave the current window. Preferences are local to this browser.~~
+- Reign of Dragons seed 1 at action 30 covers end, upkeep and draw with Lightning Bolt. Seed 3 at action 210 covers both combat windows with an activated ability. Use `HUMAN_STOPS=1` with `npm run test:human` to enable all five stops through the menu.
 
 ## ~~Phase 17 · Planeswalker attacks~~
 
@@ -209,10 +215,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - I added a minimal sheet ("Pay {cost}" / "Don't pay", testids `ward-pay` and `ward-decline`); please restyle it.
   - Warded permanents are now always offered as targets.
 - **Borg Incursion** is now five modes (one per colour) on the existing mode sheet.
-- **Priority windows** (`GameState.window`: `'upkeep' | 'draw' | 'attack' | 'block' | 'end'`). With an empty stack, the decider may cast instants and use abilities, or `PassPriority`. The primary button already reads "Pass priority".
-  - Please show which window it is. During `upkeep` and `draw` the step still reads `main1`; during `end` it reads `main2`. Suggested labels: "Upkeep", "Draw step", "Attackers declared", "Blockers declared", "End step".
-  - `Session.autoAction` passes for the human in `upkeep` and `draw`. In `end` (another player's turn), `attack` and `block` (a combat they're in) it stops only when they have a `Cast`.
-  - A settings toggle for stops ("stop in upkeeps", "stop at every end step") would be welcome.
+- ~~**Priority windows** — See Phase 18 for mobile labels, stops and regression saves.~~
 - **New up-to kinds:**
   - `reselect` (Tuvok): pick up to two attacking creatures, like other up-to picks.
   - `endCombat` (Merciful Mandate): a yes/no, `x: 1` = end combat. I added a minimal sheet (testids `endcombat-yes` / `endcombat-no`); please restyle it.
