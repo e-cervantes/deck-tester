@@ -11,9 +11,11 @@
   import TableHistory from './TableHistory.svelte';
   import TableSettings from './TableSettings.svelte';
   import { mat, chime } from './preferences';
+  import MobileZones, { type ZoneView } from './MobileZones.svelte';
   import MobileFeedback from './MobileFeedback.svelte';
+  import CombatLinks from './CombatLinks.svelte';
   import TableEffects from './TableEffects.svelte';
-  import { resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
+  import { combatMarks, resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     isCreature,
@@ -64,7 +66,7 @@
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
-  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'combat' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile' }>(null);
+  let sheet = $state<null | { kind: 'card' | 'menu' | 'log' | 'zone' | 'combat' | 'attackAll' | 'lands' | 'mana' | 'seat' | 'phases'; id?: number; zone?: number; stack?: number[]; part?: 'graveyard' | 'exile'; browser?: ZoneView }>(null);
   let toast = $state('');
   let step = $state(session.actions.length); // replay position
   let busy = false;
@@ -206,7 +208,9 @@
     returnTo = back;
   }
   function closeCard() {
-    sheet = null;
+    const view = sheet?.browser;
+    sheet = view && sheet?.zone !== undefined && !desktop
+      ? { kind: 'zone', zone: sheet.zone, part: view.part, browser: view } : null;
     returnTo?.();
     returnTo = null;
   }
@@ -238,6 +242,8 @@
   // A resumed game may be mid-combat. Wait for the next turn to announce it.
   const resumedTurn = untrack(() => session.actions.length ? session.state.turn : null);
   let effects: TableEffects;
+  let marks = $state.raw(new Map<number, number>());
+  let impactTimer: ReturnType<typeof setTimeout>;
   let feedback = $state<MobileFeedback>();
   const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
   const motion = $derived(!replay && speed !== 'instant');
@@ -281,6 +287,7 @@
     }
     feedback?.play(gs, next, session.actions.at(-1), speed === 'fast');
     showLandPlays(gs, next);
+    const hits = !desktop && motion && !reduced.current ? combatMarks(gs, next) : null;
     const lunges = combatLunges(gs, next);
     const counter = counteredSpell(gs, next);
     if (!counter) showResolution(gs, next);
@@ -310,6 +317,11 @@
       }
     }
     gs = next;
+    if (hits?.size && !dead) {
+      clearTimeout(impactTimer);
+      marks = hits;
+      impactTimer = setTimeout(() => marks = new Map(), speed === 'fast' ? 620 : 1000);
+    }
     if (moves) {
       await tick();
       void playLibraryMoves(moves, {
@@ -351,9 +363,10 @@
     for (const a of c.attackers) {
       const from = document.querySelector<HTMLElement>(`[data-oids~="${a.id}"]`);
       const blocker = c.blocks.find((b) => b.attacker === a.id)?.blocker;
-      const to =
-        (blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null) ??
-        anchor(a.target, 'life');
+      const guard = blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null;
+      // A hidden blocker is never a reason to show a strike against the player.
+      if (!desktop && !guard && (blocker !== undefined || c.blocked.includes(a.id))) continue;
+      const to = guard ?? anchor(a.target, 'life');
       if (from && to) out.push({ from, to });
     }
     return out;
@@ -452,6 +465,7 @@
   onMount(() => {
     void advance();
     return () => {
+      clearTimeout(impactTimer);
       dead = true;
     };
   });
@@ -714,11 +728,11 @@
   let triggerMode = $state<number | null>(null);
   const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
 
-  function tapCard(id: number, stack?: number[]) {
+  function tapCard(id: number, stack?: number[], browser?: ZoneView) {
     pickedModes = [];
     pickedAct = null;
     xChoice = null;
-    sheet = { kind: 'card', id, stack: stack && stack.length > 1 ? stack : undefined };
+    sheet = { kind: 'card', id, browser, zone: browser ? sheet?.zone : undefined, stack: stack && stack.length > 1 ? stack : undefined };
   }
 
   const lastLog = $derived(gs.log.slice(-2));
@@ -815,6 +829,35 @@
     return card && (!inExile(card) || canSee(card)) ? card : null;
   });
 
+  /** Paint a scrollbar inside the row padding without taking height from cards. */
+  function trackLane(row: HTMLElement) {
+    function update() {
+      const overflow = row.scrollWidth - row.clientWidth;
+      if (overflow <= 1) {
+        row.style.removeProperty('--thumb');
+        row.style.removeProperty('--offset');
+        return;
+      }
+      row.style.setProperty('--thumb', `${100 * row.clientWidth / row.scrollWidth}%`);
+      row.style.setProperty('--offset', `${100 * Math.min(1, Math.max(0, row.scrollLeft / overflow))}%`);
+    }
+    const sizes = new ResizeObserver(update);
+    function observeTiles() {
+      sizes.disconnect();
+      sizes.observe(row);
+      for (const child of row.children) sizes.observe(child);
+    }
+    const changes = new MutationObserver(observeTiles);
+    changes.observe(row, { childList: true });
+    observeTiles();
+    row.addEventListener('scroll', update, { passive: true });
+    return () => {
+      sizes.disconnect();
+      changes.disconnect();
+      row.removeEventListener('scroll', update);
+    };
+  }
+
   const fieldCreature = (o: GameObject) => desktop ? isCreatureObj(o) : isCreature(o);
   const sheetOnField = $derived(sheetCard && gs.players.some(p => p.battlefield.includes(sheetCard!.id)));
   const sheetCreature = $derived(sheetCard && (sheetOnField ? fieldCreature(sheetCard) : isCreatureObj(sheetCard)));
@@ -866,7 +909,7 @@
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
-      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
       if (hit) {
         hit.n++;
@@ -885,7 +928,7 @@
   // Reserve space for the visible edges of stacked cards and the gaps between tiles.
   function laneStyle(list: Stack[], extra = 0) {
     const count = list.length + extra;
-    const gap = count >= 5 ? 5 : count >= 3 ? 8 : 12;
+    const gap = count >= 5 ? 8 : count >= 3 ? 10 : 12;
     const edges = list.filter(st => st.n > 1).length * 6;
     return `--tiles:${Math.max(count, 1)}; --gap:${gap}px; --reserved:${edges + Math.max(0, count - 1) * gap}px`;
   }
@@ -1056,16 +1099,16 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      {#if !desktop && (o.def.station || o.charge !== undefined)}
-        <span class="charge" data-testid="charge">{o.charge ?? 0}{o.def.station ? '/' + o.def.station.at : ''}</span>
-      {/if}
-      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
         {size} {showImages} onclick={() => {
           if (o.def.type === 'land') sheet = { kind: 'lands', zone: o.owner, stack: st.ids };
           else tapCard(o.id, st.ids);
         }} />
+      {#if !desktop && motion && !reduced.current && marks.has(o.id)}
+        <span class="damage-mark" data-testid="combat-damage" aria-hidden="true">−{marks.get(o.id)}</span>
+      {/if}
     </span>
   {/each}
 {/snippet}
@@ -1081,10 +1124,10 @@
 {#snippet board(b: ReturnType<typeof boardOf>, mine: boolean, prefix: string)}
   {const player = $derived(gs.players[b.seat]!)}
   <div class="rows">
-    <div class="row crit" data-lane="crit" style={desktop ? undefined : laneStyle(b.crit)} class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
+    <div class="row crit" data-lane="crit" {@attach desktop ? undefined : trackLane} style={desktop ? undefined : laneStyle(b.crit)} class:vacant={!b.crit.length} aria-label="Creatures and planeswalkers">
       {@render tiles(b.crit, mine ? 'md' : 'sm')}
     </div>
-    <div class="row support" data-lane="support" style={desktop ? undefined : laneStyle(b.support, b.foretold.length)} class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
+    <div class="row support" data-lane="support" {@attach desktop ? undefined : trackLane} style={desktop ? undefined : laneStyle(b.support, b.foretold.length)} class:vacant={!(desktop && b.lands.length) && !b.support.length && !b.foretold.length}
       aria-label={desktop ? 'Lands, artifacts and enchantments' : 'Artifacts and enchantments'}
       data-testid={`${prefix}-${desktop ? 'resources' : 'support'}`}>
       {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
@@ -1098,7 +1141,7 @@
       {/each}
     </div>
     {#if !desktop && b.lands.length}
-      <div class="row lands" data-lane="lands" style={laneStyle(b.lands)} aria-label="Lands" data-testid={`${prefix}-resources`}>
+      <div class="row lands" data-lane="lands" {@attach desktop ? undefined : trackLane} style={laneStyle(b.lands)} aria-label="Lands" data-testid={`${prefix}-resources`}>
         {@render tiles(b.lands, 'sm')}
       </div>
     {/if}
@@ -1166,6 +1209,9 @@
 
 <div class="game" class:desktop data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
+  {#if !desktop && gs.combat?.attackers.length && !gs.combat.damageDone && !replay}
+    <CombatLinks combat={gs.combat} opponent={oppId} animate={motion && !reduced.current} fast={speed === 'fast'} />
+  {/if}
   {#if !desktop && motion && !reduced.current}
     <MobileFeedback bind:this={feedback} />
   {/if}
@@ -1272,7 +1318,7 @@
     {#if !desktop && gs.stack.length}
       {@render stackPanel()}
     {:else if matchups.length}
-      <button class="combat-review" data-testid="combat" onclick={() => sheet = { kind: 'combat' }}>
+      <button class="combat-review" class:linked={!!gs.combat?.blocks.length && !matchups.some(m => m.warning)} data-testid="combat" onclick={() => sheet = { kind: 'combat' }}>
         <b>⚔ {matchups.length} attacking</b>
         <span class="ellipsis" class:warning={matchups.some(m => m.warning)}>{combatHint}</span>
         <strong>Review ›</strong>
@@ -1693,6 +1739,10 @@
   {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
   {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
+  {const lines = $derived(o.def.text ? o.def.text.split('\n') : rulesSummary(o.def))}
+  {#snippet printedRules()}
+    {#each lines as line}<p>{line}</p>{/each}
+  {/snippet}
   <Sheet title={o.def.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
@@ -1709,20 +1759,45 @@
         </div>
       {/if}
     {/if}
-    <div class="detail">
-      <CardTile def={o.def} tapped={false} size="lg" {showImages} counters={o.counters} damage={o.damage}
+    <div class="detail" class:compact={!desktop}>
+      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
         creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
-      <div class="grow rules">
-        <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
-        {#if o.def.text}
-          {#each o.def.text.split('\n') as line}<p>{line}</p>{/each}
-        {:else}
-          {#each rulesSummary(o.def) as line}<p>{line}</p>{/each}
-        {/if}
-        {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
-      </div>
+      {#if desktop}
+        <div class="grow rules">
+          <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
+          {@render printedRules()}
+          {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
+        </div>
+      {:else}
+        <div class="identity">
+          <strong>{o.def.typeLine ?? o.def.type}</strong>
+          {#if o.def.type !== 'land'}
+            <div class="printed-cost" role="group" aria-label="Mana cost">
+              {#each costText(o.def.cost).split(' ') as symbol}
+                <span data-mana={symbol}>{symbol}</span>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
     {#if !desktop}
+      {#if o.def.triggers?.some(t => t.on === 'attacks' && t.effects.some(e => e.k === 'pickOne' && e.randomUnlessDiscarded))}
+        {const discarded = $derived(gs.players[o.owner]?.discarded?.turn === gs.turn)}
+        <div class="attack-note" class:discarded data-testid="attack-note">
+          <strong>{discarded ? 'Controller chooses on attack' : 'Random choice on attack'}</strong>
+          {names[o.owner]} · {discarded ? 'Discarded this turn' : 'No discard yet this turn'}
+        </div>
+      {/if}
+      {#key o.id}
+        {#if lines.length}
+          <details class="printed rules" open>
+            <summary>Card text</summary>
+            {@render printedRules()}
+          </details>
+        {/if}
+      {/key}
+      {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
       {#if o.exileAfterCast}<span class="chip">Exile after casting</span>{/if}
       {#if o.conduitTurn === gs.turn && gs.players[o.owner]?.graveyard.includes(o.id)}
         <span class="chip">Conduit of Worlds · Cast from graveyard this turn</span>
@@ -1952,6 +2027,14 @@
 {:else if sheet?.kind === 'log'}
   <Sheet title="Game log" onClose={() => (sheet = null)}>
     <div class="log small">{#each gs.log.slice(-80) as line}<div>{line}</div>{/each}</div>
+  </Sheet>
+{:else if !desktop && sheet?.kind === 'zone' && sheet.zone !== undefined}
+  {const seat = $derived(sheet.zone)}
+  {const player = $derived(gs.players[seat]!)}
+  <Sheet title={`${names[seat]} · Graveyard & exile`} onClose={() => sheet = null}>
+    <MobileZones initial={sheet.browser ?? { part: sheet.part ?? (!player.graveyard.length && player.exile.length ? 'exile' : 'graveyard'), query: '', scroll: 0 }}
+      graveyard={zoneCards(seat, 'graveyard')} exile={zoneCards(seat, 'exile')} suspended={player.suspended}
+      {canSee} {showImages} inspect={(id, view) => tapCard(id, undefined, view)} />
   </Sheet>
 {:else if sheet?.kind === 'zone' && sheet.zone !== undefined}
   <Sheet title={`${names[sheet.zone]} · ${sheet.part ?? 'graveyard & exile'}`} onClose={() => (sheet = null)}>
@@ -2273,13 +2356,18 @@
   }
   .game:not(.desktop) .rows .row {
     container-type: size; flex: 1 0 49px; gap: var(--gap); justify-content: safe center;
-    padding-inline: 5px; scrollbar-width: none;
+    padding-inline: 7px; scrollbar-width: none; scroll-padding-inline: 7px;
+    scroll-snap-type: x proximity; overscroll-behavior-inline: contain;
+    background: linear-gradient(90deg, transparent, #f1d59aaf 8% 92%, transparent)
+      var(--offset, 0%) bottom / var(--thumb, 0%) 2px no-repeat,
+      linear-gradient(90deg, transparent, #f5d59842 25% 75%, transparent) top / var(--divider, 0%) 1px no-repeat;
   }
+  .game:not(.desktop) .rows .host { scroll-snap-align: start; }
   .game:not(.desktop) .rows .row::-webkit-scrollbar { display: none; }
   .game:not(.desktop) .rows .row:not(.vacant) ~ .row:not(.vacant) {
-    background: linear-gradient(90deg, transparent, #f5d59854, transparent) top / 100% 1px no-repeat;
+    --divider: 100%;
   }
-  .game:not(.desktop) .opp-half .rows .row { background-position: bottom; }
+  .game:not(.desktop) .opp-half .rows .row { background-position: var(--offset, 0%) top, bottom; }
   @media (orientation: landscape) and (max-height: 520px) {
     .game:not(.desktop) .rows { scroll-snap-type: y mandatory; }
     .game:not(.desktop) .rows .row { flex-basis: 100%; scroll-snap-align: start; }
@@ -2305,8 +2393,19 @@
   }
   /* Attached Auras and Equipment peek out above their permanent, Arena style. */
   .host { position: relative; flex: none; display: inline-flex; padding-top: calc(var(--att) * 9px); }
-  .host > .charge { position: absolute; top: calc(var(--att) * 9px); left: 0; z-index: 2; pointer-events: none;
-    background: #101a2c; color: #ffdf93; border: 1px solid #b69353; border-radius: 4px; padding: 1px 3px; font: bold 11px/1.2 system-ui; }
+  .damage-mark {
+    position: absolute; z-index: 4; left: 50%; top: 44%; pointer-events: none;
+    border: 1px solid #ff9371; border-radius: 50%; padding: 3px 5px;
+    font: 800 14px/1.1 Inter, sans-serif; color: #fff6de; background: #781c1c;
+    box-shadow: 0 0 12px #ff643baf; animation: mark-impact 1s ease-out both;
+  }
+  .fast .damage-mark { animation-duration: .62s; }
+  @keyframes mark-impact {
+    from { transform: translate(-50%, -50%) scale(.6); }
+    15% { transform: translate(-50%, -50%) scale(1.2); }
+    65% { opacity: 1; transform: translate(-50%, -60%); }
+    to { opacity: 0; transform: translate(-50%, -95%); }
+  }
   .host > :global(.tile) { position: relative; z-index: 1; }
   .attached { position: absolute; left: calc(4px + var(--i) * 3px); top: calc(var(--i) * 9px); z-index: 0; opacity: 0.95; }
   .attached :global(.tile) { filter: brightness(0.85); }
@@ -2314,10 +2413,15 @@
   .opp-half .rows { flex-direction: column-reverse; }
   .row.support { flex: 1; }
   .combat-review {
-    grid-row: 2; z-index: 3; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
+    grid-row: 2; justify-self: center; width: min(100%, 480px); display: flex; align-items: center;
     gap: 8px; padding: 0 10px; font-size: 12px; border: 1px solid #bf795a; border-radius: 12px;
     background: linear-gradient(110deg, #4c221eff, #191e33 60%); box-shadow: inset 0 1px #ffdbac40, 0 3px 12px #080e2080;
   }
+  /* Let combat links cross the bar behind its labels. */
+  .combat-review > * { position: relative; z-index: 3; text-shadow: 0 1px 2px #080f1d, 0 0 4px #080f1d; }
+  .combat-review.linked { display: grid; grid-template-columns: auto 1fr auto; gap: 0; text-align: left; }
+  .combat-review.linked span { grid-area: 2 / 1; color: #a0eaff; }
+  .combat-review.linked strong { grid-area: 1 / 3 / 3; }
   .combat-review b, .combat-review strong { flex: none; color: #ffe1ae; }
   .combat-review span { flex: 1; min-width: 0; }
   @media (max-width: 374px) {
@@ -2512,6 +2616,22 @@
   .peek .rules p { margin: 4px 0; }
   .mullcards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .detail { display: flex; gap: 12px; align-items: flex-start; }
+  .detail.compact { align-items: center; background: linear-gradient(110deg, #263348, #141e30); border: 1px solid #ffffff1c; border-radius: 12px; padding: 8px; }
+  .identity { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; }
+  .printed-cost { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .printed-cost span { display: grid; place-items: center; min-width: 22px; padding-inline: 3px; height: 22px; border-radius: 50%; font-weight: 800; font-size: 13px; background: #ccd2dc; color: #101523; box-shadow: inset 0 -2px #0003; }
+  .printed-cost [data-mana=W] { background: #fff2bd; }
+  .printed-cost [data-mana=U] { background: #8ed6ff; }
+  .printed-cost [data-mana=B] { background: #c4b6cd; }
+  .printed-cost [data-mana=R] { background: #ff997f; }
+  .printed-cost [data-mana=G] { background: #88d4a0; }
+  .attack-note { padding: 8px 12px; border-left: 3px solid #ffc17c; background: #ffb96b12; font-size: 13px; }
+  .attack-note strong { display: block; color: #ffce92; font-size: 15px; }
+  .attack-note.discarded { border-color: #82ead1; background: #68efc110; }
+  .attack-note.discarded strong { color: #82ead1; }
+  .printed.rules { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .printed summary { padding: 11px 0; font-weight: 650; cursor: pointer; color: #ffe1ac; }
+  .printed.rules p { margin: 0 0 8px; }
   .rules { font-size: 14px; line-height: 1.4; }
   .rules p { margin: 6px 0 0; }
   .log div { padding: 2px 0; border-bottom: 1px solid var(--line); }

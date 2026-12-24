@@ -354,6 +354,121 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('searches mobile graveyard and exile offline and returns to the inspected result', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    try {
+      await page.addInitScript((save: string) => {
+        localStorage.setItem('deck-tester:current-game', save);
+        localStorage.setItem('deck-tester:images', 'off');
+      }, effectSave(80, 521, 'DoomPrevails_MSC'));
+      await page.goto(URL);
+      await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+      await ctx.setOffline(true);
+      await page.getByTestId('my-graveyard').tap({ timeout: 5000 });
+      const results = page.getByTestId('zone-results');
+      const search = page.getByRole('searchbox');
+      const close = page.getByRole('button', { name: 'Close', exact: true });
+      expect(await results.getByRole('button').count()).toBe(6);
+      await page.screenshot({ path: `${SHOTS}/zones-phone.png` });
+      await search.fill('  LAND ');
+      expect(await results.getByRole('button').count()).toBe(2);
+      await results.getByRole('button', { name: /Coastal Peak/ }).tap();
+      await page.getByRole('dialog', { name: 'Coastal Peak' }).waitFor({ timeout: 3000 });
+      await close.tap();
+      expect(await search.inputValue()).toBe('  LAND ');
+      await search.fill('missing card');
+      await results.getByRole('button', { name: 'Clear search' }).tap();
+      await page.setViewportSize({ width: 740, height: 360 });
+      await results.getByRole('button', { name: /Spark Double/ }).tap();
+      await close.tap();
+      await expect.poll(() => results.evaluate((el: Element) => el.scrollTop)).toBeGreaterThan(0);
+      await page.screenshot({ path: `${SHOTS}/zones-landscape.png` });
+      await page.getByRole('button', { name: 'Exile 1' }).tap();
+      expect(await results.innerText()).toContain("Loki, the Deceiver");
+      await close.tap();
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.getByTestId('my-exile').tap();
+      expect(await results.innerText()).toContain("Loki, the Deceiver");
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
+  it('reads mobile card text offline and distinguishes both Typhoid Mary attack conditions', async () => {
+    for (const [actions, choice] of [[351, 'Random choice'], [374, 'Controller chooses']] as const) {
+      const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+      try {
+        await page.addInitScript((save: string) => {
+          localStorage.setItem('deck-tester:current-game', save);
+          localStorage.setItem('deck-tester:images', 'off');
+        }, effectSave(12, actions, 'DoomPrevails_MSC'));
+        await page.goto(URL);
+        await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+        const zone = actions === 351 ? '[data-testid=hand]' : '[data-oids~="26"]';
+        const name = 'Typhoid Mary, Fractured';
+        await page.locator(zone).getByRole('button', { name }).tap({ timeout: 5000 });
+        await ctx.setOffline(true);
+        const sheet = page.getByRole('dialog', { name });
+        expect(await sheet.getByTestId('attack-note').innerText()).toContain(choice);
+        expect(await sheet.locator('.printed-cost span').allTextContents()).toEqual(['1', 'B', 'R']);
+        const text = sheet.getByText(/Whenever Typhoid Mary attacks/);
+        const toggle = sheet.getByText('Card text', { exact: true });
+        for (const [width, height] of [[360, 640], [740, 360]] as const) {
+          await page.setViewportSize({ width, height });
+          expect(await text.isVisible()).toBe(true);
+          expect(await text.evaluate((el: Element) => el.clientWidth)).toBeGreaterThan(300);
+          expect(await sheet.evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          await page.screenshot({ path: `${SHOTS}/card-text-${actions}-${width}.png` });
+          await toggle.tap();
+          expect(await text.isVisible()).toBe(false);
+          await toggle.tap();
+        }
+        await sheet.getByRole('button', { name: 'Close' }).tap();
+        expect(errors).toEqual([]);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  it('connects a mobile block across rotation and shows surviving creature damage', async () => {
+    const { ctx, page, errors } = await newContext({ speed: 'normal' });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(2, 145));
+    await page.goto(URL);
+    const pause = await page.addStyleTag({ content: '[data-testid=attack-trail] { animation-play-state: paused !important; animation-delay: -300ms !important; }' });
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const attack = page.getByTestId('attack-trail');
+    await attack.waitFor({ timeout: 5000 });
+    expect(await attack.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+    await page.screenshot({ path: `${SHOTS}/attack-trail.png` });
+    await pause.evaluate((el: Element) => el.remove());
+    await page.getByTestId('combat').tap();
+    const review = page.getByRole('dialog', { name: 'Combat review' });
+    await review.locator('summary').tap();
+    await review.locator('.block-choice').tap();
+    const link = page.getByTestId('block-link');
+    await link.waitFor({ timeout: 4000 });
+    expect(await link.evaluate((el: Element) => getComputedStyle(el).pointerEvents)).toBe('none');
+    expect(await attack.count()).toBe(0);
+    for (const [width, height] of [[390, 780], [740, 360], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => link.evaluate((el: Element) => {
+        const start = el.querySelector('circle')!.getBoundingClientRect();
+        const blocker = document.querySelector('[data-oids~="11"] .battlefield')!.getBoundingClientRect();
+        return Math.abs(start.left + start.width / 2 - blocker.left - blocker.width / 2);
+      })).toBeLessThan(2);
+      await page.screenshot({ path: `${SHOTS}/block-link-${width}.png` });
+    }
+    await page.getByRole('button', { name: 'Done blocking' }).tap();
+    const hit = page.locator('[data-oids~="249"]').getByTestId('combat-damage');
+    await hit.waitFor({ timeout: 6000 });
+    expect(await hit.innerText()).toBe('−1');
+    await hit.waitFor({ state: 'detached', timeout: 3000 });
+    expect(await link.count()).toBe(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('warns about Menace before declaring blockers', async () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
@@ -380,10 +495,14 @@ describe('phone portrait UI', () => {
     await sheet.locator('.block-choice').first().tap();
     expect(await actionAt(page, 149)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
     expect(await combat.innerText()).toContain('Menace needs 1 more blocker');
+    const link = page.getByTestId('block-link');
+    await link.waitFor({ timeout: 4000 });
+    expect(await link.evaluate((el: Element) => getComputedStyle(el).animationName)).toBe('none');
     await page.screenshot({ path: `${SHOTS}/combat-menace.png` });
     await combat.tap();
     await sheet.getByRole('button', { name: 'Undo block' }).tap();
     expect(await actionAt(page, 150)).toMatchObject({ type: 'Unblock', blocker: 100 });
+    await link.waitFor({ state: 'detached', timeout: 3000 });
     expect(await combat.innerText()).toContain('Menace needs 2 blockers');
     expect(errors).toEqual([]);
     await ctx.close();
@@ -530,6 +649,55 @@ describe('phone portrait UI', () => {
     await page.getByRole('button', { name: 'Tap Mountain for Red' }).first().tap();
     await page.getByTestId('my-pool').waitFor();
     expect(await page.getByTestId('mobile-feedback').count()).toBe(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('separates stats from counters and reaches the last card in a crowded mobile row', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(245, 532, 'CounterBlitzFinalFantasyX_FIC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const lane = page.locator('.my-half .crit');
+    const cards = lane.locator('.battlefield');
+    await cards.first().waitFor({ timeout: 5000 });
+    expect(await cards.count()).toBe(7);
+    const plant = lane.locator('[data-name="Rampant Rejuvenator"]');
+    expect(await plant.locator('.bonus').innerText()).toBe('+4');
+    expect(await plant.locator('.pt').innerText()).toBe('4/4');
+    for (const [width, height] of [[390, 780], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: `${SHOTS}/crowded-${width}.png` });
+      const metrics = await cards.evaluateAll((tiles: HTMLElement[]) => tiles.map(tile => {
+        const pt = tile.querySelector<HTMLElement>('.pt')!;
+        const bonus = tile.querySelector<HTMLElement>('.bonus');
+        return {
+          fits: pt.offsetWidth <= tile.clientWidth && tile.scrollHeight <= tile.clientHeight + 1,
+          separate: !bonus || bonus.offsetTop + bonus.offsetHeight <= pt.offsetTop ||
+            bonus.offsetLeft + bonus.offsetWidth <= pt.offsetLeft,
+        };
+      }));
+      expect(metrics.every((m: { fits: boolean; separate: boolean }) => m.fits && m.separate)).toBe(true);
+    }
+    const thumb = await lane.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--thumb')));
+    expect(thumb).toBeGreaterThan(0);
+    expect(thumb).toBeLessThan(100);
+    const box = await lane.boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    const swipe = (type: string, x?: number) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: x ? [{ x: box.x + x, y: box.y + box.height / 2 }] : [],
+    });
+    await swipe('touchStart', box.width - 18);
+    await swipe('touchMove', box.width - 50);
+    await swipe('touchMove', 20);
+    await swipe('touchEnd');
+    await expect.poll(() => lane.evaluate((el: HTMLElement) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => lane.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--offset')))).toBeGreaterThan(0);
+    await cards.last().tap({ timeout: 4000 });
+    await page.getByRole('dialog', { name: 'Rampant Rejuvenator' }).waitFor({ timeout: 4000 });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -860,6 +1028,8 @@ describe('phone portrait UI', () => {
     await delta.waitFor({ timeout: 5000 });
     expect(await delta.evaluate((el: Element) => getComputedStyle(el).animationName)).toBe('none');
     expect(await page.getByTestId('fx-strike').count()).toBe(0);
+    expect(await page.getByTestId('attack-trail').count()).toBe(0);
+    expect(await page.getByTestId('combat-damage').count()).toBe(0);
     expect(await page.getByTestId('turn-banner').isVisible()).toBe(false);
     await ctx.close();
   });
@@ -1211,6 +1381,9 @@ describe('phone portrait UI', () => {
       const opponent = await page.locator('.opp-half').boundingBox();
       const mine = await page.locator('.my-half').boundingBox();
       expect(stack && opponent && mine && opponent.y + opponent.height <= stack.y + 1 && stack.y + stack.height <= mine.y + 1).toBe(true);
+      const tapped = page.locator('.field .battlefield.tapped');
+      expect(await tapped.count()).toBeGreaterThan(0);
+      expect(await tapped.locator('.tap-mark').count()).toBe(await tapped.count());
       for (const half of ['.my-half', '.opp-half']) {
         const rows = page.locator(half + ' .rows');
         const prefix = half === '.my-half' ? 'my' : 'opp';
