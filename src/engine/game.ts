@@ -646,8 +646,17 @@ function copyStackSpell(s: GameState, it: StackItem, controller: number): void {
   const orig = it.objectId !== undefined ? s.objects[it.objectId] : undefined;
   if (!orig) return;
   // The copy is not a card: it goes on the stack as an ability with the spell's effects.
-  s.stack.push({ id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: orig.def.name, controller, ability: it.ability, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}) });
+  const copy: StackItem = { id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: orig.def.name, controller, ability: it.ability, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}) };
+  s.stack.push(copy);
+  askCopyTarget(s, copy);
   log(s, `copies ${orig.def.name}`);
+}
+
+/** A copy with a single target may get a new one: its controller keeps the original's (offered first) or picks another. */
+function askCopyTarget(s: GameState, copy: StackItem): void {
+  const spec = copy.ability.target;
+  if (!spec || !copy.target || copy.ability.extraTargets?.length) return;
+  if (enumTargets(s, spec, copy.controller, copy.source, true, copy.ability.targetFilter).length > 1) s.targetAsks.push(copy.id);
 }
 
 /** Your Spacecraft closest to its station threshold, else your artifact with the most charge counters. */
@@ -1047,6 +1056,19 @@ function chooseFor(s: GameState, o: GameObject): string | undefined {
     }
   }
   return best;
+}
+
+/** Raise the Palisade: creature types on the battlefield, the engine's pick (most of the caster's own creatures) first. */
+function palisadeTypes(s: GameState, p: Player): string[] {
+  const mine = new Map<string, number>();
+  const all = new Set<string>();
+  for (const c of battlefieldCreatures(s)) {
+    for (const t of subs(c)) {
+      all.add(t);
+      if (c.owner === p.id) mine.set(t, (mine.get(t) ?? 0) + 1);
+    }
+  }
+  return [...all].sort((a, b) => (mine.get(b) ?? 0) - (mine.get(a) ?? 0) || a.localeCompare(b)).slice(0, 12);
 }
 
 /** Creature types a player may name, the engine's own pick first, then the most common ones. */
@@ -2797,7 +2819,7 @@ function connive(s: GameState, p: Player, conniver: number): void {
   else discarded(s, p, [], conniver);
 }
 
-function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean; artifactEnds?: boolean; connive?: number; mog?: number } = {}): void {
+function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; endTurn?: boolean; optional?: boolean; burnMv?: boolean; artifactEnds?: boolean; connive?: number; mog?: number; charge?: number } = {}): void {
   if (n > 0 && (p.hand.length > n || (extra.optional && p.hand.length > 0) || (extra.artifactEnds && p.hand.length >= 2))) {
     s.discards.push({ player: p.id, n, ...extra });
     return;
@@ -2808,10 +2830,28 @@ function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; 
     move(s, id, 'hand', 'graveyard');
     gone.push(id);
     if (extra.burnMv) burnEachOpp(s, p.id, manaValue(obj(s, id).def.cost));
+    if (extra.charge) chargeOnNonland(s, p, obj(s, id), extra.charge);
   }
   discarded(s, p, gone, extra.connive);
   for (let i = 0; i < (extra.draw ?? 0); i++) draw(s, p);
   if (extra.endTurn) finishTurn(s);
+}
+
+/** Seven of Nine: a discarded nonland card puts `n` charge counters on your best Spacecraft or artifact. */
+function chargeOnNonland(s: GameState, p: Player, card: GameObject, n: number): void {
+  if (card.def.type === 'land') return;
+  const art = bestChargeTarget(s, p) ?? p.battlefield.map((id) => obj(s, id)).find((o) => isArtifact(o.def)) ?? null;
+  if (art) addCharge(s, art, n);
+}
+
+/** Brainstorm: these hand cards go on top of the library in order (the last one ends on top). */
+function putBackOnTop(s: GameState, p: Player, ids: number[]): void {
+  const back = ids.filter((id) => p.hand.includes(id));
+  for (const id of back) {
+    removeFrom(p.hand, id);
+    p.library.push(id);
+  }
+  if (back.length) log(s, `puts ${back.length} card${back.length === 1 ? '' : 's'} back on top`);
 }
 
 /** Options of a "choose one" trigger, best first by the engine's own estimate (bots take the first). */
@@ -3011,6 +3051,23 @@ export function modeOptions(spell: Ability | undefined): Ability[] {
 }
 
 function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
+  const from = out.length;
+  addSpellCasts(s, p, out, sorceryOk);
+  // "Discard a card or pay N life" (Bitter Triumph): each cast comes as a discard and as a life payment, the engine's pick first.
+  for (let k = out.length - 1; k >= from; k--) {
+    const a = out[k] as Action;
+    if (a.type !== 'Cast') continue;
+    const cost = obj(s, a.id).def.discardOrLife;
+    if (!cost) continue;
+    const discard = p.hand.some((h) => h !== a.id) ? [a] : [];
+    const life = p.life >= cost ? [{ ...a, payLife: true as const }] : [];
+    const spare = p.hand.filter((h) => h !== a.id && obj(s, h).def.type === 'land').length;
+    const both = spare >= 2 || p.life <= cost + 5 ? [...discard, ...life] : [...life, ...discard];
+    out.splice(k, 1, ...both);
+  }
+}
+
+function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
   if (p.noSpellsTurn === s.turn) return;
   // Conqueror's Flail: while attached, its controller's opponents can't cast spells during that player's turn.
   if (s.active !== p.id && player(s, s.active).battlefield.some((id) => obj(s, id).def.silenceOpps && obj(s, id).attachedTo !== undefined)) return;
@@ -3101,6 +3158,17 @@ function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): 
       // The player names a creature type as the permanent is cast; the engine's own pick comes first.
       const types = typeChoices(s, p);
       if (types.length > 1) variants = variants.flatMap((v) => types.map((t) => ({ ...v, choose: t })));
+    }
+    if (def.chooseType === 'color' && !gy) {
+      // The player names a color as the permanent is cast; the engine's own pick comes first.
+      const pick = chooseFor(s, { def, owner: p.id } as GameObject);
+      const colors = [...COLORS].sort((a, b) => Number(b === pick) - Number(a === pick));
+      variants = variants.flatMap((v) => colors.map((c) => ({ ...v, choose: c })));
+    }
+    if (def.spell?.effects.some((e) => e.k === 'palisade')) {
+      // Raise the Palisade: name a creature type on the battlefield; the engine's pick (its own most common type) first.
+      const types = palisadeTypes(s, p);
+      if (types.length) variants = variants.flatMap((v) => types.map((t) => ({ ...v, choose: t })));
     }
     // With no X affordable the plain way, only harmonize (which can pay more) is left.
     if (x0 !== undefined && x0 < 1) variants = variants.filter((v) => v.harmonize !== undefined);
@@ -3483,7 +3551,11 @@ function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boole
             };
             if (a.target) {
               for (const t of enumTargets(s, a.target, p.id, id, true, a.targetFilter)) if (payable(t)) out.push(act(t));
-            } else if (payable()) out.push(act());
+            } else if (payable()) {
+              out.push(act());
+              // "Add mana of any one color": the engine's pick (no color) first, then each color by name.
+              if (a.effects.some((e) => e.k === 'poolAny' || e.k === 'diamond')) for (const c of COLORS) out.push({ ...act(), color: c } as Action);
+            }
           }
         }
       }
@@ -3672,7 +3744,8 @@ export function legalActions(s: GameState): Action[] {
     const left = upToLeft(s, a);
     const all = left.map((id): Action => ({ type: 'UpToChoice', id }));
     // The legend rule: one of them must be kept (no stopping), the engine's pick first.
-    if (a.what === 'legend') return [...all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!)), ...all.filter((x) => x.type === 'UpToChoice' && !a.best!.includes(x.id!))];
+    // The legend rule keeps one, and Brainstorm puts back exactly two: no stopping, the engine's picks first.
+    if (a.what === 'legend' || a.what === 'putBack') return [...all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!)), ...all.filter((x) => x.type === 'UpToChoice' && !a.best!.includes(x.id!))];
     // The engine's pick first; once those are taken, stopping comes before the rest.
     if (!a.best) return [...all, { type: 'UpToChoice' }];
     const good = all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!));
@@ -4025,16 +4098,8 @@ export function applyAction(
         else if (p.vox.craft && subtypesOf(o.def).includes('Spacecraft')) p.vox = { ...p.vox, craft: false };
       }
       if (o.def.discardOrLife) {
-        // The engine's pick: a land when it has spare ones, else the life.
-        const spare = p.hand.filter((h) => h !== o.id && obj(s, h).def.type === 'land');
-        if (spare.length >= 2 || p.life <= o.def.discardOrLife + 5) {
-          const toss = [...p.hand].filter((h) => h !== o.id).sort((a, b) => cardWorth(obj(s, a)) - cardWorth(obj(s, b)) || a - b)[0];
-          if (toss !== undefined) {
-            move(s, toss, 'hand', 'graveyard');
-            discarded(s, p, [toss]);
-            log(s, `discards ${obj(s, toss).def.name}`);
-          } else loseLife(s, p.id, o.def.discardOrLife);
-        } else loseLife(s, p.id, o.def.discardOrLife);
+        if (action.payLife) loseLife(s, p.id, o.def.discardOrLife);
+        else askDiscard(s, p, 1);
       }
       const blitz = action.gy === 'blitz' || action.gy === 'blitzGy';
       if (blitz && o.def.blitz?.discard) askDiscard(s, p, o.def.blitz.discard);
@@ -4231,6 +4296,7 @@ export function applyAction(
       if (sacPower !== undefined) item.x = sacPower;
       if (sacId !== undefined && item.subject === undefined) item.subject = sacId;
       if (stationPower !== undefined) item.x = stationPower;
+      if (action.color) item.color = action.color;
       if (a.effects.some((e) => e.k === 'zackPass')) {
         item.x = passCounters;
         if (passGear !== undefined) item.subject = passGear;
@@ -4249,6 +4315,7 @@ export function applyAction(
       if (d.burnMv) burnEachOpp(s, p.id, manaValue(obj(s, action.id).def.cost));
       discarded(s, p, [action.id], d.connive);
       if (d.mog !== undefined) mogDiscard(s, d.mog, obj(s, action.id));
+      if (d.charge) chargeOnNonland(s, p, obj(s, action.id), d.charge);
       d.n--;
       if (d.artifactEnds && d.n === 1 && isArtifact(obj(s, action.id).def)) d.n = 0;
       if (d.n <= 0 || p.hand.length === 0) {
@@ -4440,6 +4507,24 @@ export function applyAction(
           c.commandEnd = true;
           log(s, `puts ${c.def.name} onto the battlefield from the command zone (${a.sourceName})`);
         }
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'search') {
+        const pick = a.chosen[0];
+        if (pick !== undefined) {
+          const fromLib = asker.library.includes(pick);
+          if (fromLib || asker.graveyard.includes(pick)) {
+            move(s, pick, fromLib ? 'library' : 'graveyard', 'hand');
+            log(s, `puts ${obj(s, pick).def.name} into their hand`);
+          }
+          if (fromLib) shuffleInPlace(asker.library, () => rand(s));
+        }
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
+      if (a.what === 'putBack') {
+        putBackOnTop(s, asker, a.chosen);
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
@@ -7324,7 +7409,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'palisade': {
         const counts = new Map<string, number>();
         for (const id of me.battlefield) if (isCreature(obj(s, id))) for (const t of subs(obj(s, id))) counts.set(t, (counts.get(t) ?? 0) + 1);
-        const type = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+        const named = item.objectId !== undefined ? s.objects[item.objectId]?.chosen : undefined;
+        const type = named ?? [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
         for (const c of battlefieldCreatures(s)) if (!type || !subs(c).includes(type)) move(s, c.id, 'battlefield', 'hand');
         log(s, `chooses ${type ?? 'no type'} (${item.sourceName})`);
         break;
@@ -7372,7 +7458,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const order = (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => me.identity.includes(c)).sort((a, b) => (need[b] ?? 0) - (need[a] ?? 0));
         const mana: Partial<Record<Color, number>> = {};
         for (let k = 0; k < e.n; k++) {
-          const c = order.find((x) => (mana[x] ?? 0) < (need[x] ?? 0)) ?? order[0] ?? 'R';
+          const c = item.color ?? order.find((x) => (mana[x] ?? 0) < (need[x] ?? 0)) ?? order[0] ?? 'R';
           mana[c] = (mana[c] ?? 0) + 1;
         }
         runAbility(s, { ...item, ability: { effects: [{ k: 'addPool', mana, ...(e.allTurn ? { allTurn: true } : {}) }] } });
@@ -7382,7 +7468,11 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         // The triggered ability you control nearest the top of the stack (under this one).
         const trig = [...s.stack].reverse().find((it) => it.kind === 'trigger' && it.controller === me.id && it.id !== item.id);
         if (!trig) break;
-        for (let k = 0; k < e.n; k++) s.stack.push({ ...trig, id: s.nextItemId++, copy: { of: 'ability', from: trig.id } });
+        for (let k = 0; k < e.n; k++) {
+          const copy: StackItem = { ...trig, id: s.nextItemId++, copy: { of: 'ability', from: trig.id } };
+          s.stack.push(copy);
+          askCopyTarget(s, copy);
+        }
         log(s, `copies ${trig.sourceName}'s ability ${e.n === 1 ? 'once' : `${e.n} times`}`);
         break;
       }
@@ -7695,16 +7785,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'lootCharge': {
+        // Seven of Nine: draw, then the player discards a card; a nonland card charges your best artifact.
         draw(s, me);
-        const pick = [...me.hand].sort((a, b) => cardWorth(obj(s, a)) - cardWorth(obj(s, b)) || a - b)[0];
-        if (pick === undefined) break;
-        move(s, pick, 'hand', 'graveyard');
-        log(s, `discards ${obj(s, pick).def.name}`);
-        discarded(s, me, [pick]);
-        if (obj(s, pick).def.type !== 'land') {
-          const art = bestChargeTarget(s, me) ?? me.battlefield.map((id) => obj(s, id)).find((o) => isArtifact(o.def)) ?? null;
-          if (art) addCharge(s, art, 2);
-        }
+        askDiscard(s, me, 1, { charge: 2 });
         break;
       }
       case 'flicker': {
@@ -7985,16 +8068,22 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'kirkSearch': {
+        // A basic land card or Starship Enterprise from the library or the graveyard: one of each name and zone to choose from.
         const ent = (id: number) => obj(s, id).def.name === 'Starship Enterprise';
-        const hasEnt = [...me.battlefield, ...me.hand].some(ent);
         const basic = (id: number) => obj(s, id).def.type === 'land' && /\bBasic\b/.test(obj(s, id).def.typeLine ?? '');
-        const pick = (hasEnt ? undefined : me.library.find(ent) ?? me.graveyard.find(ent)) ?? me.graveyard.find(basic) ?? me.library.find(basic);
-        if (pick === undefined) break;
-        const fromLib = me.library.includes(pick);
-        move(s, pick, fromLib ? 'library' : 'graveyard', 'hand');
-        if (fromLib) shuffleInPlace(me.library, () => rand(s));
-        log(s, `puts ${obj(s, pick).def.name} into their hand`);
-        break;
+        const seen = new Set<string>();
+        const options = [...me.graveyard, ...me.library].filter((id) => {
+          if (!ent(id) && !basic(id)) return false;
+          const key = `${me.graveyard.includes(id) ? 'g' : 'l'}:${obj(s, id).def.name}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        if (!options.length) break;
+        const hasEnt = [...me.battlefield, ...me.hand].some(ent);
+        const pick = (hasEnt ? undefined : options.find((id) => ent(id) && me.library.includes(id)) ?? options.find(ent)) ?? options.find((id) => basic(id) && me.graveyard.includes(id)) ?? options.find(basic);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'search', best: pick !== undefined ? [pick] : [], candidates: options, max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
       }
       case 'copySelf': {
         const src = selfOnField(s, item);
@@ -8139,13 +8228,14 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'brainstorm': {
+        // Draw three, then the player puts two cards from their hand back on top (the second one chosen ends on top).
         for (let k = 0; k < 3; k++) draw(s, me);
-        const back = [...me.hand].sort((a, b) => cardWorth(obj(s, a)) - cardWorth(obj(s, b)) || a - b).slice(0, 2);
-        for (const id of back) {
-          removeFrom(me.hand, id);
-          me.library.push(id);
+        const order = [...me.hand].sort((a, b) => cardWorth(obj(s, a)) - cardWorth(obj(s, b)) || a - b);
+        if (me.hand.length > 2) {
+          s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'putBack', zone: 'hand', best: order.slice(0, 2), candidates: order, max: 2, n: 0, chosen: [], resume: { item, next: i + 1 } });
+          return;
         }
-        if (back.length) log(s, `puts ${back.length} card${back.length === 1 ? '' : 's'} back on top`);
+        putBackOnTop(s, me, order);
         break;
       }
       case 'ponder': {
@@ -8613,24 +8703,12 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         log(s, `puts ${keep.length} card${keep.length === 1 ? '' : 's'} into the hand (${item.sourceName})`);
         break;
       }
-      case 'sublimeRest': {
-        // Counter the top opposing ability, bounce the best opposing nonland permanent, copy your best creature, draw a card.
-        const ai = [...s.stack].reverse().findIndex((it) => it.kind !== 'spell' && it.controller !== me.id);
+      case 'counterAbility': {
+        const ai = [...s.stack].reverse().findIndex((it) => it.kind !== 'spell' && it.controller !== me.id && it.id !== item.id);
         if (ai >= 0) {
           const removed = s.stack.splice(s.stack.length - 1 - ai, 1)[0] as StackItem;
           log(s, `counters ${removed.sourceName}'s ability`);
         }
-        if (!e.noBounce) {
-          const foes = s.players.filter((q) => q.id !== me.id && !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((c) => c.def.type !== 'land' && !shielded(c, me.id));
-          foes.sort((a, b) => permWorth(s, b) - permWorth(s, a) || a.id - b.id);
-          if (foes[0]) move(s, foes[0].id, 'battlefield', 'hand');
-        }
-        const mine = battlefieldCreatures(s).filter((c) => c.owner === me.id).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id)[0];
-        if (mine) {
-          const printed = mine.baseDef ?? mine.def;
-          place(s, newObject(s, { ...printed, id: `token:${printed.name}` }, me.id, true).id, 'battlefield', 'stack');
-        }
-        draw(s, me);
         break;
       }
       case 'castFreeExile': {
@@ -9496,6 +9574,7 @@ function upToLeft(s: GameState, a: PendingUpTo): number[] {
   if (a.what === 'payX' || a.what === 'vote') return [];
   if (a.what === 'fromTop') return a.candidates.filter((id) => !a.chosen.includes(id) && player(s, a.player).library.includes(id));
   if (a.what === 'courser') return a.candidates.filter((id) => !a.chosen.includes(id) && player(s, a.player).command.includes(id));
+  if (a.what === 'search') return a.candidates.filter((id) => !a.chosen.includes(id) && (player(s, a.player).library.includes(id) || player(s, a.player).graveyard.includes(id)));
   if (a.what === 'divide') {
     if (a.chosen.length >= a.n) return [];
     const live = (id: number) => (id < 0 ? !player(s, -id - 1).eliminated : !!s.objects[id] && onBattlefield(s, s.objects[id] as GameObject));

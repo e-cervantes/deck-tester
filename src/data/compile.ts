@@ -3319,12 +3319,16 @@ export function compileCard(raw: RawCard): Compiled {
       const bullets: string[] = [];
       while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) bullets.push((allLines[++li] as string).replace(/^•\s*/, ''));
       if (bullets.length === 5) {
-        // The real choice is the main target (a spell to counter, or a permanent to bounce); the other modes take the engine's picks.
+        // Choose one or more, each mode with its own target; the ability to counter is the top opposing one on the stack.
         def.spell = {
           effects: [],
+          pick: 'any',
           modes: [
-            { target: 'spell', effects: [{ k: 'counter' }, { k: 'sublimeRest' }] },
-            { target: 'permanent', targetFilter: { notType: 'land' }, effects: [{ k: 'bounce' }, { k: 'sublimeRest', noBounce: true }] },
+            { target: 'spell', effects: [{ k: 'counter' }] },
+            { effects: [{ k: 'counterAbility' }] },
+            { target: 'permanent', targetFilter: { notType: 'land' }, effects: [{ k: 'bounce' }] },
+            { target: 'ownCreature', effects: [{ k: 'copyToken', mods: {} }] },
+            { target: 'player', effects: [{ k: 'draw', n: 1, who: 'target' }] },
           ],
         };
       } else issues.push(line);

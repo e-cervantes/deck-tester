@@ -370,6 +370,8 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `ward` | Ward: pay the ward cost (`xCost` mana and/or `wardLife` life) with `x: 1`, or decline and the stack item `wardItem` is countered | any deck facing a warded permanent (Hulking Raptor, Zul Ashur, One, Borg Evolved) |
 | `reselect` | Attack reselection: up to `max` attacking creatures, each then attacks another player than its controller (the lowest life, not the chooser if anyone else is left) | Tuvok, Chief Tactical Officer (flashed in after attackers are declared) |
 | `endCombat` | End the combat phase (`x: 1`) or keep fighting: attackers and blockers leave combat and the stack is exiled | Merciful Mandate |
+| `putBack` | Exactly `max` (two) cards from your hand go back on top of your library, the second one chosen on top; no stopping early | Brainstorm |
+| `search` | One card from your library or graveyard (one of each name and zone) goes into your hand; the library is shuffled if it came from there | Captain Kirk, Boldly Going |
 
 ## 6. Combat
 
@@ -477,7 +479,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `bounceAttackers` | return all attacking creatures to hand. Return all attacking creatures to their owners' hands. | — | Aetherize |
 | `bounceGreatestMv` | each opponent returns a creature with the greatest mana value among theirs to its owner's hand. Each opponent returns a creature with the greatest mana value among theirs to its owner's hand. | — | Summon: Valefor |
 | `bounceSelf` | return this to its owner's hand. Return this permanent to its owner's hand. | — | Breaching Dragonstorm, Encroaching Dragonstorm |
-| `brainstorm` | draw three, then put two cards from your hand on top. Brainstorm: draw three, then put two cards from your hand on top (the engine picks the worst). | — | Brainstorm |
+| `brainstorm` | draw three, then put two cards from your hand on top. Brainstorm: draw three, then put two cards from your hand on top (the engine picks the worst). | up-to choice (putBack) | Brainstorm |
 | `broodmoth` | return it to the battlefield with a flying counter. The dead subject returns to the battlefield with a flying counter (Luminous Broodmoth). | — | Luminous Broodmoth |
 | `burnBest` | 3 damage to each of up to 2 opposing creatures. n damage to each of up to `count` opposing creatures, the engine's pick. | up-to choice | Summon: Kujata |
 | `burnOthers` | 2 damage to each other opponent. Damage to each opponent other than the player this trigger is about. | — | Circle of Power, Crackling Doom, Parapet Thrasher (+2) |
@@ -502,9 +504,10 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `copySelf` | create a token copy of this. Create a token copy of the source. | — | Giant Space Amoeba |
 | `copySelfToken` | create a token copy of this. Create a token copy of the source. | — | Council of Reeds |
 | `copySpell` | copy that spell (a copy of a permanent spell becomes a token). A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). | — | Cosmic Crucible, Reflections of Littjara, Starfleet Communicator |
-| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | — | Jurati, Cordial Queen, Quantum Misalignment, Reg Barclay, Fidgety Fantasist (+2) |
+| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | — | Jurati, Cordial Queen, Quantum Misalignment, Reg Barclay, Fidgety Fantasist (+3) |
 | `copyTrigger` | copy a triggered ability you control twice. Copy the triggered ability you control nearest the top of the stack this many times (Mister Fantastic). | — | Mister Fantastic |
 | `counter` | counter spell | — | An Offer You Can't Refuse, Counterspell, Cryptic Command (+15) |
+| `counterAbility` | counter the top opposing activated or triggered ability. Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). | — | Sublime Epiphany |
 | `counters` | +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+54) |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron, Ardbert, Warrior of Darkness, Celes, Rune Knight (+13) |
 | `countersByPower` | +1/+1 counters equal to this creature's power on it. +1/+1 counters equal to the source's power on the target (Maester Seymour). | — | Maester Seymour |
@@ -562,7 +565,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `doubleOn` | double each kind of counter on it. Double each kind of counter on the target. | — | Chief Miles O'Brien |
 | `doublePower` | double its power until end of turn. Double the target's power until end of turn. | — | Unleash Fury |
 | `drain` | drain 1 | — | Ayara, First of Locthwain, Bontu's Monument, Gray Merchant of Asphodel (+2) |
-| `draw` | draw 1 | — | Aether Spellbomb, Alphinaud Leveilleur, Ambition's Cost (+282) |
+| `draw` | draw 1 | — | Aether Spellbomb, Alphinaud Leveilleur, Ambition's Cost (+283) |
 | `drawGreatestMv` | draw cards equal to the greatest mana value among permanents you control. The target player (or you) draws cards equal to the greatest mana value among permanents you control. | — | Will of the Temur |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | — | Hunter's Insight, Hunter's Prowess |
 | `drawTargetHand` | draw cards equal to that player's hand size. Draw cards equal to the number of cards in the target player's hand (Recurring Insight). | — | Recurring Insight |
@@ -650,7 +653,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `kes` | a time counter here, draw that many; sacrifice at nine. Kes: a time counter on the source, draw that many; sacrifice it at nine. | — | Kes, Evolving Telepath |
 | `kimahri` | tap it; then you may have this become a copy of it (keeping its name, vigilance and this ability). Tap the target; then you may have the source become a copy of it, keeping its name, vigilance and this ability (Kimahri). | up-to choice (copy) | Kimahri, Valiant Guardian |
 | `kimGrow` | a +1/+1 counter here if it has greater power. A +1/+1 counter on the source if the subject has greater power (Ensign Kim). | — | Ensign Harry Kim, Operations |
-| `kirkSearch` | put a basic land or Starship Enterprise from your library or graveyard into your hand. Captain Kirk: put a basic land card or Starship Enterprise from your library or graveyard into your hand. | — | Captain Kirk, Boldly Going |
+| `kirkSearch` | put a basic land or Starship Enterprise from your library or graveyard into your hand. Captain Kirk: put a basic land card or Starship Enterprise from your library or graveyard into your hand. | up-to choice (search) | Captain Kirk, Boldly Going |
 | `klaw` | exile the top card of that player's library; you may play it, spending any mana. Exile the top card of the damaged player's library; you may play it, spending any mana (Klaw). | — | Klaw, Master of Sound |
 | `krile` | return a creature card with the same mana value to hand. Krile: return a creature card with the cast spell's mana value from your graveyard to your hand (once a turn). | — | Krile Baldesion |
 | `kujataFire` | discard a card, draw two; each opponent takes damage equal to the discarded card's mana value. Discard a card, draw two; damage equal to the discarded card's mana value to each opponent. | discard choice | Summon: Kujata |
@@ -666,7 +669,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `lokiCopy` | an attacking Illusion token copy of that Villain. Loki: a nonlegendary Illusion token copy of the target, tapped and attacking; sacrificed (exiled) at the next end step. | — | Loki, the Deceiver |
 | `lookPut` | look at the top 5 cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order. Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). | up-to choice (fromTop) | The Sword of Kahless, Ureni of the Unwritten |
 | `lookTake` | look at the top 4; take a Hero. Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. | — | Avengers Tower, Director Nick Fury, Orb of Dragonkind |
-| `lootCharge` | draw, then discard; a nonland discard puts two charge counters on an artifact. Draw a card, then discard one (the engine picks); a nonland discard puts two charge counters on your best artifact. | — | Seven of Nine, Tertiary Adjunct |
+| `lootCharge` | draw, then discard; a nonland discard puts two charge counters on an artifact. Draw a card, then discard one (the engine picks); a nonland discard puts two charge counters on your best artifact. | discard choice | Seven of Nine, Tertiary Adjunct |
 | `lootDig` | look at the top 6, put a creature onto the battlefield. Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. | — | Loot, Exuberant Explorer |
 | `lose` | lose 3 life | — | Ambition's Cost, Anguished Unmaking, Archnemesis (+56) |
 | `loseSpellMv` | that player loses life equal to that spell's mana value. The player who cast the triggering spell loses life equal to its mana value. | — | The Frightful Four |
@@ -812,7 +815,6 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `stunTarget` | put a stun counter on it. A stun counter on the target (Lulu). | — | Lulu, Stern Guardian, Summon: Valefor |
 | `subjectBoost` | boost the creature that entered. Counters and/or haste for the creature that set off the trigger. | — | Dragon Tempest, Sphere Grid, Surrak and Goreclaw (+2) |
 | `subjectKeyword` | it gains double strike until end of turn. The subject (the attacking creature) gains a keyword until end of turn (Atarka). | — | Atarka, World Render |
-| `sublimeRest` | bounce an opponent's best nonland permanent, counter an opposing ability, copy your best creature, draw a card. Sublime Epiphany's other modes, the engine's picks: counter an opposing ability, bounce an opposing nonland permanent (unless `noBounce`), copy your best creature, draw a card. | — | Sublime Epiphany |
 | `supportUpTo` | a +1/+1 counter on each of up to 2 creatures. "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). | up-to choice | Beverly Crusher, Ship's Doctor, Blitzball Stadium, Generous Patron (+3) |
 | `surferForce` | until the end of your next turn, it attacks that player each combat if able. Until the end of your next turn, the target attacks the damaged player each combat if able (Silver Surfer). | — | Silver Surfer, Galactus's Herald |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | B'Elanna Torres, Scrapper, Coin of Fate, Fandaniel, Telophoroi Ascian (+16) |
@@ -984,7 +986,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | The Warring Triad |
 | `delve` | Delve: each card exiled from your graveyard while casting pays for {1}. | Dig Through Time, Treasure Cruise |
 | `dethrone` | +1/+1 counter when attacking the player with the most life. | Scourge of the Throne |
-| `discardOrLife` | As an additional cost, discard a card or pay this much life (the engine decides). | Bitter Triumph |
+| `discardOrLife` | As an additional cost, discard a card or pay this much life: the caster chooses (`Cast.payLife`, else a discard of their choice). | Bitter Triumph |
 | `divineVisitation` | Creature tokens its controller would create are 4/4 white Angels with flying and vigilance instead (Divine Visitation). | Divine Visitation |
 | `dynamicPower` | Power equal to a count (toughness is printed). | Avalanche of Sector 7, Bronze Guardian, Dragon Man, Reformed Robot (+2) |
 | `dynamicPT` | Power and toughness equal to a count (characteristic-defining ability). | Broodstar, Darksteel Juggernaut, Dungrove Elder (+9) |

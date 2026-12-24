@@ -654,8 +654,8 @@ export type Effect = XScaled &
   | { k: 'landFromHand' }
   /** Look at the top `n` cards; `take` go to your hand, the rest to the bottom. */
   | { k: 'dig'; n: number; take: number }
-  /** Sublime Epiphany's other modes, the engine's picks: counter an opposing ability, bounce an opposing nonland permanent (unless `noBounce`), copy your best creature, draw a card. */
-  | { k: 'sublimeRest'; noBounce?: boolean }
+  /** Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). */
+  | { k: 'counterAbility' }
   /** Cast the target instant card from your graveyard without paying its mana cost; exile it afterwards. */
   | { k: 'castFreeExile' }
   /** Put the source (just died) on the bottom of its owner's library. */
@@ -1695,7 +1695,7 @@ export interface CardDef {
   unwinding?: boolean;
   /** The Immortal Sun: no loyalty abilities can be activated; you draw an extra card in your draw step. */
   immortalSun?: boolean;
-  /** As an additional cost, discard a card or pay this much life (the engine decides). */
+  /** As an additional cost, discard a card or pay this much life: the caster chooses (`Cast.payLife`, else a discard of their choice). */
   discardOrLife?: number;
   /** Pavel Chekov: draws may become "reveal until a land or nonland card" (the engine decides). */
   chekov?: boolean;
@@ -2146,6 +2146,8 @@ export interface StackItem {
    * activated ability (Mister Fantastic); `from` is the id of the stack item it copied, which may already be gone.
    */
   copy?: { of: 'spell' | 'ability'; from: number };
+  /** The color named for "add mana of any one color" (`Activate.color`). */
+  color?: Color;
   /** Object that created the item (the card itself for spells). */
   source: number;
   sourceName: string;
@@ -2303,7 +2305,7 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat' | 'putBack' | 'search';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
@@ -2427,6 +2429,8 @@ export interface PendingDiscard {
   burnMv?: boolean;
   /** Connive: a discarded nonland card puts a +1/+1 counter on this creature, then "connives" triggers fire. */
   connive?: number;
+  /** Seven of Nine: a discarded nonland card puts this many charge counters on your best Spacecraft or artifact. */
+  charge?: number;
 }
 
 export type Action =
@@ -2445,8 +2449,8 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true }
+  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number; /** Attack this planeswalker of the target player instead of the player. */ pw?: number }
