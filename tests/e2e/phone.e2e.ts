@@ -155,7 +155,7 @@ describe('desktop table', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(18, 211));
+    }, effectSave(18, 180));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const item = page.getByTestId('stack-item').first();
@@ -227,7 +227,7 @@ describe('desktop table', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(22, 619, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(22, 614, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: /Promise of Loyalty/ });
@@ -238,7 +238,7 @@ describe('desktop table', () => {
     const stack = page.getByTestId('stack');
     expect(await stack.innerText()).toContain('Chasm Skulker');
     await sheet.locator('button', { hasText: /^Auron, Venerated Guardian/ }).last().click();
-    expect(await page.getByTestId('my-life').innerText()).toMatch(/^42/);
+    expect(await page.getByTestId('my-life').innerText()).toMatch(/^35/);
     await page.getByTestId('upto-done').click();
     // Before the fix the game stopped here; now the bots go on and the Chasm Skulker trigger resolves.
     await expect.poll(async () => (await stack.innerText()).includes('Chasm Skulker'), { timeout: 15_000 }).toBe(false);
@@ -272,7 +272,7 @@ describe('phone portrait UI', () => {
   }
 
   it('shows the Escalate mana and tracks the next target across skipped modes', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(1, 152, 'TramplesaurusRex_FDC'), 'Collective Resistance');
+    const { page, ctx, errors } = await openHandChoice(effectSave(1, 216, 'TramplesaurusRex_FDC'), 'Collective Resistance');
     const options = page.getByTestId('mode-option');
     const price = page.getByTestId('escalate-cost');
     await options.nth(0).tap();
@@ -285,16 +285,16 @@ describe('phone portrait UI', () => {
     await options.nth(1).tap();
     await page.screenshot({ path: `${SHOTS}/escalate-mana.png` });
     await page.getByTestId('cast-modes').first().tap();
-    expect(await actionAt(page, 152)).toMatchObject({ type: 'Cast', mode: 4 });
+    expect(await actionAt(page, 216)).toMatchObject({ type: 'Cast', mode: 4 });
     expect(await page.getByTestId('target-progress').innerText()).toContain('Target 2 of 2');
     await page.getByTestId('pick-options').locator('button.primary').first().tap();
-    expect(await actionAt(page, 153)).toMatchObject({ type: 'PickTarget' });
+    expect(await actionAt(page, 217)).toMatchObject({ type: 'PickTarget' });
     expect(errors).toEqual([]);
     await ctx.close();
   });
 
   it('pays the Escalate tap cost after picking targets', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(33, 211, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
+    const { page, ctx, errors } = await openHandChoice(effectSave(33, 223, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
     const options = page.getByTestId('mode-option');
     await options.nth(0).tap();
     await options.nth(1).tap();
@@ -308,13 +308,13 @@ describe('phone portrait UI', () => {
     await page.getByRole('button', { name: 'Close', exact: true }).tap({ timeout: 4000 });
     await page.locator('footer').getByRole('button', { name: 'Choose' }).tap({ timeout: 4000 });
     await page.getByTestId('escalate-tap').first().tap({ timeout: 4000 });
-    expect(await actionAt(page, 213)).toMatchObject({ type: 'TapChoice' });
+    expect(await actionAt(page, 225)).toMatchObject({ type: 'TapChoice' });
     expect(errors).toEqual([]);
     await ctx.close();
   });
 
   it('labels basic landcycling and puts the chosen land in hand', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(3, 5, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
+    const { page, ctx, errors } = await openHandChoice(effectSave(3, 8, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
     await page.getByRole('button', { name: /^Basic landcycling/ }).tap({ timeout: 4000 });
     const land = page.getByTestId('search-options').locator('button.primary').first();
     await land.waitFor({ timeout: 7000 });
@@ -328,9 +328,9 @@ describe('phone portrait UI', () => {
   });
 
   it('keeps Suspend distinct from cycling', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(8, 51, 'FederationFleet_TRC'), 'Chronomantic Escape');
+    const { page, ctx, errors } = await openHandChoice(effectSave(8, 56, 'FederationFleet_TRC'), 'Chronomantic Escape');
     await page.getByRole('button', { name: /^Suspend 3/ }).tap({ timeout: 4000 });
-    expect(await actionAt(page, 51)).toMatchObject({ type: 'Activate', id: 62 });
+    expect(await actionAt(page, 56)).toMatchObject({ type: 'Activate', id: 62 });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -340,7 +340,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(2, 119, 'FederationFleet_TRC'));
+    }, effectSave(2, 125, 'FederationFleet_TRC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const ship = page.locator('.my-half [data-oids="32"]');
@@ -349,7 +349,7 @@ describe('phone portrait UI', () => {
     await ship.locator('[data-name="U.S.S. Stargazer, Here and There"]').tap({ timeout: 5000 });
     expect(await page.getByTestId('now').innerText()).toContain('/6 charge counters');
     await page.getByRole('button', { name: /^Station · Tap/ }).first().tap({ timeout: 5000 });
-    expect(await actionAt(page, 119)).toMatchObject({ type: 'Activate', id: 32, crew: [28] });
+    expect(await actionAt(page, 125)).toMatchObject({ type: 'Activate', id: 32, crew: [28] });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -358,7 +358,7 @@ describe('phone portrait UI', () => {
     const { ctx, page, errors } = await newContext();
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
-    }, effectSave(2, 126, 'WretchedRanks_FDC'));
+    }, effectSave(2, 149, 'WretchedRanks_FDC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const combat = page.getByTestId('combat');
@@ -378,12 +378,12 @@ describe('phone portrait UI', () => {
     await sheet.locator('summary').first().tap({ timeout: 3500 });
     await page.screenshot({ path: `${SHOTS}/combat-review.png` });
     await sheet.locator('.block-choice').first().tap();
-    expect(await actionAt(page, 126)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
+    expect(await actionAt(page, 149)).toMatchObject({ type: 'Block', blocker: 100, attacker: 110 });
     expect(await combat.innerText()).toContain('Menace needs 1 more blocker');
     await page.screenshot({ path: `${SHOTS}/combat-menace.png` });
     await combat.tap();
     await sheet.getByRole('button', { name: 'Undo block' }).tap();
-    expect(await actionAt(page, 127)).toMatchObject({ type: 'Unblock', blocker: 100 });
+    expect(await actionAt(page, 150)).toMatchObject({ type: 'Unblock', blocker: 100 });
     expect(await combat.innerText()).toContain('Menace needs 2 blockers');
     expect(errors).toEqual([]);
     await ctx.close();
@@ -394,7 +394,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 275, 'LimitBreakFinalFantasyVii_FIC'));
+    }, effectSave(3, 322, 'LimitBreakFinalFantasyVii_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     await page.getByTestId('my-support').locator('[data-name="Behemoth Sledge"]').tap({ timeout: 5000 });
@@ -404,7 +404,7 @@ describe('phone portrait UI', () => {
     await targets.filter({ hasText: 'Bugenhagen' }).tap();
     await page.getByTestId('confirm-target').tap();
     expect(await page.locator('.toast').allTextContents()).toEqual([]);
-    expect(await actionAt(page, 275)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
+    expect(await actionAt(page, 322)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
     const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
     if (await pass.isVisible()) await pass.tap();
     await page.locator('.my-half [data-oids="15"] .attached [data-name="Behemoth Sledge"]').waitFor({ timeout: 5000 });
@@ -415,7 +415,7 @@ describe('phone portrait UI', () => {
   it('keeps repeated Atarka triggers readable and scrollable on mobile', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save),
-      effectSave(2, 364, 'DraconicDestruction_SCD'));
+      effectSave(2, 421, 'DraconicDestruction_SCD'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const stack = page.getByTestId('stack');
@@ -452,7 +452,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 298));
+    }, effectSave(3, 450));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByTestId('mode-choice');
@@ -462,7 +462,7 @@ describe('phone portrait UI', () => {
     // Before the fix the confirm read the ticked mode after clearing it: an error toast, and the choice never applied.
     await sheet.waitFor({ state: 'detached' });
     expect(await page.locator('.toast').count()).toBe(0);
-    await expect.poll(async () => (await actionAt(page, 298))?.type).toBe('ChooseMode');
+    await expect.poll(async () => (await actionAt(page, 450))?.type).toBe('ChooseMode');
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -473,7 +473,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(192, 302, 'DraconicDestruction_SCD'));
+    }, effectSave(192, 343, 'DraconicDestruction_SCD'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByTestId('payx-pay').waitFor({ timeout: 6000 });
@@ -481,7 +481,7 @@ describe('phone portrait UI', () => {
     await expect.poll(async () => (await page.getByTestId('payx-pay').textContent())?.trim()).toBe('Pay X=2');
     await page.getByTestId('payx-pay').click();
     // Before the fix it paid the default (the largest X) instead.
-    await expect.poll(async () => await actionAt(page, 302)).toEqual({ type: 'UpToChoice', x: 2 });
+    await expect.poll(async () => await actionAt(page, 343)).toEqual({ type: 'UpToChoice', x: 2 });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -539,7 +539,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'on');
-    }, effectSave(18, 211));
+    }, effectSave(40, 272));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     for (const lane of ['crit', 'support', 'lands']) {
@@ -562,8 +562,8 @@ describe('phone portrait UI', () => {
     ['land', 3, 16, '.hand [data-name="Mountain"]', '.my-half .rows', { type: 'PlayLand' }],
     ['spell', 3, 17, '.hand [data-name="Bitter Reunion"]', '.my-half .rows', { type: 'Cast', id: 45 }],
     ['target', 1, 28, '.hand [data-name="Lightning Bolt"]', '[data-testid="opp-2"]', { type: 'Cast', id: 52, target: { t: 'player', id: 2 } }],
-    ['attack', 2, 50, '.my-half [data-peek="28"]', '[data-testid="opp-1"]', { type: 'Attack', id: 28, target: 1 }],
-    ['block', 2, 131, '.my-half [data-peek="11"]', '.opp-half [data-peek="249"]', { type: 'Block', blocker: 11, attacker: 249 }],
+    ['attack', 2, 62, '.my-half [data-peek="28"]', '[data-testid="opp-1"]', { type: 'Attack', id: 28, target: 1 }],
+    ['block', 2, 145, '.my-half [data-peek="11"]', '.opp-half [data-peek="249"]', { type: 'Block', blocker: 11, attacker: 249 }],
   ] as const) {
     it(`mobile drag handles ${name} and cancels off target`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: name === 'attack' ? { width: 740, height: 360 } : { width: 384, height: 824 } });
@@ -739,7 +739,7 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
-  for (const [result, seed, steps, spells] of [['Victory', 11, 361, 9], ['Defeat', 7, 423, 4]] as const) {
+  for (const [result, seed, steps, spells] of [['Victory', 11, 502, 9], ['Defeat', 7, 423, 4]] as const) {
     it(`shows a ${result} summary after resuming and resets the pod for a rematch`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
       // Resume one bot decision from the end of a real match.
@@ -826,7 +826,7 @@ describe('phone portrait UI', () => {
   });
 
   // Seed 1 is just before attacks against us deal damage. Seed 5 resolves an opponent's Abrade aimed at our side.
-  for (const [kind, seed, actions] of [['strike', 1, 114], ['spell', 5, 131]] as const) {
+  for (const [kind, seed, actions] of [['strike', 1, 157], ['spell', 5, 139]] as const) {
     it(`draws a ${kind} arrow on the table and removes it after impact`, async () => {
       const { ctx, page, errors } = await newContext({ speed: 'normal' });
       await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(seed, actions));
@@ -853,7 +853,7 @@ describe('phone portrait UI', () => {
   it('keeps damage readable without motion', async () => {
     const { ctx, page } = await newContext({ speed: 'normal' });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 114));
+    await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save), effectSave(1, 157));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const delta = page.getByTestId('my-life-float').first();
@@ -1179,7 +1179,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(18, 211));
+    }, effectSave(204, 306));
     await page.goto(URL);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await ctx.setOffline(true);
@@ -1197,7 +1197,7 @@ describe('phone portrait UI', () => {
       }
     });
     const resources = page.getByTestId('my-resources');
-    expect(await resources.locator('[data-name="Temple of the False God"]').count()).toBe(1);
+    expect(await resources.locator('[data-name="War Room"]').count()).toBe(1);
     expect(await resources.locator('[data-name="Haven of the Spirit Dragon"]').count()).toBe(1);
     for (const [width, height] of [[384, 824], [824, 384], [360, 640], [740, 360]] as const) {
       await page.setViewportSize({ width, height });
