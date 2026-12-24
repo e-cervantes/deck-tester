@@ -311,6 +311,68 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
 - **`TapMana`:** manual mana, not in `legalActions`; `manaActions` lists it (the land sheet, `my-mana`).
 - **`Unattack` / `Unblock`:** take an attack or block back while declaring, not in `legalActions`; `undoActions` lists them ("Cancel attacks"). On mobile, tap Review between the battlefields to undo one declaration or choose a legal blocker. When the stack is open, tap the attack count beside it to inspect combat.
 
+### Lands (153 nonbasic lands on the fully supported precons)
+
+What each land does beyond tapping for mana, grouped by ability. Rules notes for this engine are at the end.
+
+**How they enter**
+- Always tapped: the tri-lands (Arcane Sanctum, Crumbling Necropolis, Frontier Bivouac, Jungle Shrine, Mystic Monastery, Nomad Outpost, Seaside Citadel), Shivan Oasis, Timber Gorge, and the tapped duals (Contaminated Aquifer, Geothermal Bog, Idyllic Beachfront, Radiant Grove, Sacred Peaks, Sunlit Marsh, Tangled Islet, Wooded Ridgeline).
+- Untapped if you control a land of a basic type (check lands): Clifftop Retreat, Dragonskull Summit, Drowned Catacomb, Glacial Fortress, Hinterland Harbor, Isolated Chapel, Rootbound Crag, Sulfur Falls, Sunpetal Grove; Castle Locthwain needs a Swamp.
+- Untapped with two or more basic lands: Canopy Vista, Cinder Glade, Eclipsed Steppe, Prairie Stream, Radiant Summit, Scorched Geyser, Smoldering Marsh, Sodden Verdure, Sunken Hollow.
+- Untapped with two or more opponents (always, in a four-player game): Bountiful Promenade, Luxury Suite, Morphic Pool, Rejuvenating Springs, Sea of Clouds, Spectator Seating, Training Center, Vault of Champions.
+- Reveal a land of a basic type from your hand, or it enters tapped: Choked Estuary, Foreboding Ruins, Fortified Village, Frostboil Snarl, Furycalm Snarl, Game Trail, Port Town, Shineshadow Snarl, Vineglimmer Snarl.
+- Land counts: Razorverge Thicket (two or fewer other lands), Rockfall Vale (two or more other lands), Witch's Cottage (three or more other Swamps).
+- Temple of the Dragon Queen: untapped if you reveal a Dragon card from your hand or control a Dragon.
+
+**When they enter**
+- Gain life: Kazandu Refuge, Rugged Highlands, Earth, Sector 001, Risa and Vulcan (1); Radiant Fountain (2); Seraph Sanctuary (1, and 1 more whenever an Angel you control enters).
+- Scry 1: Temple of Abandon, Enlightenment, Malice, Mystery and Plenty.
+- Bojuka Bog: exile target player's graveyard.
+- Witch's Cottage: if it entered untapped, you may put target creature card from your graveyard on top of your library.
+- Choose a creature type: Secluded Courtyard, Unclaimed Territory. Choose a colour: Temple of the Dragon Queen. The controller picks from a list (up-to kind `name`, goal `chosen`).
+- Hideaway 4: Mosswort Bridge (play the hidden card if creatures you control have total power 10 or more) and Spinerock Knoll (if an opponent was dealt 7 or more damage this turn).
+
+**Special mana**
+- Pain lands (a colour costs 1 damage): Battlefield Forge, Brushland, Karplusan Forest, Shivan Reef, Sulfurous Springs, Underground River, Yavimaya Coast.
+- Filter lands ({hybrid}, {T}: two mana): Fetid Heath, Fire-Lit Thicket, Flooded Grove, Graven Cairns, Rugged Prairie, Sunken Ruins.
+- {1}, {T}: two mana of two colours: Darkwater Catacombs, Desolate Mire, Mossfire Valley, Overflowing Basin, Shadowblood Ridge, Skycloud Expanse, Sungrass Prairie, Sunscorched Divide.
+- Your commander's colours: Command Tower; Path of Ancestry (scry 1 when its mana casts a creature that shares a creature type with your commander).
+- Exotic Orchard: any colour a land an opponent controls could produce.
+- Any colour, for some spells only: Haven of the Spirit Dragon (Dragon creature spells), Plaza of Heroes (legendary spells, or a colour among your legendary permanents), Secluded Courtyard and Unclaimed Territory (the chosen creature type), Avengers Tower (Heroes), Villainous Hideout (Villains).
+- Conditional: Spire of Industry (pay 1 life for any colour while you control an artifact), Temple of the False God ({C}{C} with five or more lands), Baxter Building ({4}, {T}: four mana in any combination of colours).
+
+**Sacrifice to fetch a land**
+- Any basic land, tapped: Evolving Wilds, Terramorphic Expanse, Fabled Passage (it untaps if you control four or more lands). The player picks the land (`searchAsks`).
+- A basic land of one of three types, tapped, with three-colour cycling: Bountiful, Contaminated, Perilous, Shattered and Tranquil Landscape.
+
+**Cycling from hand** (an `Activate` on the card in hand)
+- Cycling {2}: Canyon Slough, Coastal Peak, Fetid Pools, Glittering Massif, Irrigated Farmland, Rain-Slicked Copse, Remote Isle, Scattered Groves, Sheltered Thicket, Umbral Expanse.
+- One-colour cycling: Barren Moor, Forgotten Cave, Lonely Sandbar, Secluded Steppe, Tranquil Thicket.
+- Basic landcycling {1}: Ash Barrens.
+
+**Activated abilities**
+- Draw: Bonders' Enclave (with a creature of power 4 or more), Baxter Building (toughness 4 or more), Castle Locthwain (then lose life equal to the cards in hand), War Room (pay life equal to your commanders' colours), The Great Mound ({6}).
+- Loot: Desolate Lighthouse (you draw, then discard), Geier Reach Sanitarium (each player).
+- From the graveyard: Academy Ruins (an artifact card to the top of your library), Buried Ruin (an artifact card to hand), Memorial to Folly (a creature card to hand), Haven of the Spirit Dragon (a Dragon or Ugin card to hand).
+- Commanders: Command Beacon (put your commander into your hand from the command zone), Forge of Heroes (a counter on a commander that entered this turn), Witch's Clinic (a commander gains lifelink).
+- Combat: Kessig Wolf Run (+X/+0 and trample), Slayers' Stronghold (+2/+0, vigilance and haste), Rogue's Passage (can't be blocked), Plaza of Heroes (exile it: a legendary creature gains hexproof and indestructible).
+- Tokens and the monarch: Foundry of the Consuls (two 1/1 flying Thopters), The Great Mound (a tapped Vibranium token), Throne of the High City (become the monarch).
+- Avengers Tower: look at the top three cards and take a Hero.
+- Nesting Grounds: move a counter from one of your permanents to another (sorcery speed). Villainous Hideout: a Villain you control connives (sorcery speed).
+- Demolition Field: destroy an opponent's nonbasic land; its controller and you may each fetch a basic land.
+- Scavenger Grounds: sacrifice a Desert (it is one itself) to exile all graveyards.
+- High Market: sacrifice a creature to gain 1 life.
+- Becomes a creature: Mutavault (a 2/2 with every creature type until end of turn), Shore Leave Planet (a copy of a creature you control until end of turn, not legendary, also a Robot artifact).
+
+**Static abilities**
+- Darksteel Citadel: indestructible. Reliquary Tower: no maximum hand size.
+
+**How this engine plays them differently**
+- Filter lands and the {1}, {T} two-mana lands act as one land making one mana: the same amount, without the colour change.
+- Path of Ancestry scries as the creature spell is cast, not as it resolves.
+- Spinerock Knoll counts life loss as damage dealt.
+- Hideaway: the engine picks the hidden card (the most expensive nonland permanent card, else a land), and playing it puts it onto the battlefield instead of casting it, so an instant or sorcery is never hidden.
+
 ## 4. Targets
 
 - **Spells** choose their target in the `Cast` action. **Activated abilities** choose it in `Activate`.
@@ -393,11 +455,10 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 ## 7. Where the engine still decides for the player
 
 Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists are in `docs/PLAN.md` ("Known approximations" in each round) and `codex-handoff.md`. Common ones:
-- library searches other than lands;
-- Brainstorm and Ponder;
-- colour choices;
 - "greatest power" sacrifices;
-- many "look at the top N" effects.
+- the card hideaway hides;
+- some targets and modes from the earlier rounds (Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead);
+- Master Transmuter's and Sai's artifact costs, Myr Battlesphere's Myr.
 
 If a card does something the player expected to choose, check there first. A missing choice screen is a UI follow-up, not a rules bug.
 
