@@ -469,17 +469,47 @@ describe('Scions & Spellcraft: other new pieces', () => {
     expect(tokens(s, 0, 'Ogre').length).toBe(6);
   });
 
-  it('Sublime Epiphany: bounce a permanent, copy your best creature and draw', () => {
+  it('Sublime Epiphany: the caster chooses its modes, each with its own target', () => {
+    // Bits of the mode set: 1 counter a spell, 2 counter an ability, 4 bounce, 8 copy, 16 draw; Cast.mode is the set minus one.
     let s = blankGame();
     giveLands(s, 0, ['U', 'U', 'U', 'U', 'U', 'U']);
     const ogre = give(s, 0, creature('Ogre', 3, 3), 'battlefield');
+    give(s, 0, creature('Elf', 1, 1), 'battlefield');
     const theirs = give(s, 1, artifact('Rock'), 'battlefield');
-    const hand = s.players[0]!.hand.length;
-    s = cast(s, give(s, 0, card('Sublime Epiphany'), 'hand'), (a) => a.type === 'Cast' && a.target?.t === 'object' && a.target.id === theirs);
+    const epiphany = give(s, 0, card('Sublime Epiphany'), 'hand');
+    // Bounce, copy and draw: the draw's player goes with the Cast, then the bounce and copy targets are picked.
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === epiphany && a.mode === 4 + 8 + 16 - 1 && a.target?.t === 'player' && a.target.id === 2));
+    expect(s.pickAsks.length).toBe(1);
+    expect(legalActions(s).some((a) => a.type === 'PickTarget' && a.id === theirs)).toBe(true);
+    s = act(s, { type: 'PickTarget', id: theirs });
+    expect(legalActions(s).map((a) => (a.type === 'PickTarget' ? a.id : -1))).toContain(ogre);
+    s = act(s, { type: 'PickTarget', id: ogre });
+    const theirHand = s.players[2]!.hand.length;
+    s = settle(s);
     expect(s.players[1]!.hand).toContain(theirs);
     expect(tokens(s, 0, 'Ogre').length).toBe(2);
-    expect(s.players[0]!.hand.length).toBe(hand + 1);
-    expect(ogre).toBeDefined();
+    expect(tokens(s, 0, 'Elf').length).toBe(1);
+    expect(s.players[2]!.hand.length).toBe(theirHand + 1);
+    // Just one mode: draw a card yourself, nothing else happens.
+    let t = blankGame();
+    giveLands(t, 0, ['U', 'U', 'U', 'U', 'U', 'U']);
+    give(t, 1, artifact('Rock'), 'battlefield');
+    const hand = t.players[0]!.hand.length;
+    t = cast(t, give(t, 0, card('Sublime Epiphany'), 'hand'), (a) => a.type === 'Cast' && a.mode === 16 - 1 && a.target?.t === 'player' && a.target.id === 0);
+    expect(t.players[0]!.hand.length).toBe(hand + 1);
+    expect(t.players[1]!.battlefield.length).toBe(1);
+  });
+
+  it('Sublime Epiphany counters the top opposing ability only when that mode is chosen', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U', 'U', 'U', 'U', 'U']);
+    const epiphany = give(s, 0, card('Sublime Epiphany'), 'hand');
+    s.stack.push({ id: s.nextItemId++, kind: 'trigger', source: 0, sourceName: 'Foe', controller: 1, ability: { effects: [{ k: 'draw', n: 3 }] }, target: null });
+    expect(legalActions(s).some((a) => a.type === 'Cast' && a.id === epiphany && a.mode === 2 - 1)).toBe(true);
+    const hand1 = s.players[1]!.hand.length;
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === epiphany && a.mode === 2 - 1));
+    s = settle(s);
+    expect(s.players[1]!.hand.length).toBe(hand1);
   });
 
   it('Torrential Gearhulk: casts an instant from the graveyard free, then exiles it', () => {

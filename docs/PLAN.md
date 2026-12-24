@@ -512,7 +512,7 @@ Scions & Spellcraft (noncreature spells):
 
 Known approximations (engine picks where no choice UI exists yet):
 - Celes's discard of any number of cards, Shadow and Rejoin's targets, Tragic Arrogance's kept permanents, Gearhulk-style picks, the wheel on Snort and Ruin Grinder, G'raha Tia's life payment (paid when you keep 15 or more life), Espers' pick, Coin of Fate's opponent.
-- Sublime Epiphany: the player chooses to counter a spell or bounce a nonland permanent; the other modes (counter an opposing ability, copy your best creature, draw) always happen.
+- Sublime Epiphany: "counter target activated or triggered ability" counters the top opposing ability (abilities on the stack can't be targeted).
 - Blue Mage's Cane copies the defender's most expensive instant or sorcery it can cast, paying {3} whenever it can.
 - Dig Through Time keeps the best two cards by a simple score. Archaeomancer's Map always puts a land onto the battlefield when it can.
 - Fandaniel's opponents sacrifice when the life loss would be 6 or more or lethal (they choose through the punish up-to ask).
@@ -571,10 +571,10 @@ Fixes:
 - Scute Swarm stops copying itself at 32 copies. Its copies double with every land, and a simulated game ran out of time with thousands of them.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
-- Klingon Fury: Merciful Mandate never ends combat; Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; Concerted Effort shares keywords but not protection; The Promise of Kahless and Kor take the player's pick.
-- Landing Party: Captain Kirk's search, Commander Spock's free cast (cast when it can), Uhura's spell, Brainstorm's two cards, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
-- We Are the Borg: Borg Incursion gives no protection; One gives no ward; Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Bitter Triumph discards a spare land or pays the life; Gift of Perfection's card; Disallow counters spells only.
+- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Lieutenant Barclay's discard, the artifact Seven of Nine charges, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
+- Klingon Fury: Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; The Promise of Kahless and Kor take the player's pick.
+- Landing Party: Commander Spock's free cast (cast when it can), Uhura's spell, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
+- We Are the Borg: Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Gift of Perfection's card; Disallow counters spells only.
 
 ## Round 46 – Human-like play in the mobile browser
 

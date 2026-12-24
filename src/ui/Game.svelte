@@ -43,6 +43,7 @@
   import { HUMAN, type Session } from './session';
   import Sheet from './Sheet.svelte';
   import { encodeGame, linkFor } from './share';
+  const COLOR_WORDS: Record<string, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 
   interface Props {
     session: Session;
@@ -500,7 +501,8 @@
         const modeName = modeAb && a.mode !== undefined && pairs ? (pairs[a.mode] ?? abilityText(modeAb))
           : modeAb && a.mode !== undefined && bullets.length === modeOptions(o.def.spell).length ? bullets[a.mode] : modeAb ? abilityText(modeAb) : '';
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
-        const named = a.choose ? ` · name ${a.choose}` : '';
+        const named = a.choose ? ` · name ${COLOR_WORDS[a.choose] ?? a.choose}` : '';
+        const paid = a.payLife ? ` · pay ${o.def.discardOrLife} life` : o.def.discardOrLife ? ' · discard a card' : '';
         const how =
           a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
@@ -517,7 +519,7 @@
           a.gift ? ' with the gift promised' :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
-        return `Cast${how}${x}${tax}${mode}${named}${t}${biter}`;
+        return `Cast${how}${x}${tax}${mode}${named}${paid}${t}${biter}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
@@ -541,7 +543,8 @@
         }
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
-        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${sac}${t}`;
+        const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
+        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${color}${sac}${t}`;
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'DeclineTarget': return 'Choose no target';
@@ -1616,7 +1619,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={(((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max)} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>

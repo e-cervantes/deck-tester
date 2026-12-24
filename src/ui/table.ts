@@ -57,6 +57,8 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'assimilate': return 'Assimilate the card you choose from a graveyard or exile.';
     case 'endCombat': return 'End the combat phase? Attackers and blockers leave combat, and every spell and ability on the stack is exiled.';
     case 'reselect': return 'Choose up to two attacking creatures. Each one attacks another player instead (not its controller).';
+    case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
+    case 'search': return 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
     case 'legend': return 'Legend rule: you control two legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [

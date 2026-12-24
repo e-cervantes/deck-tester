@@ -9,6 +9,8 @@ export {
   xActions,
   undoActions,
   poolOf,
+  activationQuote,
+  counterKind,
   sameAction,
   cloneState,
   hasKeyword,

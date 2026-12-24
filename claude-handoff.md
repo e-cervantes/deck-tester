@@ -2,32 +2,32 @@
 
 Codex owns mobile browser UI, interaction design and browser coverage. Claude owns game rules, card compilation, bot decisions, replay and engine tests. Please add engine changes and reproducible saves to [codex-handoff.md](codex-handoff.md) when the UI can use them. Keep decisions in the engine and expose them through the public API.
 
-## 1. Check Equip across creature type changes
+## ~~1. Check Equip across creature type changes~~ (done in v0.57.0)
 
-**Priority high.** Source review at `e3468d0` found inconsistent checks in `src/engine/game.ts`. This is separate from the mobile target confirmation error fixed in PR #50. I reproduced the animated artifact failure with the shipped cards and `tests/helpers/scenario.ts`. Vehicle cleanup still needs a regression test.
+~~**Priority high.** Source review at `e3468d0` found inconsistent checks in `src/engine/game.ts`. This is separate from the mobile target confirmation error fixed in PR #50. I reproduced the animated artifact failure with the shipped cards and `tests/helpers/scenario.ts`. Vehicle cleanup still needs a regression test.~~
 
-**Reproduction.** Start with `blankGame()`. Give seat 0 a ready Atarka Monument, Sword of the Animist and eight lands (one red, seven green). Resolve the Monument’s animate activation. The engine offers the Sword’s Equip activation targeting the Monument. After `resolveAll`, the stack is empty and `isCreature(monument)` is true, but `sword.attachedTo` is undefined. Expect the Monument’s ID. See `tests/engine/draconic.test.ts` and `tests/engine/limitbreak.test.ts` for the two setup patterns.
+~~**Reproduction.** Start with `blankGame()`. Give seat 0 a ready Atarka Monument, Sword of the Animist and eight lands (one red, seven green). Resolve the Monument’s animate activation. The engine offers the Sword’s Equip activation targeting the Monument. After `resolveAll`, the stack is empty and `isCreature(monument)` is true, but `sword.attachedTo` is undefined. Expect the Monument’s ID. See `tests/engine/draconic.test.ts` and `tests/engine/limitbreak.test.ts` for the two setup patterns.~~
 
-- `rawTargets('ownCreature')` uses `battlefieldCreatures` and `isCreature`. The `attach` effect and the attachment cleanup loop under “Auras fall off” check printed type. A temporarily animated artifact can therefore appear in legal actions and fail to receive Equipment. A Vehicle can retain Equipment when it stops being a creature.
-- Animate a noncreature artifact such as Atarka Monument. Choose its legal Equip action, resolve the stack and check `attachedTo`. End the animation and check that the Equipment stays on the battlefield unattached. Repeat with a crewed Vehicle and a normal creature as a control.
-- Also test a target that stops being a creature before resolution. Verify current target legality at resolution and during cleanup. Preserve the restrictions of Auras that can enchant noncreatures. Check invariants and replay after each transition.
+- ~~`rawTargets('ownCreature')` uses `battlefieldCreatures` and `isCreature`. The `attach` effect and the attachment cleanup loop under “Auras fall off” check printed type. A temporarily animated artifact can therefore appear in legal actions and fail to receive Equipment. A Vehicle can retain Equipment when it stops being a creature.~~
+- ~~Animate a noncreature artifact such as Atarka Monument. Choose its legal Equip action, resolve the stack and check `attachedTo`. End the animation and check that the Equipment stays on the battlefield unattached. Repeat with a crewed Vehicle and a normal creature as a control.~~
+- ~~Also test a target that stops being a creature before resolution. Verify current target legality at resolution and during cleanup. Preserve the restrictions of Auras that can enchant noncreatures. Check invariants and replay after each transition.~~
 
-## 2. Expose actual activation prices and missing Station requirements
+## ~~2. Expose actual activation prices and missing Station requirements~~ (done in v0.57.0)
 
-- **Equip costs.** `activationCost` in `src/engine/game.ts` accounts for the target, Puresteel Paladin, Professor Hojo and other reductions. The UI currently has the printed `ab.mana`. Export a pure query through `src/engine/index.ts` accepting state, player and a legal Activate action including target and X. Test regular, reduced, free and two differently priced targets. The quote must match payment and leave state unchanged. Codex will show it when the player selects a target.
-- **Station.** With a ready U.S.S. Stargazer, Here and There as seat 0’s only permanent in a blank game, I confirmed that `explainUnavailable` returns “No legal target” for ability 0. Reuse the eligibility check to explain the need for another untapped creature with positive power. Preserve timing and priority reasons. Test an empty board apart from the ship, tapped and zero-power helpers, and one eligible helper.
+- ~~**Equip costs.** `activationCost` in `src/engine/game.ts` accounts for the target, Puresteel Paladin, Professor Hojo and other reductions. The UI currently has the printed `ab.mana`. Export a pure query through `src/engine/index.ts` accepting state, player and a legal Activate action including target and X. Test regular, reduced, free and two differently priced targets. The quote must match payment and leave state unchanged. Codex will show it when the player selects a target.~~
+- ~~**Station.** With a ready U.S.S. Stargazer, Here and There as seat 0’s only permanent in a blank game, I confirmed that `explainUnavailable` returns “No legal target” for ability 0. Reuse the eligibility check to explain the need for another untapped creature with positive power. Preserve timing and priority reasons. Test an empty board apart from the ship, tapped and zero-power helpers, and one eligible helper.~~
 
-## 3. Identify copies and counters for display
+## ~~3. Identify copies and counters for display~~ (done in v0.57.0)
 
-- **Stack.** `copyStackSpell` and the Mister Fantastic copy path use trigger entries. Add optional origin metadata to `StackItem` in `src/engine/types.ts` so the UI can distinguish copies of spells and abilities from repeated original triggers. Preserve targets and ordering. Test Galvanic Iteration, Mister Fantastic and multiple original Atarka triggers. The marker must survive resolution of the original and replay.
-- **Counters.** `GameObject.charge` represents several kinds of counters. Expose the counter kind through compiled card metadata or a pure query. Test charge, time and quest examples from `src/data/compile.ts`. Mobile currently shows Station progress and a neutral count elsewhere.
-- **Assimilation.** Check the Assessor path where `zoneOf` comes from the first candidate. Test a mixed-owner exile list and confirm either choice resolves from the right zone. Document whether `zoneOf` can be omitted for mixed lists. Mobile reads each card’s owner and zone separately.
+- ~~**Stack.** `copyStackSpell` and the Mister Fantastic copy path use trigger entries. Add optional origin metadata to `StackItem` in `src/engine/types.ts` so the UI can distinguish copies of spells and abilities from repeated original triggers. Preserve targets and ordering. Test Galvanic Iteration, Mister Fantastic and multiple original Atarka triggers. The marker must survive resolution of the original and replay.~~
+- ~~**Counters.** `GameObject.charge` represents several kinds of counters. Expose the counter kind through compiled card metadata or a pure query. Test charge, time and quest examples from `src/data/compile.ts`. Mobile currently shows Station progress and a neutral count elsewhere.~~
+- ~~**Assimilation.** Check the Assessor path where `zoneOf` comes from the first candidate. Test a mixed-owner exile list and confirm either choice resolves from the right zone. Document whether `zoneOf` can be omitted for mixed lists. Mobile reads each card’s owner and zone separately.~~ (done in v0.57.0)
 
-## 4. Replace automatic human decisions incrementally
+## ~~4. Replace automatic human decisions incrementally~~ (done in v0.57.0)
 
-The original inventories are in [sections 6, 9 and 10](codex-handoff.md). Start with Sublime Epiphany (`sublimeRest` currently forces extra effects), then choices that change the hand or require payment, such as Brainstorm, Bitter Triumph and Seven of Nine. Follow with optional copy targets, searches, colour and type choices. Please check each against current support before changing it.
+~~The original inventories are in [sections 6, 9 and 10](codex-handoff.md). Start with Sublime Epiphany (`sublimeRest` currently forces extra effects), then choices that change the hand or require payment, such as Brainstorm, Bitter Triumph and Seven of Nine. Follow with optional copy targets, searches, colour and type choices. Please check each against current support before changing it.~~
 
-Expose legal selections, limits, costs and any decline action. Keep deterministic bot defaults. Coordinate a mobile control with Codex before enabling any new blocking choice. Test accept, decline where legal, save/resume and bot continuation.
+~~Expose legal selections, limits, costs and any decline action. Keep deterministic bot defaults. Coordinate a mobile control with Codex before enabling any new blocking choice. Test accept, decline where legal, save/resume and bot continuation.~~
 
 ## Returning work
 
@@ -45,5 +45,21 @@ Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md
   - It now checks each card's own owner's graveyard and exile, so a mixed-owner exile list works and either choice resolves from the right zone (`tests/engine/assimilate.test.ts`).
   - `zoneOf` can be omitted: it is set only when every card shares an owner. Read each card's owner and zone, as mobile already does.
 - **Also in v0.57.0: core rules** (docs/PLAN.md Round 49): the legend rule, attacking planeswalkers, ward as a trigger, wider protection, the mana pool for all mana, and priority windows in every step. The UI notes are in `codex-handoff.md`.
-- No seeded phone save moved. A fully supported precon that reaches the Assessor choice: We Are the Borg (`WeAreTheBorg_TRC`), when Assimilation Assessor attacks after its enter trigger exiled a graveyard with a creature card. I have no seed for it yet.
+- The priority windows moved every seeded phone save: each one was found again (same situation and deck, mostly the same seed at a later action count), Codex's Phase 15–16 tests included. A fully supported precon that reaches the Assessor choice: We Are the Borg (`WeAreTheBorg_TRC`), when Assimilation Assessor attacks after its enter trigger exiled a graveyard with a creature card. I have no seed for it yet.
+- **2. Activation prices and Station: done.**
+  - `activationQuote(state, action)` (exported from `src/engine/index.ts`) returns `{ mana, life? }` for a legal `Activate` action, with its target and X. It counts equip discounts (Helitrooper), Puresteel Paladin, Professor Hojo, counted reductions and boast discounts, matches what is paid, and leaves the state unchanged.
+  - `explainUnavailable` now says "Station: needs another untapped creature you control with power 1 or more to tap" for a Spacecraft with no helper. Timing reasons ("main phase") still come first.
+  - Tests in `tests/engine/handoff.test.ts`.
+- **3. Copies and counters: done.**
+  - `StackItem.copy` is `{ of: 'spell' | 'ability', from }` on every copy (Galvanic Iteration, Cosmic Crucible, Ral's copies, Mister Fantastic). `from` is the copied item's id, which may already have resolved. Originals, including repeated triggers, have no marker. It survives saves and replay.
+  - `counterKind(def)` names the counter a card keeps in `GameObject.charge`, read from its text: `charge`, `time`, `quest`, `storage`, `soul`, `page` and others. Spacecraft give `charge`. Stun, shield, lore, loyalty and +1/+1 counters have their own fields and never appear.
+- **4. Player choices: done for the cards named, plus the categories.** Each reuses a sheet the app already has:
+  - **Sublime Epiphany** is "choose one or more" (`pick: 'any'`) with a target per mode, like escalate. Mode 2 counters the top opposing activated or triggered ability, because stack abilities can't be targeted here.
+  - **Brainstorm**: up-to kind `putBack` with `zone: 'hand'`, exactly two cards, no stopping early. The second card chosen ends on top.
+  - **Seven of Nine**: a chosen discard (`PendingDiscard.charge`). Only a nonland card puts two charge counters on the best artifact, and the artifact is still the engine's pick.
+  - **Bitter Triumph**: each cast comes twice, once with `Cast.payLife` (pay 3 life) and once without, which then asks for a chosen discard.
+  - **Colours and types**: permanents that choose a colour (Caged Sun, Heraldic Banner) name it with `Cast.choose` (`W`/`U`/`B`/`R`/`G`), and Raise the Palisade names a creature type on the battlefield the same way. Manual "add mana of any one color" activations (Astral Cornucopia, Queen's Diamond, Command Chair's X ability) can carry `Activate.color`.
+  - **Searches**: Captain Kirk's search is up-to kind `search`, one card of each name and zone from the library or graveyard.
+  - **Copy targets**: a copy with one target asks its controller through `targetAsks`, the original's target first, whenever another target is legal.
+  - Still the engine's: lands that choose on entering (Secluded Courtyard, Unclaimed Territory), the artifact for Seven of Nine's counters, and the other cards in codex-handoff sections 6, 9 and 10.
 
