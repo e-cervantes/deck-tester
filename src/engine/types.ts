@@ -2141,6 +2141,11 @@ export interface StackItem {
   /** The kind of counter removed for the cost, put on the target by `addMovedCounter`. */
   moved?: CounterKind;
   kind: 'spell' | 'trigger' | 'ability';
+  /**
+   * A copy, not an original: `of` says whether it copies a spell (Galvanic Iteration, Ral's copies) or a triggered or
+   * activated ability (Mister Fantastic); `from` is the id of the stack item it copied, which may already be gone.
+   */
+  copy?: { of: 'spell' | 'ability'; from: number };
   /** Object that created the item (the card itself for spells). */
   source: number;
   sourceName: string;

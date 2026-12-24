@@ -646,7 +646,7 @@ function copyStackSpell(s: GameState, it: StackItem, controller: number): void {
   const orig = it.objectId !== undefined ? s.objects[it.objectId] : undefined;
   if (!orig) return;
   // The copy is not a card: it goes on the stack as an ability with the spell's effects.
-  s.stack.push({ id: s.nextItemId++, kind: 'trigger', source: orig.id, sourceName: orig.def.name, controller, ability: it.ability, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}) });
+  s.stack.push({ id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: orig.def.name, controller, ability: it.ability, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}) });
   log(s, `copies ${orig.def.name}`);
 }
 
@@ -3345,6 +3345,39 @@ function activationCost(s: GameState, p: Player, o: GameObject, a: NonNullable<C
   return generic === base.generic ? base : { ...base, generic };
 }
 
+/**
+ * What a legal Activate action would cost right now: the mana after every reduction (equip discounts, Puresteel
+ * Paladin, Professor Hojo, counted reductions, boast discounts) with its target and X, and any life it costs.
+ * Pure: the state is not changed. Null for other actions or a missing ability.
+ */
+export function activationQuote(s: GameState, action: Action): { mana: Cost; life?: number } | null {
+  if (action.type !== 'Activate') return null;
+  const o = s.objects[action.id];
+  const a = o?.def.activated?.[action.ability];
+  if (!o || !a) return null;
+  const p = player(s, s.decider);
+  const mana = a.mana || a.reduce || a.xCost ? activationCost(s, p, o, a, action.x ?? 0, action.target) : { generic: 0 };
+  return a.life ? { mana, life: a.life } : { mana };
+}
+
+/** Counters with their own fields; every other named counter on a permanent is kept in `GameObject.charge`. */
+const OWN_COUNTERS = new Set(['loyalty', 'stun', 'shield', 'lore', 'finality', 'vow', 'cell', 'a', 'an', 'the', 'more', 'those', 'its', 'of', 'with', 'had', 'that', 'each', 'any', 'no', 'one', 'two', 'three', 'six', 'nine', 'four', 'five', 'x', 's', 'counter', 'many', 'additional', 'different', 'same', 'kind',
+  // Filler words, keyword counters and counters players get, which never go in `charge`.
+  'another', 'and', 'all', 'instead', 'everything', 'energy', 'poison', 'rad', 'experience', 'ticket',
+  'flying', 'first', 'double', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance', 'strike', 'decayed', 'shadow']);
+
+/**
+ * The kind of counter a card keeps in `GameObject.charge` ("charge", "time", "quest", "soul", "page", ...), read from its
+ * rules text; Spacecraft use charge counters. Undefined when the card names no such counter.
+ */
+export function counterKind(def: CardDef): string | undefined {
+  for (const m of (def.text ?? '').matchAll(/(?:^|[^+\-\/\w])([a-z]+) counters?\b/gi)) {
+    const w = (m[1] as string).toLowerCase();
+    if (!OWN_COUNTERS.has(w)) return w;
+  }
+  return def.station ? 'charge' : undefined;
+}
+
 /** Can the non-mana costs of this ability be paid right now? */
 function extrasPayable(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number]): boolean {
   return extrasProblem(s, p, o, a) === null;
@@ -3529,6 +3562,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
     else if ((a.sorcery || a.loyalty !== undefined) && !sorceryOk) reason = 'Only in your main phase with an empty stack';
     else if (a.loyalty !== undefined && o.loyaltyUsed) reason = 'A loyalty ability was already used this turn';
     else if (a.loyalty !== undefined && o.loyalty + a.loyalty < 0) reason = 'Not enough loyalty';
+    else if (a.station && !stationers(s, p, o).length) reason = 'Station: needs another untapped creature you control with power 1 or more to tap';
     else reason = extrasProblem(s, p, o, a);
     if (!reason && (a.mana || a.reduce || a.xCost)) {
       const c = activationCost(s, p, o, a, a.xCost ? 1 : 0);
@@ -7348,7 +7382,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         // The triggered ability you control nearest the top of the stack (under this one).
         const trig = [...s.stack].reverse().find((it) => it.kind === 'trigger' && it.controller === me.id && it.id !== item.id);
         if (!trig) break;
-        for (let k = 0; k < e.n; k++) s.stack.push({ ...trig, id: s.nextItemId++ });
+        for (let k = 0; k < e.n; k++) s.stack.push({ ...trig, id: s.nextItemId++, copy: { of: 'ability', from: trig.id } });
         log(s, `copies ${trig.sourceName}'s ability ${e.n === 1 ? 'once' : `${e.n} times`}`);
         break;
       }
