@@ -1400,6 +1400,8 @@ export interface ManaSource {
   colors: Color[];
   /** Any colour when paying for a spell that matches (Haven of the Spirit Dragon). */
   anyFor?: CardFilter;
+  /** The anyFor mana also pays abilities of a matching source (Avengers Tower, Villainous Hideout, Secluded Courtyard). */
+  anyForAbilities?: boolean;
   /** A Dragon creature spell paid with this mana gains haste. */
   hasteDragon?: boolean;
   any?: boolean;

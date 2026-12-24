@@ -1217,6 +1217,7 @@ export function compileCard(raw: RawCard): Compiled {
   let havenDragons = false;
   /** "{T}: Add one mana of any color. Spend this mana only to cast ..." next to a {C} ability. */
   let anyForFilter: CardFilter | undefined;
+  let anyForAbilities = false;
   /** Plaza of Heroes: any colour among your legendary permanents. */
   let legendMana = false;
   // Boast: the activated ability parsed from the line after "Boast — " gets the boast restriction.
@@ -2821,6 +2822,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^\{T\}: Add one mana of any color\. Spend this mana only to cast a Hero spell or to activate an ability of a Hero source\.?$/i.test(line)) {
       anyForFilter = { subtype: 'Hero' };
+      anyForAbilities = true;
       continue;
     }
     if (/^\{3\}, \{T\}, Exile ~: Target legendary creature gains hexproof and indestructible until end of turn\.?$/i.test(line)) {
@@ -3854,10 +3856,12 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^\{T\}: add one mana of any color\. spend this mana only to cast a Villain spell or to activate an ability of a Villain source\.?$/i.test(line)) {
       anyForFilter = { subtype: 'Villain' };
+      anyForAbilities = true;
       continue;
     }
     if (/^\{T\}: add one mana of any color\. spend this mana only to cast a creature spell of the chosen type(?: or activate an ability of a creature source of the chosen type)?\.?$/i.test(line)) {
       anyForFilter = { type: 'creature', chosen: 'type' };
+      if (/activate an ability/i.test(line)) anyForAbilities = true;
       continue;
     }
     if (/^\{3\}, \{T\}: target Villain you control connives\. activate only as a sorcery\.?$/i.test(line)) {
@@ -5494,7 +5498,7 @@ export function compileCard(raw: RawCard): Compiled {
     else if (!def.basic && !issues.length) issues.push('mana ability');
   }
   if (mana && havenDragons) mana = { ...mana, anyFor: { subtype: 'Dragon' } };
-  if (mana && anyForFilter) mana = { ...mana, anyFor: anyForFilter };
+  if (mana && anyForFilter) mana = { ...mana, anyFor: anyForFilter, ...(anyForAbilities ? { anyForAbilities: true } : {}) };
   if (mana && legendMana) mana = { ...mana, legendColors: true };
   if (mana) def.mana = mana;
   if (type === 'artifact' && !mana && (raw.text ?? '').includes('Add ')) {

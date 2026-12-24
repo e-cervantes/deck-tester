@@ -333,12 +333,12 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 - Hideaway 4: Mosswort Bridge (play the hidden card if creatures you control have total power 10 or more) and Spinerock Knoll (if an opponent was dealt 7 or more damage this turn).
 
 **Special mana**
-- Pain lands (a colour costs 1 damage): Battlefield Forge, Brushland, Karplusan Forest, Shivan Reef, Sulfurous Springs, Underground River, Yavimaya Coast.
+- Pain lands ({C} is free, a colour costs 1 damage; tapping one by hand offers both): Battlefield Forge, Brushland, Karplusan Forest, Shivan Reef, Sulfurous Springs, Underground River, Yavimaya Coast.
 - Filter lands ({hybrid}, {T}: two mana): Fetid Heath, Fire-Lit Thicket, Flooded Grove, Graven Cairns, Rugged Prairie, Sunken Ruins.
 - {1}, {T}: two mana of two colours: Darkwater Catacombs, Desolate Mire, Mossfire Valley, Overflowing Basin, Shadowblood Ridge, Skycloud Expanse, Sungrass Prairie, Sunscorched Divide.
 - Your commander's colours: Command Tower; Path of Ancestry (scry 1 when its mana casts a creature that shares a creature type with your commander).
 - Exotic Orchard: any colour a land an opponent controls could produce.
-- Any colour, for some spells only: Haven of the Spirit Dragon (Dragon creature spells), Plaza of Heroes (legendary spells, or a colour among your legendary permanents), Secluded Courtyard and Unclaimed Territory (the chosen creature type), Avengers Tower (Heroes), Villainous Hideout (Villains).
+- Any colour, for some spells only: Haven of the Spirit Dragon (Dragon creature spells), Plaza of Heroes (legendary spells, or a colour among your legendary permanents), Secluded Courtyard and Unclaimed Territory (the chosen creature type), Avengers Tower (Heroes), Villainous Hideout (Villains). Avengers Tower, Villainous Hideout and Secluded Courtyard also pay abilities of a matching source (`anyForAbilities`).
 - Conditional: Spire of Industry (pay 1 life for any colour while you control an artifact), Temple of the False God ({C}{C} with five or more lands), Baxter Building ({4}, {T}: four mana in any combination of colours).
 
 **Sacrifice to fetch a land**
@@ -372,6 +372,8 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 - Path of Ancestry scries as the creature spell is cast, not as it resolves.
 - Spinerock Knoll counts life loss as damage dealt.
 - Hideaway: the engine picks the hidden card (the most expensive nonland permanent card, else a land), and playing it puts it onto the battlefield instead of casting it, so an instant or sorcery is never hidden.
+- Bojuka Bog targets an opponent only, not yourself.
+- Mana that may only be spent on some spells or abilities is paid straight from the land when a matching spell or ability is paid for. Tapping such a land by hand (`TapMana`) offers only its {C}, because the mana pool does not remember spending limits.
 
 ## 4. Targets
 

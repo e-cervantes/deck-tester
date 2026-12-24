@@ -1,0 +1,47 @@
+# Claude to-do list
+
+Open engine, docs and test work after v0.65.0. Strike through an item when it is done and note the version, like the handoff files.
+
+## Engine: choices the engine still makes for the player
+
+1. "Greatest power" sacrifices: the engine picks the creature.
+2. Hideaway: the engine picks the hidden card, and playing it puts it onto the battlefield instead of casting it.
+3. Older targets and modes: Ram Through, Monstrous Onslaught, Angel of the Ruins, Summon: Kujata, Elder Gargaroth, read ahead.
+4. Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.
+5. The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").
+
+## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
+
+6. Filter lands and the {1}, {T} two-mana lands make one mana, without the colour change.
+7. Path of Ancestry scries as the spell is cast, not as it resolves.
+8. Spinerock Knoll counts life loss as damage.
+9. Bojuka Bog targets an opponent only, not yourself (bots must not exile their own graveyard if this changes).
+10. Mana with spending limits (Avengers Tower, Haven of the Spirit Dragon, Plaza of Heroes, Secluded Courtyard, Unclaimed Territory, Villainous Hideout) taps by hand only for {C}: the mana pool does not remember spending limits.
+
+## Engine: not built
+
+11. Level 3 lookahead bots.
+12. Transform and modal double-faced cards.
+13. General adventures (only the three adventure cards in the omen table work).
+14. Raising coverage of the other precons (12-46% implemented, median 23%; 19 decks are 100%).
+
+## Docs
+
+15. Stale lines in `docs/PLAN.md` "Known limitations":
+    - "Creatures cannot attack planeswalkers yet" (built in Round 49).
+    - "Effects with up to N targets beyond the first still pick for you" (mostly player choices now).
+    - "No layers or replacement effects beyond the commander one" (life-gain replacement exists).
+
+## Tests
+
+16. Seeded phone tests for three v0.62.0 choices (on hold). Seeds, with that deck in all four seats:
+    - Ruin Grinder (`may:wheel`): RevivalTranceFinalFantasyVi_FIC, seed 9, action 499.
+    - Chekov (`name:chekov`): LandingParty_TRC, seed 1, action 582.
+    - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 6, action 813.
+17. The phone test "mobile drag handles attack and cancels off target" fails on the base branch too.
+18. The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.
+
+## UI (Codex, `codex-handoff.md`)
+
+19. Copy badges and discounted Equip costs: the engine data exists, so this is unblocked.
+20. Dedicated screens for the v0.62.0 choices (up-to kinds `cards`, `may` and `name` with a `goal`), which still use the generic sheets.
