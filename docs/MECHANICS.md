@@ -368,6 +368,8 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `assimilate` | Assimilate the chosen card (yours, a Borg artifact creature with a +1/+1 counter). The cards are in a graveyard or exile and can belong to different players (Assimilation Assessor); `zoneOf` is set only when they share an owner | Star Trek Borg |
 | `legend` | The legend rule: keep exactly one of your legendary permanents with this name (no stopping); the others go to the graveyard | any deck with copies of a legend |
 | `ward` | Ward: pay the ward cost (`xCost` mana and/or `wardLife` life) with `x: 1`, or decline and the stack item `wardItem` is countered | any deck facing a warded permanent (Hulking Raptor, Zul Ashur, One, Borg Evolved) |
+| `reselect` | Attack reselection: up to `max` attacking creatures, each then attacks another player than its controller (the lowest life, not the chooser if anyone else is left) | Tuvok, Chief Tactical Officer (flashed in after attackers are declared) |
+| `endCombat` | End the combat phase (`x: 1`) or keep fighting: attackers and blockers leave combat and the stack is exiled | Merciful Mandate |
 
 ## 6. Combat
 
@@ -428,7 +430,7 @@ Shown on cards as keywords. The engine applies them; most need no choice. Cards:
 | `unblockable` | Cannot be blocked (this turn, when it comes from a temporary effect). | Red Ghost, Intangible Genius, Willie Lumpkin, Postman, Invisible Stalker (+2) |
 | `vigilance` | — | Alexander, Ship's Fool, Alphinaud Leveilleur, Ambassador K'Ehleyr (+42) |
 
-## 9. Effects (446)
+## 9. Effects (448)
 
 What a spell or ability does when it resolves (`Effect.k`). "Player choice" is the choice the engine asks the controller while it resolves; the targets of spells and abilities are chosen earlier (section 4). The text is the one the card sheet and stack show (`src/ui/describe.ts`).
 
@@ -674,6 +676,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `manifest` | exile it; its controller manifests the top card of their library. Its controller manifests the top card of their library. | — | Reality Shift |
 | `markReturn` | if it dies this turn, return it to its owner's hand. When the target dies this turn, it returns to its owner's hand (Together Forever). | — | Together Forever |
 | `martialCoup` | create X 1/1 Soldiers; if X is 5 or more, destroy all other creatures. Martial Coup: X 1/1 Soldiers; with X 5 or more, destroy all other creatures first. | — | Martial Coup |
+| `mayEndCombat` | if it's a combat phase, you may end the combat phase. Merciful Mandate: in a combat phase, you may end it (attackers and blockers leave combat; every spell and ability on the stack, and this spell, is exiled). | up-to choice (endCombat) | Merciful Mandate |
 | `meteorDestroy` | for each opponent, destroy an artifact or land. For each opponent, destroy their best artifact or land. | — | Ultimate Magic: Meteor |
 | `mill` | mill 3 | — | Mire Triton, Siegfried, Famed Swordsman, Stitcher's Supplier (+5) |
 | `millTakeArtLand` | mill 3, then put an artifact or land from them into your hand. Mill N, then an artifact or land card from among them into your hand (T'Chaka). | — | T'Chaka, Venerable King |
@@ -758,6 +761,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `rejoin` | mill 3; each opponent picks a creature card in your graveyard to return under your control. Mill three, then each opponent chooses a creature card in your graveyard; return those under your control. | — | Rejoin the Fight |
 | `releaseLinked` | exile the Borg assimilated with this, then return it to its owner. Exile the Borg assimilated with the source, then return it under its owner's control. | — | The Best of Both Worlds |
 | `rescue` | return it to its owner's hand; a +1/+1 counter on this if it was an artifact. Return the target to its owner's hand; if it was an artifact, put a +1/+1 counter on the source (Rescue). | — | Rescue, Pepper Potts |
+| `reselect` | if it's the declare attackers step, choose up to 2 attacking creatures: each attacks another player instead. Tuvok: during the declare attackers step, up to `n` attacking creatures, chosen, each attack another player. | up-to choice (reselect) | Tuvok, Chief Tactical Officer |
 | `resuspend` | exile it with 3 time counters (suspended). The spell is exiled with this many time counters (suspended again: Chronomantic Escape). | — | Chronomantic Escape |
 | `returnAttacking` | return this from your graveyard tapped and attacking. Put the source back onto the battlefield from your graveyard, tapped and attacking (Jocasta). | — | Jocasta, Automaton Avenger |
 | `returnControl` | each player gains control of the creatures they own. Each player gains control of the creatures they own (Alicia Masters). | — | Alicia Masters, Skilled Sculptor |
@@ -906,7 +910,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `endStep` | — | Aerith, Last Ancient, Alicia Masters, Skilled Sculptor, Archfiend of Depravity (+22) |
 | `equippedAttacks` | The creature this Equipment is attached to attacks. | Adaptive Omnitool, Blue Mage's Cane, Conformer Shuriken (+9) |
 | `equippedDies` | The creature this Equipment is attached to dies. | Gift of Immortality, Skullclamp |
-| `etb` | — | Alisaie Leveilleur, Alphinaud Leveilleur, Angel of Finality (+270) |
+| `etb` | — | Alisaie Leveilleur, Alphinaud Leveilleur, Angel of Finality (+271) |
 | `firstMain` | The beginning of your first (precombat) main phase only (Black Market Connections). | Black Market Connections, Cosmic Crucible, Hulking Raptor (+1) |
 | `goadedAttackOnce` | One or more goaded creatures attack (any controller's; once per combat). | Kang, Suspicious Captain |
 | `goadedAttacks` | A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). | Vengeful Ancestor |
@@ -1045,7 +1049,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `noCastBefore` | Cannot be cast during your first n-1 turns. | Serra Avenger |
 | `noLegendRule` | — | Council of Reeds |
 | `noMaxHand` | You have no maximum hand size. | Reliquary Tower, Thought Vessel, Morska, Undersea Sleuth (+1) |
-| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Duplicant (+7) |
+| `notes` | Parts of the text that are ignored because they cannot change this engine's games (devoid, companion...). | Ancestral Communion, Augur of Autumn, Duplicant (+6) |
 | `omen` | The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. | Hildibrand Manderville // Gentleman's Rise, Hypnotic Sprite // Mesmeric Glare, Murderous Rider // Swift End (+2) |
 | `omenFace` | This definition is an omen half being cast: the card goes back to its own face and into the library. | — |
 | `onDragonTargeted` | A Dragon you control that an opponent's spell or ability targets: that player takes this much damage. | Thunderbreak Regent |

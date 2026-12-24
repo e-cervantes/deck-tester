@@ -35,8 +35,9 @@ describe('exile and play', () => {
     let s = blankGame();
     give(s, 1, real('Count on Luck'), 'battlefield');
     giveLands(s, 1, ['R', 'R']);
-    const top = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'library');
+    // The upkeep trigger exiles the top card before the draw step.
     give(s, 1, creature('Drawn', 1, 1), 'library');
+    const top = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'library');
     s = endTurn(s);
     expect(s.players[1]!.exile).toContain(top);
     expect(legalActions(s).some((a) => a.type === 'Cast' && a.id === top)).toBe(true);
@@ -349,8 +350,9 @@ describe('spells and permanents', () => {
     const s0 = blankGame();
     const horn = give(s0, 1, real("Herald's Horn"), 'battlefield');
     s0.objects[horn]!.chosen = 'Dragon';
-    const d = give(s0, 1, dragon('Next'), 'library');
+    // The upkeep trigger looks at the top card before the draw step.
     give(s0, 1, creature('Drawn', 1, 1), 'library');
+    const d = give(s0, 1, dragon('Next'), 'library');
     const s = endTurn(s0);
     expect(s.players[1]!.hand).toContain(d);
   });

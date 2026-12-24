@@ -175,4 +175,11 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - I added a minimal sheet ("Pay {cost}" / "Don't pay", testids `ward-pay` and `ward-decline`); please restyle it.
   - Warded permanents are now always offered as targets.
 - **Borg Incursion** is now five modes (one per colour) on the existing mode sheet.
+- **Priority windows** (`GameState.window`: `'upkeep' | 'draw' | 'attack' | 'block' | 'end'`). With an empty stack, the decider may cast instants and use abilities, or `PassPriority`. The primary button already reads "Pass priority".
+  - Please show which window it is. During `upkeep` and `draw` the step still reads `main1`; during `end` it reads `main2`. Suggested labels: "Upkeep", "Draw step", "Attackers declared", "Blockers declared", "End step".
+  - `Session.autoAction` passes for the human in `upkeep` and `draw`. In `end` (another player's turn), `attack` and `block` (a combat they're in) it stops only when they have a `Cast`.
+  - A settings toggle for stops ("stop in upkeeps", "stop at every end step") would be welcome.
+- **New up-to kinds:**
+  - `reselect` (Tuvok): pick up to two attacking creatures, like other up-to picks.
+  - `endCombat` (Merciful Mandate): a yes/no, `x: 1` = end combat. I added a minimal sheet (testids `endcombat-yes` / `endcombat-no`); please restyle it.
 

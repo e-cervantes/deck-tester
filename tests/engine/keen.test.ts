@@ -113,7 +113,9 @@ describe('Aetherize', () => {
     s = toAttackers(s);
     s = act(s, { type: 'Attack', id: bear, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
-    expect(s.step).toBe('blockers');
+    // The declare attackers window: the attacker has nothing to do, so the defender has priority.
+    expect(s.window).toBe('attack');
+    expect(s.decider).toBe(1);
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === aeth)));
     expect(s.players[0]!.hand).toContain(bear);
     expect(s.players[1]!.life).toBe(40);

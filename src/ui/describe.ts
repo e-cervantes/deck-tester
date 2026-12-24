@@ -258,6 +258,8 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'furiousRise': return 'exile the top card; play it until this exiles another';
     case 'modeTarget': return '';
     case 'protectAll': return `${e.filter?.artifact ? 'artifact creatures' : 'creatures'} you control gain protection from ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as Record<string, string>)[e.color] ?? e.color} until end of turn`;
+    case 'mayEndCombat': return 'if it\'s a combat phase, you may end the combat phase';
+    case 'reselect': return `if it's the declare attackers step, choose up to ${e.n} attacking creatures: each attacks another player instead`;
     case 'ward': return 'counter the spell or ability that targeted it unless its controller pays the ward cost';
     case 'connive': return `${e.who === 'self' ? 'this creature connives' : 'it connives'} (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it)`;
     case 'syphon': return 'each other player discards a card; you draw a card for each card discarded this way';

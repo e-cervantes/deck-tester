@@ -44,5 +44,6 @@ Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md
 - **3. Assimilation (`zoneOf` from the first candidate): fixed, and it was worse than a wrong zone.** The `assimilate` up-to choice offered no card at all, because the choosable list looked only on the battlefield.
   - It now checks each card's own owner's graveyard and exile, so a mixed-owner exile list works and either choice resolves from the right zone (`tests/engine/assimilate.test.ts`).
   - `zoneOf` can be omitted: it is set only when every card shares an owner. Read each card's owner and zone, as mobile already does.
+- **Also in v0.57.0: core rules** (docs/PLAN.md Round 49): the legend rule, attacking planeswalkers, ward as a trigger, wider protection, the mana pool for all mana, and priority windows in every step. The UI notes are in `codex-handoff.md`.
 - No seeded phone save moved. A fully supported precon that reaches the Assessor choice: We Are the Borg (`WeAreTheBorg_TRC`), when Assimilation Assessor attacks after its enter trigger exiled a graveyard with a creature card. I have no seed for it yet.
 

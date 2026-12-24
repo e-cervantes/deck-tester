@@ -231,9 +231,11 @@ describe('triggers', () => {
     s = act(s, { type: 'PassMain' });
     expect(s.active).toBe(1);
     expect(s.stack).toHaveLength(1);
+    // The trigger resolves in the upkeep, before the draw step's card.
     const before = s.players[1]!.hand.length;
+    expect(s.window).toBe('upkeep');
     s = resolveAll(s);
-    expect(s.players[1]!.hand.length).toBe(before + 1);
+    expect(s.players[1]!.hand.length).toBe(before + 2);
     expect(s.players[1]!.life).toBe(39);
   });
 });

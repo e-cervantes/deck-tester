@@ -1975,8 +1975,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Untap all creatures you control\. If it's a combat phase, you may end the combat phase\.?$/i.test(line)) {
-      // Ending the combat phase is not offered (docs/PLAN.md).
-      def.spell = { effects: [{ k: 'untapAll' }] };
+      def.spell = { effects: [{ k: 'untapAll' }, { k: 'mayEndCombat' }] };
       continue;
     }
     if (/^Until end of turn, whenever a creature deals combat damage to you, destroy that creature and create a 2\/1 red Klingon Warrior creature token with haste\.?$/i.test(line)) {
@@ -2247,8 +2246,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^When ~ enters during the declare attackers step, choose up to two target attacking creatures\. For each of them, you may reselect which player or permanent that creature is attacking\.?$/i.test(line)) {
-      // No priority window in the declare attackers step here, so it never applies (docs/PLAN.md).
-      (def.notes ??= []).push('attack reselection never applies');
+      triggers.push({ on: 'etb', effects: [{ k: 'reselect', n: 2 }] });
       continue;
     }
     if (/^Whenever you draw your second card each turn, create two tapped Treasure tokens\.?$/i.test(line)) {

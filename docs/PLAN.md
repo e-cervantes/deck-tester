@@ -58,10 +58,9 @@ All six gates were met, with these results and deviations:
 ## Known limitations
 
 Engine:
-- Players only get priority while the stack is non-empty. Nobody gets a window in upkeep, draw, declare-attackers or blockers with an empty stack, so opponents respond to spells and abilities but not to attacks. Upkeep triggers fire after the draw.
-- Mana pool only for mana tapped by hand (`TapMana`); otherwise sources are tapped when a spell is cast and any extra mana is lost. Mana abilities that add mana from effects (Mana Geyser) still do not use the pool.
-- Opening hands: up to two free redraws when a hand has fewer than 2 or more than 5 lands (no London mulligan choices).
-- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No legend rule, protection, ward, layers or replacement effects beyond the commander one.
+- Priority windows with an empty stack exist in the upkeep, draw step, after attackers and after blockers are declared, and the end step (`GameState.window`). There is none at the beginning of combat, before attackers are declared. Players with nothing they could do are passed for. The app passes for the human in upkeep and draw windows, and in other windows unless they could cast a spell there (another player's end step, or a combat they are in).
+- Filter lands and "{1}, {T}: add two" mana abilities act as a single net mana source (same amount, no colour change).
+- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No layers or replacement effects beyond the commander one.
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
 
 Data:
@@ -572,7 +571,7 @@ Fixes:
 - Scute Swarm stops copying itself at 32 copies. Its copies double with every land, and a simulated game ran out of time with thousands of them.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Federation Fleet: Tuvok's attack reselection never applies (no window in the declare attackers step); Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
+- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
 - Klingon Fury: Merciful Mandate never ends combat; Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; Concerted Effort shares keywords but not protection; The Promise of Kahless and Kor take the player's pick.
 - Landing Party: Captain Kirk's search, Commander Spock's free cast (cast when it can), Uhura's spell, Brainstorm's two cards, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
 - We Are the Borg: Borg Incursion gives no protection; One gives no ward; Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Bitter Triumph discards a spare land or pays the life; Gift of Perfection's card; Disallow counters spells only.
@@ -643,7 +642,7 @@ Two engine bugs from `claude-handoff.md`:
   - `zoneOf` is set only when every card has the same owner.
 - Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
 
-## Round 49 – Core rules: legend rule, attacking planeswalkers, protection, ward and the mana pool
+## Round 49 – Core rules: legend rule, attacking planeswalkers, protection, ward, the mana pool and priority in every step
 
 - **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
   - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
@@ -672,4 +671,12 @@ Two engine bugs from `claude-handoff.md`:
   - Hulking Raptor adds {G}{G} to the pool at the beginning of your first main phase; before, it was a creature that tapped for {G}{G}.
   - Leyline Tyrant keeps red mana in the pool as steps, phases and turns end (`keepRedMana`, in `poolOf`).
   - Filter lands and "{1}, {T}: add two" lands (Orb of Dragonkind) still act as one net mana: the same amount, without the colour change.
+- **Priority in every step** (`GameState.window`: `upkeep`, `draw`, `attack`, `block`, `end`). With an empty stack, each player in turn order from the active player may cast instants and use abilities. When all have passed in a row, the game moves on; a spell cast in the window restarts the passes. Players with nothing they could do are passed for, so a window with no possible play costs no actions.
+  - The turn now runs: untap, upkeep (suspend, rebound and upkeep triggers resolve here, before the draw), draw step, first main phase (Saga lore counters, "beginning of your main phase" triggers).
+  - Combat: after attackers are declared (attack triggers first), everyone gets a window, including players who aren't attacked; then defenders block; then a window before combat damage.
+  - The end step is a real step: its triggers resolve during that turn, then a window, then the cleanup step (damage wears off, "until end of turn" effects end, discard to hand size).
+  - During `upkeep` and `draw` the step still reads `main1`, and during `end` it reads `main2`, so the UI's phase list is unchanged. Sorcery-speed plays wait for the window to close.
+  - Bots pass in windows, except at the end step of the player just before them, where they cast a flash creature or a draw instant.
+- **Tuvok, Chief Tactical Officer** now works: flashed in after attackers are declared, its controller chooses up to two attacking creatures (up-to kind `reselect`); each attacks another player (not its controller; the lowest life, not the chooser if anyone else is left).
+- **Merciful Mandate** can end the combat phase (up-to kind `endCombat`, a yes/no): attackers and blockers leave combat, and the stack and the spell are exiled. The engine's pick is yes when creatures are attacking its caster.
 

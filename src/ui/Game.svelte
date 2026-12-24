@@ -1518,6 +1518,12 @@
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 0 })} data-testid="vote-wild">Vote wild</button>
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="vote-free">Vote free</button>
   </Sheet>
+{:else if myUpTo && myUpTo.what === 'endCombat' && upToHidden !== upToKey(myUpTo)}
+  <Sheet title={`${myUpTo.sourceName} — end combat?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">You may end the combat phase. Attackers and blockers leave combat, and every spell and ability on the stack is exiled.</p>
+    <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="endcombat-yes">End combat</button>
+    <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="endcombat-no">Keep fighting</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
   {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
   {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}

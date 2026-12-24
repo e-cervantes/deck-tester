@@ -55,6 +55,8 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'tap': return 'Tap the permanents you choose.';
     case 'untap': return 'Untap the permanents you choose.';
     case 'assimilate': return 'Assimilate the card you choose from a graveyard or exile.';
+    case 'endCombat': return 'End the combat phase? Attackers and blockers leave combat, and every spell and ability on the stack is exiled.';
+    case 'reselect': return 'Choose up to two attacking creatures. Each one attacks another player instead (not its controller).';
     case 'legend': return 'Legend rule: you control two legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [

@@ -488,6 +488,10 @@ export type Effect = XScaled &
   | { k: 'fightTarget'; subject?: boolean }
   /** The target fights up to one creature you don't control, chosen (Primal Might). */
   | { k: 'fightUpTo' }
+  /** Merciful Mandate: in a combat phase, you may end it (attackers and blockers leave combat; every spell and ability on the stack, and this spell, is exiled). */
+  | { k: 'mayEndCombat' }
+  /** Tuvok: during the declare attackers step, up to `n` attacking creatures, chosen, each attack another player. */
+  | { k: 'reselect'; n: number }
   /** Add mana to your pool; `allTurn`: it stays until end of turn. */
   | { k: 'addPool'; mana: Partial<Record<Color, number>>; allTurn?: boolean }
   /** This turn, when the target deals combat damage to a player, its controller draws that many cards. */
@@ -2122,6 +2126,8 @@ export interface Combat {
   pendingDefenders: number[];
   /** The attacking player was already offered ninjutsu after blocks. */
   ninjaAsked?: boolean;
+  /** The priority window after blockers are declared was given. */
+  blockWindow?: boolean;
   /** Combat damage was dealt; the phase ends once its triggers have resolved. */
   damageDone?: boolean;
   /** She-Hulk's blocked-Hero counters were handed out. */
@@ -2217,8 +2223,17 @@ export interface GameState {
   step: Step;
   /** The player who must choose the next action (priority holder while the stack is non-empty). */
   decider: number;
-  /** Consecutive passes while the stack is non-empty. */
+  /** Consecutive passes (with the stack non-empty, or in an open priority window). */
   passes: number;
+  /**
+   * A priority window with an empty stack: each player in turn order, from the active player, may cast instants and
+   * use abilities; when all pass, the game moves on. `upkeep` and `draw` come before the first main phase (the step
+   * still reads `main1`), `attack` after attackers are declared, `block` after blockers are declared (before combat
+   * damage), and `end` is the end step (the step still reads `main2`). Players with nothing to do are passed for.
+   */
+  window?: 'upkeep' | 'draw' | 'attack' | 'block' | 'end';
+  /** The turn in progress is the game's first (its draw step draws nothing). */
+  firstTurn?: boolean;
   players: Player[];
   objects: Record<number, GameObject>;
   nextObjectId: number;
@@ -2283,7 +2298,7 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */

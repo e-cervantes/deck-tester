@@ -1449,7 +1449,7 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
 export function undoActions(s: GameState, playerId: number): Action[] {
   const c = s.combat;
   if (!c || s.status !== 'playing' || s.decider !== playerId || s.stack.length || s.pending.length) return [];
-  if (s.step === 'attackers' && s.active === playerId) return c.attackers.filter((a) => !a.taxed).map((a): Action => ({ type: 'Unattack', id: a.id }));
+  if (s.step === 'attackers' && !s.window && s.active === playerId) return c.attackers.filter((a) => !a.taxed).map((a): Action => ({ type: 'Unattack', id: a.id }));
   if (s.step === 'blockers' && s.active !== playerId && c.pendingDefenders[0] === playerId) {
     return c.blocks
       .filter((b) => !b.taxed && player(s, playerId).battlefield.includes(b.blocker) && !(obj(s, b.blocker).def.triggers ?? []).some((t) => t.on === 'blocks'))
@@ -2215,16 +2215,9 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
     o.summoningSick = false;
     o.loyaltyUsed = false;
   }
-  if (!firstTurnOfGame) {
-    drawStepFirst = true;
-    draw(s, p);
-    drawStepFirst = false;
-    // Howling Mine: one more card for each untapped one.
-    for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.howling && !obj(s, id).tapped) draw(s, p);
-    for (const id of p.battlefield) if (obj(s, id).def.immortalSun) draw(s, p);
-  }
-  // Sarkhan's emblem: two more cards each draw step.
-  if (!firstTurnOfGame) for (const em of p.emblems ?? []) if (em === 'sarkhan') for (let k = 0; k < 2; k++) draw(s, p);
+  s.firstTurn = firstTurnOfGame || undefined;
+  log(s, 'begins turn');
+  // Upkeep: suspend, rebound and "at the beginning of your upkeep" triggers, then a priority window.
   // Suspend: a time counter comes off each suspended card; with the last one, it is cast free.
   if (p.suspended?.length) {
     const ready: number[] = [];
@@ -2234,14 +2227,6 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
     if (!p.suspended.length) p.suspended = undefined;
     for (const id of ready) castFree(s, p, id, true);
   }
-  // Sagas: add a lore counter after the draw step and trigger that chapter.
-  for (const id of [...p.battlefield]) {
-    const o = obj(s, id);
-    if (!o.def.saga) continue;
-    setLore(o, loreOf(o) + 1);
-    queueChapter(s, o);
-  }
-  log(s, 'begins turn');
   // Rebound: cast again from exile, free.
   {
     const ap = player(s, s.active);
@@ -2264,10 +2249,103 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
     q.upkeepDraws = undefined;
     for (let k = 0; k < n; k++) draw(s, q);
   }
-  // Upkeep triggers are folded in after the draw (no priority windows in upkeep or draw).
   fireOn(s, s.active, 'upkeep');
+  openWindow(s, 'upkeep');
+}
+
+/**
+ * The player an attacker would attack instead when `chooser` reselects it: another player than its controller and
+ * its current target, not the chooser if anyone else is left, the lowest life first.
+ */
+function reselectTo(s: GameState, atk: { id: number; target: number }, chooser: number): number | undefined {
+  const ctl = obj(s, atk.id).owner;
+  const opts = s.players.filter((q) => !q.eliminated && q.id !== ctl && q.id !== atk.target && !(q.noAttackUntil !== undefined && s.turn < q.noAttackUntil));
+  const pool = opts.some((q) => q.id !== chooser) ? opts.filter((q) => q.id !== chooser) : opts;
+  return pool.sort((a, b) => a.life - b.life || a.id - b.id)[0]?.id;
+}
+
+/** Open a priority window with an empty stack (see `GameState.window`). */
+function openWindow(s: GameState, w: NonNullable<GameState['window']>): void {
+  s.window = w;
+  s.passes = 0;
+  s.decider = s.active;
+}
+
+/** The draw step: the turn's draw (none on the first turn of the game), then a priority window. */
+function drawStep(s: GameState): void {
+  const p = player(s, s.active);
+  if (!s.firstTurn) {
+    drawStepFirst = true;
+    draw(s, p);
+    drawStepFirst = false;
+    // Howling Mine: one more card for each untapped one.
+    for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.howling && !obj(s, id).tapped) draw(s, p);
+    for (const id of p.battlefield) if (obj(s, id).def.immortalSun) draw(s, p);
+    // Sarkhan's emblem: two more cards each draw step.
+    for (const em of p.emblems ?? []) if (em === 'sarkhan') for (let k = 0; k < 2; k++) draw(s, p);
+  }
+  s.firstTurn = undefined;
+  openWindow(s, 'draw');
+}
+
+/** The first main phase begins: Sagas get a lore counter, and "beginning of your main phase" triggers. */
+function firstMainStep(s: GameState): void {
+  const p = player(s, s.active);
+  for (const id of [...p.battlefield]) {
+    const o = obj(s, id);
+    if (!o.def.saga) continue;
+    setLore(o, loreOf(o) + 1);
+    queueChapter(s, o);
+  }
   fireOn(s, s.active, 'mainStart');
   fireOn(s, s.active, 'firstMain');
+}
+
+/** All players passed in a row in an open window: the game moves on to what comes next. */
+function closeWindow(s: GameState): void {
+  const w = s.window;
+  s.window = undefined;
+  s.passes = 0;
+  s.decider = s.active;
+  if (w === 'upkeep') drawStep(s);
+  else if (w === 'draw') firstMainStep(s);
+  else if (w === 'attack') toBlockers(s);
+  else if (w === 'end') cleanupStep(s);
+  // 'block': combat damage follows in settle.
+}
+
+/** Whether a player could do anything in an open window (cast an instant, use an ability). */
+function canActInWindow(s: GameState, p: Player): boolean {
+  const out: Action[] = [];
+  addSpells(s, p, out, false);
+  if (out.length) return true;
+  addActivations(s, p, out, false);
+  return out.length > 0;
+}
+
+/** The k-th living player in turn order, counting from the active player (k = 0). */
+function nthAlive(s: GameState, k: number): number {
+  let id = player(s, s.active).eliminated ? nextAlive(s, s.active) : s.active;
+  for (let i = 0; i < k; i++) id = nextAlive(s, id);
+  return id;
+}
+
+/** Attackers are declared and their window is over: the defending players block, in turn order. */
+function toBlockers(s: GameState): void {
+  const combat = s.combat;
+  if (!combat) return;
+  const targets = new Set(combat.attackers.filter((a) => player(s, s.active).battlefield.includes(a.id)).map((a) => a.target));
+  const order: number[] = [];
+  let idx = s.active;
+  for (let i = 0; i < s.players.length; i++) {
+    idx = (idx + 1) % s.players.length;
+    if (targets.has(idx) && !player(s, idx).eliminated) order.push(idx);
+  }
+  if (order.length === 0) endCombatPhase(s);
+  else {
+    combat.pendingDefenders = order;
+    s.step = 'blockers';
+  }
 }
 
 /** Celebration: two or more nonland permanents entered under your control this turn. */
@@ -2523,6 +2601,14 @@ function endTurn(s: GameState): void {
       }
     }
   }
+  // The end step's triggers resolve and players get priority before the cleanup step.
+  if (p.eliminated) cleanupStep(s);
+  else openWindow(s, 'end');
+}
+
+/** The cleanup step: "until end of turn" effects end, damage wears off, the active player discards to hand size. */
+function cleanupStep(s: GameState): void {
+  const p = player(s, s.active);
   for (const key in s.objects) {
     const o = s.objects[key] as GameObject;
     if (o.returnTurn2 !== undefined && o.returnTurn2 <= s.turn) {
@@ -2776,6 +2862,7 @@ function pickDiscard(s: GameState, p: Player): number {
 // ---------------------------------------------------------------------------
 
 function normalDecider(s: GameState): number {
+  if (s.window) return nthAlive(s, s.passes);
   if (s.step === 'blockers' && s.combat && s.combat.pendingDefenders.length > 0) {
     return s.combat.pendingDefenders[0] as number;
   }
@@ -3276,7 +3363,7 @@ function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
   if (a.removePlus !== undefined && p.battlefield.reduce((n, id) => n + (isCreature(obj(s, id)) ? obj(s, id).counters : 0), 0) < a.removePlus) return `Needs ${a.removePlus} +1/+1 counters on your creatures`;
   if (a.cond?.triggerOnStack && !s.stack.some((it) => it.kind === 'trigger' && it.controller === p.id)) return 'Needs a triggered ability of yours on the stack';
   if (a.cond?.toughness !== undefined && !p.battlefield.some((id) => isCreature(obj(s, id)) && creatureStats(s, obj(s, id))[1] >= (a.cond?.toughness as number))) return `Needs a creature with toughness ${a.cond.toughness} or greater`;
-  if (a.cond?.firstMain && (s.active !== p.id || s.step !== 'main1')) return 'Only in your first main phase';
+  if (a.cond?.firstMain && (s.active !== p.id || s.step !== 'main1' || s.window)) return 'Only in your first main phase';
   if (a.cond?.gyCreatures && p.graveyard.filter((id) => obj(s, id).def.type === 'creature').length < a.cond.gyCreatures) return `Needs ${a.cond.gyCreatures} creature cards in your graveyard`;
   if (a.sacArtifacts && artifactsFor(s, p, o.id, false).length < a.sacArtifacts) return `Needs ${a.sacArtifacts} other artifact${a.sacArtifacts > 1 ? 's' : ''} to sacrifice`;
   if (a.tapArtifacts && artifactsFor(s, p, o.id, true).length < a.tapArtifacts) return `Needs ${a.tapArtifacts} untapped artifact${a.tapArtifacts > 1 ? 's' : ''} to tap`;
@@ -3402,7 +3489,7 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   const legal = s.decider === pid ? legalActions(s) : [];
   const out: Unavailable[] = [];
   const myPriority = s.decider === pid && !s.discards.length && !s.sacrifices.length && !s.tapAsks.length && !s.holdAsks.length && !s.pickAsks.length && !s.searchAsks.length && !s.scryAsks.length && !s.upToAsks.length && !s.modeAsks.length && !s.targetAsks.length;
-  const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && (s.step === 'main1' || s.step === 'main2');
+  const sorceryOk = myPriority && s.active === pid && s.stack.length === 0 && !s.window && (s.step === 'main1' || s.step === 'main2');
   const mana = (c: Cost) => `Not enough mana: needs ${costLabel(c)}, you have ${manaSourcesUp(s, p)} untapped mana source${manaSourcesUp(s, p) === 1 ? '' : 's'}`;
 
   const inHand = p.hand.includes(id) || p.command.includes(id);
@@ -3524,6 +3611,10 @@ export function legalActions(s: GameState): Action[] {
       const pick = stampedeVote(s, a.player, a.caster ?? a.player);
       return [{ type: 'UpToChoice', x: pick }, { type: 'UpToChoice', x: 1 - pick }];
     }
+    if (a.what === 'endCombat') {
+      // End the combat phase (x: 1) or not, the engine's pick first.
+      return a.best?.length ? [{ type: 'UpToChoice', x: 1 }, { type: 'UpToChoice' }] : [{ type: 'UpToChoice' }, { type: 'UpToChoice', x: 1 }];
+    }
     if (a.what === 'ward') {
       // Pay the ward cost (the engine's pick when it can), or let the spell or ability be countered.
       return wardCanPay(s, a) ? [{ type: 'UpToChoice', x: 1 }, { type: 'UpToChoice' }] : [{ type: 'UpToChoice' }];
@@ -3631,7 +3722,7 @@ export function legalActions(s: GameState): Action[] {
     return pickOneOrder(s, p, e.options).filter((mode) => !used.includes(mode)).map((mode) => ({ type: 'ChooseMode', item: item.id, mode }));
   }
 
-  if (s.stack.length > 0) {
+  if (s.stack.length > 0 || s.window) {
     out.push({ type: 'PassPriority' });
     addSpells(s, p, out, false);
     addActivations(s, p, out, false);
@@ -4232,6 +4323,28 @@ export function applyAction(
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
+      if (a.what === 'endCombat') {
+        s.upToAsks.shift();
+        if (action.x === 1 && s.combat) {
+          // Every spell and ability on the stack is exiled, and this spell too (it already left the stack).
+          for (const it of s.stack) if (it.kind === 'spell' && it.objectId !== undefined) place(s, it.objectId, 'exile', 'stack');
+          s.stack = [];
+          const me0 = a.source !== undefined ? s.objects[a.source] : undefined;
+          if (me0 && player(s, me0.owner).graveyard.includes(me0.id)) move(s, me0.id, 'graveyard', 'exile');
+          s.combat.attackers = [];
+          s.combat.blocks = [];
+          s.combat.blocked = [];
+          s.combat.pendingDefenders = [];
+          s.window = undefined;
+          s.passes = 0;
+          log(s, `ends the combat phase (${a.sourceName})`);
+          endCombatPhase(s);
+          break;
+        }
+        log(s, `doesn't end the combat phase (${a.sourceName})`);
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
       if (a.what === 'ward') {
         s.upToAsks.shift();
         const payer = player(s, a.player);
@@ -4476,6 +4589,19 @@ export function applyAction(
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
+      if (a.what === 'reselect') {
+        for (const id of a.chosen) {
+          const atk = s.combat?.attackers.find((x) => x.id === id);
+          const to = atk && reselectTo(s, atk, asker.id);
+          if (!atk || to === undefined) continue;
+          atk.target = to;
+          atk.pw = undefined;
+          log(s, `${obj(s, id).def.name} now attacks P${to} (${a.sourceName})`);
+        }
+        if (!a.chosen.length) log(s, `reselects nothing (${a.sourceName})`);
+        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
+        break;
+      }
       if (a.what === 'goad' || a.what === 'exile') {
         const names = a.chosen.map((id) => s.objects[id]?.def.name ?? 'a token').join(', ');
         for (const id of a.chosen) {
@@ -4632,6 +4758,8 @@ export function applyAction(
     }
     case 'PassPriority': {
       s.passes++;
+      // In an open window with an empty stack, settle moves to the next player or closes the window.
+      if (!s.stack.length && s.window) break;
       if (s.passes >= aliveCount(s)) {
         resolveTop(s);
         s.passes = 0;
@@ -4818,12 +4946,9 @@ export function applyAction(
           }
         }
       }
-      if (order.length === 0) {
-        endCombatPhase(s);
-      } else {
-        combat.pendingDefenders = order;
-        s.step = 'blockers';
-      }
+      // Attackers are declared: everyone gets priority (attack triggers first), then the defenders block.
+      if (order.length === 0) endCombatPhase(s);
+      else openWindow(s, 'attack');
       break;
     }
     case 'Block': {
@@ -5942,6 +6067,24 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           src.def = { ...rest, power: printed.power, toughness: printed.toughness, ...(printed.dynamicPT ? { dynamicPT: printed.dynamicPT } : {}), typeLine: `Artifact Creature — Shapeshifter ${subtypesOf(printed).join(' ')}`.trim() };
         }
         break;
+      }
+      case 'mayEndCombat': {
+        if (!s.combat) break;
+        // The engine's pick: end it when creatures are attacking you.
+        const atMe = s.active !== me.id && s.combat.attackers.some((x) => x.target === me.id);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'endCombat', source: item.objectId, best: atMe ? [1] : [], candidates: [], max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
+      }
+      case 'reselect': {
+        // Only while attackers are being declared (Tuvok flashed in during the declare attackers window).
+        const combat = s.combat;
+        if (s.step !== 'attackers' || !combat) break;
+        const atks = combat.attackers.filter((x) => s.objects[x.id] && onBattlefield(s, obj(s, x.id)) && reselectTo(s, x, me.id) !== undefined);
+        if (!atks.length) break;
+        // The engine's pick: the biggest attackers coming at you.
+        const best = atks.filter((x) => x.target === me.id).map((x) => obj(s, x.id)).sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id).slice(0, e.n).map((c) => c.id);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'reselect', best, candidates: atks.map((x) => x.id), max: e.n, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        return;
       }
       case 'redirect': {
         const atk = s.combat?.attackers.find((a) => tObj && a.id === tObj.id);
@@ -7660,7 +7803,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'exileUpTo': {
-        if (e.mainOnly && !(s.active === me.id && (s.step === 'main1' || s.step === 'main2'))) break;
+        if (e.mainOnly && !(s.active === me.id && !s.window && (s.step === 'main1' || s.step === 'main2'))) break;
         const cs = s.players.flatMap((q) => q.battlefield.map((id) => obj(s, id))).filter((c) => matches(s, c, e.filter) && !shielded(c, me.id) && !(e.notTarget && c.id === tObj?.id) && !(c.id === item.source));
         const best = cs.filter((c) => c.owner !== me.id).sort((a, b) => cardWorth(b) - cardWorth(a) || a.id - b.id).slice(0, e.n).map((c) => c.id);
         if (!cs.length) break;
@@ -10128,18 +10271,37 @@ function settle(s: GameState): void {
       continue;
     }
     if (s.stack.length === 0) {
+      if (player(s, s.active).eliminated) {
+        // The active player left: the turn ends (straight to cleanup from its end step).
+        const w = s.window;
+        s.window = undefined;
+        if (w === 'end') cleanupStep(s);
+        else endTurn(s);
+        continue;
+      }
+      if (s.window) {
+        // Players with nothing they could do are passed for; when everyone has passed, the game moves on.
+        const alive = aliveCount(s);
+        while (s.passes < alive && !canActInWindow(s, player(s, nthAlive(s, s.passes)))) s.passes++;
+        if (s.passes >= alive) {
+          closeWindow(s);
+          continue;
+        }
+        break;
+      }
       const combat = s.combat;
       if (s.step === 'blockers' && combat && combat.pendingDefenders.length === 0) {
-        // Combat damage, then its triggers resolve before the combat phase ends.
+        // Blockers are declared: a priority window, then combat damage, then its triggers resolve before the combat phase ends.
+        if (!combat.blockWindow && !combat.damageDone) {
+          combat.blockWindow = true;
+          openWindow(s, 'block');
+          continue;
+        }
         if (!combat.damageDone) {
           combat.damageDone = true;
           resolveCombat(s);
           sba(s);
         } else endCombatPhase(s);
-        continue;
-      }
-      if (player(s, s.active).eliminated) {
-        endTurn(s);
         continue;
       }
     }
