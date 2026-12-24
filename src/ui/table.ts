@@ -31,6 +31,7 @@ export function handOffset(index: number, count: number) {
 
 /** Hidden exile cards must not leak names through preview, keyboard focus or image requests. */
 export function visibleExile(o: GameObject, viewer: number, stashController?: number) {
+  if (o.faceDown !== undefined) return o.faceDown === viewer;
   if (o.foretold !== undefined) return o.owner === viewer;
   if (stashController !== undefined) return stashController === viewer || o.impulse?.by === viewer;
   return o.impulse?.by === undefined || o.owner === viewer || o.impulse.by === viewer;
@@ -75,6 +76,12 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   botanyOwn: 'You may exile a card from your graveyard. It can be cast while it stays exiled.',
   gift: 'Choose the creature card to assimilate. The others go to the bottom of their libraries.',
   sevenCharge: 'You may put two charge counters on the artifact you choose.',
+  hideaway: 'Choose the card to exile face down. The rest go to the bottom of your library.',
+  regrow: 'Choose the creature card to return from your graveyard to your hand.',
+  myr: 'Tap the untapped Myr you choose. This creature gets +X/+0 and deals X damage to what it attacks, where X is the number of Myr tapped.',
+  costSac: 'Cost: choose what to sacrifice.',
+  costReturn: "Cost: choose the artifact to return to its owner's hand.",
+  costTap: 'Cost: choose what to tap.',
 };
 
 /** The question a yes/no ('may') ask puts, by its goal. */
@@ -99,6 +106,8 @@ export function namePrompt(goal: UpToGoal | undefined): string {
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
     case 'chosen': return 'Choose for this permanent as it enters.';
+    case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
+    case 'counterAbility': return 'Choose the ability to counter.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
@@ -125,6 +134,16 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     ].filter(Boolean).join(' ');
     default: return '';
   }
+}
+
+/** The printed line of a Saga's chapter (from 0), without its number; '' when the card's text has none. */
+export function chapterText(text: string | undefined, k: number): string {
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  for (const line of (text ?? '').split('\n')) {
+    const m = /^([IV]+(?:, [IV]+)*) — (.*)$/.exec(line);
+    if (m && m[1]!.split(', ').includes(numerals[k] ?? '')) return m[2]!;
+  }
+  return '';
 }
 
 /** Redact first so neither search matches nor thumbnails reveal a hidden identity. */

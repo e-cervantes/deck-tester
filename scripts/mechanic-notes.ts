@@ -185,9 +185,8 @@ export const NOTES: Record<string, MechanicNote> = {
   hideaway: {
     rules:
       "When it enters, look at the top N cards, exile one face down and put the rest on the bottom. A later condition lets you play the hidden card free.",
-    app: "The engine picks the card to hide (the best permanent card); playing it is an Activate action.",
+    app: "Choose the card to hide on a sheet (`cards`, goal `hideaway`); only you can see it in exile. Activating the permanent then asks how to play the card (`play`): cast it with its targets, play it as your land for the turn, or leave it hidden.",
     engine: ["e:hideaway", "e:playHidden"],
-    status: "partial",
   },
   improvise: {
     rules:
@@ -318,9 +317,8 @@ export const NOTES: Record<string, MechanicNote> = {
   "read ahead": {
     rules:
       "As this Saga enters, choose the chapter it starts on; earlier chapters don't trigger.",
-    app: "The engine picks the chapter that helps most right now.",
+    app: "Choose the chapter from a list as the Saga enters (`name`, goal `readAhead`).",
     engine: ["f:saga"],
-    status: "partial",
   },
   rebound: {
     rules:
@@ -784,7 +782,7 @@ export const CONCEPTS: Concept[] = [
     test: /\bSaga\b/,
     rules:
       "Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter.",
-    app: "Automatic; read ahead Sagas start at the engine's chosen chapter.",
+    app: "Automatic; a read ahead Saga asks which chapter it starts on.",
     engine: ["f:saga"],
   },
   {

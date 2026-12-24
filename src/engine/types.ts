@@ -310,11 +310,11 @@ export type Effect = XScaled &
   | { k: 'thirst' }
   /** A +1/+1 counter on each of your creatures that match. */
   | { k: 'countersAll'; filter: CardFilter }
-  /** Put the best artifact card from your hand onto the battlefield. */
+  /** You may put an artifact card from your hand onto the battlefield (the player chooses). */
   | { k: 'putArtifact' }
   /** Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. */
   | { k: 'digArtifact'; n: number }
-  /** Tap your untapped Myr: this gets +X/+0 and deals X damage to the player it attacks. */
+  /** Tap any number of your untapped Myr (the player chooses): this gets +X/+0 and deals X damage to the player or planeswalker it attacks. */
   | { k: 'tapMyr' }
   /** Destroy each nonland permanent with mana value X controlled by a player this source dealt combat damage to this turn. */
   | { k: 'destroyMvDamaged' }
@@ -336,11 +336,11 @@ export type Effect = XScaled &
   | { k: 'eachLoot' }
   /** Return the source from the graveyard to the battlefield with counters. */
   | { k: 'returnSelf'; counters: number; tapped?: boolean; /** Attacking the player the first attacker attacks (Interceptor). */ attacking?: boolean }
-  /** If the gift was promised, return the best creature card from your graveyard to hand. */
+  /** If the gift was promised, return a creature card of your choice from your graveyard to hand. */
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
   | { k: 'bontu' }
-  /** Exile up to n more opposing artifacts and enchantments besides the target. */
+  /** Exile up to n more artifacts and enchantments of your choice besides the target. */
   | { k: 'exileExtra'; n: number }
   /** For each opponent, exile their best nonland permanent until the source leaves the battlefield. */
   | { k: 'holdExile' }
@@ -380,13 +380,13 @@ export type Effect = XScaled &
   | { k: 'doubleAll' }
   /** Put counters on the target creature equal to its power. */
   | { k: 'doubleCounters' }
-  /** Deal damage equal to your greatest power, split among opposing creatures. */
+  /** Deal damage equal to your greatest power as the spell was cast, divided as the caster chooses among creatures. */
   | { k: 'divideDamage' }
   /** A +1/+1 counter on each of your two best creatures. */
   | { k: 'countersUpTo2' }
-  /** Hideaway: exile the best permanent card among the top n face down, the rest to the bottom. */
+  /** Hideaway: exile one of the top n cards face down (the player chooses), the rest to the bottom in a random order. */
   | { k: 'hideaway'; n: number }
-  /** Put the hidden card onto the battlefield. */
+  /** The player may play the hidden card without paying its mana cost, now, whatever its timing. */
   | { k: 'playHidden' }
   /** Exile every graveyard. */
   | { k: 'exileAllGraveyards' }
@@ -654,7 +654,7 @@ export type Effect = XScaled &
   | { k: 'landFromHand' }
   /** Look at the top `n` cards; `take` go to your hand, the rest to the bottom. */
   | { k: 'dig'; n: number; take: number }
-  /** Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). */
+  /** Counter an activated or triggered ability of the caster's choice (Sublime Epiphany). */
   | { k: 'counterAbility' }
   /** Pavel Chekov: ask how this player's draws go until their next upkeep (`Player.chekovMode`). */
   | { k: 'chekovAsk' }
@@ -2007,6 +2007,8 @@ export interface GameObject {
   grantKw?: Keyword[];
   noAttack?: boolean;
   noBlock?: boolean;
+  /** Exiled face down by hideaway: only this player may look at it. */
+  faceDown?: number;
   /** Foretold (exiled face down) on this turn. */
   foretold?: number;
   /** Phased out until its controller's turn with this number. */
@@ -2332,13 +2334,14 @@ export type UpToGoal =
   | 'wakandaField' | 'wakandaHand' | 'tchaka' | 'communion' | 'heroToField' | 'witch' | 'westCoast' | 'indestructible'
   | 'uhura' | 'ponderOrder' | 'satyr' | 'botany' | 'botanyOwn' | 'gift' | 'sevenCharge'
   | 'wheel' | 'lumpkin' | 'spockLand' | 'spockCast' | 'ponderShuffle' | 'replicate' | 'payTrigger'
-  | 'poolColor' | 'poolMix' | 'chosen' | 'chekov' | 'gearhulk' | 'graha';
+  | 'poolColor' | 'poolMix' | 'chosen' | 'chekov' | 'gearhulk' | 'graha'
+  | 'hideaway' | 'regrow' | 'myr' | 'costSac' | 'costReturn' | 'costTap' | 'readAhead' | 'counterAbility';
 
 export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat' | 'putBack' | 'search' | 'cards' | 'may' | 'name';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat' | 'putBack' | 'search' | 'cards' | 'may' | 'name' | 'play';
   /**
    * 'cards': what the chosen cards are for (any zone: hand, graveyard, exile, looked-at library cards); 'may': the yes/no
    * question (`x: 1` = yes); 'name': what the named option (`x` = index into `names`) is for.
@@ -2346,7 +2349,7 @@ export interface PendingUpTo {
   goal?: UpToGoal;
   /** 'cards': exactly `max` must be chosen (or every candidate when there are fewer): no stopping early. */
   exact?: boolean;
-  /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. */
+  /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. 'name' (counterAbility): the stack item behind each name. */
   carry?: number[];
   /** 'name': the options; the engine's pick is `best[0]` (an index). */
   names?: string[];
@@ -2455,6 +2458,8 @@ export interface PendingSacrifice {
   zombiesFor?: number;
   /** Only nontoken creatures. */
   nontoken?: boolean;
+  /** Only creatures tied for the greatest power among that player's (Crackling Doom). */
+  greatest?: boolean;
 }
 
 export interface PendingDiscard {

@@ -59,8 +59,8 @@ All six gates were met, with these results and deviations:
 
 Engine:
 - Priority windows with an empty stack exist in the upkeep, draw step, after attackers and after blockers are declared, and the end step (`GameState.window`). There is none at the beginning of combat, before attackers are declared. Players with nothing they could do are passed for. The app passes for the human in upkeep and draw windows, and in other windows unless they could cast a spell there (another player's end step, or a combat they are in).
-- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No layers or replacement effects beyond the commander one.
-- Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
+- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). There are no general layers: continuous effects apply in a fixed order. Replacement effects are built one by one (the commander's zone, life gain, dying creatures that are exiled, shield counters).
+- Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick). "Up to N" targets beyond the first, scry and surveil are player choices too (`upToAsks`, `scryAsks`). What the engine still decides is listed in `docs/MECHANICS.md`, section 7.
 
 Data:
 - Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, double-faced and split cards are flagged.
@@ -72,7 +72,7 @@ Fan Content Policy: the standard notice is in the app footer and README. The liv
 - Single `{X}` in a mana cost: the caster pays X (only the largest affordable X is offered), effects scale with `byX`, permanents can enter with X counters.
 - "Choose one" spells: each mode is a separate Cast action.
 - Auras and Equipment: `attach`/`grants` on the card, recomputed after every action. Auras go to the graveyard when their creature leaves; Equipment stays unattached. Equip is a sorcery-speed activated ability.
-- Planeswalkers: loyalty counters, one loyalty ability per turn, state-based death at 0, damaged by "any target" effects. **Creatures cannot attack planeswalkers yet.**
+- Planeswalkers: loyalty counters, one loyalty ability per turn, state-based death at 0, damaged by "any target" effects. Creatures can attack them since Round 49 (`Attack.pw`).
 - Effect on coverage: only 21 more cards (361 to 382 of 6,586) became fully supported, because the cards that use these features almost all carry other unmatched text. The remaining gap is a long tail of one-off abilities, not these features.
 
 ### Foundations Commander decks (round 1)
@@ -708,3 +708,17 @@ The inventories in `codex-handoff.md` sections 6, 9 and 10 listed decisions the 
 - **Spinerock Knoll** counts damage only (`Player.dmgTaken` no longer includes life loss).
 - **"Exile target player's graveyard"** (Bojuka Bog, Angel of Finality, Tormod's Crypt and others) may target yourself; the engine and bots pick the opponent with the largest graveyard.
 - Tests: `tests/engine/lands.test.ts` and seeded phone tests.
+
+## Round 52 – The older engine picks become player choices (claude-todo.md items 1–5)
+
+The engine's old pick stays first, so bots play as before except where noted.
+
+- **"With the greatest power" sacrifices** (Crackling Doom, Papalymo, Consumed by Greed): the player picks among the creatures tied for it (`PendingSacrifice.greatest`). Consumed by Greed's caster also picks the creature card the gift returns (goal `regrow`).
+- **Hideaway**: the player picks the hidden card (goal `hideaway`), which only they can see (`GameObject.faceDown`, `visibleExile`). Playing it is the new up-to kind `play`: its `Cast` and `PlayLand` actions are offered as the ability resolves, whatever their timing. It is cast on the stack with the targets and modes the player names, X is 0, a land needs your turn and a land drop, and a card not played stays hidden.
+- **Targets and modes**: Monstrous Onslaught locks X on casting and asks how to divide it. Angel of the Ruins and Sylvan Reclamation ask for the second target. Read ahead asks for the chapter (goal `readAhead`). Ram Through (`Cast.with`), Elder Gargaroth (`ChooseMode`) and Summon: Kujata (Round 29) were already choices.
+- **Costs** (`payCost`): the artifacts Sai and others sacrifice, the one Master Transmuter returns, and the permanents tapped for Whirler Rogue, Relic of Legends and Captain Janeway, Endgame are chosen right after activating, before anyone can respond. Master Transmuter's artifact from hand is a choice, and may be none.
+- **Myr Battlesphere** taps the Myr the player picks, and its damage goes to the planeswalker when it attacks one.
+- **Sublime Epiphany** asks which ability to counter when there are several (goal `counterAbility`). The choice is made on resolution, since abilities on the stack can't be targets.
+- Fixes found on the way: free casts from exile no longer allow an X the player could afford but did not pay for (X is 0), nor free kicker or escalate costs; bots dividing damage no longer put more on a creature that already has lethal damage.
+- Known approximations: "divided as you choose" is chosen on resolution, like the other divided damage. With only your own creatures on the battlefield Monstrous Onslaught hits nothing.
+- Tests: `tests/engine/playerpicks.test.ts` and seeded phone tests.

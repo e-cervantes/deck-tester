@@ -6,6 +6,12 @@
 
 - Review Ward, end-combat prompts and the legend rule in section 13.
 - Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
+- Review the v0.69.0 choices on mobile. They work with these sheets today:
+  - Up-to kind `play` (Mosswort Bridge, Spinerock Knoll, Fight Rigging) has a plain sheet of its own (`play-options`, `play-option`, `play-done`, `play-none`). Its options are the hidden card's legal `Cast` and `PlayLand` actions, one per target or mode.
+  - New `cards` goals use the generic sheet: `hideaway`, `regrow`, `myr`, `costSac`, `costReturn` and `costTap`. New `name` goals are `readAhead` (shows the chapter's text) and `counterAbility` (shows each ability and its controller).
+  - A hidden card has `GameObject.faceDown` (the player who may look at it). Exile shows it as "Face down" to that player only. Nothing links it to the permanent that hid it yet (`GameObject.hidden` on that permanent).
+  - Sublime Epiphany has all five modes since v0.57.0. Nothing more is waiting on the engine.
+  - Saves: see the `choices the engine used to make` tests in `tests/e2e/phone.e2e.ts`.
 
 ## ~~Phase 19 · Mobile Equip prices, copies and counter names~~
 
