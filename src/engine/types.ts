@@ -148,7 +148,7 @@ export interface Count {
 }
 
 /** Kinds of counters a permanent can have. */
-export type CounterKind = 'plus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore';
+export type CounterKind = 'plus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore' | 'charge';
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
@@ -1351,8 +1351,8 @@ export interface Activated extends Ability {
   tapArtifacts?: number;
   /** Cost: pay life equal to the number of colours in your commander's identity. */
   payLifeIdentity?: boolean;
-  /** Cost: put a counter on the source. */
-  addCounter?: boolean;
+  /** Cost: put this many named counters (`GameObject.charge`) on the source. */
+  addCharge?: number;
   /** Cost: return an artifact you control to its owner's hand. */
   returnArtifact?: boolean;
   /** {X} in the cost: the activator chooses X. */
@@ -1363,7 +1363,7 @@ export interface Activated extends Ability {
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
   cond?: { /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number; /** At least this many creature cards in your graveyard. */ gyCreatures?: number; /** Only while you control your commander. */ commander?: boolean; /** Only in your first main phase (Scourglass: the upkeep has no priority here). */ firstMain?: boolean; /** You control a creature with toughness at least this (Baxter Building). */ toughness?: number; /** A triggered ability you control is on the stack (Mister Fantastic). */ triggerOnStack?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; /** Only during an opponent's turn. */ oppTurn?: boolean };
-  /** Cost: remove a counter from the source. */
+  /** Cost: remove a +1/+1 counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
   removeCounterFrom?: 'nonland' | 'any' | 'oppCreature' | 'ownAll';
@@ -1644,7 +1644,7 @@ export interface CardDef {
   counterMana?: boolean;
   /** An Aura that returns to its owner's hand when the creature it enchants dies. */
   returnOnDeath?: boolean;
-  /** Exiled (and its controller gains life) once it has this many counters. */
+  /** Exiled (and its controller gains life) once it has this many named counters (`GameObject.charge`). */
   counterExile?: { at: number; gain: number };
   /** Cannot be countered. */
   /** It may enter as a copy of any creature on the battlefield (Altered Ego). */
@@ -1928,7 +1928,7 @@ export interface GameObject {
   tauntUntil?: number;
   /** Negative Zone Portal: the cards exiled with it. */
   portalIds?: number[];
-  /** Charge counters (Spacecraft, mana artifacts). */
+  /** Named counters: charge, gold, page, quest, soul and others (`namedCounters` gives kind and count). Never +1/+1. */
   charge?: number;
   /** Cards exiled or assimilated with this permanent. */
   linked?: number[];

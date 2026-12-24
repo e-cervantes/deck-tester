@@ -12,6 +12,7 @@ export {
   poolTagged,
   activationQuote,
   counterKind,
+  namedCounters,
   sameAction,
   cloneState,
   hasKeyword,

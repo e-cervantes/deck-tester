@@ -241,7 +241,7 @@ describe('Scions & Spellcraft: Equipment and enchantments', () => {
     s.players[1]!.lostTurn = { turn: s.turn, n: 2 };
     s.players[2]!.lostTurn = { turn: s.turn, n: 2 };
     s = settle(untilTurnOf(s, 1));
-    expect(s.objects[sc]!.counters).toBe(2);
+    expect(s.objects[sc]!.charge).toBe(2);
     expect(stats(s, h)).toEqual([3, 3]);
   });
 

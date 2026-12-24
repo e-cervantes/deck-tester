@@ -552,7 +552,7 @@ describe('Counter Blitz batch 3', () => {
     const c = find(s, (a) => a.type === 'Cast' && a.id === ec) as Extract<Action, { type: 'Cast' }>;
     expect(c.x).toBe(2);
     s = resolveAll(act(s, c));
-    expect(s.objects[ec]!.counters).toBe(2);
+    expect(s.objects[ec]!.charge).toBe(2);
     expect(manaAvailable(s, 0).byId[ec]).toBe(2);
   });
 

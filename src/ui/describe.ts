@@ -362,7 +362,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'expressive': return 'top three: one to your hand, one exiled and playable this turn, one to the bottom';
     case 'destroyBestEnchantment': return "destroy an opponent's best enchantment";
     case 'station': return 'tap another creature: charge counters equal to its power';
-    case 'charge': return `put ${e.n} charge counter${e.n === 1 ? '' : 's'} ${e.self ? 'on this' : e.best ? 'on your best Spacecraft or artifact' : 'on target artifact'}`;
+    case 'charge': return `put ${e.n} ${e.self ? '' : 'charge '}counter${e.n === 1 ? '' : 's'} ${e.self ? 'on this' : e.best ? 'on your best Spacecraft or artifact' : 'on target artifact'}`;
     case 'assimilate': return 'assimilate it (yours, a Borg artifact creature with a +1/+1 counter)';
     case 'food': return e.n === 1 ? 'create a Food token' : `create ${e.n} Food tokens`;
     case 'parley': return 'each player reveals the top card and draws; a +1/+1 counter here for each nonland card';
