@@ -265,6 +265,8 @@ export type Effect = XScaled &
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean; /** Pumps the trigger's subject (granted melee). */ subject?: boolean }
   | { k: 'counters'; n: number }
   | { k: 'counter' }
+  /** Ward: the targeting player pays (the up-to ask 'ward') or the stack item whose id is the trigger's `x` is countered. */
+  | { k: 'ward' }
   | { k: 'bounce' }
   | { k: 'reanimate'; counterIf?: { subtype: string; n: number }; tapped?: boolean; /** Under your control, from any graveyard; `loseMv`: you lose life equal to its mana value. */ mine?: boolean; loseMv?: boolean }
   /** Attach the source (an Equipment) to the target creature. */
@@ -283,6 +285,8 @@ export type Effect = XScaled &
   | { k: 'mill'; n: number }
   | { k: 'exileGraveyard' }
   /** Your creatures get +power/+toughness and keywords until end of turn. */
+  /** Your creatures matching the filter gain protection from this colour until end of turn (Borg Incursion). */
+  | { k: 'protectAll'; color: Color; filter?: CardFilter }
   | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean; /** Not the source itself. */ others?: boolean }
   /** Your strongest creature deals damage equal to its power to the target. */
   | { k: 'bite'; trampleExcess?: boolean }
@@ -484,6 +488,10 @@ export type Effect = XScaled &
   | { k: 'fightTarget'; subject?: boolean }
   /** The target fights up to one creature you don't control, chosen (Primal Might). */
   | { k: 'fightUpTo' }
+  /** Merciful Mandate: in a combat phase, you may end it (attackers and blockers leave combat; every spell and ability on the stack, and this spell, is exiled). */
+  | { k: 'mayEndCombat' }
+  /** Tuvok: during the declare attackers step, up to `n` attacking creatures, chosen, each attack another player. */
+  | { k: 'reselect'; n: number }
   /** Add mana to your pool; `allTurn`: it stays until end of turn. */
   | { k: 'addPool'; mana: Partial<Record<Color, number>>; allTurn?: boolean }
   /** This turn, when the target deals combat damage to a player, its controller draws that many cards. */
@@ -1554,6 +1562,10 @@ export interface CardDef {
   exileOppDying?: boolean;
   /** The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). */
   chosenIsType?: boolean;
+  /** Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. */
+  /** Leyline Tyrant: you don't lose unspent red mana as steps and phases end. */
+  keepRedMana?: boolean;
+  noLegendRule?: { creature?: boolean; token?: boolean; subtype?: string };
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
   /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
@@ -1778,6 +1790,8 @@ export interface CardDef {
   dynamicPower?: Count;
   /** Other artifacts you control have ward {n}. */
   wardOthers?: number;
+  /** One, Borg Evolved: artifact creatures you control (this one included) have ward {n}. */
+  wardArtifactCreatures?: number;
   /** A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. */
   plainSaga?: boolean;
   /** Set when some of the card's text is not implemented; the card then plays as its supported part only. */
@@ -1791,6 +1805,8 @@ export interface CardDef {
 
 /** One physical card (or token) in a game. Zones hold object ids, never the objects themselves. */
 export interface GameObject {
+  /** Protection from these colours until end of turn (Borg Incursion, Concerted Effort). */
+  tmpProtection?: Color[];
   id: number;
   def: CardDef;
   owner: number;
@@ -2100,7 +2116,8 @@ export type Step = 'main1' | 'attackers' | 'blockers' | 'main2';
 
 export interface Combat {
   /** `tapped`: attacking tapped it; `taxed`: an attack tax was paid (such an attack cannot be cancelled). */
-  attackers: { id: number; target: number; tapped?: boolean; taxed?: boolean }[];
+  /** `target` is the defending player; `pw` is set when the creature attacks a planeswalker that player controls. */
+  attackers: { id: number; target: number; pw?: number; tapped?: boolean; taxed?: boolean }[];
   /** `taxed`: a block tax was paid (such a block cannot be cancelled). */
   blocks: { blocker: number; attacker: number; taxed?: boolean; /** Extraction Integrant already shrank this blocker. */ shrunk?: boolean }[];
   /** Attackers that were declared blocked (stay blocked if the blocker dies). */
@@ -2109,6 +2126,8 @@ export interface Combat {
   pendingDefenders: number[];
   /** The attacking player was already offered ninjutsu after blocks. */
   ninjaAsked?: boolean;
+  /** The priority window after blockers are declared was given. */
+  blockWindow?: boolean;
   /** Combat damage was dealt; the phase ends once its triggers have resolved. */
   damageDone?: boolean;
   /** She-Hulk's blocked-Hero counters were handed out. */
@@ -2204,8 +2223,17 @@ export interface GameState {
   step: Step;
   /** The player who must choose the next action (priority holder while the stack is non-empty). */
   decider: number;
-  /** Consecutive passes while the stack is non-empty. */
+  /** Consecutive passes (with the stack non-empty, or in an open priority window). */
   passes: number;
+  /**
+   * A priority window with an empty stack: each player in turn order, from the active player, may cast instants and
+   * use abilities; when all pass, the game moves on. `upkeep` and `draw` come before the first main phase (the step
+   * still reads `main1`), `attack` after attackers are declared, `block` after blockers are declared (before combat
+   * damage), and `end` is the end step (the step still reads `main2`). Players with nothing to do are passed for.
+   */
+  window?: 'upkeep' | 'draw' | 'attack' | 'block' | 'end';
+  /** The turn in progress is the game's first (its draw step draws nothing). */
+  firstTurn?: boolean;
   players: Player[];
   objects: Record<number, GameObject>;
   nextObjectId: number;
@@ -2270,11 +2298,14 @@ export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat';
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
-  /** 'zone': whose zone the cards are in (default the asking player). */
+  /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
   zoneOf?: number;
+  /** 'ward': the spell or ability countered unless its controller pays `xCost` (mana) or `wardLife` life. */
+  wardItem?: number;
+  wardLife?: number;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */
   xCost?: Cost;
   xBest?: number;
@@ -2413,7 +2444,7 @@ export type Action =
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
-  | { type: 'Attack'; id: number; target: number }
+  | { type: 'Attack'; id: number; target: number; /** Attack this planeswalker of the target player instead of the player. */ pw?: number }
   | { type: 'DoneAttacking' }
   | { type: 'Block'; blocker: number; attacker: number }
   | { type: 'DoneBlocking' }

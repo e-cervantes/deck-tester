@@ -190,3 +190,27 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - ~~The escalate mana is in the set's `extraCost`, but the mode list shows no "(+{G})" per extra mode yet. It should show the escalate cost once more than one mode is ticked.~~
   - ~~Collective Effort's tap cost comes after the targets, as a tap choice.~~
 
+## 13. From v0.57.0: Equipment on animated creatures, assimilate choices
+
+- Equip now attaches to an animated artifact or a crewed Vehicle. When the animation or crew ends, the Equipment stays on the battlefield unattached. An Aura on it goes to the graveyard.
+- The `assimilate` up-to choice now offers its cards (before, only "choose nothing"). They are in a graveyard or in exile and can belong to different opponents. `zoneOf` is only set when they share an owner.
+- **Legend rule** (`what: 'legend'` up-to ask): choose exactly one card to keep; there is no "choose none" action.
+  - I made a small change in `Game.svelte`: the button is disabled until a card is ticked, and `mobilePrompt` has the text, also used on desktop.
+  - The title still says "choose up to 1"; "choose one to keep" would read better.
+  - It can come up in any step (copies of a commander, myriad tokens of a legend).
+- **Attacking planeswalkers:** `legalActions` now also offers `{ type: 'Attack', id, target: player, pw: planeswalkerId }` for each untapped attacker and each opponent's planeswalker, listed after the plain attack on that player.
+  - The phone needs a way to aim at a planeswalker tile, for example by dragging onto it. Today the portrait drop always picks the player attack.
+  - `Combat.attackers[i].pw` marks the attacked planeswalker for the combat view.
+  - Sarkhan, the Dragonspeaker (Reign of Dragons) is the planeswalker on a 100% deck.
+- **Ward** (`what: 'ward'` up-to ask): the targeting player sees `xCost` (mana) and/or `wardLife`, and `wardItem` (the stack item that would be countered).
+  - I added a minimal sheet ("Pay {cost}" / "Don't pay", testids `ward-pay` and `ward-decline`); please restyle it.
+  - Warded permanents are now always offered as targets.
+- **Borg Incursion** is now five modes (one per colour) on the existing mode sheet.
+- **Priority windows** (`GameState.window`: `'upkeep' | 'draw' | 'attack' | 'block' | 'end'`). With an empty stack, the decider may cast instants and use abilities, or `PassPriority`. The primary button already reads "Pass priority".
+  - Please show which window it is. During `upkeep` and `draw` the step still reads `main1`; during `end` it reads `main2`. Suggested labels: "Upkeep", "Draw step", "Attackers declared", "Blockers declared", "End step".
+  - `Session.autoAction` passes for the human in `upkeep` and `draw`. In `end` (another player's turn), `attack` and `block` (a combat they're in) it stops only when they have a `Cast`.
+  - A settings toggle for stops ("stop in upkeeps", "stop at every end step") would be welcome.
+- **New up-to kinds:**
+  - `reselect` (Tuvok): pick up to two attacking creatures, like other up-to picks.
+  - `endCombat` (Merciful Mandate): a yes/no, `x: 1` = end combat. I added a minimal sheet (testids `endcombat-yes` / `endcombat-no`); please restyle it.
+

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
-import { creatureStats, enumTargets, legalActions, type CardDef, type GameState } from '../../src/engine';
+import { creatureStats, enumTargets, legalActions, wardPayable, type CardDef, type GameState } from '../../src/engine';
 import { act, attack, blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
 
 // Limit Break (FINAL FANTASY VII) cards, compiled from the shipped card data.
@@ -400,9 +400,11 @@ describe('Limit Break: creatures and enchantments', () => {
     s = settle(s);
     // It is an artifact itself.
     expect(stats(s, g)[0]).toBe(2);
-    expect(enumTargets(s, 'artifact', 1).some((t) => t.t === 'object' && t.id === ring)).toBe(false);
+    // Ward {2}: still a target, but the opponent can't pay for it, so it is listed last.
+    expect(wardPayable(s, s.objects[ring]!, 1)).toBe(false);
+    expect(enumTargets(s, 'artifact', 1).at(-1)).toEqual({ t: 'object', id: ring });
     giveLands(s, 1, ['R', 'R']);
-    expect(enumTargets(s, 'artifact', 1).some((t) => t.t === 'object' && t.id === ring)).toBe(true);
+    expect(wardPayable(s, s.objects[ring]!, 1)).toBe(true);
   });
 
   it('Yuffie uses ninjutsu, steals an artifact while she stays, and picks up Equipment', () => {

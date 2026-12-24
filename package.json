@@ -1,6 +1,6 @@
 {
   "name": "deck-tester",
-  "version": "0.59.0",
+  "version": "0.57.0",
   "license": "MIT",
   "private": true,
   "type": "module",

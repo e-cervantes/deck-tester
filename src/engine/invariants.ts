@@ -1,4 +1,5 @@
 import type { GameState, Player } from './types';
+import { isCreature } from './game';
 
 /**
  * Throws if the state is internally inconsistent. Called after every action in
@@ -40,7 +41,7 @@ export function checkInvariants(s: GameState): void {
     }
     if (onBf && o.attachedTo !== undefined) {
       const host = s.objects[o.attachedTo];
-      if (!host || !onBattlefield.has(host.id) || host.def.type !== 'creature') fail(`object ${o.id} attached to a missing creature`);
+      if (!host || !onBattlefield.has(host.id) || !isCreature(host)) fail(`object ${o.id} attached to a missing creature`);
     }
     if (onBf && o.def.type === 'planeswalker' && o.loyalty <= 0) fail(`planeswalker ${o.id} at ${o.loyalty} loyalty`);
     if (o.isToken && !onBf) fail(`token ${o.id} outside the battlefield`);

@@ -1550,8 +1550,9 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Create two 1\/1 colorless Borg artifact creature tokens, then artifact creatures you control gain protection from the color of your choice until end of turn\.?$/i.test(line)) {
-      // Protection from a colour is not given here (docs/PLAN.md).
-      def.spell = { effects: [{ k: 'token', n: 2, power: 1, toughness: 1, name: 'Borg', colors: [], artifact: true, subtypes: ['Borg'] }] };
+      // The colour is chosen as a mode when casting (one mode per colour).
+      const borg: Effect = { k: 'token', n: 2, power: 1, toughness: 1, name: 'Borg', colors: [], artifact: true, subtypes: ['Borg'] };
+      def.spell = { effects: [], modes: (['W', 'U', 'B', 'R', 'G'] as Color[]).map((color) => ({ effects: [borg, { k: 'protectAll', color, filter: { artifact: true } }] })) };
       continue;
     }
     if (/^Artifacts you control gain hexproof and indestructible until end of turn\.?$/i.test(line)) {
@@ -1652,8 +1653,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Artifact creatures you control have flying, double strike, vigilance, menace, lifelink, and ward \{2\}\.?$/i.test(line)) {
-      // Ward {2} is not granted here (docs/PLAN.md).
       def.anthem = { power: 0, toughness: 0, keywords: ['flying', 'doubleStrike', 'vigilance', 'menace', 'lifelink'], filter: { artifact: true } };
+      def.wardArtifactCreatures = 2;
       continue;
     }
     if (/^\{T\}: Choose a color\. Add one mana of that color for each charge counter on ~\.(?: Spend this mana only to cast your commander\.)?$/i.test(line)) {
@@ -1974,8 +1975,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Untap all creatures you control\. If it's a combat phase, you may end the combat phase\.?$/i.test(line)) {
-      // Ending the combat phase is not offered (docs/PLAN.md).
-      def.spell = { effects: [{ k: 'untapAll' }] };
+      def.spell = { effects: [{ k: 'untapAll' }, { k: 'mayEndCombat' }] };
       continue;
     }
     if (/^Until end of turn, whenever a creature deals combat damage to you, destroy that creature and create a 2\/1 red Klingon Warrior creature token with haste\.?$/i.test(line)) {
@@ -2246,8 +2246,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^When ~ enters during the declare attackers step, choose up to two target attacking creatures\. For each of them, you may reselect which player or permanent that creature is attacking\.?$/i.test(line)) {
-      // No priority window in the declare attackers step here, so it never applies (docs/PLAN.md).
-      (def.notes ??= []).push('attack reselection never applies');
+      triggers.push({ on: 'etb', effects: [{ k: 'reselect', n: 2 }] });
       continue;
     }
     if (/^Whenever you draw your second card each turn, create two tapped Treasure tokens\.?$/i.test(line)) {
@@ -2429,9 +2428,9 @@ export function compileCard(raw: RawCard): Compiled {
       def.resolveTo = 'bottom';
       continue;
     }
-    if (/^The "legend rule" doesn't apply to creatures you control\.?$/i.test(line)) {
-      // This engine has no legend rule (docs/PLAN.md, Known limitations).
-      (def.notes ??= []).push('no legend rule in this engine');
+    if ((m = /^The "legend rule" doesn't apply to (creatures|tokens|creature tokens|(\w+)s) you control\.?$/i.exec(line))) {
+      const what = (m[1] as string).toLowerCase();
+      def.noLegendRule = what === 'creatures' ? { creature: true } : what === 'tokens' ? { token: true } : what === 'creature tokens' ? { creature: true, token: true } : { subtype: m[2] as string };
       continue;
     }
     if (/^At the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of ~\.?$/i.test(line)) {
@@ -4778,7 +4777,11 @@ export function compileCard(raw: RawCard): Compiled {
       triggers.push({ on: 'creatureEtb', filter: { subtype: 'Dragon' }, effects: [{ k: 'bounceSelf' }] });
       continue;
     }
-    if (/^you don't lose unspent red mana as steps and phases end\.?$/i.test(line) || /^you may look at the top card of your library any time\.?$/i.test(line)) {
+    if (/^you don't lose unspent red mana as steps and phases end\.?$/i.test(line)) {
+      def.keepRedMana = true;
+      continue;
+    }
+    if (/^you may look at the top card of your library any time\.?$/i.test(line)) {
       (def.notes ??= []).push(line);
       continue;
     }
@@ -5003,7 +5006,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^at the beginning of your first main phase, add \{G\}\{G\}\.?$/i.test(line)) {
-      mana = { colors: ['G'], amount: 2, noSick: true };
+      // The mana goes to the pool (it empties as the main phase ends).
+      triggers.push({ on: 'firstMain', effects: [{ k: 'addPool', mana: { G: 2 } }] });
       continue;
     }
     if (/^you may play an additional land on each of your turns\.?$/i.test(line)) {

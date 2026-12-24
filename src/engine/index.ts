@@ -27,6 +27,7 @@ export {
   attackedThisTurn,
   isCreature,
   isArtifact,
+  wardPayable,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';

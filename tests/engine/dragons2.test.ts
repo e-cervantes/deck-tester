@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { creatureStats, hasKeyword, legalActions, type CardDef } from '../../src/engine';
+import { creatureStats, hasKeyword, legalActions, poolOf, type CardDef } from '../../src/engine';
 import { act, attack, blankGame, cast, creature, find, give, giveLands, resolveAll } from '../helpers/scenario';
 
 const lib = JSON.parse(readFileSync('public/data/cards.json', 'utf8')) as Record<string, CardDef>;
@@ -35,8 +35,9 @@ describe('exile and play', () => {
     let s = blankGame();
     give(s, 1, real('Count on Luck'), 'battlefield');
     giveLands(s, 1, ['R', 'R']);
-    const top = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'library');
+    // The upkeep trigger exiles the top card before the draw step.
     give(s, 1, creature('Drawn', 1, 1), 'library');
+    const top = give(s, 1, creature('Bear', 2, 2, { cost: { generic: 2 } }), 'library');
     s = endTurn(s);
     expect(s.players[1]!.exile).toContain(top);
     expect(legalActions(s).some((a) => a.type === 'Cast' && a.id === top)).toBe(true);
@@ -235,14 +236,14 @@ describe('spells and permanents', () => {
     const s3 = act(s2, { type: 'PassMain' });
     expect(hasKeyword(s3.objects[c2]!, 'haste')).toBe(true);
   });
-  it('Mana Geyser untaps lands for each tapped opposing land', () => {
+  it('Mana Geyser adds {R} to the pool for each tapped opposing land', () => {
     const s0 = blankGame();
     giveLands(s0, 0, ['R', 'R', 'R', 'R', 'R']);
     for (let i = 0; i < 3; i++) give(s0, 1, { ...creature('Opp Land', 0, 0), type: 'land' }, 'battlefield').valueOf();
     for (const id of s0.players[1]!.battlefield) s0.objects[id]!.tapped = true;
     const id = give(s0, 0, real('Mana Geyser'));
     const s = cast(s0, id);
-    expect(s.players[0]!.battlefield.filter((i) => !s.objects[i]!.tapped).length).toBe(3);
+    expect(poolOf(s, s.players[0]!)).toEqual({ R: 3 });
   });
   it('Orb of Dragonkind digs up a Dragon', () => {
     let s = blankGame();
@@ -349,8 +350,9 @@ describe('spells and permanents', () => {
     const s0 = blankGame();
     const horn = give(s0, 1, real("Herald's Horn"), 'battlefield');
     s0.objects[horn]!.chosen = 'Dragon';
-    const d = give(s0, 1, dragon('Next'), 'library');
+    // The upkeep trigger looks at the top card before the draw step.
     give(s0, 1, creature('Drawn', 1, 1), 'library');
+    const d = give(s0, 1, dragon('Next'), 'library');
     const s = endTurn(s0);
     expect(s.players[1]!.hand).toContain(d);
   });

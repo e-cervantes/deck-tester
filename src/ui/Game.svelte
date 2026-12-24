@@ -196,7 +196,7 @@
     const a = gs.upToAsks[0]!;
     return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
   });
-  const choicePrompt = $derived(!desktop && myUpTo ? mobilePrompt(myUpTo) : '');
+  const choicePrompt = $derived(myUpTo && (!desktop || myUpTo.what === 'legend') ? mobilePrompt(myUpTo) : '');
   let upToHidden = $state<string | null>(null);
   const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
@@ -545,7 +545,7 @@
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'DeclineTarget': return 'Choose no target';
-      case 'Attack': return `Attack ${names[a.target]}`;
+      case 'Attack': return a.pw !== undefined && gs.objects[a.pw] ? `Attack ${obj(a.pw).def.name} (${names[a.target]}'s planeswalker)` : `Attack ${names[a.target]}`;
       case 'Discard': return 'Discard this card';
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';
@@ -1564,6 +1564,22 @@
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 0 })} data-testid="vote-wild">Vote wild</button>
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="vote-free">Vote free</button>
   </Sheet>
+{:else if myUpTo && myUpTo.what === 'endCombat' && upToHidden !== upToKey(myUpTo)}
+  <Sheet title={`${myUpTo.sourceName} — end combat?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">You may end the combat phase. Attackers and blockers leave combat, and every spell and ability on the stack is exiled.</p>
+    <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="endcombat-yes">End combat</button>
+    <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="endcombat-no">Keep fighting</button>
+  </Sheet>
+{:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
+  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
+  {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
+  <Sheet title={`${myUpTo.sourceName} — ward`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">{myUpTo.sourceName} has ward. Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
+    {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
+      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">Pay {wardCost}</button>
+    {/if}
+    <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="ward-decline">Don't pay</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
   <Sheet title={`${myUpTo.sourceName} — pay {X}{R}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
@@ -1600,7 +1616,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={myUpTo.what === 'keep' && myUpTo.caster !== undefined && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>

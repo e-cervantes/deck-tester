@@ -31,7 +31,7 @@ export const NOTES: Record<string, MechanicNote> = {
   "basic landcycling": {
     rules:
       "{cost}, discard this card: search your library for a basic land card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   "battle cry": {
@@ -78,7 +78,7 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   cycling: {
     rules: "{cost}, discard this card: draw a card.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). A land with cycling can still be played as a land.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). A land with cycling can still be played as a land.",
     engine: ["a:cycling", "e:draw"],
   },
   deathtouch: {
@@ -117,7 +117,7 @@ export const NOTES: Record<string, MechanicNote> = {
   equip: {
     rules:
       "{cost}: attach to target creature you control. Equip only as a sorcery.",
-    app: "An Activate action per creature in the Equipment sheet.",
+    app: "An Activate action per creature in the Equipment sheet. Anything that is a creature right now counts (an animated artifact, a crewed Vehicle); it falls off, staying on the battlefield, when that ends.",
     engine: ["e:attach"],
   },
   escalate: {
@@ -221,7 +221,7 @@ export const NOTES: Record<string, MechanicNote> = {
   landcycling: {
     rules:
       "The cycling abilities that search for a land card (basic landcycling, plainscycling...) instead of drawing.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   lifelink: {
@@ -255,7 +255,7 @@ export const NOTES: Record<string, MechanicNote> = {
   mountaincycling: {
     rules:
       "{cost}, discard this card: search your library for a Mountain card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   multikicker: {
@@ -295,14 +295,14 @@ export const NOTES: Record<string, MechanicNote> = {
   plainscycling: {
     rules:
       "{cost}, discard this card: search your library for a Plains card and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   protection: {
     rules:
       "Protection from X: can't be blocked, targeted, dealt damage or enchanted/equipped by anything X.",
-    app: AUTO,
-    engine: ["f:protection"],
+    app: "Automatic: spells and abilities of that colour can't target it, its creatures can't block it, their damage (combat, fights, sweepers, burn) is prevented, and an Aura or Equipment of that colour falls off. Borg Incursion asks the colour as a mode when cast.",
+    engine: ["f:protection", "e:protectAll"],
   },
   prowess: {
     rules:
@@ -365,7 +365,7 @@ export const NOTES: Record<string, MechanicNote> = {
   typecycling: {
     rules:
       "{cost}, discard this card: search your library for a card of the named type (a land type here) and put it into your hand.",
-    app: 'The mobile hand action shows the cost and discard effect in the card\'s sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.',
+    app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
   undying: {
@@ -388,8 +388,8 @@ export const NOTES: Record<string, MechanicNote> = {
   ward: {
     rules:
       "Whenever it becomes the target of an opponent's spell or ability, counter it unless that player pays the ward cost.",
-    app: "Automatic: an opponent's targeting action already includes the ward cost.",
-    engine: ["f:ward"],
+    app: "A ward trigger goes on the stack above the spell or ability. When it resolves, the targeting player chooses Pay or Don't pay in the ward sheet (`ward` up-to ask); not paying counters it. Warded permanents are always legal targets; bots avoid ones they can't pay for.",
+    engine: ["f:ward", "e:ward"],
   },
 
   // ---- Keyword actions ----
@@ -741,7 +741,7 @@ export const CONCEPTS: Concept[] = [
     test: /\bEquipment\b/,
     rules:
       "An artifact you attach to your creature with its equip ability; it moves only by equipping again.",
-    app: "Equip is an Activate action per creature.",
+    app: "Equip is an Activate action per creature (including an animated artifact or a crewed Vehicle while it is one).",
     engine: ["e:attach"],
   },
   {
@@ -793,8 +793,7 @@ export const CONCEPTS: Concept[] = [
     test: /planeswalker|emblem/i,
     rules:
       "Permanents with loyalty abilities; emblems are permanent effects in the command zone.",
-    app: "Loyalty abilities are Activate actions. Planeswalkers can't be attacked in this engine.",
-    status: "partial",
+    app: "Loyalty abilities are Activate actions. Creatures can attack an opponent's planeswalker (an `Attack` action with `pw`, listed after the one for its player); its combat damage removes loyalty and the planeswalker's controller can block.",
   },
   {
     group: "Card types",
@@ -811,8 +810,8 @@ export const CONCEPTS: Concept[] = [
     test: /Legendary|legendary/,
     rules:
       "The legend rule: if you control two legendary permanents with the same name, put one into the graveyard.",
-    app: "There is no legend rule in this engine.",
-    status: "partial",
+    app: "A state-based check: the controller chooses the one to keep in the up-to sheet (`legend`, no option to keep both); the others go to the graveyard. Bots keep the one that is ready and carries the most. Council of Reeds and similar cards turn it off (`noLegendRule`).",
+    engine: ["f:noLegendRule"],
   },
   // Game concepts
   {

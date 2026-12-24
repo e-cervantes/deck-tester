@@ -49,26 +49,29 @@ describe('must attack', () => {
 
 describe('ward', () => {
   const bolt = spell('Bolt', 'instant', { generic: 0, R: 1 }, { target: 'any', effects: [{ k: 'damage', n: 3 }] });
-  it('costs the extra mana, and the spell does nothing when it cannot be paid', () => {
+  it('is a trigger: the caster pays the extra mana when it resolves', () => {
     let s = blankGame();
     const boss = give(s, 1, creature('Warded', 2, 5, { ward: 4 }), 'battlefield');
     const b = give(s, 0, bolt);
     giveLands(s, 0, ['R', 'R', 'R']);
-    // Four extra mana cannot be paid with the two lands left over, so the creature is not even offered as a target.
-    expect(legalActions(s).some((a) => a.type === 'Cast' && a.target?.t === 'object' && a.target.id === boss)).toBe(false);
+    // A warded permanent is a legal target even when the ward can't be paid (it is listed last for the engine's pick).
+    expect(legalActions(s).some((a) => a.type === 'Cast' && a.target?.t === 'object' && a.target.id === boss)).toBe(true);
     giveLands(s, 0, ['R', 'R', 'R']);
     s = act(s, find(s, (a) => a.type === 'Cast' && a.id === b && a.target?.t === 'object' && a.target.id === boss));
-    expect(s.players[0]!.battlefield.every((id) => s.objects[id]!.tapped)).toBe(false);
+    // The ward trigger goes on the stack above the spell.
+    expect(s.stack.length).toBe(2);
     s = resolveAll(s);
     expect(s.objects[boss]!.damage).toBe(3);
+    expect(s.players[0]!.battlefield.filter((id) => s.objects[id]!.tapped)).toHaveLength(5);
   });
-  it('fizzles when the ward cannot be paid after the spell is paid for', () => {
+  it('counters the spell when the ward cannot be paid after the spell is paid for', () => {
     let s = blankGame();
     const boss = give(s, 1, creature('Warded', 2, 5, { ward: 2 }), 'battlefield');
     const b = give(s, 0, bolt);
-    giveLands(s, 0, ['R', 'R']); // enough to pass the target check, not enough for spell + ward
+    giveLands(s, 0, ['R', 'R']);
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === b && a.target?.t === 'object' && a.target.id === boss)));
     expect(s.objects[boss]!.damage).toBe(0);
+    expect(s.players[0]!.graveyard).toContain(b);
   });
 });
 
@@ -110,7 +113,9 @@ describe('Aetherize', () => {
     s = toAttackers(s);
     s = act(s, { type: 'Attack', id: bear, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
-    expect(s.step).toBe('blockers');
+    // The declare attackers window: the attacker has nothing to do, so the defender has priority.
+    expect(s.window).toBe('attack');
+    expect(s.decider).toBe(1);
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === aeth)));
     expect(s.players[0]!.hand).toContain(bear);
     expect(s.players[1]!.life).toBe(40);

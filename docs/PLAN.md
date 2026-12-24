@@ -58,10 +58,9 @@ All six gates were met, with these results and deviations:
 ## Known limitations
 
 Engine:
-- Players only get priority while the stack is non-empty. Nobody gets a window in upkeep, draw, declare-attackers or blockers with an empty stack, so opponents respond to spells and abilities but not to attacks. Upkeep triggers fire after the draw.
-- Mana pool only for mana tapped by hand (`TapMana`); otherwise sources are tapped when a spell is cast and any extra mana is lost. Mana abilities that add mana from effects (Mana Geyser) still do not use the pool.
-- Opening hands: up to two free redraws when a hand has fewer than 2 or more than 5 lands (no London mulligan choices).
-- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No legend rule, protection, ward, layers or replacement effects beyond the commander one.
+- Priority windows with an empty stack exist in the upkeep, draw step, after attackers and after blockers are declared, and the end step (`GameState.window`). There is none at the beginning of combat, before attackers are declared. Players with nothing they could do are passed for. The app passes for the human in upkeep and draw windows, and in other windows unless they could cast a spell there (another player's end step, or a combat they are in).
+- Filter lands and "{1}, {T}: add two" mana abilities act as a single net mana source (same amount, no colour change).
+- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No layers or replacement effects beyond the commander one.
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
 
 Data:
@@ -572,7 +571,7 @@ Fixes:
 - Scute Swarm stops copying itself at 32 copies. Its copies double with every land, and a simulated game ran out of time with thousands of them.
 
 Known approximations (engine picks where no choice UI exists yet):
-- Federation Fleet: Tuvok's attack reselection never applies (no window in the declare attackers step); Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
+- Federation Fleet: Troi's opponent always declines (you draw); Vic Fontaine and K't'inga give their bonus to one target; Seven of Nine and Lieutenant Barclay's discard, Spot and Picard's picks, Kes's sacrifice, Temporal Tribulation's second permanent.
 - Klingon Fury: Merciful Mandate never ends combat; Tribbles are goaded when Koloth makes them; Painful Truths counts your commander's colours; Combat Celebrant's exert is a choice of two modes; Concerted Effort shares keywords but not protection; The Promise of Kahless and Kor take the player's pick.
 - Landing Party: Captain Kirk's search, Commander Spock's free cast (cast when it can), Uhura's spell, Brainstorm's two cards, Ponder's order, Satyr Wayfinder's land, Pavel Chekov's choice of land or nonland, S.S. Botany Bay's exiles, Heroic Intervention covers creatures only.
 - We Are the Borg: Borg Incursion gives no protection; One gives no ward; Queen's Diamond's mana can be spent on anything; Hugh's replicate is paid once when affordable; Bitter Triumph discards a spare land or pays the life; Gift of Perfection's card; Disallow counters spells only.
@@ -630,4 +629,54 @@ The mechanics that were printed on fully supported cards but ignored are now bui
   - The escalate cost is added for each extra mode: mana (`extraCost`), or tapping creatures (`tapCost`, a tap choice when there are more creatures than needed).
 - **Fix:** the settle loop put waiting triggers on the stack before every choice except a trigger's mode or target choice. A random Wakanda Forever game left a "you may pay" trigger pending there. It now flushes them too.
 - **Seeded save moved:** the desktop "up-to choice, then the bots act" save is now Counter Blitz seed 22, action 619 (a bot's Chasm Skulker trigger waits under our Promise of Loyalty choice and resolves after it). Removing the fix still makes the test fail.
+
+## Round 48 – Equipment on animated creatures, and assimilate choices
+
+Two engine bugs from `claude-handoff.md`:
+- **Equipment and Auras follow what is a creature right now.** The Equip target list already counted an animated artifact (Atarka Monument) or a crewed Vehicle, but the `attach` effect and the state-based check used the printed type. Equip resolved without attaching, and a Vehicle kept its Equipment after the crew ended.
+  - Both now use `isCreature`, and so does the fuzz invariant.
+  - When the animation or crew ends, Equipment stays on the battlefield unattached and an Aura goes to the graveyard.
+  - Equip does nothing if its target stopped being a creature before it resolved.
+- **Assimilate choices offered nothing.** Assimilation Assessor's attack trigger and Assimilate the Wounded queue an `assimilate` up-to choice over cards in a graveyard or in exile, but the list of choosable cards looked only on the battlefield. So only "choose nothing" was offered, to players and bots alike.
+  - Each card is now looked for in its own owner's graveyard and exile, so the Assessor's list can mix opponents.
+  - `zoneOf` is set only when every card has the same owner.
+- Tests: `tests/engine/attach.test.ts`, `tests/engine/assimilate.test.ts`. No seeded phone save moved.
+
+## Round 49 – Core rules: legend rule, attacking planeswalkers, protection, ward, the mana pool and priority in every step
+
+- **Legend rule** (state-based, `legendRule` after the other checks): a player who controls two or more legendary permanents with the same name chooses one to keep. The others go to the graveyard; this is not a sacrifice, so "whenever you sacrifice" triggers don't fire.
+  - The choice is an up-to ask (`what: 'legend'`) offering only the cards: there is no "choose none".
+  - The engine's pick (for bots) is the one that is ready, untapped and carries the most counters and Equipment, then the oldest.
+  - With two names doubled, they are asked one after the other.
+- **Exemptions** (`CardDef.noLegendRule`): Council of Reeds (your creatures), Cadric (tokens), The Master, Multiplied (creature tokens), Sliver Gravemother (Slivers).
+- Tests that held two copies of a legendary card now use a nonlegendary copy (H.E.R.B.I.E.) or another Equipment (Sword of the Animist).
+- UI touch: the up-to sheet shows the legend-rule text and its button stays disabled until a card is ticked, as for a vow.- **Attacking planeswalkers:** `Attack` takes an optional `pw`, a planeswalker controlled by the target player. `target` stays the defending player, so attack triggers, attack taxes, goad, vows and "attacks you" triggers work unchanged. The planeswalker attack is listed after the player attack, so existing screens that pick the first match still attack the player.
+  - Unblocked or trampling damage to a planeswalker removes that much loyalty. Lifelink still gains life. The player loses no life, takes no commander damage and fires no "combat damage to a player" triggers.
+  - If the planeswalker is gone by the damage step, the attacker deals no damage.
+  - Bots that can't kill the defending player send their smallest safe attacker that can finish one of that player's planeswalkers. When blocking, they don't count attacks on their planeswalkers as damage to their life.
+  - UI touch: an attack action's label names the planeswalker.- **Ward is a trigger.** When an opponent's spell or ability targets a warded permanent, a ward trigger of its controller goes on the stack above it (`wardTrigger`, effect `ward`, with the targeting item's id in `x`).
+  - When it resolves, the targeting player gets the `ward` up-to ask: Pay (`x: 1`, the mana and/or life), or Don't pay, which counters the spell or ability. A spell that can't be countered still resolves.
+  - Life can be paid only while you have at least that much.
+  - Warded permanents are now always legal targets. Before, the ones you couldn't pay for were hidden. Targets you can't pay for are listed last, so the engine's own picks avoid them, and bots drop such plays when they have another.
+  - One, Borg Evolved now gives artifact creatures ward {2} (`wardArtifactCreatures`).
+  - UI touch: a ward sheet with "Pay {cost}" and "Don't pay".
+- **Protection** now also covers:
+  - targeting by spells (cast spells passed no source to the target list, so only abilities were stopped);
+  - noncombat damage through `hurtObject`, sweepers and fights;
+  - Auras and Equipment of the protected colour, which fall off;
+  - protection until end of turn (`GameObject.tmpProtection`): Borg Incursion asks its colour as one of five modes when cast; Concerted Effort shares protection.
+- **Fix:** token creatures with subtypes lost "Artifact" from their type line, so Borg tokens weren't artifacts (artifact counts, One's anthem, Borg Incursion).- **Mana pool for all mana:**
+  - Mana made beyond a cost goes to the pool for the rest of the step (Sol Ring paying {1}, a {G}{G} source paying {G}). `findPayment` returns it as `excess`. Mana that only pays for some spells (Dragons, Heroes) is not kept.
+  - Mana Geyser adds that much {R} to the pool; before, it untapped lands.
+  - Hulking Raptor adds {G}{G} to the pool at the beginning of your first main phase; before, it was a creature that tapped for {G}{G}.
+  - Leyline Tyrant keeps red mana in the pool as steps, phases and turns end (`keepRedMana`, in `poolOf`).
+  - Filter lands and "{1}, {T}: add two" lands (Orb of Dragonkind) still act as one net mana: the same amount, without the colour change.
+- **Priority in every step** (`GameState.window`: `upkeep`, `draw`, `attack`, `block`, `end`). With an empty stack, each player in turn order from the active player may cast instants and use abilities. When all have passed in a row, the game moves on; a spell cast in the window restarts the passes. Players with nothing they could do are passed for, so a window with no possible play costs no actions.
+  - The turn now runs: untap, upkeep (suspend, rebound and upkeep triggers resolve here, before the draw), draw step, first main phase (Saga lore counters, "beginning of your main phase" triggers).
+  - Combat: after attackers are declared (attack triggers first), everyone gets a window, including players who aren't attacked; then defenders block; then a window before combat damage.
+  - The end step is a real step: its triggers resolve during that turn, then a window, then the cleanup step (damage wears off, "until end of turn" effects end, discard to hand size).
+  - During `upkeep` and `draw` the step still reads `main1`, and during `end` it reads `main2`, so the UI's phase list is unchanged. Sorcery-speed plays wait for the window to close.
+  - Bots pass in windows, except at the end step of the player just before them, where they cast a flash creature or a draw instant.
+- **Tuvok, Chief Tactical Officer** now works: flashed in after attackers are declared, its controller chooses up to two attacking creatures (up-to kind `reselect`); each attacks another player (not its controller; the lowest life, not the chooser if anyone else is left).
+- **Merciful Mandate** can end the combat phase (up-to kind `endCombat`, a yes/no): attackers and blockers leave combat, and the stack and the spell are exiled. The engine's pick is yes when creatures are attacking its caster.
 
