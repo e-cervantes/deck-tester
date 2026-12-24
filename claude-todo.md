@@ -10,6 +10,10 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 4. ~~Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.~~ Done in v0.69.0. Also the permanents tapped as a cost (Whirler Rogue, Relic of Legends, Captain Janeway, Endgame).
 5. ~~The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").~~ Done in v0.69.0. All five modes were built in v0.57.0; the caster now also picks the ability it counters.
 
+24. Auto-picks found by the v0.74.0 audit: 53 instants, sorceries and artifacts still choose something for the player. Section 1 of `docs/instant.md` (8 cards), `docs/sorcery.md` (14) and `docs/artifacts.md` (31) lists each one. When one is fixed, delete its line in `scripts/card-type-notes.ts`, add its phone test to `PHONE` there and run `npx tsx scripts/card-types.ts`.
+25. The same audit for creatures, enchantments and planeswalkers.
+26. Rules that differ from the card, found by the same audit (`RULES_GAPS` in `scripts/card-type-notes.ts`): Cryptic Command's counter and bounce pair, Disallow on abilities, planeswalkers as targets (Bitter Triumph, Consuming Corruption, Fateful Absence, Rip Apart, Skysovereign), converge, Orb of Dragonkind's mana.
+
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 
 6. ~~Filter lands and the {1}, {T} two-mana lands make one mana, without the colour change.~~ Done in v0.68.0.
@@ -45,6 +49,8 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
     - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 7, action 523.
 17. ~~The phone tests "mobile drag handles attack and cancels off target" and "mobile drag handles controller and cancels off target" failed on the base at v0.66.0. Both passed in the full run at v0.68.0 (after PR #68); "attack" has been intermittent, so watch it.~~ Done in v0.70.0: Chromium drops a tap sent right after a drag, so the tests now pause first.
 18. ~~The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.~~ Done in v0.69.0. The soak names up-to kinds and goals, mana colours, and the cards cast, used or choosing.
+
+27. Seeded phone tests for the choices that have none (section 2 of `docs/instant.md`, `docs/sorcery.md` and `docs/artifacts.md`), starting with the ones no soak reached.
 
 ## UI (Codex, `codex-handoff.md`)
 
