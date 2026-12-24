@@ -17,7 +17,7 @@ export interface Gesture {
 // Only translate existing actions into visible destinations. Never construct a play.
 export function destination(a: Action): string | undefined {
   switch (a.type) {
-    case 'Attack': return 'player-' + a.target;
+    case 'Attack': return a.pw === undefined ? 'player-' + a.target : 'object-' + a.pw;
     case 'Block': return 'object-' + a.attacker;
     case 'PlayLand': return 'field';
     case 'Cast': return a.target ? a.target.t + '-' + a.target.id : 'field';

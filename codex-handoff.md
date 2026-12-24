@@ -1,11 +1,17 @@
 # UI handoff (engine → UI)
 
-~~Strikethrough~~ marks completed mobile work through [PR #59](https://github.com/e-cervantes/deck-tester/pull/59). Test instructions and regression saves remain active.
+~~Strikethrough~~ marks completed mobile work through Phase 17. Test instructions and regression saves remain active.
 
 ## Open mobile work
 
-- **Waiting for engine data** — Show copy badges and discounted Equip costs.
-- **Waiting for engine choices** — Add the remaining Sublime Epiphany modes and player choices listed in sections 6, 9 and 10 when the engine exposes them.
+- Show copy badges, target-specific activation prices and named counters using the queries in section 14.
+- Review priority windows, stops, Ward, end-combat prompts and the legend rule in section 13.
+- Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
+
+## ~~Phase 17 · Planeswalker attacks~~
+
+- ~~Drag to the planeswalker tile or to the player portrait. All attack offers each defender separately. The tile shows loyalty and combat review identifies the chosen defender.~~
+- Draconic Destruction in all four seats. Seed 12 at action 214 targets Bot 3’s Sarkhan, the Dragonspeaker. Seed 15 at action 220 targets Bot 2 while Sarkhan is present. Test cancel, undo, All attack and Done attacking.
 
 ## ~~Phase 16 · Mobile graveyard and exile~~
 
@@ -198,10 +204,7 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - I made a small change in `Game.svelte`: the button is disabled until a card is ticked, and `mobilePrompt` has the text, also used on desktop.
   - The title still says "choose up to 1"; "choose one to keep" would read better.
   - It can come up in any step (copies of a commander, myriad tokens of a legend).
-- **Attacking planeswalkers:** `legalActions` now also offers `{ type: 'Attack', id, target: player, pw: planeswalkerId }` for each untapped attacker and each opponent's planeswalker, listed after the plain attack on that player.
-  - The phone needs a way to aim at a planeswalker tile, for example by dragging onto it. Today the portrait drop always picks the player attack.
-  - `Combat.attackers[i].pw` marks the attacked planeswalker for the combat view.
-  - Sarkhan, the Dragonspeaker (Reign of Dragons) is the planeswalker on a 100% deck.
+- ~~**Attacking planeswalkers** — Mobile drag and combat review use the legal attack’s `pw` field. See Phase 17 for phone saves.~~
 - **Ward** (`what: 'ward'` up-to ask): the targeting player sees `xCost` (mana) and/or `wardLife`, and `wardItem` (the stack item that would be countered).
   - I added a minimal sheet ("Pay {cost}" / "Don't pay", testids `ward-pay` and `ward-decline`); please restyle it.
   - Warded permanents are now always offered as targets.
