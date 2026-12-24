@@ -751,3 +751,8 @@ The engine's old pick stays first, so bots play as before except where noted.
 - 53 of those cards still pick something for the player (section 1 of each file). No engine behaviour changed in this round; the fixes are items 24 to 27 in `claude-todo.md`.
 - `docs/MECHANICS.md` no longer says "up-to choice" for every effect that moves a card onto the battlefield: only effects that ask for something are marked.
 - Test: `tests/data/card-types.test.ts` fails when a file is out of date, or a note names a card, mechanic or phone test that does not exist.
+
+## Round 57 – Audit of creatures
+
+- `docs/creature.md` (nonlegendary) and `docs/legendary.md` (legendary creatures) do for the 511 creatures of the fully supported precons what Round 56 did for the other cards. They also have a table of the abilities found on one card only, and each creature's printed abilities.
+- With Round 56, 118 of 867 cards still pick something for the player. No engine behaviour changed; the fixes are items 24 to 27 in `claude-todo.md`.

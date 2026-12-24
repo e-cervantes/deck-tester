@@ -453,11 +453,12 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 
 ## 7. Where the engine still decides for the player
 
-Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists by card, from the v0.74.0 audit, are in section 1 of [instant.md](instant.md), [sorcery.md](sorcery.md) and [artifacts.md](artifacts.md) (notes in `scripts/card-type-notes.ts`). They also show which choices have no phone test. Creatures, enchantments, planeswalkers and lands that are not artifacts have not been audited this way. The common groups:
-- cards cast free by another card (cascade, discover, rebound, suspend, miracle, Torrential Gearhulk, Blue Mage's Cane): always cast, with the first mode and an automatic target. Hideaway asks;
+Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists by card, from the v0.74.0 and v0.75.0 audits, are in section 1 of [instant.md](instant.md), [sorcery.md](sorcery.md), [artifacts.md](artifacts.md), [creature.md](creature.md) (nonlegendary) and [legendary.md](legendary.md) (legendary creatures) (notes in `scripts/card-type-notes.ts`). They also show which choices have no phone test. Enchantments, planeswalkers and lands that are not artifacts or creatures have not been audited this way. The common groups:
+- cards cast free by another card (cascade, discover, rebound, suspend, miracle, Torrential Gearhulk, Kefka, Lady Loki, Commander Spock): always cast, with the first mode and an automatic target. Hideaway asks;
 - costs: the creatures tapped for convoke, the artifacts tapped for improvise, delve's exiled cards, and harmonize offers only the most powerful creature;
-- "you may" that is always taken (Herald's Horn, Explorer's Scope, Containment Construct, Jocasta);
-- "any number" and "up to" that take everything (Clever Concealment, Genesis Ultimatum, Armory Automaton), and cards taken from the top of the library (Expressive Iteration, Adaptive Omnitool, Orb of Dragonkind);
+- "you may" that is always taken (Herald's Horn, Containment Construct, Fathom Mage, Reya Dawnbringer);
+- proliferate, which adds to all of your own permanents with +1/+1, charge or loyalty counters and never offers opponents';
+- "any number" and "up to" that take everything (Clever Concealment, Genesis Ultimatum, Armory Automaton), and cards taken from the top of the library (Expressive Iteration, Adaptive Omnitool, Director Nick Fury);
 - the opponent who gets a gift (the one with the fewest cards), and God-Eternal Bontu's lands (it sacrifices only those beyond six).
 
 If a card does something the player expected to choose, check there first. A missing choice screen is a UI follow-up, not a rules bug.
