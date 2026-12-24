@@ -31,6 +31,7 @@ export function handOffset(index: number, count: number) {
 
 /** Hidden exile cards must not leak names through preview, keyboard focus or image requests. */
 export function visibleExile(o: GameObject, viewer: number, stashController?: number) {
+  if (o.faceDown !== undefined) return o.faceDown === viewer;
   if (o.foretold !== undefined) return o.owner === viewer;
   if (stashController !== undefined) return stashController === viewer || o.impulse?.by === viewer;
   return o.impulse?.by === undefined || o.owner === viewer || o.impulse.by === viewer;
@@ -59,10 +60,6 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   coinPick: 'Choose the card that goes to the bottom of its owner\'s library. The other returns to the battlefield tapped.',
   blueMage: 'You may exile an instant or sorcery card from the defending player\'s graveyard and pay {3} to cast a copy of it.',
   dig: 'Choose the cards to put into your hand. The rest go to the bottom of your library.',
-  returnArtifact: 'Choose the artifact to return to its owner\'s hand to pay for this ability.',
-  sacArtifacts: 'Choose the artifacts to sacrifice to pay for this ability.',
-  battlesphere: 'You may tap any number of untapped Myr. This creature gets +1/+0 and deals 1 damage to the player or planeswalker it attacks for each.',
-  hideaway: 'Choose the card to exile face down. You may play it later without paying its mana cost. The rest go to the bottom of your library in a random order.',
   herb: 'You may sacrifice a creature. It returns to the battlefield with three +1/+1 counters.',
   wakandaField: 'Choose a permanent card to put onto the battlefield with an indestructible counter.',
   wakandaHand: 'Choose a permanent card to put into your hand. The rest go to your graveyard.',
@@ -79,6 +76,12 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   botanyOwn: 'You may exile a card from your graveyard. It can be cast while it stays exiled.',
   gift: 'Choose the creature card to assimilate. The others go to the bottom of their libraries.',
   sevenCharge: 'You may put two charge counters on the artifact you choose.',
+  hideaway: 'Choose the card to exile face down. The rest go to the bottom of your library.',
+  regrow: 'Choose the creature card to return from your graveyard to your hand.',
+  myr: 'Tap the untapped Myr you choose. This creature gets +X/+0 and deals X damage to what it attacks, where X is the number of Myr tapped.',
+  costSac: 'Cost: choose what to sacrifice.',
+  costReturn: "Cost: choose the artifact to return to its owner's hand.",
+  costTap: 'Cost: choose what to tap.',
 };
 
 /** The question a yes/no ('may') ask puts, by its goal. */
@@ -103,9 +106,9 @@ export function namePrompt(goal: UpToGoal | undefined): string {
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
     case 'chosen': return 'Choose for this permanent as it enters.';
-    case 'chekov': return 'Until your next upkeep, when you would draw a card:';
+    case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
-    case 'readAhead': return 'Read ahead: choose the chapter to start at. Earlier chapters are skipped.';
+    case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
 }
@@ -131,6 +134,16 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     ].filter(Boolean).join(' ');
     default: return '';
   }
+}
+
+/** The printed line of a Saga's chapter (from 0), without its number; '' when the card's text has none. */
+export function chapterText(text: string | undefined, k: number): string {
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  for (const line of (text ?? '').split('\n')) {
+    const m = /^([IV]+(?:, [IV]+)*) — (.*)$/.exec(line);
+    if (m && m[1]!.split(', ').includes(numerals[k] ?? '')) return m[2]!;
+  }
+  return '';
 }
 
 /** Redact first so neither search matches nor thumbnails reveal a hidden identity. */

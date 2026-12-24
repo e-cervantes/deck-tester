@@ -364,6 +364,7 @@ describe('spells and permanents', () => {
     s.players[0]!.library = s.players[0]!.library.filter((i) => i !== hidden);
     s.players[0]!.exile.push(hidden);
     s.objects[k]!.hidden = hidden;
+    s.objects[hidden]!.faceDown = 0;
     expect(legalActions(s).some((a) => a.type === 'Activate' && a.id === k && a.ability === 0)).toBe(false);
     s.players[1]!.dmgTaken = 7;
     s = act(s, find(s, (a) => a.type === 'Activate' && a.id === k));

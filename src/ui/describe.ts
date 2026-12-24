@@ -90,7 +90,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'countersAll': return '+1/+1 counter on each matching creature';
     case 'putArtifact': return 'put an artifact from hand onto the battlefield';
     case 'digArtifact': return `look at the top ${e.n}, take an artifact`;
-    case 'tapMyr': return 'tap Myr for +X/+0 and X damage';
+    case 'tapMyr': return 'tap any number of Myr for +X/+0 and X damage';
     case 'destroyMvDamaged': return 'destroy permanents with mana value X';
     case 'duplicate': return 'exile target creature and copy its stats';
     case 'redirect': return 'change who the attacker attacks';
@@ -218,10 +218,10 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'subjectBoost': return 'boost the creature that entered';
     case 'doubleAll': return 'double the power and toughness of your creatures';
     case 'doubleCounters': return 'put counters on it equal to its power';
-    case 'divideDamage': return 'deal damage split among opposing creatures';
+    case 'divideDamage': return 'deal damage equal to your greatest power, divided as you choose';
     case 'countersUpTo2': return '+1/+1 counter on two creatures';
     case 'hideaway': return `hideaway ${e.n}`;
-    case 'playHidden': return 'put the hidden card onto the battlefield';
+    case 'playHidden': return 'you may play the hidden card without paying its mana cost';
     case 'exileAllGraveyards': return 'exile all graveyards';
     case 'landDig': return 'reveal until a land, put it onto the battlefield tapped';
     case 'stun': return 'put a stun counter on this';

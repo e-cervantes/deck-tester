@@ -27,7 +27,7 @@
   function note(o: GameObject) {
     if (part !== 'exile') return '';
     const timer = suspended?.find(c => c.id === o.id);
-    return timer ? `Suspended · ${timer.time}` : o.foretold !== undefined ? 'Foretold' :
+    return timer ? `Suspended · ${timer.time}` : o.faceDown !== undefined ? 'Face down' : o.foretold !== undefined ? 'Foretold' :
       o.rebound ? 'Rebound' : o.jailedBy !== undefined ? 'Jailed' : o.def.adventure && o.impulse ? 'Adventure' : '';
   }
 </script>

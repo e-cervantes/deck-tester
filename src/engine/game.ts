@@ -821,6 +821,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   if (to !== 'exile') {
     o.impulse = undefined;
     o.foretold = undefined;
+    o.faceDown = undefined;
     o.imprintedOn = undefined;
   }
   o.gyCastable = false;
@@ -1001,14 +1002,12 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
       setLore(o, 1);
       queueChapter(s, o);
     } else if (o.def.saga) {
-      // Read ahead: its controller chooses the chapter to start at (the engine's pick: the one that helps most now).
+      // Read ahead: its controller chooses the chapter; the engine's pick is the one that helps most right now.
       const foes = s.players.filter((q) => !q.eliminated && q.id !== o.owner).reduce((n, q) => n + q.battlefield.filter((x) => isCreature(obj(s, x))).length, 0);
       const mine = p.battlefield.filter((x) => isCreature(obj(s, x))).length;
-      const best = foes >= 2 && foes >= mine * 2 ? 1 : o.def.saga.length;
-      const names = o.def.saga.map((_, k) => `Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI'][k] ?? k + 1}`);
-      // No lore counters until the chapter is chosen, so the Saga isn't sacrificed meanwhile.
-      o.counters = 0;
-      askName(s, o.owner, o.def.name, 'readAhead', names, best - 1, { source: o.id });
+      const best = foes >= 2 && foes >= mine * 2 ? 0 : o.def.saga.length - 1;
+      // No lore counter until its controller has chosen (the ask comes before anything else happens).
+      askName(s, o.owner, o.def.name, 'readAhead', o.def.saga.map((_, k) => `Chapter ${ROMAN[k] ?? k + 1}`), best, { source: o.id });
     }
     if (o.def.type === 'creature' && s.players.some((q) => q.id !== o.owner && q.battlefield.some((x) => obj(s, x).def.oppCreaturesEnterTapped))) o.tapped = true;
     if (o.def.type === 'creature') {
@@ -1142,6 +1141,7 @@ function newObject(s: GameState, def: CardDef, owner: number, token = false): Ga
     noAttack: false,
     noBlock: false,
     foretold: undefined,
+    faceDown: undefined,
     phasedUntil: undefined,
     realOwner: undefined,
     ctrlHeldBy: undefined,
@@ -1345,14 +1345,50 @@ function divideBest(s: GameState, a: PendingUpTo, left: number[], rest: number):
   const assigned = (id: number) => a.chosen.filter((x) => x === id).length;
   // Never the chooser's own creatures or the chooser, unless nothing else is left.
   const objs = left.filter((id) => id >= 0).map((id) => obj(s, id)).filter((o) => o.owner !== a.player);
-  // What is still needed to kill it; a creature already given lethal damage needs nothing more.
   const need = (o: GameObject) => (o.def.type === 'planeswalker' && !o.animated ? o.loyalty : creatureStats(s, o)[1] - o.damage) - assigned(o.id);
+  // Those with lethal damage already assigned need no more.
   const kills = objs.filter((o) => need(o) > 0 && need(o) <= rest).sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id);
   if (kills[0]) return { type: 'UpToChoice', id: kills[0].id, x: need(kills[0]) };
   const players = left.filter((id) => id < 0 && -id - 1 !== a.player).sort((x, y) => player(s, -x - 1).life - player(s, -y - 1).life || y - x);
   if (players[0] !== undefined) return { type: 'UpToChoice', id: players[0], x: rest };
-  const top = objs.sort((x, y) => Number(need(y) > 0) - Number(need(x) > 0) || creatureValue(s, y) - creatureValue(s, x) || x.id - y.id)[0];
+  const top = objs.sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id)[0];
   return { type: 'UpToChoice', id: top ? top.id : (left[0] as number), x: rest };
+}
+
+/** Lands this player may play each turn. */
+function landDrops(s: GameState, p: Player): number {
+  return p.battlefield.reduce((n, id) => n + (obj(s, id).def.extraLand ?? 0), 1);
+}
+
+/** The highest power among this player's creatures (0 without any). */
+function greatestPower(s: GameState, pid: number): number {
+  return Math.max(0, ...battlefieldCreatures(s).filter((c) => c.owner === pid).map((c) => creatureStats(s, c)[0]));
+}
+
+/** Playing a card as an ability resolves (hideaway): each way to cast it or the land drop, whatever the timing; then not playing it. */
+function playNowActions(s: GameState, a: PendingUpTo): Action[] {
+  const p = player(s, a.player);
+  const id = a.candidates[0] as number;
+  const card = s.objects[id];
+  const none: Action = { type: 'UpToChoice' };
+  if (!card || !player(s, card.owner).exile.includes(id)) return [none];
+  // A land still needs your turn and an unused land drop.
+  if (card.def.type === 'land') return s.active === p.id && p.landsPlayed < landDrops(s, p) ? [{ type: 'PlayLand', id }, none] : [none];
+  const out: Action[] = [];
+  addSpells(s, p, out, true, id);
+  if (!out.length) return [none];
+  // The engine's own pick first. It plays nothing without a good target, or when X would be 0.
+  const mode = card.def.spell?.modes ? modeOptions(card.def.spell)[0] : undefined;
+  const ab: Ability = mode ?? card.def.spell ?? { effects: [], target: card.def.attach };
+  const aim = ab.target ? autoTarget(s, ab, p.id, id) : null;
+  const best = card.def.xCost || (ab.target && !aim) ? undefined
+    : out.find((x) => x.type === 'Cast' && (x.mode ?? 0) === 0 && (!aim || JSON.stringify(x.target) === JSON.stringify(aim)));
+  return best ? [best, ...out.filter((x) => x !== best), none] : [none, ...out];
+}
+
+/** The card of a 'play' ask is being played (or not): the ask is over. */
+function endPlayAsk(s: GameState): void {
+  if (s.upToAsks[0]?.what === 'play') s.upToAsks.shift();
 }
 
 /** Cards go to the bottom of a library in a random order. */
@@ -2890,10 +2926,11 @@ function burnEachOpp(s: GameState, me: number, n: number): void {
 
 /** A player's creatures, least valuable first (tokens first): the engine's own sacrifice order. */
 function sacrificeOrder(s: GameState, p: Player, nontoken?: boolean, greatest?: boolean): GameObject[] {
-  const mine = p.battlefield.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && !(nontoken && c.isToken));
-  // "A creature with the greatest power": only the creatures tied for it.
-  const top = greatest ? Math.max(...mine.map((c) => creatureStats(s, c)[0])) : 0;
-  return mine.filter((c) => !greatest || creatureStats(s, c)[0] === top).sort((a, b) => creatureValue(s, a) - creatureValue(s, b));
+  const all = p.battlefield.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && !(nontoken && c.isToken));
+  const top = greatest ? Math.max(...all.map((c) => creatureStats(s, c)[0])) : 0;
+  return all
+    .filter((c) => !greatest || creatureStats(s, c)[0] === top)
+    .sort((a, b) => creatureValue(s, a) - creatureValue(s, b));
 }
 
 /** Nonland permanents of a player that a Grasp of Fate can exile, most valuable first. */
@@ -3174,8 +3211,8 @@ function spellCostBase(s: GameState, o: GameObject, a: { x?: number; gy?: 'flash
     const cut = a.harmonize !== undefined && s.objects[a.harmonize] ? Math.max(0, creatureStats(s, s.objects[a.harmonize] as GameObject)[0]) : 0;
     out = { ...out, generic: Math.max(0, out.generic + (o.def.xCost ? (a.x ?? 0) : 0) - cut) };
   }
-  if (a.gy === 'exile' && o.impulse?.free) return { generic: 0 };
-  if (a.gy === 'exile' && o.impulse?.anyMana) out = { generic: manaValue(out) };
+  if (a.gy === 'exile' && o.impulse?.free) out = { generic: 0 };
+  else if (a.gy === 'exile' && o.impulse?.anyMana) out = { generic: manaValue(out) };
   if (a.kicked && o.def.kicker) out = addCosts(out, o.def.kicker);
   // Tiered and overload: the chosen mode can cost more.
   const extra = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode]?.extraCost : undefined;
@@ -3245,9 +3282,10 @@ export function modeOptions(spell: Ability | undefined): Ability[] {
   return r;
 }
 
-function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
+/** `only`: just this exiled card, being played as an ability resolves (hideaway). */
+function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean, only?: number): void {
   const from = out.length;
-  addSpellCasts(s, p, out, sorceryOk);
+  addSpellCasts(s, p, out, sorceryOk, only);
   // "Discard a card or pay N life" (Bitter Triumph): each cast comes as a discard and as a life payment, the engine's pick first.
   for (let k = out.length - 1; k >= from; k--) {
     const a = out[k] as Action;
@@ -3276,7 +3314,7 @@ function sacToCastOrder(s: GameState, p: Player, stc: NonNullable<CardDef['sacTo
   return p.battlefield.map((b) => obj(s, b)).filter((c) => (isCreature(c) || stc.notType === 'land') && matches(s, c, stc)).sort((a, b) => cardWorth(a) - cardWorth(b) || a.id - b.id);
 }
 
-function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
+function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolean, only?: number): void {
   if (p.noSpellsTurn === s.turn) return;
   // Conqueror's Flail: while attached, its controller's opponents can't cast spells during that player's turn.
   if (s.active !== p.id && player(s, s.active).battlefield.some((id) => obj(s, id).def.silenceOpps && obj(s, id).attachedTo !== undefined)) return;
@@ -3328,7 +3366,7 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
   }
   // Locke: cards in other players' graveyards it lets you cast this turn.
   for (const q of s.players) if (q.id !== p.id) for (const id of q.graveyard) if (lockeOk(s, p, obj(s, id))) entries.push({ id, gy: 'static' });
-  for (const { id, gy, omen } of entries) {
+  for (const { id, gy, omen } of only !== undefined ? [{ id: only, gy: 'exile' as const, omen: undefined }] : entries) {
     // The omen half is offered as its own sorcery (a look-alike object, not stored).
     const o0 = obj(s, id);
     const o = omen ? { ...o0, def: o0.def.omen as CardDef } : o0;
@@ -3353,8 +3391,10 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
     if (def.spell?.effects.some((e) => e.k === 'decimate') && !decimateOk(s)) continue;
     let x0: number | undefined;
     // Only the largest affordable X is offered.
-    if (def.xCost) x0 = maxX(s, p.id, o);
-    let variants: { kicked?: true; gift?: true; alt?: true; choose?: string; omen?: true; harmonize?: number }[] = x0 !== undefined && x0 < 1 ? [] : [omen ? { omen: true } : {}];
+    // Without paying the mana cost X is 0: worth offering only when the card must be played now or not at all.
+    if (def.xCost) x0 = gy === 'exile' && o.impulse?.free ? 0 : maxX(s, p.id, o);
+    const noX = x0 !== undefined && x0 < 1 && only === undefined;
+    let variants: { kicked?: true; gift?: true; alt?: true; choose?: string; omen?: true; harmonize?: number }[] = noX ? [] : [omen ? { omen: true } : {}];
     if (gy === 'flashback' && def.harmonize) {
       // Harmonize: tap your most powerful untapped creature to pay less.
       const tapper = p.battlefield.map((x) => obj(s, x)).filter((c) => isCreature(c) && !c.tapped && creatureStats(s, c)[0] > 0).sort((a, b) => creatureStats(s, b)[0] - creatureStats(s, a)[0] || a.id - b.id)[0];
@@ -3380,7 +3420,7 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
       if (types.length) variants = variants.flatMap((v) => types.map((t) => ({ ...v, choose: t })));
     }
     // With no X affordable the plain way, only harmonize (which can pay more) is left.
-    if (x0 !== undefined && x0 < 1) variants = variants.filter((v) => v.harmonize !== undefined);
+    if (noX) variants = variants.filter((v) => v.harmonize !== undefined);
     for (const v0 of variants) {
       const v = v0;
       let x = x0;
@@ -3572,16 +3612,6 @@ function artifactsFor(s: GameState, p: Player, source: number, untappedOnly: boo
     .filter((o) => isArtifact(o.def) && (!untappedOnly || !o.tapped))
     .sort((a, b) => Number(a.id === source) - Number(b.id === source) || Number(b.isToken) - Number(a.isToken) || manaValue(a.def.cost) - manaValue(b.def.cost) || a.id - b.id)
     .map((o) => o.id);
-}
-
-/** Sacrifice these artifacts (a cost). */
-function sacArtifacts(s: GameState, p: Player, ids: number[]): void {
-  for (const id of ids) {
-    const c = s.objects[id];
-    if (!c || !p.battlefield.includes(id)) continue;
-    fireOn(s, p.id, 'youSacrifice', undefined, undefined, c);
-    move(s, id, 'battlefield', 'graveyard');
-  }
 }
 
 /** Creatures that can be sacrificed to an ability, least valuable first. */
@@ -3960,6 +3990,7 @@ export function legalActions(s: GameState): Action[] {
       for (const id of left) for (let x = 1; x <= rest; x++) if (!(id === best.id && x === best.x)) out.push({ type: 'UpToChoice', id, x });
       return out;
     }
+    if (a.what === 'play') return playNowActions(s, a);
     if (a.what === 'may') return a.best?.length ? [{ type: 'UpToChoice', x: 1 }, { type: 'UpToChoice' }] : [{ type: 'UpToChoice' }, { type: 'UpToChoice', x: 1 }];
     if (a.what === 'name') {
       const first = a.best?.[0] ?? 0;
@@ -4018,8 +4049,7 @@ export function legalActions(s: GameState): Action[] {
   }
   if (s.sacrifices.length) {
     // The engine's own pick (least valuable creature) comes first, so bots keep their old behaviour.
-    const d = s.sacrifices[0] as PendingSacrifice;
-    return sacrificeOrder(s, p, d.nontoken, d.greatest).map((c) => ({ type: 'SacrificeChoice', id: c.id }));
+    return sacrificeOrder(s, p, (s.sacrifices[0] as PendingSacrifice).nontoken, (s.sacrifices[0] as PendingSacrifice).greatest).map((c) => ({ type: 'SacrificeChoice', id: c.id }));
   }
   if (s.discards.length) {
     // The engine's own pick comes first, so bots that take the first option keep their old behaviour.
@@ -4064,9 +4094,7 @@ export function legalActions(s: GameState): Action[] {
   switch (s.step) {
     case 'main1':
     case 'main2': {
-      let landDrops = 1;
-      for (const id of p.battlefield) landDrops += obj(s, id).def.extraLand ?? 0;
-      if (p.landsPlayed < landDrops) {
+      if (p.landsPlayed < landDrops(s, p)) {
         for (const id of p.hand) {
           if (obj(s, id).def.type === 'land') out.push({ type: 'PlayLand', id });
         }
@@ -4204,6 +4232,7 @@ export function applyAction(
 
   switch (action.type) {
     case 'PlayLand': {
+      endPlayAsk(s);
       const lo = obj(s, action.id);
       const fromExile = player(s, lo.owner).exile.includes(action.id);
       const fromGy = player(s, lo.owner).graveyard.includes(action.id);
@@ -4217,6 +4246,7 @@ export function applyAction(
       break;
     }
     case 'Cast': {
+      endPlayAsk(s);
       const o = obj(s, action.id);
       // Conduit of Worlds: casting the chosen card ends your spells for the turn.
       if (o.conduitTurn === s.turn && p.graveyard.includes(o.id)) {
@@ -4291,6 +4321,7 @@ export function applyAction(
       if (p.flashType?.turn === s.turn && subs(o).includes(p.flashType.type)) p.flashType = undefined;
       o.impulse = undefined;
       o.foretold = undefined;
+      o.faceDown = undefined;
       if (action.choose) o.chosen = action.choose;
       if (action.gy === 'top' && p.battlefield.some((pid) => { const d = obj(s, pid).def; return !!d.topCast && !d.topCastAttached && matches(s, o, d.topCast, obj(s, pid)); })) o.tempKeywords = [...o.tempKeywords, 'haste'];
       if (hasteMana) o.tempKeywords = [...o.tempKeywords, 'haste'];
@@ -4372,6 +4403,11 @@ export function applyAction(
           s.pickAsks.push({ player: p.id, item: top.id, kinds: extra.map((x) => x.kind) });
         }
       }
+      // Monstrous Onslaught: X is locked in as it is cast.
+      {
+        const top = s.stack[s.stack.length - 1] as StackItem;
+        if (top.ability.effects.some((e) => e.k === 'divideDamage')) top.x = greatestPower(s, p.id);
+      }
       // Decimate: its caster chooses one target of each kind now.
       if (o.def.spell?.effects.some((e) => e.k === 'decimate')) s.pickAsks.push({ player: p.id, item: (s.stack[s.stack.length - 1] as StackItem).id, kinds: ['artifact', 'creature', 'enchantment', 'land'] });
       // Blade Beam: up to one tapped creature per controller, opponents first, chosen now.
@@ -4445,7 +4481,7 @@ export function applyAction(
         o.tapped = true;
         becameTapped(s, o);
       }
-      if (a.tapArtifacts) for (const id of artifactsFor(s, p, o.id, true).slice(0, a.tapArtifacts)) obj(s, id).tapped = true;
+      if (a.tapArtifacts) payCost(s, p, o.def.name, 'costTap', artifactsFor(s, p, o.id, true), a.tapArtifacts);
       if (a.payLifeIdentity) p.life -= p.identity.length;
       if (a.life) p.life -= a.life;
       let sacPower: number | undefined;
@@ -4459,10 +4495,7 @@ export function applyAction(
         move(s, victim.id, 'battlefield', 'graveyard');
       }
       if (a.discard) askDiscard(s, p, a.discard);
-      if (a.tapFilter) for (const c of tapCandidates(s, p, a.tapFilter.filter).slice(0, a.tapFilter.n)) {
-        c.tapped = true;
-        becameTapped(s, c);
-      }
+      if (a.tapFilter) payCost(s, p, o.def.name, 'costTap', tapCandidates(s, p, a.tapFilter.filter).map((c) => c.id), a.tapFilter.n);
       if (a.addCounter) o.counters++;
       if (a.removeCounter) o.counters--;
       if (a.removeCharge) {
@@ -4493,19 +4526,8 @@ export function applyAction(
       }
       if (a.exileSelf && removeIfIn(p.graveyard, o.id)) place(s, o.id, 'exile', 'graveyard');
       else if (a.exileSelf && p.battlefield.includes(o.id)) move(s, o.id, 'battlefield', 'exile');
-      // Artifacts paid as the cost: the player chooses them when there is a choice (the engine's pick: tokens and the
-      // cheapest first), answered before anyone gets priority.
-      if (a.returnArtifact) {
-        // A token returned to hand stops existing: the engine returns a card (the cheapest), a token only if nothing else.
-        const arts = artifactsFor(s, p, o.id, false).sort((x, y) => Number(obj(s, x).isToken) - Number(obj(s, y).isToken));
-        if (arts.length > 1) askCards(s, p.id, o.def.name, 'returnArtifact', arts, arts.slice(0, 1), 1, { exact: true });
-        else if (arts[0] !== undefined) move(s, arts[0], 'battlefield', 'hand');
-      }
-      if (a.sacArtifacts) {
-        const arts = artifactsFor(s, p, o.id, false);
-        if (arts.length > a.sacArtifacts) askCards(s, p.id, o.def.name, 'sacArtifacts', arts, arts.slice(0, a.sacArtifacts), a.sacArtifacts, { exact: true });
-        else sacArtifacts(s, p, arts);
-      }
+      if (a.returnArtifact) payCost(s, p, o.def.name, 'costReturn', artifactsFor(s, p, o.id, false), 1);
+      if (a.sacArtifacts) payCost(s, p, o.def.name, 'costSac', artifactsFor(s, p, o.id, false), a.sacArtifacts);
       if (a.loyalty !== undefined) {
         o.loyalty += a.loyalty;
         o.loyaltyUsed = true;
@@ -4608,6 +4630,14 @@ export function applyAction(
       if (a.what === 'may' || a.what === 'name') {
         s.upToAsks.shift();
         finishChoice(s, a, action.x);
+        break;
+      }
+      if (a.what === 'play') {
+        // Not played: it stays exiled face down, and can be played another time.
+        endPlayAsk(s);
+        const card = s.objects[a.candidates[0] as number];
+        if (card) card.impulse = undefined;
+        log(s, `doesn't play the hidden card (${a.sourceName})`);
         break;
       }
       if (a.what === 'vote') {
@@ -6257,9 +6287,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           if (e.lostLife && q.lostTurn?.turn !== s.turn) continue;
           // A real choice (more creatures than must go, "of their choice"): the player picks.
           const n = e.n ?? 1;
-          // "Greatest power": a choice only between creatures tied for it.
-          if (e.greatest ? sacrificeOrder(s, q, e.nontoken, true).length > 1 : sacrificeOrder(s, q, e.nontoken).length > n) {
-            s.sacrifices.push({ player: q.id, n, ...(e.zombies ? { zombiesFor: me.id } : {}), ...(e.nontoken ? { nontoken: true } : {}), ...(e.greatest ? { greatest: true } : {}) });
+          // "With the greatest power": only among the creatures tied for it.
+          if (sacrificeOrder(s, q, e.nontoken, e.greatest).length > n) {
+            s.sacrifices.push({ player: q.id, n, ...(e.greatest ? { greatest: true } : {}), ...(e.zombies ? { zombiesFor: me.id } : {}), ...(e.nontoken ? { nontoken: true } : {}) });
             continue;
           }
           for (let i = 0; i < n; i++) {
@@ -6391,11 +6421,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'putArtifact': {
-        // "You may put an artifact card from your hand onto the battlefield": the player chooses (the engine's pick: the
-        // most expensive).
         const arts = me.hand.filter((id) => isArtifact(obj(s, id).def)).sort((x, y) => manaValue(obj(s, y).def.cost) - manaValue(obj(s, x).def.cost) || x - y);
         if (!arts.length) break;
-        askCards(s, me.id, item.sourceName, 'heroToField', arts, arts.slice(0, 1), 1, { zone: 'hand', resume: { item, next: i + 1 } });
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'toBattlefield', zone: 'hand', best: arts.slice(0, 1), candidates: arts, max: 1, n: 1, chosen: [], resume: { item, next: i + 1 } });
         return;
       }
       case 'digArtifact': {
@@ -6411,10 +6439,10 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'tapMyr': {
         const src = selfOnField(s, item);
         if (!src) break;
-        // "You may tap X untapped Myr you control": the player chooses them (the engine taps them all).
         const myr = me.battlefield.map((id) => obj(s, id)).filter((o) => o.id !== src.id && !o.tapped && subtypesOf(o.def).includes('Myr'));
         if (!myr.length) break;
-        askCards(s, me.id, item.sourceName, 'battlesphere', myr.map((m) => m.id), myr.map((m) => m.id), myr.length, { source: src.id, resume: { item, next: i + 1 } });
+        const ids = myr.map((o) => o.id);
+        askCards(s, me.id, item.sourceName, 'myr', ids, ids, ids.length, { source: src.id, resume: { item, next: i + 1 } });
         return;
       }
       case 'destroyMvDamaged': {
@@ -6517,12 +6545,14 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'regrowBest': {
         if (!item.gift) break;
-        const best = me.graveyard
+        const dead = me.graveyard
           .map((id) => obj(s, id))
           .filter((c) => c.def.type === 'creature')
-          .sort((a, b) => manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id)[0];
-        if (best) move(s, best.id, 'graveyard', 'hand');
-        break;
+          .sort((a, b) => manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id)
+          .map((c) => c.id);
+        if (!dead.length) break;
+        askCards(s, me.id, item.sourceName, 'regrow', dead, dead.slice(0, 1), 1, { exact: true, resume: { item, next: i + 1 } });
+        return;
       }
       case 'bontu': {
         const lands = me.battlefield.map((id) => obj(s, id)).filter((c) => c.def.type === 'land').sort((a, b) => Number(b.tapped) - Number(a.tapped) || a.id - b.id);
@@ -6656,15 +6686,16 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'exileExtra': {
-        // "Up to two target artifacts and/or enchantments": the trigger's target is the first; its controller chooses the
-        // rest (the engine's pick: opponents' most expensive ones).
-        const cs = s.players
+        // "Up to two target artifacts and/or enchantments": the first is the ability's target, the others are chosen now.
+        const src = s.objects[item.source];
+        const more = s.players
           .filter((q) => !q.eliminated)
           .flatMap((q) => q.battlefield.map((id) => obj(s, id)))
-          .filter((o) => o.id !== tObj?.id && (isArtifact(o.def) || o.def.type === 'enchantment' || /\bEnchantment\b/.test(o.def.typeLine ?? '')) && !shielded(o, me.id) && wardOf(s, o) === 0 && !o.def.wardLife);
-        if (!cs.length) break;
-        const best = cs.filter((o) => o.owner !== me.id).sort((a, b) => manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id).slice(0, e.n).map((o) => o.id);
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'exile', best, candidates: cs.map((o) => o.id), max: e.n, n: 0, chosen: [], resume: { item, next: i + 1 } });
+          .filter((o) => o.id !== tObj?.id && (isArtifact(o.def) || o.def.type === 'enchantment' || /\bEnchantment\b/.test(o.def.typeLine ?? '')) && !shielded(o, me.id) && !protectedFrom(o, src, s) && wardOf(s, o) === 0 && !o.def.wardLife)
+          .sort((a, b) => Number(a.owner === me.id) - Number(b.owner === me.id) || manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id);
+        if (!more.length) break;
+        const best = more.filter((o) => o.owner !== me.id).slice(0, e.n).map((o) => o.id);
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'exile', best, candidates: more.map((o) => o.id), max: e.n, n: 0, chosen: [], resume: { item, next: i + 1 } });
         return;
       }
       case 'holdExile': {
@@ -8918,13 +8949,14 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'counterAbility': {
-        // "Counter target activated or triggered ability": the caster chooses one on the stack as it resolves (the
-        // engine's pick: the opposing one nearest the top).
-        const abilities = [...s.stack].reverse().filter((it) => it.kind !== 'spell' && it.id !== item.id);
-        if (!abilities.length) break;
-        const best = Math.max(0, abilities.findIndex((it) => it.controller !== me.id));
-        const names = abilities.map((it) => `${it.sourceName} (${it.controller === me.id ? 'yours' : `seat ${it.controller + 1}`})`);
-        askName(s, me.id, item.sourceName, 'counterAbility', names, best, { candidates: abilities.map((it) => it.id), resume: { item, next: i + 1 } });
+        // The top opposing ability is the engine's pick; your own come last, and alone they are left be.
+        const abilities = [...s.stack].reverse().filter((it) => it.kind !== 'spell' && it.id !== item.id).sort((a, b) => Number(a.controller === me.id) - Number(b.controller === me.id));
+        if (!abilities.length || abilities[0]!.controller === me.id) break;
+        if (abilities.length === 1) {
+          counterAbilityItem(s, abilities[0]!.id);
+          break;
+        }
+        askName(s, me.id, item.sourceName, 'counterAbility', abilities.map((it) => `${it.sourceName}'s ability`), 0, { carry: abilities.map((it) => it.id), resume: { item, next: i + 1 } });
         return;
       }
       case 'castFreeExile': {
@@ -9176,17 +9208,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'divide': {
-        const src = s.objects[item.source];
-        const cands: number[] = [];
-        for (const c of battlefieldCreatures(s)) {
-          if ((!e.any && c.owner === me.id) || shielded(c, me.id) || protectedFrom(c, src, s) || wardOf(s, c) > 0 || c.def.wardLife) continue;
-          cands.push(c.id);
-        }
-        if (e.walkers) for (const q of s.players) for (const id of q.battlefield) { const w = obj(s, id); if (!q.eliminated && w.def.type === 'planeswalker' && !w.animated && (e.any || q.id !== me.id)) cands.push(id); }
-        if (e.players) for (const q of s.players) if (!q.eliminated && (e.any || q.id !== me.id)) cands.push(-(q.id + 1));
-        if (!cands.length) break;
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: e.n, maxTargets: e.max, n: e.n, chosen: [], resume: { item, next: i + 1 } });
-        return;
+        if (askDivide(s, me, item, i + 1, e)) return;
+        break;
       }
       case 'monstrosity': {
         const src = selfOnField(s, item);
@@ -9478,17 +9501,10 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'divideDamage': {
-        // X damage divided as the caster chooses among any number of target creatures (X: the greatest power among
-        // their creatures, measured as it resolves). The 'divide' ask: opponents' creatures first.
-        const x = Math.max(0, ...battlefieldCreatures(s).filter((c) => c.owner === me.id).map((c) => creatureStats(s, c)[0]));
-        const src = s.objects[item.source];
-        const cands = battlefieldCreatures(s)
-          .filter((c) => !shielded(c, me.id) && !protectedFrom(c, src, s) && wardOf(s, c) === 0 && !c.def.wardLife)
-          .sort((a, b) => Number(a.owner === me.id) - Number(b.owner === me.id) || a.id - b.id)
-          .map((c) => c.id);
-        if (!x || !cands.length) break;
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: x, maxTargets: x, n: x, chosen: [], resume: { item, next: i + 1 } });
-        return;
+        const n = item.x ?? greatestPower(s, me.id);
+        // Any number of targets: with only your own creatures around it hits none.
+        if (n > 0 && battlefieldCreatures(s).some((c) => c.owner !== me.id) && askDivide(s, me, item, i + 1, { n, any: true })) return;
+        break;
       }
       case 'countersUpTo2': {
         const all = battlefieldCreatures(s)
@@ -9499,25 +9515,29 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'hideaway': {
-        // Look at the top n and exile one face down: the player chooses (the engine's pick: the most expensive card it
-        // could play later, lands last). The rest go to the bottom in a random order.
-        const top = me.library.slice(-e.n).reverse();
-        if (!top.length) break;
-        const src = selfOnField(s, item);
-        const worth = (c: GameObject) => (c.def.type === 'land' ? -1 : freeCastable(s, me, c) ? manaValue(c.def.cost) : -0.5);
-        const best = [...top].sort((a, b) => worth(obj(s, b)) - worth(obj(s, a)) || a - b).slice(0, 1);
-        askCards(s, me.id, item.sourceName, 'hideaway', top, best, 1, { exact: true, looked: top, ...(src ? { source: src.id } : {}), resume: { item, next: i + 1 } });
+        const looked = me.library.slice(-e.n).reverse();
+        if (!looked.length) break;
+        // The engine's pick: the most expensive permanent card, then an instant or sorcery, then a land.
+        const rank = (d: CardDef) => (d.type === 'land' ? 2 : d.type === 'instant' || d.type === 'sorcery' ? 1 : 0);
+        const best = looked
+          .map((id) => obj(s, id))
+          .sort((a, b) => rank(a.def) - rank(b.def) || manaValue(b.def.cost) - manaValue(a.def.cost) || a.id - b.id)[0] as GameObject;
+        askCards(s, me.id, item.sourceName, 'hideaway', looked, [best.id], 1, { exact: true, looked, source: item.source, resume: { item, next: i + 1 } });
         return;
       }
       case 'playHidden': {
         const src = selfOnField(s, item);
-        if (!src || src.hidden === undefined) break;
-        const card = s.objects[src.hidden];
-        // Played without paying its mana cost: a permanent goes onto the battlefield, an instant or sorcery is cast
-        // (the engine picks its target). A card that can't be played now (an Aura, no target) stays hidden.
-        if (!card || !me.exile.includes(card.id) || !freeCastable(s, me, card)) break;
-        src.hidden = undefined;
-        castFree(s, me, card.id, false, true);
+        const card = src?.hidden !== undefined ? s.objects[src.hidden] : undefined;
+        if (!src || !card || card.faceDown === undefined || !player(s, card.owner).exile.includes(card.id)) break;
+        // It is played now, as this resolves, whatever its timing; if it isn't, it stays hidden.
+        card.impulse = { until: s.turn, free: true, by: me.id };
+        const ask: PendingUpTo = { player: me.id, sourceName: item.sourceName, what: 'play', candidates: [card.id], max: 1, n: 0, chosen: [] };
+        if (playNowActions(s, ask).length < 2) {
+          card.impulse = undefined;
+          log(s, `can't play the hidden card now (${item.sourceName})`);
+          break;
+        }
+        s.upToAsks.push(ask);
         break;
       }
       case 'exileAllGraveyards': {
@@ -9783,6 +9803,8 @@ function askMay(s: GameState, playerId: number, sourceName: string, goal: UpToGo
 }
 
 /** Queue a choice among named options (`best`: the engine's index). */
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+
 function askName(s: GameState, playerId: number, sourceName: string, goal: UpToGoal, names: string[], best: number, extra: Partial<PendingUpTo> = {}): void {
   s.upToAsks.push({ player: playerId, sourceName, what: 'name', goal, names, candidates: [], best: [best], max: 1, n: 0, chosen: [], ...extra });
 }
@@ -9798,11 +9820,73 @@ function resumeAsk(s: GameState, a: PendingUpTo): void {
   if (a.resume) runAbility(s, a.resume.item, a.resume.next);
 }
 
+type CostGoal = 'costSac' | 'costReturn' | 'costTap';
+
+/** A cost paid with `n` of these permanents (the engine's order): the player chooses which when there are more. */
+function payCost(s: GameState, p: Player, sourceName: string, goal: CostGoal, ids: number[], n: number): void {
+  if (ids.length > n) askCards(s, p.id, sourceName, goal, ids, ids.slice(0, n), n, { exact: true });
+  else payCostWith(s, p, goal, ids);
+}
+
+function payCostWith(s: GameState, p: Player, goal: CostGoal, ids: number[]): void {
+  for (const id of ids) {
+    const c = obj(s, id);
+    if (goal === 'costTap') {
+      c.tapped = true;
+      becameTapped(s, c);
+      continue;
+    }
+    if (goal === 'costSac') fireOn(s, p.id, 'youSacrifice', undefined, undefined, c);
+    move(s, id, 'battlefield', goal === 'costSac' ? 'graveyard' : 'hand');
+  }
+}
+
 /** A generic 'cards' ask is answered: do what its goal says with the chosen cards, then go on with the ability. */
 function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
   const chosen = a.chosen;
   const pick = chosen[0];
   switch (a.goal) {
+    case 'costSac':
+    case 'costReturn':
+    case 'costTap':
+      log(s, `${a.goal === 'costSac' ? 'sacrifices' : a.goal === 'costTap' ? 'taps' : 'returns'} ${chosen.map((id) => obj(s, id).def.name).join(' and ')} (${a.sourceName})`);
+      payCostWith(s, me, a.goal, chosen);
+      break;
+    case 'regrow':
+      if (pick !== undefined && me.graveyard.includes(pick)) {
+        move(s, pick, 'graveyard', 'hand');
+        log(s, `returns ${obj(s, pick).def.name} to their hand (${a.sourceName})`);
+      }
+      break;
+    case 'myr': {
+      const src = a.source !== undefined ? s.objects[a.source] : undefined;
+      const tapped = chosen.map((id) => obj(s, id)).filter((c) => onBattlefield(s, c) && !c.tapped);
+      for (const c of tapped) {
+        c.tapped = true;
+        becameTapped(s, c);
+      }
+      log(s, `taps ${tapped.length} Myr (${a.sourceName})`);
+      if (!src || !onBattlefield(s, src) || !tapped.length) break;
+      src.modPower += tapped.length;
+      // The damage goes to the player or planeswalker it attacks.
+      const atk = s.combat?.attackers.find((x) => x.id === src.id);
+      const walker = atk?.pw !== undefined ? s.objects[atk.pw] : undefined;
+      if (walker) {
+        if (onBattlefield(s, walker)) walker.loyalty -= tapped.length;
+      } else if (atk) damagePlayer(s, atk.target, tapped.length);
+      break;
+    }
+    case 'hideaway': {
+      const src = a.source !== undefined ? s.objects[a.source] : undefined;
+      if (pick !== undefined && removeIfIn(me.library, pick)) {
+        place(s, pick, 'exile', 'library');
+        obj(s, pick).faceDown = me.id;
+        if (src && onBattlefield(s, src)) src.hidden = pick;
+        log(s, `exiles a card face down (${a.sourceName})`);
+      }
+      bottomRandom(s, me, a.looked ?? []);
+      break;
+    }
     case 'celes': {
       for (const id of chosen) move(s, id, 'hand', 'graveyard');
       discarded(s, me, chosen);
@@ -9915,19 +9999,6 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       }
       break;
     }
-    case 'hideaway': {
-      const looked = stillLooked(me, a.looked);
-      const src = a.source !== undefined ? s.objects[a.source] : undefined;
-      if (pick !== undefined && removeIfIn(me.library, pick)) {
-        me.exile.push(pick);
-        if (src && onBattlefield(s, src)) src.hidden = pick;
-        log(s, `exiles a card face down (${a.sourceName})`);
-      }
-      const rest = looked.filter((id) => id !== pick && removeIfIn(me.library, id));
-      shuffleInPlace(rest, () => rand(s));
-      me.library.unshift(...rest);
-      break;
-    }
     case 'dig':
     case 'satyr': {
       const looked = stillLooked(me, a.looked);
@@ -9976,27 +10047,6 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
     case 'tchaka':
     case 'communion': {
       if (pick !== undefined && me.graveyard.includes(pick)) move(s, pick, 'graveyard', 'hand');
-      break;
-    }
-    case 'returnArtifact': {
-      const c = pick !== undefined ? s.objects[pick] : undefined;
-      if (c && me.battlefield.includes(c.id)) move(s, c.id, 'battlefield', 'hand');
-      break;
-    }
-    case 'sacArtifacts': {
-      sacArtifacts(s, me, chosen);
-      break;
-    }
-    case 'battlesphere': {
-      const src = a.source !== undefined ? s.objects[a.source] : undefined;
-      const myr = chosen.map((id) => s.objects[id]).filter((c): c is GameObject => !!c && onBattlefield(s, c) && !c.tapped);
-      for (const m of myr) m.tapped = true;
-      if (src && onBattlefield(s, src) && myr.length) {
-        src.modPower += myr.length;
-        const atk = s.combat?.attackers.find((x) => x.id === src.id);
-        if (atk) damagePlayer(s, atk.target, myr.length);
-        log(s, `taps ${myr.length} Myr (${a.sourceName})`);
-      }
       break;
     }
     case 'heroToField': {
@@ -10069,6 +10119,29 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       break;
   }
   resumeAsk(s, a);
+}
+
+/** "Divided as you choose": asks how to split `n` damage among creatures (and planeswalkers, players). False when nothing can take any. */
+function askDivide(s: GameState, me: Player, item: StackItem, next: number, e: { n: number; max?: number; any?: boolean; walkers?: boolean; players?: boolean }): boolean {
+  const src = s.objects[item.source];
+  const cands: number[] = [];
+  for (const c of battlefieldCreatures(s)) {
+    if ((!e.any && c.owner === me.id) || shielded(c, me.id) || protectedFrom(c, src, s) || wardOf(s, c) > 0 || c.def.wardLife) continue;
+    cands.push(c.id);
+  }
+  if (e.walkers) for (const q of s.players) for (const id of q.battlefield) { const w = obj(s, id); if (!q.eliminated && w.def.type === 'planeswalker' && !w.animated && (e.any || q.id !== me.id)) cands.push(id); }
+  if (e.players) for (const q of s.players) if (!q.eliminated && (e.any || q.id !== me.id)) cands.push(-(q.id + 1));
+  if (!cands.length) return false;
+  s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: e.n, maxTargets: e.max, n: e.n, chosen: [], resume: { item, next } });
+  return true;
+}
+
+/** Counter an activated or triggered ability on the stack. */
+function counterAbilityItem(s: GameState, id: number | undefined): void {
+  const at = s.stack.findIndex((it) => it.id === id);
+  if (at < 0) return;
+  const [removed] = s.stack.splice(at, 1) as [StackItem];
+  log(s, `counters ${removed.sourceName}'s ability`);
 }
 
 /** A yes/no ('may') or named-option ('name') ask is answered (`x`: 1 for yes, or the option's index). */
@@ -10192,24 +10265,18 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
       }
       break;
     }
-    case 'counterAbility': {
-      const id = a.candidates[x ?? 0];
-      const k = s.stack.findIndex((it) => it.id === id);
-      if (k >= 0) {
-        const [removed] = s.stack.splice(k, 1) as [StackItem];
-        log(s, `counters ${removed.sourceName}'s ability (${a.sourceName})`);
-      }
-      break;
-    }
     case 'readAhead': {
-      const src = a.source !== undefined ? s.objects[a.source] : undefined;
-      if (src && onBattlefield(s, src) && src.def.saga) {
-        src.counters = (x ?? 0) + 1;
-        log(s, `starts ${src.def.name} at chapter ${(x ?? 0) + 1}`);
-        queueChapter(s, src);
+      const saga = a.source !== undefined ? s.objects[a.source] : undefined;
+      if (saga && onBattlefield(s, saga)) {
+        setLore(saga, (x ?? 0) + 1);
+        log(s, `starts ${saga.def.name} at ${a.names?.[x ?? 0]}`);
+        queueChapter(s, saga);
       }
       break;
     }
+    case 'counterAbility':
+      counterAbilityItem(s, a.carry?.[x ?? 0]);
+      break;
     case 'chekov': {
       me.chekovMode = x === 1 ? 'land' : x === 2 ? 'nonland' : x === 3 ? 'draw' : undefined;
       break;
@@ -11006,7 +11073,7 @@ function settle(s: GameState): void {
       s.decider = (s.tapAsks[0] as PendingTap).player;
       return;
     }
-    s.sacrifices = s.sacrifices.filter((d) => !player(s, d.player).eliminated && sacrificeOrder(s, player(s, d.player), d.nontoken).length > 0);
+    s.sacrifices = s.sacrifices.filter((d) => !player(s, d.player).eliminated && sacrificeOrder(s, player(s, d.player), d.nontoken, d.greatest).length > 0);
     if (s.sacrifices.length) {
       if (s.pending.length > 0) flushPending(s);
       s.decider = (s.sacrifices[0] as PendingSacrifice).player;

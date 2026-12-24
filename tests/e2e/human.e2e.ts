@@ -277,6 +277,9 @@ async function playGame(g: number): Promise<string | null> {
   let lastCount = 0;
   const decided: Record<string, number> = {};
   const humanActs = new Set<number>();
+  /** The human's action at this index, by kind, and the cards it was about (read before the action is applied). */
+  const kinds = new Map<number, string>();
+  const played = new Set<string>();
 
   const sync = async (): Promise<boolean> => {
     save = await readSave(page);
@@ -285,6 +288,18 @@ async function playGame(g: number): Promise<string | null> {
       const action = save.actions[i]!;
       if (session.state.decider === 0) {
         humanActs.add(i);
+        const st = session.state;
+        const ask = st.upToAsks[0];
+        if (action.type === 'UpToChoice' && ask) {
+          kinds.set(i, `UpTo(${[ask.what ?? 'counters', ask.goal].filter(Boolean).join(':')})`);
+          played.add(ask.sourceName);
+        } else if (action.type === 'SacrificeChoice' && st.sacrifices[0]?.greatest) kinds.set(i, 'SacrificeChoice(greatest)');
+        else if (action.type === 'TapMana') kinds.set(i, `TapMana(${[action.pay !== undefined ? 'filter' : '', action.limited ? 'limited' : '', action.color ?? 'C'].filter(Boolean).join(' ')})`);
+        else if ((action.type === 'Cast' || action.type === 'PlayLand') && ask?.what === 'play') {
+          kinds.set(i, `${action.type}(hidden)`);
+          played.add(ask.sourceName);
+        }
+        if ((action.type === 'Cast' || action.type === 'Activate') && st.objects[action.id]) played.add(st.objects[action.id]!.def.name);
         if (action.type === 'Activate' && session.state.objects[action.id]?.def.activated?.[action.ability]?.effects.some(e => e.k === 'attach')) {
           decided.Equip = (decided.Equip ?? 0) + 1;
         }
@@ -319,8 +334,7 @@ async function playGame(g: number): Promise<string | null> {
             decided.AttackPlaneswalker = (decided.AttackPlaneswalker ?? 0) + 1;
           }
           if (!['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type) && humanActs.has(i)) {
-            // Mana from filter lands and mana with a spending limit are counted apart.
-            const kind = a.type === 'TapMana' && a.pay !== undefined ? 'TapMana(filter)' : a.type === 'TapMana' && a.limited ? 'TapMana(limited)' : a.type;
+            const kind = kinds.get(i) ?? a.type;
             decided[kind] = (decided[kind] ?? 0) + 1;
           }
         }
@@ -379,7 +393,7 @@ async function playGame(g: number): Promise<string | null> {
     if (errors.length) return await report(page, name, save, { kind: 'page error', detail: errors.join(' | ') }, clicks);
     return null;
   } finally {
-    process.stderr.write(`${name}: ${pod.join(', ')}; turn ${session.state.turn}, ${session.actions.length} actions, ${clicks.length} clicks\n  human chose: ${Object.entries(decided).map(([k, v]) => `${k} ${v}`).join(', ')}\n`);
+    process.stderr.write(`${name}: ${pod.join(', ')}; turn ${session.state.turn}, ${session.actions.length} actions, ${clicks.length} clicks\n  human chose: ${Object.entries(decided).map(([k, v]) => `${k} ${v}`).join(', ')}\n  cards cast, used or choosing: ${[...played].sort().join('; ')}\n`);
     await ctx.close();
   }
 }
