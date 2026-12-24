@@ -1,6 +1,6 @@
 /**
- * Writes docs/instant.md, docs/sorcery.md and docs/artifacts.md: every unique mechanic on the instants, sorceries and
- * artifacts of the fully supported precons, who makes its choice, and the human-like tests that reach it.
+ * Writes docs/instant.md, docs/sorcery.md, docs/artifacts.md, docs/creature.md (nonlegendary) and docs/legendary.md
+ * (legendary creatures): every unique mechanic on those cards of the fully supported precons, who makes its choice, and the human-like tests that reach it.
  *
  *   npx tsx scripts/card-types.ts
  *
@@ -22,6 +22,8 @@ const FILES = {
   instant: { file: "docs/instant.md", title: "Instants", one: "instant", is: /\bInstant\b/ },
   sorcery: { file: "docs/sorcery.md", title: "Sorceries", one: "sorcery", is: /\bSorcery\b/ },
   artifact: { file: "docs/artifacts.md", title: "Artifacts", one: "artifact", is: /\bArtifact\b/ },
+  creature: { file: "docs/creature.md", title: "Creatures", one: "creature", is: /^(?!.*\bLegendary\b).*\bCreature\b/ },
+  legendary: { file: "docs/legendary.md", title: "Legendary creatures", one: "legendary creature", is: /\bLegendary\b.*\bCreature\b/ },
 } as const;
 export type CardKind = keyof typeof FILES;
 export const DOCS = FILES;
@@ -110,6 +112,9 @@ const EXTRA: Record<string, string> = {
   anthem: "Your creatures that match get a bonus while this is on the battlefield.",
   entersTapped: "Enters tapped.",
   uncounterable: "Can't be countered.",
+  noLegendRule: "The legend rule doesn't apply to it.",
+  "t:anyDies": "When it or another matching creature dies.",
+  "t:leavesToExile": "When it is put into exile from the battlefield.",
   "t:attacks": "When it attacks.",
   "t:cast": "When a matching spell is cast.",
   "t:combatDamage": "When it (or a matching creature) deals combat damage to a player.",
@@ -155,13 +160,23 @@ function choice(r: Row): string {
 }
 const autoFor = (r: Row) => AUTO.filter((a) => r.cards.has(a.card) && a.keys.includes(r.key));
 const phoneFor = (r: Row) => PHONE.filter((p) => p.keys.includes(r.key));
-const list = (names: string[], n: number) => names.slice(0, n).join(", ") + (names.length > n ? ` (+${names.length - n})` : "");
+const list = (names: string[], n: number) => names.slice(0, n).join("; ") + (names.length > n ? ` (+${names.length - n})` : "");
 
 /** Choices of its own: a plain target counts once, as the `target` mechanic, not for every effect that has one. */
 const choices = (rows: Row[]) => rows.filter((r) => r.group !== "keyword" && !["", "target"].includes(choice(r)) && r.key !== "vehicle");
 /** The ones with no seeded phone test. */
 const untested = (rows: Row[]) => choices(rows).filter((r) => !phoneFor(r).length);
 
+const NOTE: Record<CardKind, string> = {
+  instant: "",
+  sorcery: "",
+  artifact: " Artifact creatures, Equipment, Vehicles, Spacecraft and artifact lands are included.",
+  creature: " Legendary creatures are in [legendary.md](legendary.md). Artifact creatures are here and in [artifacts.md](artifacts.md).",
+  legendary: " Other creatures are in [creature.md](creature.md). Legendary artifact creatures are here and in [artifacts.md](artifacts.md).",
+};
+/** Creatures also get their one-of-a-kind abilities as a table of their own, and their printed text in the card list. */
+const isCreatureDoc = (k: CardKind) => k === "creature" || k === "legendary";
+const printed = (n: string) => ((cards[n] as { text?: string }).text ?? "").replace(/ ?\([^)]*\)/g, "").replace(/\n+/g, " / ");
 export function generateType(kind: CardKind): string {
   const T = FILES[kind];
   const names = cardsOf(kind);
@@ -178,12 +193,13 @@ export function generateType(kind: CardKind): string {
     "",
     "<!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->",
     "",
-    `Every unique mechanic on the ${names.length} ${T.title.toLowerCase()} of the fully supported precons, who makes its choice, and which human-like browser test reaches it.${kind === "artifact" ? " Artifact creatures, Equipment, Vehicles, Spacecraft and artifact lands are included." : ""} How the engine and screens work is in [MECHANICS.md](MECHANICS.md).`,
+    `Every unique mechanic on the ${names.length} ${T.title.toLowerCase()} of the fully supported precons, who makes its choice, and which human-like browser test reaches it.${NOTE[kind]} How the engine and screens work is in [MECHANICS.md](MECHANICS.md).`,
     "",
     "| | |",
     "|---|---|",
     `| Cards | ${names.length} |`,
     `| Unique mechanics | ${rows.length} |`,
+    ...(isCreatureDoc(kind) ? [`| … that are on one card only | ${rows.filter((r) => r.cards.size === 1 && (r.group === "effect" || r.group === "cast")).length} |`] : []),
     `| Cards where the app still picks for you | **${autoCards.length}** |`,
     `| Mechanics with a player choice | ${own} |`,
     `| … with a seeded phone test | ${own - gaps.length} |`,
@@ -220,13 +236,15 @@ export function generateType(kind: CardKind): string {
     "\"Your choice\" is — when the mechanic is automatic. **Picked for you** points to section 1. \"Phone test\" names the test that checks the mechanic, sometimes on a card of another type.",
     "",
   );
-  for (const [g, title] of GROUPS) {
-    const mine = rows.filter((r) => r.group === g);
+  const alone = (r: Row) => isCreatureDoc(kind) && r.cards.size === 1 && (r.group === "effect" || r.group === "cast");
+  const parts: [string, Row[]][] = GROUPS.map(([g, title]) => [title, rows.filter((r) => r.group === g && !alone(r))]);
+  if (isCreatureDoc(kind)) parts.unshift(["Unique abilities, each on one card in this list", rows.filter(alone)]);
+  for (const [title, mine] of parts) {
     if (!mine.length) continue;
     out.push(`### ${title} (${mine.length})`, "", "| Mechanic | What it does | Your choice | Cards | Phone test | Soaks |", "|---|---|---|---|---|---|");
     for (const r of mine) {
       const a = autoFor(r);
-      const pick = a.length ? `**Picked for you:** ${[...new Set(a.map((x) => x.card))].join(", ")}` : "";
+      const pick = a.length ? `**Picked for you:** ${[...new Set(a.map((x) => x.card))].join("; ")}` : "";
       const c = [choice(r), pick].filter(Boolean).join(". ") || "—";
       const hit = [...r.cards].filter((x) => soaked.has(x));
       out.push(`| ${label(r.key)} | ${cell(what(r)) || "—"} | ${cell(c)} | ${cell(list([...r.cards], 5))} | ${cell([...new Set(phoneFor(r).map((p) => p.short))].join(", ")) || "—"} | ${hit.length ? `${hit.length} of ${r.cards.size} cards` : "—"} |`);
@@ -234,11 +252,11 @@ export function generateType(kind: CardKind): string {
     out.push("");
   }
   const byCard = new Map(names.map((n) => [n, rows.filter((r) => r.cards.has(n)).map((r) => label(r.key))]));
-  out.push(`## 4. Every ${T.one} (${names.length})`, "", "| Card | Mechanics | Picked for you | Phone test | Soaks |", "|---|---|---|---|---|");
+  out.push(`## 4. Every ${T.one} (${names.length})`, "", isCreatureDoc(kind) ? "| Card | Printed abilities | Mechanics | Picked for you | Phone test | Soaks |" : "| Card | Mechanics | Picked for you | Phone test | Soaks |", isCreatureDoc(kind) ? "|---|---|---|---|---|---|" : "|---|---|---|---|---|");
   for (const n of names) {
     const ks = [...new Set(byCard.get(n))].join(", ");
     const ph = [...new Set(PHONE.filter((p) => p.card === n).map((p) => p.short))].join(", ");
-    out.push(`| ${cell(n)} | ${ks || "—"} | ${autoCards.includes(n) ? "Yes" : "—"} | ${cell(ph) || "—"} | ${soaked.has(n) ? "Yes" : "—"} |`);
+    out.push(`| ${cell(n)} | ${isCreatureDoc(kind) ? `${cell(printed(n)) || "—"} | ` : ""}${ks || "—"} | ${autoCards.includes(n) ? "Yes" : "—"} | ${cell(ph) || "—"} | ${soaked.has(n) ? "Yes" : "—"} |`);
   }
   return out.join("\n") + "\n";
 }
