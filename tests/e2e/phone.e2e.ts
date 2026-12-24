@@ -1348,6 +1348,10 @@ describe('phone portrait UI', () => {
       await g.permanent('Master Transmuter');
       await g.page.locator('.sheet button.primary:enabled').first().tap();
       await g.sheet(/Master Transmuter — choose 1/).waitFor({ timeout: 8000 });
+      // A token returned to hand stops existing, so the Thopter token is listed last (and the engine never picks it first).
+      const options = await g.page.getByTestId('upto-option').allInnerTexts();
+      expect(options.length).toBe(5);
+      expect(options[options.length - 1]).toContain('Thopter');
       await g.tick('Mazemind Tome');
       await g.page.getByTestId('upto-done').tap();
       await g.did({ type: 'UpToChoice', id: 20 });
