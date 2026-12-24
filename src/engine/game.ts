@@ -942,7 +942,8 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     delete s.objects[id];
     return;
   }
-  if (o.isCommander && (to === 'graveyard' || to === 'exile' || to === 'hand' || to === 'library')) {
+  // Commanders go to the command zone instead (Command Beacon's move out of it to hand is not replaced).
+  if (o.isCommander && from !== 'command' && (to === 'graveyard' || to === 'exile' || to === 'hand' || to === 'library')) {
     to = 'command';
   }
   p[to].push(id);
@@ -1242,7 +1243,7 @@ interface Source {
   amount: number;
 }
 
-function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: GameObject): Source[] {
+function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: GameObject, abilityOf?: GameObject): Source[] {
   const p = player(s, playerId);
   const out: Source[] = [];
   let bonus = 0;
@@ -1277,7 +1278,7 @@ function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: 
     if (m.onlySpells && forObj && !matches(s, forObj, m.onlySpells, o)) continue;
     if (m.minLands !== undefined && lands < m.minLands) continue;
     if (m.chosen && !o.chosen) continue;
-    const anyHere = m.any || (!!m.anyFor && !!forObj && matches(s, forObj, m.anyFor, o)) || (o.def.type === 'land' && lantern);
+    const anyHere = m.any || (!!m.anyFor && !!forObj && matches(s, forObj, m.anyFor, o)) || (!!m.anyFor && !!m.anyForAbilities && !!abilityOf && matches(s, abilityOf, m.anyFor, o)) || (o.def.type === 'land' && lantern);
     let colors: readonly Color[] = m.chosen ? [o.chosen as Color] : anyHere ? p.identity : m.colors;
     if (m.oppColors) colors = oppLandColors(s, playerId);
     if (m.ownLandColors) colors = ownLandColors(s, p);
@@ -1509,7 +1510,8 @@ export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
   for (const src of manaSources(s, playerId)) {
-    if (src.colors.length === 0) out.push({ type: 'TapMana', id: src.id, color: 'C' });
+    // Pain lands also tap for {C} without damage.
+    if (src.colors.length === 0 || src.pain) out.push({ type: 'TapMana', id: src.id, color: 'C' });
     for (const c of src.colors) out.push({ type: 'TapMana', id: src.id, color: c });
   }
   return out;
@@ -1530,8 +1532,9 @@ export function findPayment(
   exclude?: number,
   improvise = false,
   forObj?: GameObject,
+  abilityOf?: GameObject,
 ): Payment | null {
-  const srcs = manaSources(s, playerId, exclude, forObj);
+  const srcs = manaSources(s, playerId, exclude, forObj, abilityOf);
   // Inspiring Statuary: nonartifact spells have improvise.
   if (!improvise && forObj && !isArtifact(forObj.def) && forObj.def.type !== 'land') {
     improvise = player(s, playerId).battlefield.some((x) => obj(s, x).def.improviseOthers);
@@ -3536,7 +3539,7 @@ function activationXs(s: GameState, p: Player, o: GameObject, a: NonNullable<Car
     }
   }
   for (let x = 0; x <= 20; x++) {
-    if (!findPayment(s, p.id, activationCost(s, p, o, a, x), o.id)) break;
+    if (!findPayment(s, p.id, activationCost(s, p, o, a, x), o.id, false, undefined, o)) break;
     if (!hellkite || wanted.has(x)) xs.push(x);
   }
   return xs;
@@ -3561,7 +3564,7 @@ function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boole
       const xs = a.xCost ? activationXs(s, p, o, a) : [undefined];
       const needsPay = !!(a.mana || a.reduce || a.xCost);
       for (const x of xs) {
-        const payable = (t?: Target) => !needsPay || !!findPayment(s, p.id, activationCost(s, p, o, a, x ?? 0, t), id);
+        const payable = (t?: Target) => !needsPay || !!findPayment(s, p.id, activationCost(s, p, o, a, x ?? 0, t), id, false, undefined, o);
         const victims = a.sacCreature ? sacrificeCandidates(s, p, o, a.sacCreature).slice(0, 12) : a.removeCounterFrom ? counterSources(s, p, a.removeCounterFrom).slice(0, 12) : [undefined];
         const crews: (number[] | undefined)[] = a.crew !== undefined ? crewOptions(s, p.id, o.id, a.crew) : a.station ? stationers(s, p, o).map((c) => [c.id]) : [undefined];
         for (const v of victims) {
@@ -4207,7 +4210,7 @@ export function applyAction(
         typeof o.def.activated
       >[number];
       if (a.mana || a.reduce || a.xCost) {
-        const pay = findPayment(s, p.id, activationCost(s, p, o, a, action.x ?? 0, action.target), o.id);
+        const pay = findPayment(s, p.id, activationCost(s, p, o, a, action.x ?? 0, action.target), o.id, false, undefined, o);
         if (!pay) throw new Error('Cannot pay');
         tapForMana(s, pay);
       }
