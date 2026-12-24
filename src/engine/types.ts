@@ -656,6 +656,8 @@ export type Effect = XScaled &
   | { k: 'dig'; n: number; take: number }
   /** Counter the activated or triggered ability an opponent controls nearest the top of the stack (Sublime Epiphany). */
   | { k: 'counterAbility' }
+  /** Pavel Chekov: ask how this player's draws go until their next upkeep (`Player.chekovMode`). */
+  | { k: 'chekovAsk' }
   /** Cast the target instant card from your graveyard without paying its mana cost; exile it afterwards. */
   | { k: 'castFreeExile' }
   /** Put the source (just died) on the bottom of its owner's library. */
@@ -671,7 +673,7 @@ export type Effect = XScaled &
   /** Create tapped Vibranium tokens (indestructible artifacts: {T}: add {C}, not for nonartifact spells). */
   | { k: 'vibranium'; n: number }
   /** Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). */
-  | { k: 'poolAny'; n: number; /** The mana stays until end of turn. */ allTurn?: boolean }
+  | { k: 'poolAny'; n: number; /** The mana stays until end of turn. */ allTurn?: boolean; /** The colours are already decided (no 'poolMix' ask). */ decided?: boolean }
   /** Station: put charge counters equal to the tapped creature's power (`item.x`) on the source. */
   | { k: 'station' }
   /** Create N Food tokens. */
@@ -1874,7 +1876,8 @@ export interface GameObject {
   animated?: boolean;
   /** Territorial Hellkite: the player it attacked and the controller's turn count then; the player it must attack this turn. */
   lastAttack?: { turns: number; target: number };
-  mustAttackP?: { turn: number; player: number };
+  /** It attacks this player this combat if able; `or`: other players that also satisfy it (Galactus among tied opponents). */
+  mustAttackP?: { turn: number; player: number; or?: number[] };
   /** Opportunistic Dragon: muted while held (loses abilities, can't attack or block); undone when control returns. */
   heldMute?: boolean;
   /** Locke: this player may cast it from its graveyard this turn (one spell of the group). */
@@ -2011,6 +2014,8 @@ export interface Player {
   noSpellsTurn?: number;
   /** Willie Lumpkin: during this player's next turn (`turn` once it starts) they can't attack `who`. */
   lumpkin?: { who: number; turn?: number };
+  /** Pavel Chekov: how this player's draws go until their next upkeep (unset: the engine picks each time). */
+  chekovMode?: 'land' | 'nonland' | 'draw';
   /** The colours of spells cast this turn (First Family). */
   castColors?: { turn: number; colors: Color[] };
   /** Galvanic Iteration: the next instant or sorcery this turn is copied. */
@@ -2301,11 +2306,32 @@ export interface PendingSearch {
 }
 
 /** "Up to N creatures" (+1/+1 counters, Kujata's damage or can't-block): the player picks them one by one, or stops early. */
+/** What a generic up-to ask ('cards', 'may' or 'name') is for. */
+export type UpToGoal =
+  | 'celes' | 'throw' | 'rejoin' | 'tragic' | 'espers' | 'coinExile' | 'coinPick' | 'blueMage' | 'dig' | 'herb'
+  | 'wakandaField' | 'wakandaHand' | 'tchaka' | 'communion' | 'heroToField' | 'witch' | 'westCoast' | 'indestructible'
+  | 'uhura' | 'ponderOrder' | 'satyr' | 'botany' | 'botanyOwn' | 'gift' | 'sevenCharge'
+  | 'wheel' | 'lumpkin' | 'spockLand' | 'spockCast' | 'ponderShuffle' | 'replicate' | 'payTrigger'
+  | 'poolColor' | 'poolMix' | 'chosen' | 'chekov' | 'gearhulk' | 'graha';
+
 export interface PendingUpTo {
   player: number;
   sourceName: string;
   /** What happens to the chosen creatures (default: +1/+1 counters). */
-  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat' | 'putBack' | 'search';
+  what?: 'counters' | 'damage' | 'noBlock' | 'shield' | 'move' | 'destroy' | 'fight' | 'sacrifice' | 'keep' | 'toHand' | 'toBattlefield' | 'moveFrom' | 'copy' | 'drain' | 'punish' | 'payX' | 'shuffleIn' | 'divide' | 'fromTop' | 'vote' | 'courser' | 'goad' | 'exile' | 'sacThen' | 'untap' | 'tap' | 'assimilate' | 'legend' | 'ward' | 'reselect' | 'endCombat' | 'putBack' | 'search' | 'cards' | 'may' | 'name';
+  /**
+   * 'cards': what the chosen cards are for (any zone: hand, graveyard, exile, looked-at library cards); 'may': the yes/no
+   * question (`x: 1` = yes); 'name': what the named option (`x` = index into `names`) is for.
+   */
+  goal?: UpToGoal;
+  /** 'cards': exactly `max` must be chosen (or every candidate when there are fewer): no stopping early. */
+  exact?: boolean;
+  /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. */
+  carry?: number[];
+  /** 'name': the options; the engine's pick is `best[0]` (an index). */
+  names?: string[];
+  /** 'may' (wheel): damage dealt to an opponent who says yes. */
+  damage?: number;
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
@@ -2449,7 +2475,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

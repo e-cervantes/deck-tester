@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { groupCopies, handOffset, landStacks, mobilePrompt, visibleExile, type Stack } from './table';
+  import { groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -197,7 +197,7 @@
     const a = gs.upToAsks[0]!;
     return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
   });
-  const choicePrompt = $derived(myUpTo && (!desktop || myUpTo.what === 'legend') ? mobilePrompt(myUpTo) : '');
+  const choicePrompt = $derived(myUpTo && (!desktop || myUpTo.what === 'legend' || myUpTo.what === 'cards') ? mobilePrompt(myUpTo) : '');
   let upToHidden = $state<string | null>(null);
   const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
@@ -727,6 +727,8 @@
     await refresh();
     void advance();
   }
+  /** The ticked option of a 'name' ask (colour, type or mode), confirmed with its button. */
+  let namePick = $state<number | null>(null);
   /** A trigger's "choose one" waiting on the mode sheet: the ticked option. */
   let triggerMode = $state<number | null>(null);
   const bulletsOf = (def: { text?: string }) => (def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
@@ -1401,7 +1403,7 @@
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myUpTo}
-      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: choose up to {myUpTo.max} creatures</b>
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
       <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
@@ -1573,6 +1575,25 @@
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="endcombat-yes">End combat</button>
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="endcombat-no">Keep fighting</button>
   </Sheet>
+{:else if myUpTo && myUpTo.what === 'may' && upToHidden !== upToKey(myUpTo)}
+  {@const q = mayPrompt(myUpTo)}
+  <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small" data-testid="may-prompt">{q.text}</p>
+    <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="may-yes">{q.yes}</button>
+    <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="may-no">{q.no}</button>
+  </Sheet>
+{:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
+  <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal)}</p>
+    <div class="holdlist" data-testid="name-options">
+      {#each myUpTo.names ?? [] as label, k (k)}
+        <button class="modeopt grow" class:on={namePick === k} aria-pressed={namePick === k} onclick={() => (namePick = k)} data-testid="name-option">
+          <span class="tick">{namePick === k ? '✓' : ''}</span><span>{label}</span>
+        </button>
+      {/each}
+    </div>
+    <button class="primary" disabled={namePick === null} onclick={() => { const x = namePick ?? 0; namePick = null; act({ type: 'UpToChoice', x }); }} data-testid="name-done">Confirm</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
   {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
   {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
@@ -1598,14 +1619,14 @@
     <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
-  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : myUpTo.exact ? `choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
       {#if choicePrompt}
         {choicePrompt}
       {:else}
       {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
-      Choose up to {myUpTo.max} ({upToPicked.length} chosen). Tap a card to see it.
+      {myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id (id)}
@@ -1619,7 +1640,7 @@
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={(((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max)} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : 'Choose none'}</button>
+    <button class="primary" disabled={(((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
