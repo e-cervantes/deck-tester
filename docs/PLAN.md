@@ -744,3 +744,10 @@ The engine's old pick stays first, so bots play as before except where noted.
 - Engine fix: `cloneState` shared empty choice lists between copies, so `applyAction` could change the state it was given (a discard or an up-to choice also appeared in the old state). They are always copied now.
 - Known limits: it plays its opponents as level 2 bots with plain unknown cards, so it does not guess at tricks or board wipes, and it does not plan over several of its own turns.
 - Tests: `tests/ai/lookahead.test.ts`, `tests/engine/purity.test.ts` and a phone test that plays against Expert bots. The phone tests' tapping helper now answers Grasp of Fate's sheet, which stopped about 1 random deal in 20.
+
+## Round 56 – Audit of instants, sorceries and artifacts
+
+- `docs/instant.md`, `docs/sorcery.md` and `docs/artifacts.md` list every unique mechanic on the 431 instants, sorceries and artifacts of the fully supported precons: what it does, who chooses, the seeded phone test and the soaks that reached it. `scripts/card-types.ts` writes them from the card data and `scripts/card-type-notes.ts`; `data/soak-cards.json` holds the cards the v0.73.0 soaks used.
+- 53 of those cards still pick something for the player (section 1 of each file). No engine behaviour changed in this round; the fixes are items 24 to 27 in `claude-todo.md`.
+- `docs/MECHANICS.md` no longer says "up-to choice" for every effect that moves a card onto the battlefield: only effects that ask for something are marked.
+- Test: `tests/data/card-types.test.ts` fails when a file is out of date, or a note names a card, mechanic or phone test that does not exist.

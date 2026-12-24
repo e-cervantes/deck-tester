@@ -61,7 +61,7 @@ const doc = (c: string) =>
     .trim();
 
 /** Union members of the form `| { k: 'x'; ... }` with the comment just above them. */
-function effectKinds(): Map<string, string> {
+export function effectKinds(): Map<string, string> {
   const body = decl("export type Effect =");
   const out = new Map<string, string>();
   const re =
@@ -72,7 +72,7 @@ function effectKinds(): Map<string, string> {
 }
 
 /** String-literal union members (`| 'x'`) with the comment just above or after them. */
-function literals(start: string): Map<string, string> {
+export function literals(start: string): Map<string, string> {
   const body = decl(start);
   const out = new Map<string, string>();
   // A trailing comment counts only on the same line; one on the next line belongs to the next member.
@@ -84,7 +84,7 @@ function literals(start: string): Map<string, string> {
 }
 
 /** Fields of an interface (`name?: type;`) at its top level, with the comment just above them. */
-function fields(start: string): Map<string, string> {
+export function fields(start: string): Map<string, string> {
   const body = decl(start);
   const out = new Map<string, string>();
   let depth = 0;
@@ -139,6 +139,8 @@ const openers = new Map<string, Set<string>>();
     "runAbility",
     "resolveTop",
     "flushPending",
+    // Asks only when the card that enters says "choose a colour" or similar: not a choice of the effect that moved it.
+    "place",
   ]);
   for (const [name, body] of fnBodies)
     if (!skip.has(name) && pushes(body).size) openers.set(name, pushes(body));
@@ -190,7 +192,7 @@ const caseBlocks = new Map<string, string>();
   }
   flush();
 }
-function choiceOf(kind: string): string {
+export function choiceOf(kind: string): string {
   // Asked as the trigger goes on the stack, not while it resolves.
   if (kind === "pickOne") return 'mode choice ("choose one")';
   const block = caseBlocks.get(kind);
@@ -260,7 +262,7 @@ const examples = (names: string[] | undefined) => {
   return `${sorted.slice(0, 3).join(", ")}${names.length > 3 ? ` (+${names.length - 3})` : ""}`;
 };
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
-function describe(kind: string): string {
+export function describe(kind: string): string {
   const e = sample.get(kind);
   if (!e) return "";
   try {
@@ -273,7 +275,7 @@ function describe(kind: string): string {
 // ---- Output. ----
 
 /** Fields that are card data, not abilities. */
-const DATA_FIELDS = new Set([
+export const DATA_FIELDS = new Set([
   "id",
   "name",
   "type",
