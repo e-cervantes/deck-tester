@@ -9,6 +9,7 @@ export {
   xActions,
   undoActions,
   poolOf,
+  poolTagged,
   activationQuote,
   counterKind,
   sameAction,

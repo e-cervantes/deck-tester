@@ -1,4 +1,4 @@
-import type { Ability, Activated, CardDef, Cost, Effect, GameObject, GameState, Target } from '../engine';
+import type { Ability, Action, Activated, CardDef, CardFilter, Cost, Effect, GameObject, GameState, Target } from '../engine';
 
 export const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' } as const;
 
@@ -537,4 +537,29 @@ export function targetLabel(s: GameState, names: string[], t: Target): string {
   if (t.t === 'object') return (s.objects[t.id] as GameObject | undefined)?.def.name ?? 'a creature';
   const item = s.stack.find((i) => i.id === t.id);
   return item ? item.sourceName : 'a spell';
+}
+
+type TapAction = Extract<Action, { type: 'TapMana' }>;
+const manaSymbol = (c: string) => (c === 'C' ? '◇' : c);
+
+/** What limited mana may be spent on: "Hero", "Elf creature", "legendary". */
+export function limitWords(f: CardFilter | undefined, chosen?: string): string {
+  const kind = f?.subtype ?? (f?.chosen ? chosen : undefined);
+  return [f?.legendary ? 'legendary' : '', kind ?? '', f?.type === 'creature' ? 'creature' : ''].filter(Boolean).join(' ');
+}
+
+/** The short label of a land's tap button: "◇", "R (Hero)", or "B → W B" for a filter land paid with {B} from the pool. */
+export function tapShort(gs: GameState, a: TapAction): string {
+  if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${manaSymbol(a.color)} ${manaSymbol(a.color2 ?? '')}`;
+  const o = gs.objects[a.id];
+  return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor, o?.chosen)})` : ''}`;
+}
+
+/** The same in words, for the card sheet and screen readers. */
+export function tapLong(gs: GameState, a: TapAction): string {
+  if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add {${a.color}}{${a.color2}}`;
+  if (a.color === 'C') return 'Tap for colourless mana';
+  const o = gs.objects[a.id];
+  const m = o?.def.mana;
+  return `Tap for {${a.color}}${a.limited ? `, only for ${limitWords(m?.anyFor, o?.chosen)} spells${m?.anyForAbilities ? ' and abilities' : ''}` : ''}`;
 }

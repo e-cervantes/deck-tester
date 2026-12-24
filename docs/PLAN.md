@@ -59,7 +59,6 @@ All six gates were met, with these results and deviations:
 
 Engine:
 - Priority windows with an empty stack exist in the upkeep, draw step, after attackers and after blockers are declared, and the end step (`GameState.window`). There is none at the beginning of combat, before attackers are declared. Players with nothing they could do are passed for. The app passes for the human in upkeep and draw windows, and in other windows unless they could cast a spell there (another player's end step, or a combat they are in).
-- Filter lands and "{1}, {T}: add two" mana abilities act as a single net mana source (same amount, no colour change).
 - Commanders always return to the command zone; one commander per seat (a partner plays from the deck). No layers or replacement effects beyond the commander one.
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick); effects with "up to N" targets beyond the first still pick for you. Scry keeps or bottoms cards by a simple rule.
 
@@ -701,3 +700,11 @@ The inventories in `codex-handoff.md` sections 6, 9 and 10 listed decisions the 
 - UI touch: a yes/no sheet for `may`, an option list with Confirm for `name`, and a prompt per goal for `cards` (`mobilePrompt`, `mayPrompt` and `namePrompt` in `src/ui/table.ts`). Confirm stays disabled on an exact ask until enough cards are ticked.
 - Tests: `tests/engine/goals.test.ts`.
 
+## Round 51 – Lands follow their printed rules (claude-todo.md items 6–10)
+
+- **Filter lands** (`ManaSource.filter`). `hybrid` (Fetid Heath): {C}, or one mana of either colour for two in any mix. `generic` (Skycloud Expanse): {1} for one mana of each colour, and nothing without it. `findPayment` first pays without filtering, then with as few filter lands as possible (`payFiltering`, a capped search); they can feed each other, and mana not needed stays in the pool. This replaces the "one net mana" approximation of Rounds 15 and 49.
+- **The pool remembers sources** (`pool.tagged`, `PoolTag`): lands with spending limits tap by hand for their colours (`TapMana.limited`), and that mana pays only for what the land allows. It can't pay for a filter land.
+- **Path of Ancestry** scries with a trigger above the creature spell, also for its mana tapped by hand, and not when its mana paid for a filter land.
+- **Spinerock Knoll** counts damage only (`Player.dmgTaken` no longer includes life loss).
+- **"Exile target player's graveyard"** (Bojuka Bog, Angel of Finality, Tormod's Crypt and others) may target yourself; the engine and bots pick the opponent with the largest graveyard.
+- Tests: `tests/engine/lands.test.ts` and seeded phone tests.

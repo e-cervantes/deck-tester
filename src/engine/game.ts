@@ -8,6 +8,7 @@ import {
   type Activated,
   type CardDef,
   type CardFilter,
+  type PoolTag,
   type CopyMods,
   type CounterKind,
   type Color,
@@ -1241,6 +1242,23 @@ interface Source {
   pain?: boolean;
   colors: readonly Color[];
   amount: number;
+  /** Colours it can make to pay a filter land's cost, when they differ from `colors`; null: it can't pay for one. */
+  feed?: readonly Color[] | null;
+  /** A filter land, and the colours it makes for the mana paid into it. */
+  filter?: { kind: 'hybrid' | 'generic'; outs: readonly Color[] };
+  /** Made during this payment: mana from a filter land, or what is left of the source that paid for one. */
+  made?: 'filter' | 'rest';
+}
+
+/** Colours among a player's legendary permanents (Plaza of Heroes). */
+function legendColors(s: GameState, p: Player): Color[] {
+  return [...new Set(p.battlefield.flatMap((x) => (obj(s, x).def.legendary ? colorsOf(obj(s, x).def) : [])))];
+}
+
+/** Can this source pay for a filter land's ability? */
+function canFeed(src: Source, filter: NonNullable<Source['filter']>): boolean {
+  if (src.feed === null || src.filter?.kind === 'generic') return false;
+  return filter.kind === 'generic' || (src.feed ?? src.colors).some((c) => filter.outs.includes(c));
 }
 
 function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: GameObject, abilityOf?: GameObject): Source[] {
@@ -1282,10 +1300,15 @@ function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: 
     let colors: readonly Color[] = m.chosen ? [o.chosen as Color] : anyHere ? p.identity : m.colors;
     if (m.oppColors) colors = oppLandColors(s, playerId);
     if (m.ownLandColors) colors = ownLandColors(s, p);
-    if (m.legendColors && !anyHere) colors = [...new Set(p.battlefield.flatMap((x) => (obj(s, x).def.legendary ? colorsOf(obj(s, x).def) : [])))];
+    if (m.legendColors && !anyHere) colors = legendColors(s, p);
     if (m.tripleIfCounter && o.counters > 0) m = { ...m, amount: 3 };
     if (m.colorIfArtifact && !p.battlefield.some((x) => isArtifact(obj(s, x).def))) colors = [];
-    out.push({ id, colors, amount: m.amount + (!m.any && colors.length === 0 && !m.chosen ? bonus : 0), ...(m.pain ? { pain: true } : {}) });
+    // Filter lands (a land that taps for any colour anyway, Chromatic Lantern, needs no filtering).
+    const filter = m.filter && !anyHere ? { kind: m.filter, outs: colors } : undefined;
+    if (filter) colors = [];
+    // Mana with a spending limit can't pay for a filter land: such a source gives its unlimited mana.
+    const feed = m.only ? null : m.anyFor && anyHere && !(o.def.type === 'land' && lantern) ? (m.legendColors ? legendColors(s, p) : m.colors) : undefined;
+    out.push({ id, colors, amount: m.amount + (!m.any && colors.length === 0 && !m.chosen ? bonus : 0), ...(m.pain ? { pain: true } : {}), ...(filter ? { filter } : {}), ...(feed !== undefined ? { feed } : {}) });
   }
   // Most restrictive sources first, so flexible ones stay available.
   return out.sort((a, b) => a.colors.length - b.colors.length || a.id - b.id);
@@ -1299,11 +1322,17 @@ export function manaAvailable(s: GameState, playerId: number): { total: number; 
   const colors: Partial<Record<Color | 'C', number>> = {};
   const byId: Record<number, number> = {};
   let total = 0;
-  for (const src of manaSources(s, playerId)) {
+  const srcs = manaSources(s, playerId);
+  const feeders = [...srcs, ...poolSources(s, player(s, playerId))];
+  for (const src of srcs) {
+    // A filter land makes one mana more than it costs, in its colours, when something else can pay for it.
+    const fed = !!src.filter && feeders.some((x) => x !== src && canFeed(x, src.filter as NonNullable<Source['filter']>));
+    if (src.filter?.kind === 'generic' && !fed) continue;
+    const made = fed ? (src.filter as NonNullable<Source['filter']>).outs : src.colors;
     total += src.amount;
     byId[src.id] = src.amount;
-    if (src.colors.length === 0) colors.C = (colors.C ?? 0) + src.amount;
-    for (const c of src.colors) colors[c] = (colors[c] ?? 0) + src.amount;
+    if (made.length === 0) colors.C = (colors.C ?? 0) + src.amount;
+    for (const c of made) colors[c] = (colors[c] ?? 0) + src.amount;
   }
   return { total, colors, byId };
 }
@@ -1455,9 +1484,11 @@ function oppLandColors(s: GameState, playerId: number): Color[] {
 
 const POOL_KEYS = [...COLORS, 'C'] as const;
 const poolId = (playerId: number, key: number, k: number): number => -(1 + playerId * 100000 + key * 10000 + k);
-const fromPoolId = (id: number): { player: number; key: Color | 'C' } => {
+/** The pool id "colour" of mana that remembers its source; its number is the index in poolTagged. */
+const TAGGED = POOL_KEYS.length;
+const fromPoolId = (id: number): { player: number; key: Color | 'C' | undefined; k: number } => {
   const n = -id - 1;
-  return { player: Math.floor(n / 100000), key: POOL_KEYS[Math.floor((n % 100000) / 10000)] as Color | 'C' };
+  return { player: Math.floor(n / 100000), key: POOL_KEYS[Math.floor((n % 100000) / 10000)], k: n % 10000 };
 };
 
 /** The mana in a player's pool right now (it empties when the step changes). */
@@ -1467,6 +1498,46 @@ export function poolOf(s: GameState, p: Player): Partial<Record<Color | 'C', num
   // Leyline Tyrant: red mana stays in the pool as steps, phases and turns end.
   if (p.pool.mana.R && p.battlefield.some((id) => s.objects[id]?.def.keepRedMana)) return { R: p.pool.mana.R };
   return {};
+}
+
+/** The mana in a player's pool that remembers its source (spending limits, Path of Ancestry); not counted by poolOf. */
+export function poolTagged(s: GameState, p: Player): PoolTag[] {
+  const tags = p.pool?.tagged;
+  if (!p.pool || !tags?.length) return [];
+  if (p.pool.turn === s.turn && (p.pool.step === s.step || p.pool.allTurn)) return tags;
+  return p.battlefield.some((id) => s.objects[id]?.def.keepRedMana) ? tags.filter((t) => t.color === 'R') : [];
+}
+
+/** Replace a player's pool; mana that remembers its source stays unless `tagged` gives a new list. */
+function setPool(s: GameState, p: Player, mana: Partial<Record<Color | 'C', number>>, allTurn: boolean, tagged = poolTagged(s, p)): void {
+  p.pool = { mana, turn: s.turn, step: s.step, ...(allTurn ? { allTurn: true } : {}), ...(tagged.length ? { tagged } : {}) };
+}
+
+/** The pool's mana stays until end of turn (Savage Ventmaw). */
+const poolAllTurn = (s: GameState, p: Player): boolean => !!p.pool?.allTurn && p.pool.turn === s.turn;
+
+/** The mana in a pool as sources, one per mana, with negative ids: only what may pay for this spell or ability. */
+function poolSources(s: GameState, p: Player, forObj?: GameObject, abilityOf?: GameObject): Source[] {
+  const out: Source[] = [];
+  const pool = poolOf(s, p);
+  const tags = poolTagged(s, p).map((t, k) => ({ t, src: { id: poolId(p.id, TAGGED, k), colors: t.color === 'C' ? [] : [t.color], amount: 1, ...(t.only ? { feed: null } : {}) } as Source }));
+  const usable = (t: PoolTag) => !t.only || (!!forObj && matches(s, forObj, t.only)) || (!!t.abilities && !!abilityOf && matches(s, abilityOf, t.only));
+  // Limited mana first, and Path of Ancestry's mana first when it would scry, else last.
+  const scries = !!forObj && sharesCommanderType(s, p, forObj);
+  const early = (t: PoolTag) => !!t.only || (!!t.ancestry && scries);
+  for (const { t, src } of tags) if (usable(t) && early(t)) out.push(src);
+  for (const [i, c] of POOL_KEYS.entries()) {
+    for (let k = 0; k < (pool[c] ?? 0); k++) out.push({ id: poolId(p.id, i, k), colors: c === 'C' ? [] : [c], amount: 1 });
+  }
+  for (const { t, src } of tags) if (usable(t) && !early(t)) out.push(src);
+  return out;
+}
+
+/** A creature spell that shares a creature type with its player's commander (Path of Ancestry). */
+function sharesCommanderType(s: GameState, p: Player, o: GameObject): boolean {
+  if (o.def.type !== 'creature') return false;
+  const mine = subs(o);
+  return Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subs(c).some((t) => mine.includes(t)));
 }
 
 /**
@@ -1509,17 +1580,127 @@ export function manaActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.mulligan || s.decider !== playerId) return [];
   if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return [];
   const out: Action[] = [];
+  const p = player(s, playerId);
+  // Pool mana that may pay for a filter land.
+  const free = POOL_KEYS.filter((c) => (poolOf(s, p)[c] ?? 0) > 0 || poolTagged(s, p).some((t) => !t.only && t.color === c));
   for (const src of manaSources(s, playerId)) {
-    // Pain lands also tap for {C} without damage.
-    if (src.colors.length === 0 || src.pain) out.push({ type: 'TapMana', id: src.id, color: 'C' });
+    const f = src.filter;
+    const m = obj(s, src.id).def.mana;
+    // Pain lands also tap for {C} without damage, and lands with limited mana without the limit.
+    if (f?.kind !== 'generic' && (src.colors.length === 0 || src.pain || m?.anyFor)) out.push({ type: 'TapMana', id: src.id, color: 'C' });
     for (const c of src.colors) out.push({ type: 'TapMana', id: src.id, color: c });
+    if (m?.anyFor && tagFilter(obj(s, src.id))) for (const c of p.identity) if (!src.colors.includes(c)) out.push({ type: 'TapMana', id: src.id, color: c, limited: true });
+    if (!f) continue;
+    const [a, b] = f.outs as [Color, Color];
+    for (const pay of free) {
+      if (f.kind === 'generic') out.push({ type: 'TapMana', id: src.id, color: a, color2: b, pay });
+      else if (pay === a || pay === b) for (const [x, y] of [[a, a], [a, b], [b, b]] as const) out.push({ type: 'TapMana', id: src.id, color: x, color2: y, pay });
+    }
   }
   return out;
 }
 
+/** What a land's limited mana may be spent on, with its chosen creature type filled in; undefined while nothing is chosen. */
+function tagFilter(o: GameObject): CardFilter | undefined {
+  const f = o.def.mana?.anyFor;
+  if (!f?.chosen) return f;
+  if (!o.chosen) return undefined;
+  const { chosen: _, ...rest } = f;
+  return { ...rest, subtype: o.chosen };
+}
+
 /** Mana sources chosen to pay a cost; `pain` lists painlands that paid for coloured mana. */
 /** The sources to tap; `excess`: mana they make beyond the cost (Sol Ring paying {1}), which goes to the pool. */
-type Payment = number[] & { pain?: number[]; excess?: Partial<Record<Color | 'C', number>> };
+type Payment = number[] & { pain?: number[]; excess?: Partial<Record<Color | 'C', number>>; /** Sources whose mana paid for a filter land, not for the cost itself. */ fed?: number[] };
+
+/** Pay `cost` from these sources: coloured mana from the most restrictive sources first, then generic. */
+function payFrom(srcs: Source[], cost: Cost): { used: Set<Source>; pain: number[]; over: [Color | 'C', number][] } | null {
+  const used = new Set<Source>();
+  const pain: number[] = [];
+  /** Mana made beyond the cost. */
+  const over: [Color | 'C', number][] = [];
+  for (const c of COLORS) {
+    let need = cost[c] ?? 0;
+    if (need <= 0) continue;
+    for (const src of srcs) {
+      if (need <= 0) break;
+      if (!used.has(src) && src.colors.includes(c)) {
+        used.add(src);
+        if (src.pain) pain.push(src.id);
+        need -= src.amount;
+        if (need < 0) over.push([c, -need]);
+      }
+    }
+    if (need > 0) return null;
+  }
+  let generic = cost.generic;
+  // Mana from a filter land is already made: spend it before tapping more.
+  const order = srcs.some((x) => x.made) ? [...srcs.filter((x) => x.id < 0 || x.made), ...srcs.filter((x) => x.id >= 0 && !x.made)] : srcs;
+  for (const src of order) {
+    if (generic <= 0) break;
+    if (used.has(src)) continue;
+    used.add(src);
+    generic -= src.amount;
+    // A source making more than is left to pay: the rest is spare mana of its (first) colour.
+    // Mana restricted to some spells (Dragons, Heroes) is not kept.
+    if (generic < 0 && src.feed !== null) over.push([(src.colors[0] ?? 'C') as Color | 'C', -generic]);
+  }
+  return generic > 0 ? null : { used, pain, over };
+}
+
+/** One filter land activation: the land, the source that pays for it, and whether that costs its coloured mana (pain lands). */
+interface Filtering {
+  land: number;
+  from: Source;
+  colored: boolean;
+}
+
+/**
+ * Pay `cost` by activating exactly `depth` filter lands first: each takes one mana from another source (or from an
+ * earlier filter land) and makes two. `budget` caps the search, so boards with many filter lands stay fast.
+ */
+function payFiltering(srcs: Source[], cost: Cost, depth: number, budget: { left: number }, steps: Filtering[] = []): { srcs: Source[]; steps: Filtering[]; paid: NonNullable<ReturnType<typeof payFrom>> } | null {
+  if (depth === 0) {
+    if (budget.left-- <= 0) return null;
+    const paid = payFrom(srcs.filter((x) => x.filter?.kind !== 'generic'), cost);
+    return paid && { srcs, steps, paid };
+  }
+  const tried = new Set<string>();
+  for (const land of srcs) {
+    const f = land.filter;
+    if (!f) continue;
+    for (const from of srcs) {
+      if (budget.left <= 0) return null;
+      if (from === land || !canFeed(from, f)) continue;
+      const colors = from.feed ?? from.colors;
+      // Lands and sources that are alike give the same result.
+      const key = [f.kind, f.outs.join(''), from.id < 0, colors.join(''), from.colors.join(''), from.amount, !!from.pain, from.filter?.outs.join('') ?? '', from.made ?? ''].join('|');
+      if (tried.has(key)) continue;
+      tried.add(key);
+      const colored = f.kind === 'hybrid';
+      const made: Source[] = f.kind === 'hybrid' ? [0, 1].map(() => ({ id: land.id, colors: f.outs, amount: 1, made: 'filter' as const })) : f.outs.map((c) => ({ id: land.id, colors: [c], amount: 1, made: 'filter' as const }));
+      if (from.amount > 1) made.push({ id: from.id, colors: colored ? colors.filter((c) => f.outs.includes(c)).slice(0, 1) : colors, amount: from.amount - 1, made: 'rest' });
+      const next = srcs.filter((x) => x !== land && x !== from);
+      const pool = next.filter((x) => x.id < 0);
+      const rest = [...next.filter((x) => x.id >= 0), ...made].sort((a, b) => a.colors.length - b.colors.length);
+      const r = payFiltering([...pool, ...rest], cost, depth - 1, budget, [...steps, { land: land.id, from, colored }]);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+/** Could filter lands help pay this at all (enough mana in total, and enough that can be each colour)? */
+function filteringMayPay(srcs: Source[], cost: Cost): boolean {
+  let total = 0;
+  const can: Partial<Record<Color, number>> = {};
+  for (const x of srcs) {
+    total += x.amount;
+    for (const c of x.colors) can[c] = (can[c] ?? 0) + x.amount;
+    for (const c of x.filter?.outs ?? []) can[c] = (can[c] ?? 0) + (x.filter?.kind === 'hybrid' ? 2 : 1);
+  }
+  return total >= manaValue(cost) && COLORS.every((c) => (can[c] ?? 0) >= (cost[c] ?? 0));
+}
 
 /**
  * Find untapped mana sources that pay `cost`, or null. Coloured requirements
@@ -1557,47 +1738,39 @@ export function findPayment(
     }
   }
   // Mana already in the pool (tapped by hand) is spent first: one pseudo-source per mana, with a negative id.
-  const pool = poolOf(s, player(s, playerId));
-  const fromPool: Source[] = [];
-  for (const [i, c] of POOL_KEYS.entries()) {
-    for (let k = 0; k < (pool[c] ?? 0); k++) fromPool.push({ id: poolId(playerId, i, k), colors: c === 'C' ? [] : [c], amount: 1 });
+  srcs.unshift(...poolSources(s, player(s, playerId), forObj, abilityOf));
+  const lands = srcs.filter((x) => x.filter);
+  let paid = payFrom(lands.length ? srcs.filter((x) => x.filter?.kind !== 'generic') : srcs, cost);
+  let final = srcs;
+  let steps: Filtering[] = [];
+  if (!paid && lands.length && filteringMayPay(srcs, cost)) {
+    // As few filter lands as possible.
+    const budget = { left: 300 };
+    for (let n = 1; n <= lands.length && !paid; n++) {
+      const r = payFiltering(srcs, cost, n, budget);
+      if (r) ({ srcs: final, steps, paid } = r);
+    }
   }
-  srcs.unshift(...fromPool);
-  const used = new Set<number>();
-  const pain: number[] = [];
+  if (!paid) return null;
+  const { used, pain, over } = paid;
   const excess: Partial<Record<Color | 'C', number>> = {};
   const spare = (key: Color | 'C', n: number) => {
-    if (n > 0) excess[key] = (excess[key] ?? 0) + n;
+    excess[key] = (excess[key] ?? 0) + n;
   };
-  for (const c of COLORS) {
-    let need = cost[c] ?? 0;
-    if (need <= 0) continue;
-    for (const src of srcs) {
-      if (need <= 0) break;
-      if (!used.has(src.id) && src.colors.includes(c)) {
-        used.add(src.id);
-        if (src.pain) pain.push(src.id);
-        need -= src.amount;
-      }
-    }
-    if (need > 0) return null;
-    spare(c, -need);
+  for (const [c, n] of over) spare(c, n);
+  // Mana made on the way to a filter land and not needed.
+  for (const x of final) if (x.made && !used.has(x)) spare((x.colors[0] ?? 'C') as Color | 'C', x.amount);
+  const ids = new Set<number>([...used].map((x) => x.id));
+  const fed: number[] = [];
+  for (const { land, from, colored } of steps) {
+    if (!from.made && !ids.has(from.id)) fed.push(from.id);
+    ids.add(land).add(from.id);
+    if (colored && from.pain) pain.push(from.id);
   }
-  let generic = cost.generic;
-  for (const src of srcs) {
-    if (generic <= 0) break;
-    if (!used.has(src.id)) {
-      used.add(src.id);
-      generic -= src.amount;
-      // A source making more than is left to pay: the rest is spare mana of its (first) colour.
-      // Mana restricted to some spells (Dragons, Heroes) is not kept.
-      if (generic < 0 && src.id >= 0 && !obj(s, src.id).def.mana?.only) spare((src.colors[0] ?? 'C') as Color | 'C', -generic);
-    }
-  }
-  if (generic > 0) return null;
-  const out: Payment = [...used];
+  const out: Payment = [...ids];
   if (pain.length) out.pain = pain;
   if (Object.keys(excess).length) out.excess = excess;
+  if (fed.length) out.fed = fed;
   return out;
 }
 
@@ -1620,18 +1793,19 @@ function tapForMana(s: GameState, ids: Payment): void {
     const q = player(s, obj(s, first).owner);
     const mana = { ...poolOf(s, q) };
     for (const [c, n] of Object.entries(ids.excess)) mana[c as Color | 'C'] = (mana[c as Color | 'C'] ?? 0) + (n as number);
-    q.pool = { mana, turn: s.turn, step: s.step, ...(q.pool?.allTurn && q.pool.turn === s.turn ? { allTurn: true } : {}) };
+    setPool(s, q, mana, poolAllTurn(s, q));
+  }
+  // Mana from the pool: all at once, as the numbers of tagged mana are places in its list.
+  const spent = ids.filter((id) => id < 0).map(fromPoolId);
+  if (spent.length) {
+    const q = player(s, (spent[0] as { player: number }).player);
+    const mana = { ...poolOf(s, q) };
+    for (const { key } of spent) if (key) mana[key] = (mana[key] ?? 1) - 1;
+    const gone = new Set(spent.filter((x) => !x.key).map((x) => x.k));
+    setPool(s, q, mana, false, poolTagged(s, q).filter((_, k) => !gone.has(k)));
   }
   for (const id of ids) {
-    if (id < 0) {
-      // Mana from the pool.
-      const { player: pid, key } = fromPoolId(id);
-      const q = player(s, pid);
-      const mana = { ...poolOf(s, q) };
-      mana[key] = (mana[key] ?? 1) - 1;
-      q.pool = { mana, turn: s.turn, step: s.step };
-      continue;
-    }
+    if (id < 0) continue;
     const o = obj(s, id);
     if (o.def.mana?.millOnTap) millCards(s, player(s, o.owner), o.def.mana.millOnTap);
     if (o.def.mana && isArtifact(o.def)) artifactActivated(s, o);
@@ -2018,6 +2192,7 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
   if (options.length === 0) return null;
   const hurts = ability.effects.some((e) => ['damage', 'destroy', 'exile', 'bounce', 'lose', 'duplicate', 'exileCard', 'chaosWarp', 'dieBurn', 'stunTarget', 'exileHeldWeaker', 'detour', 'landfallDamage', 'punish', 'payXDamage', 'smelt', 'fightTarget', 'copyToken', 'stealMuted', 'manifest'].includes(e.k));
   const dmg = ability.effects.find((e) => e.k === 'damage');
+  const bog = ability.effects.some((e) => e.k === 'exileGraveyard');
   let best: Target | null = null;
   let bestScore = -Infinity;
   for (const t of options) {
@@ -2033,7 +2208,8 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
     } else if (t.t === 'player') {
       const p = player(s, t.id);
       const mine = p.id === controller;
-      score = hurts ? (mine ? -1000 : 45 - p.life) : mine ? 10 : -10;
+      // Bojuka Bog: the opponent with the largest graveyard.
+      score = bog ? (mine ? -1000 : p.graveyard.length) : hurts ? (mine ? -1000 : 45 - p.life) : mine ? 10 : -10;
     } else score = 0;
     if (score > bestScore) {
       bestScore = score;
@@ -4048,18 +4224,21 @@ export function applyAction(
         h.tapped = true;
         log(s, `taps ${h.def.name} to harmonize`);
       }
-      const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.hasteDragon);
-      const ancestry = o.def.type === 'creature' && pay.some((sid) => sid >= 0 && obj(s, sid).def.mana?.ancestry);
+      const hasteMana = o.def.type === 'creature' && subs(o).includes('Dragon') && pay.some((sid) => sid >= 0 && !pay.fed?.includes(sid) && obj(s, sid).def.mana?.hasteDragon);
+      // Path of Ancestry: each one whose mana (tapped now or from the pool) is spent on this spell.
+      const paths = sharesCommanderType(s, p, o)
+        ? pay.filter((sid) => !pay.fed?.includes(sid)).flatMap((sid) => {
+            if (sid >= 0) return obj(s, sid).def.mana?.ancestry ? [sid] : [];
+            const { key, k } = fromPoolId(sid);
+            const tag = key ? undefined : poolTagged(s, p)[k];
+            return tag?.ancestry ? [tag.from] : [];
+          })
+        : [];
       tapForMana(s, pay);
       if (o.bonusCounters !== undefined) o.bonusCounters = undefined;
       if (o.def.type === 'creature' && p.grandSummon?.turn === s.turn) {
         o.bonusCounters = 2 * p.grandSummon.n;
         p.grandSummon = undefined;
-      }
-      if (ancestry) {
-        const mine = subs(o);
-        const shared = Object.values(s.objects).some((c) => c.isCommander && c.owner === p.id && subtypesOf(c.def).some((t) => mine.includes(t)));
-        if (shared) askScry(s, p, 1, o.def.name);
       }
       if (action.alt && o.def.altCost?.tap) {
         // The caster chooses which creatures to tap when there is a real choice.
@@ -4190,6 +4369,8 @@ export function applyAction(
           if (kinds.length) s.pickAsks.push({ player: p.id, item: top.id, kinds });
         }
       }
+      // Path of Ancestry's trigger goes on the stack above the spell.
+      for (const id of paths) if (s.objects[id]) queueTrigger(s, obj(s, id), p.id, { on: 'cast', effects: [{ k: 'scry', n: 1 }] });
       castEvents(s, p, o, action.x);
       s.passes = 0;
       s.decider = p.id;
@@ -4870,12 +5051,27 @@ export function applyAction(
       const pay: Payment = [action.id];
       const src = manaSources(s, p.id).find((x) => x.id === action.id) as Source;
       if (src.pain && action.color !== 'C') pay.pain = [action.id];
-      const name = obj(s, action.id).def.name;
+      const o = obj(s, action.id);
+      const { name, mana: m } = o.def;
+      const only = action.limited ? tagFilter(o) : undefined;
       tapForMana(s, pay);
       const mana = { ...poolOf(s, p) };
-      mana[action.color] = (mana[action.color] ?? 0) + src.amount;
-      p.pool = { mana, turn: s.turn, step: s.step };
-      log(s, `taps ${name} for ${action.color === 'C' ? 'colourless mana' : `{${action.color}}`}`);
+      let tagged = poolTagged(s, p);
+      if (action.pay !== undefined) {
+        // A filter land: one mana from the pool pays for the two it makes.
+        const c = action.pay;
+        if (mana[c]) mana[c] = (mana[c] as number) - 1;
+        else {
+          const at = tagged.findIndex((t) => !t.only && t.color === c);
+          tagged = tagged.filter((_, k) => k !== at);
+        }
+        for (const x of [action.color, action.color2 as Color]) mana[x] = (mana[x] ?? 0) + 1;
+      } else if (only || m?.ancestry) {
+        const tag: PoolTag = { color: action.color, from: action.id, ...(only ? { only } : {}), ...(only && m?.anyForAbilities ? { abilities: true } : {}), ...(m?.ancestry ? { ancestry: true } : {}) };
+        tagged = [...tagged, ...Array.from({ length: src.amount }, () => tag)];
+      } else mana[action.color] = (mana[action.color] ?? 0) + src.amount;
+      setPool(s, p, mana, false, tagged);
+      log(s, `taps ${name} for ${action.color2 ? `{${action.color}}{${action.color2}}` : action.color === 'C' ? 'colourless mana' : `{${action.color}}`}`);
       break;
     }
     case 'SacrificeChoice': {
@@ -5547,6 +5743,7 @@ function damagePlayer(s: GameState, id: number, n: number, from?: number, srcId?
     r.damage += n;
     return;
   }
+  if (n > 0 && !player(s, id).eliminated) player(s, id).dmgTaken += n;
   loseLife(s, id, n);
 }
 
@@ -5616,7 +5813,6 @@ function loseLife(s: GameState, id: number, n: number): void {
   const p = player(s, id);
   if (!p.eliminated) {
     p.life -= n;
-    if (n > 0) p.dmgTaken += n;
     lifeLost(s, p, n);
   }
 }
@@ -9086,7 +9282,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'addPool': {
         const mana = { ...poolOf(s, me) };
         for (const [c, n] of Object.entries(e.mana)) mana[c as Color] = (mana[c as Color] ?? 0) + (n as number);
-        me.pool = { mana, turn: s.turn, step: s.step, ...(e.allTurn || (me.pool?.allTurn && me.pool.turn === s.turn) ? { allTurn: true } : {}) };
+        setPool(s, me, mana, !!e.allTurn || poolAllTurn(s, me));
         break;
       }
       case 'drawOnDamage':
@@ -9510,7 +9706,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (n > 0) {
           const mana = { ...poolOf(s, me) };
           mana.R = (mana.R ?? 0) + n;
-          me.pool = { mana, turn: s.turn, step: s.step, ...(me.pool?.allTurn && me.pool.turn === s.turn ? { allTurn: true } : {}) };
+          setPool(s, me, mana, poolAllTurn(s, me));
           log(s, `adds ${n} red mana`);
         }
         break;

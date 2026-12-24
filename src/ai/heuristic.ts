@@ -256,6 +256,8 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   const kind = kindOf(d);
   const myBoard = creaturesOf(s, me);
   const cost = mv(d);
+  // Exiling a graveyard (Jund Charm): never the bot's own.
+  if (castEffects(base, a).some((e) => e.k === 'exileGraveyard') && a.target?.t === 'player' && a.target.id === me) return -1;
 
   switch (kind) {
     case 'mana':
