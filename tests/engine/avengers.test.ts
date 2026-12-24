@@ -263,7 +263,7 @@ describe('Avengers Assemble: counters and draws', () => {
     const door = s.players[0]!.battlefield.find((id) => s.objects[id]!.def.name === 'Door of Destinies')!;
     expect(s.objects[door]!.chosen).toBe('Bear');
     s = cast(s, give(s, 0, { ...creature('Bear 2', 2, 2), typeLine: 'Creature — Bear', cost: { generic: 2 } }, 'hand'));
-    expect(s.objects[door]!.counters).toBe(1);
+    expect(s.objects[door]!.charge).toBe(1);
     expect(stats(s, bear)).toEqual([3, 3]);
   });
 });

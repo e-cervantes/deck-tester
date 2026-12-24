@@ -727,19 +727,19 @@ describe('phone portrait UI', () => {
 
   for (const bot of [1, 2]) {
     it(`lets a spell copy ${bot === 1 ? 'keep' : 'change'} its original target`, async () => {
-      const { ctx, page, errors } = await resumePhoneGame(10, 576, 'TheFantasticFour_MSC');
+      const { ctx, page, errors } = await resumePhoneGame(10, 600, 'TheFantasticFour_MSC');
       const dialog = page.getByRole('dialog', { name: /Spell copy · Recurring Insight/ });
       await dialog.waitFor({ timeout: 5000 });
       expect(await dialog.innerText()).toContain('Original target · Bot 1');
       await dialog.getByRole('button', { name: `Bot ${bot}`, exact: true }).tap();
-      expect(await actionAt(page, 576)).toMatchObject({ type: 'ChooseTarget', item: 85, target: { t: 'player', id: bot } });
+      expect(await actionAt(page, 600)).toMatchObject({ type: 'ChooseTarget', item: 91, target: { t: 'player', id: bot } });
       expect(errors).toEqual([]);
       await ctx.close();
     });
   }
 
   for (const [seed, index, deck, card, kind] of [
-    [4, 206, 'WeAreTheBorg_TRC', 'Conquest Mission', 'quest'],
+    [4, 231, 'WeAreTheBorg_TRC', 'Conquest Mission', 'quest'],
     [12, 152, 'DraconicDestruction_SCD', "Dragon's Hoard", 'gold'],
     [10, 322, 'CallingAllAngels_FDC', 'Tome of Legends', 'page'],
   ] as const) {
@@ -821,7 +821,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 450));
+    }, effectSave(3, 451));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByTestId('mode-choice');
@@ -831,7 +831,7 @@ describe('phone portrait UI', () => {
     // Before the fix the confirm read the ticked mode after clearing it: an error toast, and the choice never applied.
     await sheet.waitFor({ state: 'detached' });
     expect(await page.locator('.toast').count()).toBe(0);
-    await expect.poll(async () => (await actionAt(page, 450))?.type).toBe('ChooseMode');
+    await expect.poll(async () => (await actionAt(page, 451))?.type).toBe('ChooseMode');
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -1032,6 +1032,8 @@ describe('phone portrait UI', () => {
         expect(await page.getByRole('dialog').count()).toBe(0);
       }
       await expect.poll(saved, { timeout: 4000 }).toMatchObject(expected);
+      // Chromium drops a tap sent right after a drag, sooner than a person would lift and tap again.
+      await page.waitForTimeout(400);
       if (name === 'planeswalker' || name === 'controller') {
         expect(await saved()).toEqual(expected);
         if (name === 'planeswalker') {
@@ -1460,7 +1462,7 @@ describe('phone portrait UI', () => {
     });
 
     it('puts the two chosen cards of Dig Through Time into the hand', async () => {
-      const g = await openSave(effectSave(2, 1053, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      const g = await openSave(effectSave(7, 523, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
       await g.page.locator('.hand .can [data-name="Dig Through Time"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
       await g.page.locator('.sheet button.primary:enabled').first().tap();
       await g.resolve(g.sheet(/Dig Through Time — choose 2/));
