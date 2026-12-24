@@ -12,11 +12,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 
-6. Filter lands and the {1}, {T} two-mana lands make one mana, without the colour change.
-7. Path of Ancestry scries as the spell is cast, not as it resolves.
-8. Spinerock Knoll counts life loss as damage.
-9. Bojuka Bog targets an opponent only, not yourself (bots must not exile their own graveyard if this changes).
-10. Mana with spending limits (Avengers Tower, Haven of the Spirit Dragon, Plaza of Heroes, Secluded Courtyard, Unclaimed Territory, Villainous Hideout) taps by hand only for {C}: the mana pool does not remember spending limits.
+6. ~~Filter lands and the {1}, {T} two-mana lands make one mana, without the colour change.~~ Done in v0.67.0.
+7. ~~Path of Ancestry scries as the spell is cast, not as it resolves.~~ Done in v0.67.0.
+8. ~~Spinerock Knoll counts life loss as damage.~~ Done in v0.67.0.
+9. ~~Bojuka Bog targets an opponent only, not yourself (bots must not exile their own graveyard if this changes).~~ Done in v0.67.0.
+10. ~~Mana with spending limits (Avengers Tower, Haven of the Spirit Dragon, Plaza of Heroes, Secluded Courtyard, Unclaimed Territory, Villainous Hideout) taps by hand only for {C}: the mana pool does not remember spending limits.~~ Done in v0.67.0.
 
 ## Engine: not built
 
@@ -38,7 +38,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
     - Ruin Grinder (`may:wheel`): RevivalTranceFinalFantasyVi_FIC, seed 9, action 499.
     - Chekov (`name:chekov`): LandingParty_TRC, seed 1, action 582.
     - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 6, action 813.
-17. The phone test "mobile drag handles attack and cancels off target" fails on the base branch too.
+17. The phone tests "mobile drag handles attack and cancels off target" (sometimes) and "mobile drag handles controller and cancels off target" (always) fail on the base branch too.
 18. The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.
 
 ## UI (Codex, `codex-handoff.md`)

@@ -38,7 +38,7 @@
   import ManaDisplay from './ManaDisplay.svelte';
   import CardTile from './CardTile.svelte';
   import type { Library } from './data';
-  import { abilityText, costText, cyclingText, escalateText, rulesSummary, targetLabel } from './describe';
+  import { abilityText, costText, cyclingText, escalateText, rulesSummary, tapLong, tapShort, targetLabel } from './describe';
   import { objectStatus } from './status';
   import { HUMAN, type Session } from './session';
   import Sheet from './Sheet.svelte';
@@ -554,7 +554,7 @@
       case 'Discard': return 'Discard this card';
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';
-      case 'TapMana': return `Tap for ${a.color === 'C' ? 'colourless mana' : `{${a.color}}`}`;
+      case 'TapMana': return tapLong(gs, a);
       case 'Ninjutsu': {
         const att = gs.combat?.attackers.find((x) => x.id === a.attacker);
         return `Ninjutsu ${costText(obj(a.id).def.ninjutsu ?? { generic: 0 })}: return ${short(obj(a.attacker))} to your hand; ${short(obj(a.id))} enters tapped and attacking ${att ? names[att.target] : ''}`.trim();
@@ -2020,7 +2020,10 @@
         <div class="landcell">
           <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} note={o.tapped ? 'tapped' : ''} onclick={() => tapCard(o.id, list.map((x) => x.id))} />
           {#each auras as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>✦ {a.def.name}</button>{/each}
-          {#each taps as a (a.color)}<button class="small tapbtn" onclick={() => act(a)}>Tap {a.color === 'C' ? '◇' : a.color}</button>{/each}
+          {#each taps as a (JSON.stringify(a))}<button class="small tapbtn" onclick={() => act(a)}>Tap {tapShort(gs, a)}</button>{/each}
+          {#if !o.tapped && o.def.mana?.filter && sheet.zone === HUMAN && !taps.some((a) => a.pay !== undefined)}
+            <small class="dim" data-testid="filter-hint">Two mana: first tap {o.def.mana.filter === 'generic' ? 'another source' : `a source of ${o.def.mana.colors.join(' or ')}`} into your pool</small>
+          {/if}
         </div>
       {/each}
     </div>

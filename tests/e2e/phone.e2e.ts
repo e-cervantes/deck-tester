@@ -263,7 +263,7 @@ describe('phone portrait UI', () => {
   it("orders Ponder's cards: yes/no sheet, then Confirm waits for every card to be ticked", async () => {
     // Landing Party in all four seats: our Ponder asks whether to shuffle (the 5-game soak stalled on its order sheet).
     const { ctx, page, errors } = await newContext();
-    const save = effectSave(3, 345, 'LandingParty_TRC');
+    const save = effectSave(3, 349, 'LandingParty_TRC');
     const start = JSON.parse(save).actions.length as number;
     await page.addInitScript((game: string) => {
       localStorage.setItem('deck-tester:current-game', game);
@@ -358,7 +358,7 @@ describe('phone portrait UI', () => {
   });
 
   it('labels basic landcycling and puts the chosen land in hand', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(3, 8, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
+    const { page, ctx, errors } = await openHandChoice(effectSave(3, 36, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
     await page.getByRole('button', { name: /^Basic landcycling/ }).tap({ timeout: 4000 });
     const land = page.getByTestId('search-options').locator('button.primary').first();
     await land.waitFor({ timeout: 7000 });
@@ -557,7 +557,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 322, 'LimitBreakFinalFantasyVii_FIC'));
+    }, effectSave(3, 334, 'LimitBreakFinalFantasyVii_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     await page.getByTestId('my-support').locator('[data-name="Behemoth Sledge"]').tap({ timeout: 5000 });
@@ -567,7 +567,7 @@ describe('phone portrait UI', () => {
     await targets.filter({ hasText: 'Bugenhagen' }).tap();
     await page.getByTestId('confirm-target').tap();
     expect(await page.locator('.toast').allTextContents()).toEqual([]);
-    expect(await actionAt(page, 322)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
+    expect(await actionAt(page, 334)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
     const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
     if (await pass.isVisible()) await pass.tap();
     await page.locator('.my-half [data-oids="15"] .attached [data-name="Behemoth Sledge"]').waitFor({ timeout: 5000 });
@@ -702,16 +702,16 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(245, 532, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(27, 458, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const lane = page.locator('.my-half .crit');
     const cards = lane.locator('.battlefield');
     await cards.first().waitFor({ timeout: 5000 });
     expect(await cards.count()).toBe(7);
-    const plant = lane.locator('[data-name="Rampant Rejuvenator"]');
-    expect(await plant.locator('.bonus').innerText()).toBe('+4');
-    expect(await plant.locator('.pt').innerText()).toBe('4/4');
+    const tidus = lane.locator('[data-name="Tidus, Yuna\'s Guardian"]');
+    expect(await tidus.locator('.bonus').innerText()).toBe('+5');
+    expect(await tidus.locator('.pt').innerText()).toBe('8/8');
     for (const [width, height] of [[390, 780], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
       await page.screenshot({ path: `${SHOTS}/crowded-${width}.png` });
@@ -740,8 +740,9 @@ describe('phone portrait UI', () => {
     await swipe('touchEnd');
     await expect.poll(() => lane.evaluate((el: HTMLElement) => el.scrollLeft)).toBeGreaterThan(0);
     await expect.poll(() => lane.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--offset')))).toBeGreaterThan(0);
+    const last = await cards.last().evaluate((el: HTMLElement) => (el.closest('[data-name]') ?? el.querySelector('[data-name]'))!.getAttribute('data-name')!);
     await cards.last().tap({ timeout: 4000 });
-    await page.getByRole('dialog', { name: 'Rampant Rejuvenator' }).waitFor({ timeout: 4000 });
+    await page.getByRole('dialog', { name: last }).waitFor({ timeout: 4000 });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -998,7 +999,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 461, 'TemurRoar_TDC'));
+    }, effectSave(3, 452, 'TemurRoar_TDC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const life = await page.getByTestId('my-life').textContent();
@@ -1008,11 +1009,113 @@ describe('phone portrait UI', () => {
     expect((await cell.locator('.tapbtn').allTextContents()).map((t: string) => t.trim()).sort()).toEqual(['Tap G', 'Tap U', 'Tap ◇']);
     await cell.getByRole('button', { name: 'Tap ◇' }).tap();
     await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
-    expect(await actionAt(page, 461)).toMatchObject({ type: 'TapMana', color: 'C' });
+    expect(await actionAt(page, 452)).toMatchObject({ type: 'TapMana', color: 'C' });
     expect(await page.getByTestId('my-life').textContent()).toBe(life);
     expect(await page.locator('.toast').allTextContents()).toEqual([]);
     expect(errors).toEqual([]);
     await ctx.close();
+  });
+
+  /** Open a seeded game on the phone at our decision, images off. */
+  async function openLands(save: string) {
+    const c = await newContext({ viewport: { width: 390, height: 780 } });
+    await c.page.addInitScript((s: string) => {
+      localStorage.setItem('deck-tester:current-game', s);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, save);
+    await c.page.goto(URL);
+    await c.page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    await c.page.getByTestId('game').waitFor();
+    const land = async (name: string) => {
+      await c.page.getByTestId('my-resources').locator(`[data-name="${name}"]`).first().tap({ timeout: 5000 });
+      await c.page.getByTestId('land-view').waitFor();
+      return c.page.getByTestId('land-view');
+    };
+    const clean = async () => {
+      expect(await c.page.locator('.toast').allTextContents()).toEqual([]);
+      expect(c.errors).toEqual([]);
+      await c.ctx.close();
+    };
+    return { ...c, land, clean };
+  }
+  const labels = async (view: any) => (await view.locator('.tapbtn').allTextContents()).map((t: string) => t.trim());
+
+  it('taps a filter land by hand: {C} alone, two mana once the pool can pay', async () => {
+    // Scions & Spellcraft in all four seats: our main phase with an untapped Sunken Ruins and an Island or Swamp.
+    const { page, land, clean } = await openLands(effectSave(1, 80, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+    let view = await land('Sunken Ruins');
+    expect(await labels(view)).toEqual(['Tap ◇']);
+    expect(await view.getByTestId('filter-hint').textContent()).toContain('first tap a source of U or B');
+    await page.locator('.sheet button[aria-label=Close]').first().tap();
+    const basic = (await page.getByTestId('my-resources').locator('[data-name="Swamp"]').count()) ? ['Swamp', 'B'] : ['Island', 'U'];
+    view = await land(basic[0]!);
+    await view.getByRole('button', { name: `Tap ${basic[1]}`, exact: true }).first().tap();
+    await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
+    view = await land('Sunken Ruins');
+    expect(await labels(view)).toEqual(['Tap ◇', `Tap ${basic[1]} → U U`, `Tap ${basic[1]} → U B`, `Tap ${basic[1]} → B B`]);
+    await view.getByRole('button', { name: `Tap ${basic[1]} → U B` }).tap();
+    await page.waitForFunction(() => document.querySelector('[data-testid=my-pool]')?.textContent?.includes('2'), undefined, { timeout: 3000 });
+    expect(await actionAt(page, 81)).toMatchObject({ type: 'TapMana', color: 'U', color2: 'B', pay: basic[1] });
+    await clean();
+  });
+
+  it('taps a {1}, {T} land by hand only with mana in the pool', async () => {
+    // We Are the Borg in all four seats: our main phase with an untapped Skycloud Expanse and a basic land.
+    const { page, land, clean } = await openLands(effectSave(1, 65, 'WeAreTheBorg_TRC'));
+    let view = await land('Skycloud Expanse');
+    expect(await labels(view)).toEqual([]);
+    expect(await view.getByTestId('filter-hint').textContent()).toContain('first tap another source');
+    await page.locator('.sheet button[aria-label=Close]').first().tap();
+    let paid = '';
+    for (const [name, c] of [['Swamp', 'B'], ['Island', 'U'], ['Plains', 'W']] as const) {
+      if (!(await page.getByTestId('my-resources').locator(`[data-name="${name}"]`).count())) continue;
+      view = await land(name);
+      await view.getByRole('button', { name: `Tap ${c}`, exact: true }).first().tap();
+      paid = c;
+      break;
+    }
+    await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
+    view = await land('Skycloud Expanse');
+    expect(await labels(view)).toEqual([`Tap ${paid} → W U`]);
+    await view.locator('.tapbtn').tap();
+    await page.waitForFunction(() => document.querySelector('[data-testid=my-pool]')?.textContent?.includes('2'), undefined, { timeout: 3000 });
+    expect(await actionAt(page, 66)).toMatchObject({ type: 'TapMana', color: 'W', color2: 'U', pay: paid });
+    await clean();
+  });
+
+  it('taps Villainous Hideout for a colour that only Villains can use', async () => {
+    // Doom Prevails in all four seats: our main phase with an untapped Villainous Hideout.
+    const { page, land, clean } = await openLands(effectSave(5, 562, 'DoomPrevails_MSC'));
+    const view = await land('Villainous Hideout');
+    expect((await labels(view)).sort()).toEqual(['Tap B (Villain)', 'Tap R (Villain)', 'Tap U (Villain)', 'Tap ◇']);
+    await view.getByRole('button', { name: 'Tap B (Villain)' }).tap();
+    await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
+    expect(await actionAt(page, 562)).toMatchObject({ type: 'TapMana', color: 'B', limited: true });
+    await page.getByTestId('my-mana').tap();
+    expect(await page.getByTestId('pool-limited').textContent()).toContain('Villain only');
+    await clean();
+  });
+
+  it('scries with Path of Ancestry while the creature spell is still on the stack', async () => {
+    // The Fantastic Four in all four seats: the trigger resolves before the spell.
+    const { page, clean } = await openLands(effectSave(2, 123, 'TheFantasticFour_MSC'));
+    await page.getByTestId('scry-top').tap({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await actionAt(page, 123)).toMatchObject({ type: 'ScryChoice', top: true });
+    await clean();
+  });
+
+  it('Bojuka Bog offers every player, yourself included', async () => {
+    // Wretched Ranks in all four seats: our Bojuka Bog's trigger waits for its target.
+    const { page, clean } = await openLands(effectSave(4, 355, 'WretchedRanks_FDC'));
+    const choice = page.getByTestId('target-choice');
+    await choice.waitFor({ timeout: 5000 });
+    const options = choice.locator('button.primary');
+    expect(await options.count()).toBe(4);
+    await options.filter({ hasText: /you/i }).first().tap();
+    await page.waitForTimeout(300);
+    expect(await actionAt(page, 355)).toMatchObject({ type: 'ChooseTarget', target: { t: 'player', id: 0 } });
+    await clean();
   });
 
   for (const [result, seed, steps, spells] of [['Victory', 11, 502, 9], ['Defeat', 7, 423, 4]] as const) {

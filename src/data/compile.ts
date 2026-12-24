@@ -415,7 +415,7 @@ function parseSentence(raw: string): Parsed | null {
   if (/^Dragons you control get \+1\/\+0 until end of turn$/.test(t)) return { effects: [{ k: 'pumpAll', power: 1, toughness: 0, filter: { subtype: 'Dragon' } }] };
   if (/^each opponent sacrifices a creature(?: of their choice)?$/i.test(t) || /^each other player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'eachOpp' }] };
   if (/^each player sacrifices a creature(?: of their choice)?$/i.test(t)) return { effects: [{ k: 'sacrifice', who: 'each' }] };
-  if (/^exile target player's graveyard$/i.test(t)) return { target: 'opponent', effects: [{ k: 'exileGraveyard' }] };
+  if (/^exile target player's graveyard$/i.test(t)) return { target: 'player', effects: [{ k: 'exileGraveyard' }] };
   if ((m = /^(?:~|it) deals (\d+) damage to each (non-([A-Z][a-z]+) )?creature$/.exec(t))) {
     return { effects: [{ k: 'sweep', n: Number(m[1]), ...(m[3] ? { filter: { notSubtype: m[3] } } : {}) }] };
   }
@@ -4601,13 +4601,13 @@ export function compileCard(raw: RawCard): Compiled {
       mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, pain: true };
       continue;
     }
-    // Filter lands and "{1}, {T}: Add two": a net gain of one mana of either colour.
+    // Filter lands ({C} too) and "{1}, {T}: Add two": the player pays one mana for two of these colours.
     if (type === 'land' && (m = /^\{([WUBRG])\/([WUBRG])\}, \{T\}: Add \{\1\}\{\1\}, \{\1\}\{\2\}, or \{\2\}\{\2\}\.?$/.exec(line))) {
-      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1 };
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, filter: 'hybrid' };
       continue;
     }
     if (type === 'land' && (m = /^\{1\}, \{T\}: Add \{([WUBRG])\}\{([WUBRG])\}\.?$/.exec(line)) && m[1] !== m[2]) {
-      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1 };
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, filter: 'generic' };
       continue;
     }
     if (type === 'land' && /^\{T\}: Add one mana of any color that a land an opponent controls could produce\.?$/i.test(line)) {

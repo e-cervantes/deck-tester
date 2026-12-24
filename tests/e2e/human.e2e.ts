@@ -302,7 +302,11 @@ async function playGame(g: number): Promise<string | null> {
           if (a.type === 'Attack' && a.pw !== undefined && humanActs.has(i)) {
             decided.AttackPlaneswalker = (decided.AttackPlaneswalker ?? 0) + 1;
           }
-          if (!['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type) && humanActs.has(i)) decided[a.type] = (decided[a.type] ?? 0) + 1;
+          if (!['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type) && humanActs.has(i)) {
+            // Mana from filter lands and mana with a spending limit are counted apart.
+            const kind = a.type === 'TapMana' && a.pay !== undefined ? 'TapMana(filter)' : a.type === 'TapMana' && a.limited ? 'TapMana(limited)' : a.type;
+            decided[kind] = (decided[kind] ?? 0) + 1;
+          }
         }
         lastCount = session.actions.length;
         idleHuman = 0;

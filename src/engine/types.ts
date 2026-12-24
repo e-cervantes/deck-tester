@@ -1393,6 +1393,19 @@ export interface Activated extends Ability {
   suspend?: number;
 }
 
+/** One mana in a pool that remembers where it came from. */
+export interface PoolTag {
+  color: Color | 'C';
+  /** The permanent that made it. */
+  from: number;
+  /** Spendable only on spells that match (a chosen creature type is already filled in). Omitted: on anything. */
+  only?: CardFilter;
+  /** `only` mana that also pays abilities of a matching source. */
+  abilities?: boolean;
+  /** Made by Path of Ancestry: scry 1 when it is spent on a creature spell sharing a type with your commander. */
+  ancestry?: boolean;
+}
+
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
 export interface ManaSource {
   /** Tapping it also mills this many cards (Millikin, The Warring Triad). */
@@ -1402,6 +1415,11 @@ export interface ManaSource {
   anyFor?: CardFilter;
   /** The anyFor mana also pays abilities of a matching source (Avengers Tower, Villainous Hideout, Secluded Courtyard). */
   anyForAbilities?: boolean;
+  /**
+   * Its coloured mana needs mana first. 'hybrid' (Fetid Heath): {T} for {C}, or pay one mana of either of `colors` and tap for
+   * two mana in any mix of them. 'generic' (Skycloud Expanse): pay {1} and tap for one mana of each of `colors`; nothing without it.
+   */
+  filter?: 'hybrid' | 'generic';
   /** A Dragon creature spell paid with this mana gains haste. */
   hasteDragon?: boolean;
   any?: boolean;
@@ -2070,7 +2088,7 @@ export interface Player {
    * Mana the player tapped for by hand (TapMana), spent before any other source. It empties when the
    * step changes: it only counts while `turn` and `step` match the game's.
    */
-  pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step; /** Stays until end of turn (Savage Ventmaw). */ allTurn?: boolean };
+  pool?: { mana: Partial<Record<Color | 'C', number>>; turn: number; step: Step; /** Stays until end of turn (Savage Ventmaw). */ allTurn?: boolean; /** Mana that remembers its source: spending limits and Path of Ancestry. */ tagged?: PoolTag[] };
   /** Cards drawn this turn. */
   drawsThisTurn: number;
   /** Cards discarded this turn (mayhem, "if you discarded a card this turn"). */
@@ -2502,7 +2520,17 @@ export type Action =
   /** Choose the land a library search finds, by name; without `name`, find nothing and stop searching. */
   | { type: 'SearchChoice'; name?: string }
   /** Tap a mana source by hand: its mana goes to your pool until the step ends. Not listed by legalActions (see manaActions). */
-  | { type: 'TapMana'; id: number; color: Color | 'C' }
+  | {
+      type: 'TapMana';
+      id: number;
+      color: Color | 'C';
+      /** Filter lands: the second mana made. */
+      color2?: Color;
+      /** Filter lands: the mana from your pool that pays for it. */
+      pay?: Color | 'C';
+      /** The mana keeps the land's spending limit (Haven of the Spirit Dragon, Avengers Tower). */
+      limited?: true;
+    }
   /** Take back a declared attacker (before attacks are done). Listed by undoActions, not legalActions. */
   | { type: 'Unattack'; id: number }
   /** Take back a declared block (before blocks are done). Listed by undoActions, not legalActions. */

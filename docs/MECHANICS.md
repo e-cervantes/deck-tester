@@ -288,7 +288,7 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
   - passing priority when that is the only action, unless an opponent's spell targets something or aims at you or yours (the player sees it first);
   - "Done blocking" or "Done attacking" when it is the only action. On mobile, the game waits for confirmation while the engine offers an undo, including after a reload.
 - **Hand size:** at cleanup the active player discards down to seven (a discard choice, section 5).
-- **Mana pool:** mana tapped by hand (`TapMana`) stays in `Player.pool` until the step changes; costs spend it first.
+- **Mana pool:** mana tapped by hand (`TapMana`) stays in `Player.pool` until the step changes; costs spend it first. Mana with a spending limit, and Path of Ancestry's, is kept in `pool.tagged` with its source (`poolTagged`).
 
 ## 3. Playing cards and abilities
 
@@ -327,18 +327,19 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 **When they enter**
 - Gain life: Kazandu Refuge, Rugged Highlands, Earth, Sector 001, Risa and Vulcan (1); Radiant Fountain (2); Seraph Sanctuary (1, and 1 more whenever an Angel you control enters).
 - Scry 1: Temple of Abandon, Enlightenment, Malice, Mystery and Plenty.
-- Bojuka Bog: exile target player's graveyard.
+- Bojuka Bog: exile target player's graveyard (any player, you included; the engine's pick is the opponent with the largest one).
 - Witch's Cottage: if it entered untapped, you may put target creature card from your graveyard on top of your library.
 - Choose a creature type: Secluded Courtyard, Unclaimed Territory. Choose a colour: Temple of the Dragon Queen. The controller picks from a list (up-to kind `name`, goal `chosen`).
-- Hideaway 4: Mosswort Bridge (play the hidden card if creatures you control have total power 10 or more) and Spinerock Knoll (if an opponent was dealt 7 or more damage this turn).
+- Hideaway 4: Mosswort Bridge (play the hidden card if creatures you control have total power 10 or more) and Spinerock Knoll (if an opponent was dealt 7 or more damage this turn; life loss does not count).
 
 **Special mana**
 - Pain lands ({C} is free, a colour costs 1 damage; tapping one by hand offers both): Battlefield Forge, Brushland, Karplusan Forest, Shivan Reef, Sulfurous Springs, Underground River, Yavimaya Coast.
-- Filter lands ({hybrid}, {T}: two mana): Fetid Heath, Fire-Lit Thicket, Flooded Grove, Graven Cairns, Rugged Prairie, Sunken Ruins.
-- {1}, {T}: two mana of two colours: Darkwater Catacombs, Desolate Mire, Mossfire Valley, Overflowing Basin, Shadowblood Ridge, Skycloud Expanse, Sungrass Prairie, Sunscorched Divide.
-- Your commander's colours: Command Tower; Path of Ancestry (scry 1 when its mana casts a creature that shares a creature type with your commander).
+- Filter lands ({T}: {C}; or {hybrid}, {T}: two mana in any mix of the two colours; `ManaSource.filter` `hybrid`): Fetid Heath, Fire-Lit Thicket, Flooded Grove, Graven Cairns, Rugged Prairie, Sunken Ruins.
+- {1}, {T}: one mana of each of two colours, and nothing without the {1} (`ManaSource.filter` `generic`): Darkwater Catacombs, Desolate Mire, Mossfire Valley, Overflowing Basin, Shadowblood Ridge, Skycloud Expanse, Sungrass Prairie, Sunscorched Divide.
+- Paying a cost uses as few filter lands as it can, and mana made beyond the cost stays in the pool. By hand, a filter land's two-mana buttons appear once the pool holds mana that can pay for it (`TapMana` with `pay` and `color2`); until then the land view says what to tap first.
+- Your commander's colours: Command Tower; Path of Ancestry (when its mana, tapped now or from the pool, casts a creature that shares a creature type with your commander, a trigger goes on the stack above the spell: scry 1).
 - Exotic Orchard: any colour a land an opponent controls could produce.
-- Any colour, for some spells only: Haven of the Spirit Dragon (Dragon creature spells), Plaza of Heroes (legendary spells, or a colour among your legendary permanents), Secluded Courtyard and Unclaimed Territory (the chosen creature type), Avengers Tower (Heroes), Villainous Hideout (Villains). Avengers Tower, Villainous Hideout and Secluded Courtyard also pay abilities of a matching source (`anyForAbilities`).
+- Any colour, for some spells only: Haven of the Spirit Dragon (Dragon creature spells), Plaza of Heroes (legendary spells, or a colour among your legendary permanents), Secluded Courtyard and Unclaimed Territory (the chosen creature type), Avengers Tower (Heroes), Villainous Hideout (Villains). Avengers Tower, Villainous Hideout and Secluded Courtyard also pay abilities of a matching source (`anyForAbilities`). Tapped by hand, such a colour keeps its limit in the pool (`TapMana.limited`, `PoolTag.only`); the {C} has none.
 - Conditional: Spire of Industry (pay 1 life for any colour while you control an artifact), Temple of the False God ({C}{C} with five or more lands), Baxter Building ({4}, {T}: four mana in any combination of colours).
 
 **Sacrifice to fetch a land**
@@ -368,12 +369,8 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 - Darksteel Citadel: indestructible. Reliquary Tower: no maximum hand size.
 
 **How this engine plays them differently**
-- Filter lands and the {1}, {T} two-mana lands act as one land making one mana: the same amount, without the colour change.
-- Path of Ancestry scries as the creature spell is cast, not as it resolves.
-- Spinerock Knoll counts life loss as damage dealt.
 - Hideaway: the engine picks the hidden card (the most expensive nonland permanent card, else a land), and playing it puts it onto the battlefield instead of casting it, so an instant or sorcery is never hidden.
-- Bojuka Bog targets an opponent only, not yourself.
-- Mana that may only be spent on some spells or abilities is paid straight from the land when a matching spell or ability is paid for. Tapping such a land by hand (`TapMana`) offers only its {C}, because the mana pool does not remember spending limits.
+- "Any colour" means the colours of your commander's identity.
 
 ## 4. Targets
 

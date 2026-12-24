@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Action, GameState, Player } from '../engine';
-  import { manaAvailable, poolOf } from '../engine';
+  import { manaAvailable, poolOf, poolTagged } from '../engine';
+  import { limitWords, tapLong, tapShort } from './describe';
 
   let { gs, player, prefix, details = false, actions = [], onTap, onOpen }: {
     gs: GameState;
@@ -15,8 +16,14 @@
   const colors = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
   const labels = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
   const ready = $derived(manaAvailable(gs, player.id));
-  const pool = $derived(poolOf(gs, player));
-  const floating = $derived(colors.reduce((n, c) => n + (pool[c] ?? 0), 0));
+  const tagged = $derived(poolTagged(gs, player));
+  const limited = $derived(tagged.filter(t => t.only));
+  const pool = $derived.by(() => {
+    const all = { ...poolOf(gs, player) };
+    for (const t of tagged) if (!t.only) all[t.color] = (all[t.color] ?? 0) + 1;
+    return all;
+  });
+  const floating = $derived(colors.reduce((n, c) => n + (pool[c] ?? 0), 0) + limited.length);
   const available = $derived(colors.filter(c => ready.colors[c]));
 </script>
 
@@ -51,6 +58,7 @@
       <span>In pool</span><strong data-testid="pool-total">{floating}</strong>
       <div class="options">
         {#each colors as c}{#if pool[c]}<span>{@render gem(c)} {pool[c]}</span>{/if}{/each}
+        {#each limited as t}<span data-testid="pool-limited">{@render gem(t.color)} {limitWords(t.only)} only</span>{/each}
       </div>
     </section>
   </div>
@@ -66,7 +74,8 @@
         </div>
         {#each actions as a}
           {#if a.type === 'TapMana' && a.id === id}
-            <button onclick={() => onTap?.(a)} aria-label={`Tap ${source.def.name} for ${labels[a.color]}`}>Tap {@render gem(a.color)}</button>
+            <button onclick={() => onTap?.(a)} aria-label={a.pay !== undefined || a.limited ? `${source.def.name}: ${tapLong(gs, a)}` : `Tap ${source.def.name} for ${labels[a.color]}`}>
+              Tap {#if a.pay !== undefined || a.limited}{tapShort(gs, a)}{:else}{@render gem(a.color)}{/if}</button>
           {/if}
         {/each}
       </div>
