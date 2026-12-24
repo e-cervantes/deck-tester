@@ -992,6 +992,29 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('taps a pain land for colourless mana without damage', async () => {
+    const { ctx, page, errors } = await newContext({ viewport: { width: 390, height: 780 } });
+    // Temur Roar in all four seats: our main phase with an untapped Yavimaya Coast.
+    await page.addInitScript((save: string) => {
+      localStorage.setItem('deck-tester:current-game', save);
+      localStorage.setItem('deck-tester:images', 'off');
+    }, effectSave(3, 461, 'TemurRoar_TDC'));
+    await page.goto(URL);
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    const life = await page.getByTestId('my-life').textContent();
+    await page.getByTestId('my-resources').locator('[data-name="Yavimaya Coast"]').first().tap({ timeout: 5000 });
+    const view = page.getByTestId('land-view');
+    const cell = view.locator('.landcell').filter({ has: page.getByRole('button', { name: 'Tap ◇' }) }).first();
+    expect((await cell.locator('.tapbtn').allTextContents()).map((t: string) => t.trim()).sort()).toEqual(['Tap G', 'Tap U', 'Tap ◇']);
+    await cell.getByRole('button', { name: 'Tap ◇' }).tap();
+    await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
+    expect(await actionAt(page, 461)).toMatchObject({ type: 'TapMana', color: 'C' });
+    expect(await page.getByTestId('my-life').textContent()).toBe(life);
+    expect(await page.locator('.toast').allTextContents()).toEqual([]);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   for (const [result, seed, steps, spells] of [['Victory', 11, 502, 9], ['Defeat', 7, 423, 4]] as const) {
     it(`shows a ${result} summary after resuming and resets the pod for a rematch`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
