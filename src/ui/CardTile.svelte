@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getInspector } from './inspection';
-  import type { CardDef } from '../engine';
+  import { counterKind, type CardDef } from '../engine';
   import { costText } from './describe';
   import { images, tokenKey } from './images';
 
@@ -37,12 +37,13 @@
   const isC = $derived(creature ?? def.type === 'creature');
   const mobileField = $derived(fullCard && battlefield);
   const progress = $derived(def.station ? `${charge ?? 0}/${def.station.at}` : charge);
+  const kind = $derived(mobileField && !def.station && charge !== undefined ? counterKind(def) : undefined);
   const description = $derived(mobileField ? [
     commander && 'Commander', tapped && 'Tapped', count > 1 && `${count} copies`,
     isC && `${power ?? def.power}/${(toughness ?? def.toughness) - damage}`,
     counters && `+${counters} counters`, shield && `${shield} shield counters`,
     loyalty !== undefined && `${loyalty} loyalty`,
-    progress !== undefined && `${def.station ? 'Station' : 'Counters'} ${progress}`, note,
+    progress !== undefined && (kind ? `${progress} ${kind} ${charge === 1 ? 'counter' : 'counters'}` : `${def.station ? 'Station' : 'Counters'} ${progress}`), note,
   ].filter(Boolean).join(', ') : undefined);
   // Power/toughness above or below the printed card shows in green or red.
   const pt = $derived.by(() => {
@@ -118,7 +119,7 @@
     {#if !src}<span class="name">{def.name}</span>{/if}
     <span class="readout">
       {#if loyalty !== undefined}<span class="loyalty" data-testid="loyalty">◆ {loyalty}</span>{/if}
-      {#if progress !== undefined}<span class="charge" data-testid="charge">{progress}</span>{/if}
+      {#if progress !== undefined}<span class="charge" data-testid="charge">{kind ? `${progress} ${kind}` : progress}</span>{/if}
       {#if counters > 0}<span class="bonus">+{counters}</span>{/if}
       {#if isC}<span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>{/if}
     </span>
@@ -241,6 +242,7 @@
   .tile.fullCard .readout .pt { font-size: clamp(8px, 25cqw, 12px); }
   .markers svg { display: block; width: 1.2em; height: 1.2em; fill: currentColor; }
   .readout .loyalty { color: #e2d2ff; background: #251939; white-space: nowrap; }
+  .readout .charge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .markers .leader, .readout .charge { color: #ffdd89; }
   .markers .copies { color: #211907; background: #f4d28e; }
   .markers .guard { display: flex; align-items: center; color: #abe4ff; }

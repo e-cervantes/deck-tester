@@ -1,12 +1,19 @@
 # UI handoff (engine → UI)
 
-~~Strikethrough~~ marks completed mobile work through Phase 18. Test instructions and regression saves remain active.
+~~Strikethrough~~ marks completed mobile work through Phase 19. Test instructions and regression saves remain active.
 
 ## Open mobile work
 
-- Show copy badges, target-specific activation prices and named counters using the queries in section 14.
 - Review Ward, end-combat prompts and the legend rule in section 13.
 - Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
+
+## ~~Phase 19 · Mobile Equip prices, copies and counter names~~
+
+- ~~Each legal Equip target shows the engine quote. Selecting another target updates the confirm button.~~
+- ~~Spell and ability copies are marked on the stack and in the card sheet. The target sheet identifies the original target.~~
+- ~~Battlefield chips and details identify named counters. Station keeps its progress fraction.~~
+
+Regression saves use the same fully supported deck in all seats. Limit Break (seed 8, actions 134 and 216) offers free Equip and mixed prices. The Fantastic Four shows Deep Analysis (3, 368), Recurring Insight (10, 576) and Mister Fantastic (26, 300, activate to copy Namor twice). We Are the Borg (4, 206), Draconic Destruction (12, 152) and Calling All Angels (10, 322) cover quest, gold and page counters.
 
 ## ~~Phase 18 · Mobile priority windows and stops~~
 
@@ -74,7 +81,7 @@ Codex owns mobile browser UI, UX and browser tests. Claude owns engine rules, ca
 | Sections 1–6 | See the v0.42 follow-up below. ~~Typhoid Mary reminder~~ shipped in Phase 15. Additional human choices require engine support. |
 | Sections 7 and 11 | ~~Bot continuation, mode confirmation and Pay X were fixed in #41 and #49. #50 fixed Equip confirmation and overlapping stack entries.~~ Keep the regression tests. |
 | Section 8 | ~~Mobile now warns about Menace during blocking and calls out a missing second blocker.~~ |
-| Section 9 | ~~Most status and cast labels shipped in #46.~~ Copy badges and accurate discounted Equip prices await engine data. |
+| Section 9 | ~~Most status and cast labels shipped in #46.~~ ~~Copy badges and discounted Equip prices shipped in Phase 19.~~ |
 | Section 10 | ~~Mobile now shows Station actions and progress, current creature status, counters, linked counts, delayed moves and player effects. The choice sheet names the new effects and identifies graveyard and exile candidates. Suspend and targeted discard actions have distinct labels.~~ |
 
 **Open mobile work.** Add mobile controls when Claude returns new engine choices. Keep hidden information private.
@@ -223,10 +230,10 @@ Sections 1–6 below preserve the original handoff. The following changes are in
 
 ## 14. From v0.57.0: the claude-handoff.md queries and choices
 
-- **Activation prices:** `activationQuote(state, action)` returns `{ mana, life? }` for a legal `Activate` (its target and X included), after every reduction. Show it when the player picks an Equip target: two targets can cost different amounts (Helitrooper).
+- ~~**Activation prices:** `activationQuote(state, action)` returns `{ mana, life? }` for a legal `Activate` (its target and X included), after every reduction. Show it when the player picks an Equip target: two targets can cost different amounts (Helitrooper).~~
 - **Station:** `explainUnavailable` now says a Spacecraft needs another untapped creature with power 1 or more.
-- **Copies:** `StackItem.copy` (`{ of: 'spell' | 'ability', from }`) marks copies; the stack panel can say "Copy of …". A copy with one target asks its controller through the usual target sheet (`targetAsks`), keeping the original's target first.
-- **Counter kinds:** `counterKind(def)` names what `GameObject.charge` holds (`charge`, `time`, `quest`, `soul`, `page`, …) for the counter chip.
+- ~~**Copies:** `StackItem.copy` (`{ of: 'spell' | 'ability', from }`) marks copies; the stack panel can say "Copy of …". A copy with one target asks its controller through the usual target sheet (`targetAsks`), keeping the original's target first.~~
+- ~~**Counter kinds:** `counterKind(def)` names what `GameObject.charge` holds (`charge`, `time`, `quest`, `soul`, `page`, …) for the counter chip.~~
 - **New choices** (all on existing sheets; please check the wording on mobile):
   - Sublime Epiphany is "choose one or more" with a target per mode, like escalate. `Cast.mode` is the mode set minus one (bits: counter spell 1, counter ability 2, bounce 4, copy 8, draw 16).
   - `putBack` up-to kind (Brainstorm): exactly two hand cards, no "Choose none". I disabled Confirm until two are picked and added a prompt in `mobilePrompt`.
