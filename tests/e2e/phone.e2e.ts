@@ -141,13 +141,16 @@ afterAll(async () => {
 
 // Play seeded games of a fully supported precon (all four seats) to a decision just before an effect, then resume in Chromium.
 const DECK = 'ReignOfDragons_FDC';
-function effectSave(seed: number, actions: number, deck = DECK) {
+// `hold`: a card seat 0 keeps in hand, as a person keeps a flash card for combat.
+function effectSave(seed: number, actions: number, deck = DECK, hold?: string) {
   const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
   const session = Session.resume({ v: 1, seed, level: 1, decks: Array(4).fill(deck), actions: [] }, read('cards'), read('decks'));
   const human = makeBot(1, 31);
   for (let i = 0; i < actions; i++) {
-    if (session.state.decider === 0) session.apply(session.autoAction() ?? human(session.state, session.legal()));
-    else session.botStep();
+    if (session.state.decider === 0) {
+      const legal = session.legal().filter((a) => !(hold && a.type === 'Cast' && session.state.objects[a.id]?.def.name === hold));
+      session.apply(session.autoAction() ?? human(session.state, legal));
+    } else session.botStep();
   }
   return JSON.stringify(session.toShared());
 }
@@ -1458,6 +1461,47 @@ describe('phone portrait UI', () => {
       await g.page.getByTestId('name-option').filter({ hasText: 'Reveal until a nonland card' }).tap();
       await g.page.getByTestId('name-done').tap();
       await g.did({ type: 'UpToChoice', x: 2 });
+      await g.done();
+    });
+
+    for (const [seed, index, move] of [[26, 245, true], [151, 196, false]] as const) {
+      it(`Misleading Signpost ${move ? 'sends the attacker at the chosen player' : 'may leave the attack as it is'}`, async () => {
+        const g = await openSave(effectSave(seed, index, 'KeenEngineering_FDC', 'Misleading Signpost'));
+        await g.page.locator('.hand .can [data-name="Misleading Signpost"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+        await g.page.locator('.sheet button.primary:enabled').first().tap();
+        await g.resolve(g.page.getByTestId('name-options'));
+        expect(await g.page.getByTestId('name-prompt').innerText()).toMatch(/^Choose what .+ attacks\.$/);
+        const options = g.page.getByTestId('name-option');
+        const labels = (await options.allInnerTexts()).map((l: string) => l.replace(/\s+/g, ' ').trim());
+        // Seed 26 attacks Bot 1 and seed 151 Bot 2; the attacker's own controller is never offered.
+        expect(labels).toEqual(move ? ['Keep attacking Bot 1', 'Bot 2', 'Bot 3'] : ['Keep attacking Bot 2', 'Bot 1', 'Bot 3']);
+        expect(await g.page.getByTestId('name-done').isDisabled()).toBe(true);
+        if (move) await g.page.screenshot({ path: `${SHOTS}/redirect.png` });
+        await options.nth(move ? 2 : 0).tap();
+        await g.page.getByTestId('name-done').tap();
+        await g.did({ type: 'UpToChoice', x: move ? 2 : 0 });
+        // The combat bar shows where the creature goes now.
+        await g.page.getByTestId('combat').tap({ timeout: 6000 });
+        expect(await g.sheet(/Combat review/).innerText()).toContain(`You → Bot ${move ? 3 : 2}`);
+        await g.done();
+      });
+    }
+
+    it('Tuvok sends a creature attacking you at another player', async () => {
+      const g = await openSave(effectSave(54, 657, 'FederationFleet_TRC', 'Tuvok, Chief Tactical Officer'));
+      await g.page.locator('.hand .can [data-name="Tuvok, Chief Tactical Officer"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.resolve(g.page.getByTestId('upto-option').first());
+      await g.page.getByTestId('upto-option').first().tap();
+      await g.page.getByTestId('upto-done').tap();
+      const options = g.page.getByTestId('name-option');
+      await options.first().waitFor({ timeout: 6000 });
+      const labels = (await options.allInnerTexts()).map((l: string) => l.replace(/\s+/g, ' ').trim());
+      expect(labels[0]).toBe('Keep attacking you');
+      expect(labels).not.toContain('Bot 2');
+      await options.filter({ hasText: 'Bot 1' }).first().tap();
+      await g.page.getByTestId('name-done').tap();
+      await g.did({ type: 'UpToChoice', x: labels.indexOf(labels.find((l: string) => l.endsWith('Bot 1'))!) });
       await g.done();
     });
 

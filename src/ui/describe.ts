@@ -93,7 +93,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'tapMyr': return 'tap any number of Myr for +X/+0 and X damage';
     case 'destroyMvDamaged': return 'destroy permanents with mana value X';
     case 'duplicate': return 'exile target creature and copy its stats';
-    case 'redirect': return 'change who the attacker attacks';
+    case 'redirect': return 'you may choose another player or planeswalker for the creature to attack';
     case 'tapAttached': return 'tap enchanted creature';
     case 'exileSelfFromGy': return 'exile this card from your graveyard';
     case 'allowCast': return 'you may cast the target card this turn';
@@ -259,7 +259,7 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'modeTarget': return '';
     case 'protectAll': return `${e.filter?.artifact ? 'artifact creatures' : 'creatures'} you control gain protection from ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as Record<string, string>)[e.color] ?? e.color} until end of turn`;
     case 'mayEndCombat': return 'if it\'s a combat phase, you may end the combat phase';
-    case 'reselect': return `if it's the declare attackers step, choose up to ${e.n} attacking creatures: each attacks another player instead`;
+    case 'reselect': return `if it's the declare attackers step, choose up to ${e.n} attacking creatures: you may choose what each attacks instead`;
     case 'ward': return 'counter the spell or ability that targeted it unless its controller pays the ward cost';
     case 'connive': return `${e.who === 'self' ? 'this creature connives' : 'it connives'} (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it)`;
     case 'syphon': return 'each other player discards a card; you draw a card for each card discarded this way';

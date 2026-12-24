@@ -95,7 +95,7 @@ Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md
   - Mobile can retire `storedCounterKind` in `Game.svelte`: `charge` is now set on every card it covered. The mobile chips read the same as before.
   - Proliferate adds one counter of each kind, so it now also grows Spacecraft and quest counters. Named counters count as counters for costs and "with a counter on it".
   - Jean-Luc Picard returns `undefined`: his +1/+1 counter is not a named one.
-- **Phase 17, planeswalker attacks that change: both were bugs, both fixed.** A Ninja keeps the planeswalker the returned creature attacked, and `redirect` clears it. The engine still picks the player a redirected creature attacks (the lowest life).
+- **Phase 17, planeswalker attacks that change: both were bugs, both fixed.** A Ninja keeps the planeswalker the returned creature attacked, and `redirect` clears it. Since v0.72.0 the player chooses what a redirected creature attacks.
 - Tests: `tests/engine/handoff2.test.ts`.
 - Seeded phone saves that moved, same situation and deck: The Fantastic Four copy target (10, 576 → 600), We Are the Borg quest counter (4, 206 → 231), Reign of Dragons "choose one" (3, 450 → 451).
 - The drag tests for "attack" and "controller" failed because Chromium drops a tap sent right after a drag. They now pause 400 ms first, like a person. The app was fine.

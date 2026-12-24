@@ -727,3 +727,10 @@ The engine's old pick stays first, so bots play as before except where noted.
 
 - Named counters (gold, page, quest, charge, soul) all live in `GameObject.charge`, apart from +1/+1 counters, and `namedCounters` gives kind and count. Proliferate adds one of each kind. A Ninja keeps the planeswalker it takes over attacking; a redirected attacker drops it.
 - Tests: `tests/engine/handoff2.test.ts`.
+
+## Round 54 – The player chooses what a redirected creature attacks (claude-todo.md item 23)
+
+- **Misleading Signpost, Portal Mage and Tuvok** ask what the creature attacks: any other player than its controller, or one of their planeswalkers, or no change (up-to kind `name`, goal `redirect`). Attack restrictions and costs are ignored, as the rulings say. Tuvok asks for each chosen creature.
+- Signpost and Portal Mage now also work on an opponent's attacker, and trigger only in the declare attackers step (`cond.attackersStep`). Bots take the biggest attacker coming at them and send it at the opponent with the lowest life.
+- Abilities that target an attacking creature respect hexproof and ward (`attackingCreature`).
+- Tests: `tests/engine/redirect.test.ts` and three seeded phone tests. `effectSave` can keep a card in seat 0's hand (`hold`), as a person keeps a flash card for combat.

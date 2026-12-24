@@ -101,13 +101,14 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'>): { te
 }
 
 /** The question a 'name' ask puts, by its goal. */
-export function namePrompt(goal: UpToGoal | undefined): string {
+export function namePrompt(goal: UpToGoal | undefined, subject?: string): string {
   switch (goal) {
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
     case 'chosen': return 'Choose for this permanent as it enters.';
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
+    case 'redirect': return `Choose what ${subject ?? 'the creature'} attacks.`;
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
@@ -122,7 +123,7 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'untap': return 'Untap the permanents you choose.';
     case 'assimilate': return 'Assimilate the card you choose from a graveyard or exile.';
     case 'endCombat': return 'End the combat phase? Attackers and blockers leave combat, and every spell and ability on the stack is exiled.';
-    case 'reselect': return 'Choose up to two attacking creatures. Each one attacks another player instead (not its controller).';
+    case 'reselect': return 'Choose up to two attacking creatures. Then choose what each one attacks instead.';
     case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
     case 'search': return 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
     case 'legend': return 'Legend rule: you control two legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
