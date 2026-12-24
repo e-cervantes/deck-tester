@@ -722,3 +722,8 @@ The engine's old pick stays first, so bots play as before except where noted.
 - Fixes found on the way: free casts from exile no longer allow an X the player could afford but did not pay for (X is 0), nor free kicker or escalate costs; bots dividing damage no longer put more on a creature that already has lethal damage.
 - Known approximations: "divided as you choose" is chosen on resolution, like the other divided damage. With only your own creatures on the battlefield Monstrous Onslaught hits nothing.
 - Tests: `tests/engine/playerpicks.test.ts` and seeded phone tests.
+
+## Round 53 – Named counters and changing planeswalker attacks (Codex Phases 17 and 19)
+
+- Named counters (gold, page, quest, charge, soul) all live in `GameObject.charge`, apart from +1/+1 counters, and `namedCounters` gives kind and count. Proliferate adds one of each kind. A Ninja keeps the planeswalker it takes over attacking; a redirected attacker drops it.
+- Tests: `tests/engine/handoff2.test.ts`.

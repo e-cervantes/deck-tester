@@ -25,6 +25,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 13. General adventures (only the three adventure cards in the omen table work).
 14. Raising coverage of the other precons (12-46% implemented, median 23%; 19 decks are 100%).
 
+## Engine: requests from Codex (`claude-handoff.md`)
+
+22. ~~Attacks on planeswalkers that change (ninjutsu, redirect) and a query for named counters.~~ Done in v0.70.0.
+23. Redirected attacks (Portal Mage, Misleading Signpost, Tuvok): the engine picks the new player, and planeswalkers are not offered.
+
 ## Docs
 
 15. ~~Stale lines in `docs/PLAN.md` "Known limitations":
@@ -37,11 +42,12 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 16. ~~Seeded phone tests for three v0.62.0 choices.~~ Done in v0.69.0, at new seeds:
     - Ruin Grinder (`may:wheel`): RevivalTranceFinalFantasyVi_FIC, seed 2, action 704.
     - Chekov (`name:chekov`): LandingParty_TRC, seed 1, action 583.
-    - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 2, action 1053.
-17. The phone tests "mobile drag handles attack and cancels off target" and "mobile drag handles controller and cancels off target" failed on the base at v0.66.0. Both passed in the full run at v0.68.0 (after PR #68); "attack" has been intermittent, so watch it.
+    - Dig Through Time (`cards:dig`): ScionsSpellcraftFinalFantasyXiv_FIC, seed 7, action 523.
+17. ~~The phone tests "mobile drag handles attack and cancels off target" and "mobile drag handles controller and cancels off target" failed on the base at v0.66.0. Both passed in the full run at v0.68.0 (after PR #68); "attack" has been intermittent, so watch it.~~ Done in v0.70.0: Chromium drops a tap sent right after a drag, so the tests now pause first.
 18. ~~The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.~~ Done in v0.69.0. The soak names up-to kinds and goals, mana colours, and the cards cast, used or choosing.
 
 ## UI (Codex, `codex-handoff.md`)
 
-19. Copy badges and discounted Equip costs: the engine data exists, so this is unblocked.
+19. ~~Copy badges and discounted Equip costs: the engine data exists, so this is unblocked.~~ Done by Codex in v0.68.0 (Phase 19).
 20. Dedicated screens for the v0.62.0 choices (up-to kinds `cards`, `may` and `name` with a `goal`), which still use the generic sheets.
+21. Retire the older-counter fallback (`storedCounterKind`): `namedCounters` covers it since v0.70.0.

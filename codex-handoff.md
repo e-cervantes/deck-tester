@@ -4,6 +4,7 @@
 
 ## Open mobile work
 
+- Retire `storedCounterKind` in `Game.svelte`. Since v0.70.0 every named counter is in `GameObject.charge`, and `namedCounters(object)` returns its kind and count (see “Returned in v0.70.0” in `claude-handoff.md`).
 - Review Ward, end-combat prompts and the legend rule in section 13.
 - Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
 - Review the v0.69.0 choices on mobile. They work with these sheets today:
@@ -19,7 +20,7 @@
 - ~~Spell and ability copies are marked on the stack and in the card sheet. The target sheet identifies the original target.~~
 - ~~Battlefield chips and details identify named counters. Station keeps its progress fraction.~~
 
-Regression saves use the same fully supported deck in all seats. Limit Break (seed 8, actions 134 and 216) offers free Equip and mixed prices. The Fantastic Four shows Deep Analysis (3, 368), Recurring Insight (10, 576) and Mister Fantastic (26, 300, activate to copy Namor twice). We Are the Borg (4, 206), Draconic Destruction (12, 152) and Calling All Angels (10, 322) cover quest, gold and page counters.
+Regression saves use the same fully supported deck in all seats. Limit Break (seed 8, actions 134 and 216) offers free Equip and mixed prices. The Fantastic Four shows Deep Analysis (3, 368), Recurring Insight (10, 600) and Mister Fantastic (26, 300, activate to copy Namor twice). We Are the Borg (4, 231), Draconic Destruction (12, 152) and Calling All Angels (10, 322) cover quest, gold and page counters.
 
 ## ~~Phase 18 · Mobile priority windows and stops~~
 

@@ -298,7 +298,8 @@ function parseSentence(raw: string): Parsed | null {
   if ((m = /^surveil (\d+)$/i.exec(t))) return { effects: [{ k: 'surveil', n: Number(m[1]) }] };
   if (/^proliferate$/i.test(t)) return { effects: [{ k: 'proliferate' }] };
   if ((m = /^adapt (\d+)$/i.exec(t))) return { effects: [{ k: 'adapt', n: Number(m[1]) }] };
-  if (/^put a (?:\+1\/\+1|page) counter on (?:~|it)$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^put a \+1\/\+1 counter on (?:~|it)$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^put a page counter on (?:~|it)$/i.test(t)) return { effects: [{ k: 'charge', n: 1, self: true }] };
   if (/^this ability triggers only once each turn$/i.test(t)) return { effects: [] };
   if ((m = /^draw a card for each (.+)$/i.exec(t)) && countPhrase(m[1] as string)) return { effects: [{ k: 'draw', n: 0, xFrom: countPhrase(m[1] as string) as Count }] };
   if ((m = /^you gain (\d+) life for each (.+)$/i.exec(t)) && countPhrase(m[2] as string)) return { effects: [{ k: 'gain', n: 0, byX: Number(m[1]), xFrom: countPhrase(m[2] as string) as Count }] };
@@ -372,7 +373,7 @@ function parseSentence(raw: string): Parsed | null {
   if (/^destroy all artifacts, creatures, and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'creature', 'enchantment'] }] };
   if (/^counter target creature or planeswalker spell$/i.test(t)) return { target: 'creatureOrPlaneswalkerSpell', effects: [{ k: 'counter' }] };
   if (/^put a \+1\/\+1 counter on each artifact creature you control$/i.test(t)) return { effects: [{ k: 'countersAll', filter: { type: 'creature', artifact: true } }] };
-  if (/^put a (?:gold|page) counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
+  if (/^put a gold counter on ~$/i.test(t)) return { effects: [{ k: 'charge', n: 1, self: true }] };
   if (/^~ deals X damage to each creature without flying and each planeswalker$/i.test(t)) return { effects: [{ k: 'sweep', n: 0, byX: 1, walkers: true, filter: { notKeyword: 'flying' } }] };
   if (/^put a \+1\/\+1 counter on ~$/i.test(t)) return { effects: [{ k: 'counters', n: 1 }] };
   if (/^(?:it|~) can't be blocked this turn$/i.test(t)) return { effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] };
@@ -945,7 +946,7 @@ interface CostInfo {
   tap: boolean;
   sac: boolean;
   mana: Cost | null;
-  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCounter' | 'returnArtifact' | 'sacCreature' | 'discard' | 'tapFilter' | 'removeCounter' | 'removeCounterFrom'>>;
+  extras: Partial<Pick<NonNullable<CardDef['activated']>[number], 'xCost' | 'sacArtifacts' | 'tapArtifacts' | 'payLifeIdentity' | 'addCharge' | 'removeCharge' | 'returnArtifact' | 'sacCreature' | 'discard' | 'tapFilter' | 'removeCounter' | 'removeCounterFrom'>>;
 }
 
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
@@ -1035,12 +1036,16 @@ function costTokens(cost: string): CostInfo | null {
       extras.removeCounterFrom = m[1] ? 'nonland' : 'any';
       continue;
     }
-    if (/^Remove a (?:page|gold|\+1\/\+1) counter from ~$/.test(p)) {
+    if (/^Remove a (?:page|gold) counter from ~$/.test(p)) {
+      extras.removeCharge = 1;
+      continue;
+    }
+    if (/^Remove a \+1\/\+1 counter from ~$/.test(p)) {
       extras.removeCounter = true;
       continue;
     }
     if (/^Put a page counter on ~$/.test(p)) {
-      extras.addCounter = true;
+      extras.addCharge = 1;
       continue;
     }
     if (/^Return an artifact you control to its owner's hand$/.test(p)) {
@@ -2805,7 +2810,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Whenever you cast a spell of the chosen type, put a charge counter on ~\.?$/i.test(line)) {
-      triggers.push({ on: 'cast', filter: { chosen: 'type' }, effects: [{ k: 'countersSelf', n: 1 }] });
+      triggers.push({ on: 'cast', filter: { chosen: 'type' }, effects: [{ k: 'charge', n: 1, self: true }] });
       continue;
     }
     if (/^Creatures you control of the chosen type get \+1\/\+1 for each charge counter on ~\.?$/i.test(line)) {
@@ -4386,7 +4391,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^~ enters with a charge counter on it for each time it was kicked\.?$/i.test(line) && def.xTimes === 2) {
-      def.xCounters = true;
+      def.entersCharge = 'x';
       continue;
     }
     if (/^\{T\}: Add \{C\} for each charge counter on ~\.?$/.test(line)) {

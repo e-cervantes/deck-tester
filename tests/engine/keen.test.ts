@@ -171,12 +171,12 @@ describe('Thirst for Knowledge', () => {
 describe('page counters (Mazemind Tome)', () => {
   const tome = art('Tome', 2, {
     counterExile: { at: 4, gain: 4 },
-    activated: [{ tap: true, addCounter: true, effects: [{ k: 'scry', n: 1 }] }, { tap: true, addCounter: true, mana: { generic: 2 }, effects: [{ k: 'draw', n: 1 }] }],
+    activated: [{ tap: true, addCharge: 1, effects: [{ k: 'scry', n: 1 }] }, { tap: true, addCharge: 1, mana: { generic: 2 }, effects: [{ k: 'draw', n: 1 }] }],
   });
   it('is exiled with the fourth counter and gains 4 life', () => {
     let s = blankGame();
     const t = give(s, 0, tome, 'battlefield');
-    s.objects[t]!.counters = 3;
+    s.objects[t]!.charge = 3;
     s = resolveAll(act(s, find(s, (a) => a.type === 'Activate' && a.id === t && a.ability === 0)));
     expect(s.players[0]!.exile).toContain(t);
     expect(s.players[0]!.life).toBe(44);

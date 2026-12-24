@@ -551,7 +551,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `celebrant` | exert it: untap your other creatures and take an extra combat. Exert the source: untap your other creatures and add a combat phase after this one. | — | Combat Celebrant |
 | `chamberTokens` | a 1/1 Borg for each charge counter here. A 1/1 Borg artifact token for each charge counter on the source. | up-to choice | Maturation Chamber |
 | `chaosWarp` | shuffle it into its owner's library, then reveal the top card: a permanent enters. The owner shuffles the target permanent into their library, then reveals the top card: a permanent goes onto the battlefield. | up-to choice | Chaos Warp |
-| `charge` | put 2 charge counters on your best Spacecraft or artifact. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | — | Jefferies Tube, Maturation Chamber, Starship Enterprise (+1) |
+| `charge` | put 1 counter on this. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | — | Door of Destinies, Dragon's Hoard, Jefferies Tube (+4) |
 | `chekovAsk` | choose how your draws go until your next upkeep (reveal until a land, a nonland card, or draw normally). Pavel Chekov: ask how this player's draws go until their next upkeep (`Player.chekovMode`). | up-to choice | Pavel Chekov, First Posting |
 | `coinOfFate` | exile two creature cards from your graveyard: an opponent picks one for the bottom of your library, the other returns tapped; become the monarch. Coin of Fate: exile two creature cards from your graveyard; an opponent puts one on the bottom of your library, the other returns tapped; you become the monarch. | up-to choice | Coin of Fate |
 | `coinTreasure` | flip a coin: two tapped Treasures if you win. Flip a coin; win: two tapped Treasures (Setzer). | up-to choice | Setzer, Wandering Gambler |
@@ -571,13 +571,13 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `copyTrigger` | copy a triggered ability you control twice. Copy the triggered ability you control nearest the top of the stack this many times (Mister Fantastic). | — | Mister Fantastic |
 | `counter` | counter spell | up-to choice | An Offer You Can't Refuse, Counterspell, Cryptic Command (+15) |
 | `counterAbility` | counter the top opposing activated or triggered ability. Counter an activated or triggered ability of the caster's choice (Sublime Epiphany). | up-to choice | Sublime Epiphany |
-| `counters` | +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+54) |
+| `counters` | +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+52) |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron, Ardbert, Warrior of Darkness, Celes, Rune Knight (+13) |
 | `countersByPower` | +1/+1 counters equal to this creature's power on it. +1/+1 counters equal to the source's power on the target (Maester Seymour). | — | Maester Seymour |
 | `countersHost` | put 1 +1/+1 counter on the equipped creature. Put +1/+1 counters on the creature the source is attached to. | — | Astrologian's Planisphere |
 | `countersOthers` | a +1/+1 counter on each other creature you control. A +1/+1 counter on each other creature you control. | — | Wakka, Devoted Guardian |
 | `countersPlayer` | a +1/+1 counter on each creature that player controls. A +1/+1 counter on each creature the target player controls. | — | Collective Effort |
-| `countersSelf` | +1 counter on this. +1/+1 counters on the source, whatever the ability targets. | — | Auron, Venerated Guardian, Black Widow, Agile Avenger, Cyan, Vengeful Samurai (+18) |
+| `countersSelf` | +1 counter on this. +1/+1 counters on the source, whatever the ability targets. | — | Auron, Venerated Guardian, Black Widow, Agile Avenger, Cyan, Vengeful Samurai (+17) |
 | `countersSelfX` | put that many +1/+1 counters on this. Put +1/+1 counters on the source equal to X. | — | Captain Marvel, Apex Avenger, Hercules, Olympian Hero |
 | `countersSubject` | put 1 +1/+1 counter on that creature. Put +1/+1 counters on the trigger's subject. | — | Supplementation Node, Captain America, Team Leader |
 | `countersUpTo` | a +1/+1 counter on each of up to 2 Soldiers you control. A +1/+1 counter on each of up to `count` creatures you control of this subtype. | up-to choice | SOLDIER Military Program |
@@ -1044,7 +1044,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `convoke` | Convoke: your untapped creatures can each pay for {1} or one mana of their colour. | Clever Concealment, Lethal Scheme, Conclave Tribunal (+9) |
 | `copyCounters` | Captain Marvel: copies the +1/+1 counters you put on another non-Kree creature. | Captain Marvel, Apex Avenger |
 | `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | Chameleon, Master of Disguise, Colossal Clone Master, Deceptive Frostkite (+3) |
-| `counterExile` | Exiled (and its controller gains life) once it has this many counters. | Mazemind Tome |
+| `counterExile` | Exiled (and its controller gains life) once it has this many named counters (`GameObject.charge`). | Mazemind Tome |
 | `counterMana` | Your creatures with a counter on them tap for {G}. | Rishkar, Peema Renegade |
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | The Warring Triad |
 | `delve` | Delve: each card exiled from your graveyard while casting pays for {1}. | Dig Through Time, Treasure Cruise |
@@ -1056,7 +1056,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `enchantOpponent` | Enchant opponent (Archnemesis): cast targeting an opponent, it enchants that player. | Archnemesis |
 | `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | Altered Ego, Chameleon, Master of Disguise, Colossal Clone Master (+4) |
 | `enterBonus` | Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). | Dragonstorm Globe, Metallic Mimic, Tromell, Seymour's Butler (+1) |
-| `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | Astral Cornucopia, Reconnaissance Partition |
+| `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | Astral Cornucopia, Everflowing Chalice, Reconnaissance Partition |
 | `entersCounters` | Enters with a +1/+1 counter for each thing counted. | Diregraf Colossus |
 | `entersTapped` | — | Arcane Sanctum, Barren Moor, Bojuka Bog (+150) |
 | `entersTappedOver` | Enters tapped unless its controller controls this many other lands or fewer (fast lands). | Razorverge Thicket, Blackcleave Cliffs, Copperline Gorge (+2) |
@@ -1156,7 +1156,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `wardLife` | Ward—Pay N life. | Zul Ashur, Lich Lord |
 | `wardOthers` | Other artifacts you control have ward {n}. | Bronze Guardian |
 | `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | Altered Ego, Astral Cornucopia, Batroc the Leaper (+29) |
-| `xCounters` | Permanent enters with X +1/+1 counters. | Altered Ego, Batroc the Leaper, Everflowing Chalice (+5) |
+| `xCounters` | Permanent enters with X +1/+1 counters. | Altered Ego, Batroc the Leaper, Royal Talon Fighter Jet (+4) |
 | `xLife` | As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. | Toxic Deluge |
 | `xTimes` | {X}{X}: X is paid this many times (Walking Ballista). | Astral Cornucopia, Batroc the Leaper, Everflowing Chalice (+6) |
 
@@ -1166,7 +1166,7 @@ Fields of an activated ability (`Activated`): costs, timing and limits. Each abi
 
 | Field | What it does | Example cards |
 |---|---|---|
-| `addCounter` | Cost: put a counter on the source. | Mazemind Tome |
+| `addCharge` | Cost: put this many named counters (`GameObject.charge`) on the source. | Mazemind Tome |
 | `boast` | Boast: only if the source attacked this turn, once each turn. | Dragonkin Berserker |
 | `cond` | Only while this holds. | Baxter Building, Bonders' Enclave, Cmdr. Troi, Outgoing Empath (+11) |
 | `crew` | Crew N: tap untapped creatures with total power N or more. | Avengers Quinjet, Cultivator's Caravan, Damocles Base, Sword of Kang (+9) |
@@ -1182,8 +1182,8 @@ Fields of an activated ability (`Activated`): costs, timing and limits. Each abi
 | `payLifeIdentity` | Cost: pay life equal to the number of colours in your commander's identity. | War Room |
 | `reduce` | The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). | Tamiyo's Logbook |
 | `reduceFlat` | Generic cost reduced by n when the count reaches `atLeast`. | Razorlash Transmogrant |
-| `removeCharge` | Cost: remove this many charge counters (or other counters) from the source. | Reconnaissance Partition |
-| `removeCounter` | Cost: remove a counter from the source. | Dragon's Hoard, Tome of Legends, Walking Ballista (+4) |
+| `removeCharge` | Cost: remove this many charge counters (or other counters) from the source. | Dragon's Hoard, Reconnaissance Partition, Tome of Legends |
+| `removeCounter` | Cost: remove a +1/+1 counter from the source. | Walking Ballista, Deathbringer Thoctar, Spike Feeder (+2) |
 | `removeCounterFrom` | Cost: remove a counter from a permanent you control (nonland ones only, or any). | Nesting Grounds, O'aka, Traveling Merchant, Resourceful Defense (+2) |
 | `removePlus` | Cost: remove this many +1/+1 counters from among creatures you control. | Ensign Harry Kim, Operations |
 | `returnArtifact` | Cost: return an artifact you control to its owner's hand. | Master Transmuter |

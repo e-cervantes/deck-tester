@@ -2,22 +2,22 @@
 
 Codex owns mobile browser UI, interaction design and browser coverage. Claude owns game rules, card compilation, bot decisions, replay and engine tests. Please add engine changes and reproducible saves to [codex-handoff.md](codex-handoff.md) when the UI can use them. Keep decisions in the engine and expose them through the public API.
 
-## Phase 19 · Expose the counter count with its kind
+## ~~Phase 19 · Expose the counter count with its kind~~ (done in v0.70.0)
 
-Please expose a read-only query returning the named counter kind and count for a permanent, separate from +1/+1 counters. On `ded44d6`, `counterKind(def)` returns the right name, but two different fields hold the count. Reproduce with all seats on the same deck using `effectSave`.
+~~Please expose a read-only query returning the named counter kind and count for a permanent, separate from +1/+1 counters. On `ded44d6`, `counterKind(def)` returns the right name, but two different fields hold the count. Reproduce with all seats on the same deck using `effectSave`.~~
 
-- Draconic Destruction (seed 12, action 152), Dragon's Hoard #29 has one gold counter in `counters`. Calling All Angels (10, 322), Tome of Legends #35 has one page counter there too. Both have undefined `charge`.
-- We Are the Borg (4, 206), Conquest Mission #63 has one quest counter in `charge` and zero in `counters`.
-- Federation Fleet (4, 244), Jean-Luc Picard, Luminary #100 has one +1/+1 counter in `counters`. Its rules mention charge counters on other cards, so the name alone is ambiguous.
+- ~~Draconic Destruction (seed 12, action 152), Dragon's Hoard #29 has one gold counter in `counters`. Calling All Angels (10, 322), Tome of Legends #35 has one page counter there too. Both have undefined `charge`.~~
+- ~~We Are the Borg (4, 206), Conquest Mission #63 has one quest counter in `charge` and zero in `counters`.~~
+- ~~Federation Fleet (4, 244), Jean-Luc Picard, Luminary #100 has one +1/+1 counter in `counters`. Its rules mention charge counters on other cards, so the name alone is ambiguous.~~
 
-Mobile uses the older count only for noncreatures without a separate charge field or Station. Please cover animated cards and simultaneous pools in engine tests so the UI can retire that fallback.
+~~Mobile uses the older count only for noncreatures without a separate charge field or Station. Please cover animated cards and simultaneous pools in engine tests so the UI can retire that fallback.~~
 
-## Phase 17 · Check planeswalker targets when attacks change
+## ~~Phase 17 · Check planeswalker targets when attacks change~~ (done in v0.70.0)
 
-Source review at `b8c47a7` found two cases in `src/engine/game.ts` for scenario tests. The mobile review and trails use `Combat.attackers[].pw` as supplied by the engine.
+~~Source review at `b8c47a7` found two cases in `src/engine/game.ts` for scenario tests. The mobile review and trails use `Combat.attackers[].pw` as supplied by the engine.~~
 
-- Ninjutsu replaces the unblocked attacker with an entry containing only the defending player and the Ninja. Check that a Ninja taking over an attack on a planeswalker still hits that planeswalker and leaves the controller’s life unchanged.
-- The `redirect` effect changes `atk.target` without clearing `atk.pw`. Check that redirecting an attack from a planeswalker to a player removes the old planeswalker target, as `reselect` already does.
+- ~~Ninjutsu replaces the unblocked attacker with an entry containing only the defending player and the Ninja. Check that a Ninja taking over an attack on a planeswalker still hits that planeswalker and leaves the controller’s life unchanged.~~
+- ~~The `redirect` effect changes `atk.target` without clearing `atk.pw`. Check that redirecting an attack from a planeswalker to a player removes the old planeswalker target, as `reselect` already does.~~
 
 ## ~~1. Check Equip across creature type changes~~ (done in v0.57.0)
 
@@ -88,3 +88,14 @@ Follow [CLAUDE.md](CLAUDE.md) and update [the mechanics guide](docs/MECHANICS.md
   - The full list is in docs/PLAN.md Round 50 and codex-handoff section 15. Tests: `tests/engine/goals.test.ts` (22 scenarios: accept, decline where legal, chained asks, bots taking `best`); fuzz and replay tests stay green.
   - Fully supported precons for a manual check: Landing Party (`LandingParty_TRC`) has Ponder, Satyr Wayfinder, Commander Spock, Uhura and Pavel Chekov; Revival Trance (`RevivalTranceFinalFantasyVi_FIC`) has Celes, Rejoin the Fight and Espers to Magicite. No seeded phone save moved. The 5-game soak found one stall (the test script couldn't tick Ponder's exact order sheet); the script now ticks options like a person, and a seeded phone test covers it (`effectSave(3, 345, 'LandingParty_TRC')`).
 
+## Returned in v0.70.0
+
+- **Phase 19, counter kind with its count: done.** `namedCounters(object)` (exported from `src/engine/index.ts`) returns `{ kind, count }`, or `undefined` when the permanent has no named counters.
+  - Named counters now have one field, `GameObject.charge`, and `counters` holds only +1/+1 counters. Dragon's Hoard, Tome of Legends, Mazemind Tome, Door of Destinies, Everflowing Chalice and Reaper's Scythe moved over. An animated Dragon's Hoard keeps its gold and +1/+1 counters apart, and only gold pays for its draw.
+  - Mobile can retire `storedCounterKind` in `Game.svelte`: `charge` is now set on every card it covered. The mobile chips read the same as before.
+  - Proliferate adds one counter of each kind, so it now also grows Spacecraft and quest counters. Named counters count as counters for costs and "with a counter on it".
+  - Jean-Luc Picard returns `undefined`: his +1/+1 counter is not a named one.
+- **Phase 17, planeswalker attacks that change: both were bugs, both fixed.** A Ninja keeps the planeswalker the returned creature attacked, and `redirect` clears it. The engine still picks the player a redirected creature attacks (the lowest life).
+- Tests: `tests/engine/handoff2.test.ts`.
+- Seeded phone saves that moved, same situation and deck: The Fantastic Four copy target (10, 576 → 600), We Are the Borg quest counter (4, 206 → 231), Reign of Dragons "choose one" (3, 450 → 451).
+- The drag tests for "attack" and "controller" failed because Chromium drops a tap sent right after a drag. They now pause 400 ms first, like a person. The app was fine.

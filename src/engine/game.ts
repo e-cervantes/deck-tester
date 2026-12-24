@@ -197,7 +197,7 @@ export function matches(s: GameState, o: GameObject, f?: CardFilter, src?: GameO
 
 /** Whether a permanent has any kind of counter on it. */
 export function hasAnyCounter(o: GameObject): boolean {
-  return o.counters > 0 || o.stun > 0 || o.loyalty > 0 || (o.cell ?? 0) > 0 || (o.lore ?? 0) > 0 || (o.shield ?? 0) > 0;
+  return o.counters > 0 || o.stun > 0 || o.loyalty > 0 || (o.cell ?? 0) > 0 || (o.lore ?? 0) > 0 || (o.shield ?? 0) > 0 || (o.charge ?? 0) > 0;
 }
 
 /** A destroy effect fails: indestructible, or a shield counter is removed instead. */
@@ -218,11 +218,11 @@ function removeOneCounter(o: GameObject): CounterKind | undefined {
 /** How many counters of a kind a permanent has. */
 /** Every counter on it, of all kinds. */
 function totalCounters(o: GameObject): number {
-  return o.counters + o.stun + o.loyalty + (o.cell ?? 0) + (o.lore ?? 0) + (o.shield ?? 0);
+  return o.counters + o.stun + o.loyalty + (o.cell ?? 0) + (o.lore ?? 0) + (o.shield ?? 0) + (o.charge ?? 0);
 }
 
 function countKind(o: GameObject, k: CounterKind): number {
-  return k === 'plus' ? o.counters : k === 'stun' ? o.stun : k === 'cell' ? (o.cell ?? 0) : k === 'shield' ? (o.shield ?? 0) : k === 'loyalty' ? o.loyalty : (o.lore ?? 0);
+  return k === 'plus' ? o.counters : k === 'stun' ? o.stun : k === 'cell' ? (o.cell ?? 0) : k === 'shield' ? (o.shield ?? 0) : k === 'loyalty' ? o.loyalty : k === 'charge' ? (o.charge ?? 0) : (o.lore ?? 0);
 }
 
 /**
@@ -230,7 +230,7 @@ function countKind(o: GameObject, k: CounterKind): number {
  * your own permanent (+1/+1 first); 'bad': a counter worth moving to an opponent's (stun first, then as 'good').
  */
 function takeCounter(o: GameObject, prefer: 'cost' | 'good' | 'bad'): CounterKind | undefined {
-  const order: CounterKind[] = prefer === 'cost' ? ['stun', 'plus', 'cell', 'shield', 'loyalty', 'lore'] : prefer === 'good' ? ['plus', 'shield', 'loyalty', 'cell', 'lore', 'stun'] : ['stun', 'plus', 'shield', 'loyalty', 'cell', 'lore'];
+  const order: CounterKind[] = prefer === 'cost' ? ['stun', 'plus', 'charge', 'cell', 'shield', 'loyalty', 'lore'] : prefer === 'good' ? ['plus', 'charge', 'shield', 'loyalty', 'cell', 'lore', 'stun'] : ['stun', 'plus', 'charge', 'shield', 'loyalty', 'cell', 'lore'];
   const k = order.find((x) => countKind(o, x) > 0);
   if (!k) return undefined;
   if (k === 'plus') o.counters--;
@@ -238,6 +238,7 @@ function takeCounter(o: GameObject, prefer: 'cost' | 'good' | 'bad'): CounterKin
   else if (k === 'cell') o.cell = (o.cell as number) - 1;
   else if (k === 'shield') o.shield = (o.shield as number) - 1;
   else if (k === 'loyalty') o.loyalty--;
+  else if (k === 'charge') o.charge = (o.charge as number) - 1;
   else o.lore = (o.lore as number) - 1;
   return k;
 }
@@ -249,6 +250,7 @@ function giveCounter(s: GameState, o: GameObject, k: CounterKind, by: number): v
   else if (k === 'cell') o.cell = (o.cell ?? 0) + 1;
   else if (k === 'shield') o.shield = (o.shield ?? 0) + 1;
   else if (k === 'loyalty') o.loyalty++;
+  else if (k === 'charge') addCharge(s, o, 1);
   else o.lore = (o.lore ?? 0) + 1;
 }
 
@@ -1493,7 +1495,8 @@ function proliferate(s: GameState, me: Player): void {
   for (const id of me.battlefield) {
     const o = obj(s, id);
     if (o.def.type === 'planeswalker' && o.loyalty > 0) o.loyalty++;
-    else if (o.counters > 0) addCounters(s, o, 1);
+    if (o.counters > 0) addCounters(s, o, 1);
+    if ((o.charge ?? 0) > 0) addCharge(s, o, 1);
   }
 }
 
@@ -3695,6 +3698,16 @@ export function counterKind(def: CardDef): string | undefined {
   return def.station ? 'charge' : undefined;
 }
 
+/**
+ * The named counters on a permanent ("gold", "page", "quest", "charge", ...) with their kind, or undefined when it has
+ * none. +1/+1, stun, shield, lore, loyalty and cell counters are separate pools and never appear here.
+ */
+export function namedCounters(o: GameObject): { kind: string; count: number } | undefined {
+  if (!o.charge) return undefined;
+  // A copy or an assimilated card keeps the counters it already had, so its own text names them.
+  return { kind: counterKind(o.baseDef ?? o.def) ?? counterKind(o.def) ?? 'charge', count: o.charge };
+}
+
 /** Can the non-mana costs of this ability be paid right now? */
 function extrasPayable(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number]): boolean {
   return extrasProblem(s, p, o, a) === null;
@@ -3723,7 +3736,7 @@ function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
   if (a.cond?.dragonNow && !subs(o).includes('Dragon')) return 'Only while it is a Dragon';
   if (a.cond?.oppDamaged !== undefined && !s.players.some((q) => !q.eliminated && q.id !== p.id && q.dmgTaken >= (a.cond?.oppDamaged as number))) return `Only after an opponent was dealt ${a.cond.oppDamaged} or more damage this turn`;
   if (a.removeCounter && o.counters <= 0) return 'Needs a +1/+1 counter on it';
-  if (a.removeCharge && (o.charge ?? 0) + o.counters < a.removeCharge) return `Needs ${a.removeCharge} counter${a.removeCharge === 1 ? '' : 's'} on it`;
+  if (a.removeCharge && (o.charge ?? 0) < a.removeCharge) return `Needs ${a.removeCharge} ${counterKind(o.def) ?? 'charge'} counter${a.removeCharge === 1 ? '' : 's'} on it`;
   if (a.removeCounterFrom && !counterSources(s, p, a.removeCounterFrom).length) return a.removeCounterFrom === 'oppCreature' ? 'Needs a creature an opponent controls with a counter on it' : `Needs a counter on a ${a.removeCounterFrom === 'nonland' ? 'nonland ' : ''}permanent you control`;
   if (a.sacPermanent && !p.battlefield.some((id) => matches(s, obj(s, id), a.sacPermanent))) return `Needs a ${a.sacPermanent.subtype ?? 'permanent'} to sacrifice`;
   const c = a.cond;
@@ -4496,13 +4509,9 @@ export function applyAction(
       }
       if (a.discard) askDiscard(s, p, a.discard);
       if (a.tapFilter) payCost(s, p, o.def.name, 'costTap', tapCandidates(s, p, a.tapFilter.filter).map((c) => c.id), a.tapFilter.n);
-      if (a.addCounter) o.counters++;
+      if (a.addCharge) addCharge(s, o, a.addCharge);
       if (a.removeCounter) o.counters--;
-      if (a.removeCharge) {
-        const fromCharge = Math.min(a.removeCharge, o.charge ?? 0);
-        o.charge = (o.charge ?? 0) - fromCharge;
-        o.counters -= a.removeCharge - fromCharge;
-      }
+      if (a.removeCharge) o.charge = (o.charge ?? 0) - a.removeCharge;
       let moved: CounterKind | undefined;
       let movedFrom: number | undefined;
       if (a.removeCounterFrom) {
@@ -4906,6 +4915,7 @@ export function applyAction(
           c.cell = undefined;
           c.lore = undefined;
           c.shield = undefined;
+          c.charge = undefined;
         }
         const self = a.source !== undefined ? s.objects[a.source] : undefined;
         if (self && onBattlefield(s, self) && n > 0) addCounters(s, self, 2 * n, a.player);
@@ -5371,13 +5381,14 @@ export function applyAction(
     case 'Ninjutsu': {
       const combat = s.combat as NonNullable<typeof s.combat>;
       const ninja = obj(s, action.id);
-      const att = combat.attackers.find((a) => a.id === action.attacker) as { id: number; target: number };
+      const att = combat.attackers.find((a) => a.id === action.attacker) as (typeof combat.attackers)[number];
       tapForMana(s, findPayment(s, p.id, ninja.def.ninjutsu as Cost) as Payment);
       combat.attackers = combat.attackers.filter((a) => a.id !== att.id);
       move(s, att.id, 'battlefield', 'hand');
       move(s, ninja.id, 'hand', 'battlefield');
       ninja.tapped = true;
-      combat.attackers.push({ id: ninja.id, target: att.target });
+      // The Ninja attacks what the returned creature attacked, a planeswalker included.
+      combat.attackers.push({ id: ninja.id, target: att.target, ...(att.pw !== undefined ? { pw: att.pw } : {}) });
       log(s, `ninjutsu: ${ninja.def.name} attacks P${att.target}`);
       break;
     }
@@ -6498,7 +6509,10 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const atk = s.combat?.attackers.find((a) => tObj && a.id === tObj.id);
         if (!atk || !tObj || tObj.owner !== me.id) break;
         const others = s.players.filter((q) => !q.eliminated && q.id !== me.id).sort((x, y) => x.life - y.life || x.id - y.id);
-        if (others[0]) atk.target = others[0].id;
+        if (others[0]) {
+          atk.target = others[0].id;
+          atk.pw = undefined;
+        }
         break;
       }
       case 'exileSelfFromGy': {
@@ -8881,7 +8895,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'soulCounters': {
         const src = selfOnField(s, item);
         const n = item.x ?? s.players.filter((q) => q.lostTurn?.turn === s.turn).length;
-        if (src && n > 0) src.counters += n;
+        if (src) addCharge(s, src, n);
         break;
       }
       case 'estinien': {
@@ -9392,7 +9406,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'moveAllCounters': {
         const from = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (!from || !tObj || from.id === tObj.id || !onBattlefield(s, from) || !onBattlefield(s, tObj)) break;
-        for (const k of ['plus', 'stun', 'shield', 'cell', 'loyalty', 'lore'] as CounterKind[]) {
+        for (const k of ['plus', 'stun', 'shield', 'cell', 'loyalty', 'lore', 'charge'] as CounterKind[]) {
           const n = countKind(from, k);
           if (n <= 0) continue;
           if (k === 'plus') from.counters = 0;
@@ -9400,6 +9414,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           else if (k === 'shield') from.shield = 0;
           else if (k === 'cell') from.cell = 0;
           else if (k === 'loyalty') from.loyalty = 0;
+          else if (k === 'charge') from.charge = 0;
           else from.lore = 0;
           if (k === 'plus') addCounters(s, tObj, n, me.id);
           else for (let j = 0; j < n; j++) giveCounter(s, tObj, k, me.id);
@@ -10580,7 +10595,7 @@ function resolveCombat(s: GameState): void {
         // Vibranium Strike Gauntlets: the equipped creature draws a card.
         for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).attachedTo === f.source.id && obj(s, id).def.grants?.drawOnHit) draw(s, player(s, f.source.owner));
         if (f.source.goalTurn === s.turn) {
-          const kinds = (['plus', 'stun', 'shield', 'cell', 'loyalty', 'lore'] as CounterKind[]).filter((k) => countKind(f.source, k) > 0).length + (f.source.counterKeywords?.length ?? 0) + (f.source.vowFor !== undefined ? 1 : 0);
+          const kinds = (['plus', 'stun', 'shield', 'cell', 'loyalty', 'lore', 'charge'] as CounterKind[]).filter((k) => countKind(f.source, k) > 0).length + (f.source.counterKeywords?.length ?? 0) + (f.source.vowFor !== undefined ? 1 : 0);
           for (let k = 0; k < kinds; k++) draw(s, player(s, f.source.owner));
         }
         for (const q of s.players) {
@@ -10732,7 +10747,7 @@ function recomputeGrants(s: GameState): void {
           for (const cid of q.battlefield) {
             const c = obj(s, cid);
             if (!isCreature(c) || (an.other && cid === id) || !matches(s, c, an.filter, a)) continue;
-            const per = an.perCounter ? a.counters : 1;
+            const per = an.perCounter ? (a.charge ?? 0) : 1;
             c.grantP = (c.grantP ?? 0) + an.power * per;
             c.grantT = (c.grantT ?? 0) + an.toughness * per;
             if (an.setPT) setBase.set(cid, an.setPT);
@@ -10766,9 +10781,9 @@ function recomputeGrants(s: GameState): void {
       if (a.attachedTo === undefined || !g) continue;
       const host = s.objects[a.attachedTo];
       if (!host) continue;
-      if (g.perOwnCounter && a.counters > 0) {
-        host.grantP = (host.grantP ?? 0) + a.counters * g.perOwnCounter[0];
-        host.grantT = (host.grantT ?? 0) + a.counters * g.perOwnCounter[1];
+      if (g.perOwnCounter && (a.charge ?? 0) > 0) {
+        host.grantP = (host.grantP ?? 0) + (a.charge ?? 0) * g.perOwnCounter[0];
+        host.grantT = (host.grantT ?? 0) + (a.charge ?? 0) * g.perOwnCounter[1];
       }
       if (g.otherCommanders) {
         const oc = g.otherCommanders;
@@ -10889,7 +10904,7 @@ function sba(s: GameState): void {
           changed = true;
         }
         const ce = o.def.counterExile;
-        if (ce && o.counters >= ce.at) {
+        if (ce && (o.charge ?? 0) >= ce.at) {
           move(s, id, 'battlefield', 'exile');
           gainLife(s, p.id, ce.gain);
           changed = true;
