@@ -214,3 +214,18 @@ Sections 1–6 below preserve the original handoff. The following changes are in
   - `reselect` (Tuvok): pick up to two attacking creatures, like other up-to picks.
   - `endCombat` (Merciful Mandate): a yes/no, `x: 1` = end combat. I added a minimal sheet (testids `endcombat-yes` / `endcombat-no`); please restyle it.
 
+
+## 14. From v0.57.0: the claude-handoff.md queries and choices
+
+- **Activation prices:** `activationQuote(state, action)` returns `{ mana, life? }` for a legal `Activate` (its target and X included), after every reduction. Show it when the player picks an Equip target: two targets can cost different amounts (Helitrooper).
+- **Station:** `explainUnavailable` now says a Spacecraft needs another untapped creature with power 1 or more.
+- **Copies:** `StackItem.copy` (`{ of: 'spell' | 'ability', from }`) marks copies; the stack panel can say "Copy of …". A copy with one target asks its controller through the usual target sheet (`targetAsks`), keeping the original's target first.
+- **Counter kinds:** `counterKind(def)` names what `GameObject.charge` holds (`charge`, `time`, `quest`, `soul`, `page`, …) for the counter chip.
+- **New choices** (all on existing sheets; please check the wording on mobile):
+  - Sublime Epiphany is "choose one or more" with a target per mode, like escalate. `Cast.mode` is the mode set minus one (bits: counter spell 1, counter ability 2, bounce 4, copy 8, draw 16).
+  - `putBack` up-to kind (Brainstorm): exactly two hand cards, no "Choose none". I disabled Confirm until two are picked and added a prompt in `mobilePrompt`.
+  - `search` up-to kind (Captain Kirk): one card from the library or graveyard. The candidates include library cards, so the sheet must render cards outside visible zones. The prompt is in `mobilePrompt`.
+  - Bitter Triumph: two casts, `Cast.payLife` ("· pay 3 life") and a plain one ("· discard a card", then the discard sheet). I added both labels to `castLabel`.
+  - `Cast.choose` can now be a colour letter (Caged Sun, Heraldic Banner) or, for Raise the Palisade, a creature type on the battlefield. The cast label names colours in words.
+  - `Activate.color` on "mana of any one color" abilities (Astral Cornucopia, Queen's Diamond, Command Chair's X ability): one action per colour plus the engine's pick. The label adds "· blue mana". A colour picker would fit better than six buttons.
+- Section 6's Sublime Epiphany line and the Brainstorm, Bitter Triumph and Seven of Nine entries in sections 6, 9 and 10 are done.
