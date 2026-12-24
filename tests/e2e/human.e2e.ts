@@ -11,6 +11,7 @@
  *
  * Run with: npm run build && npm run test:e2e  (one short game)
  *   HUMAN_GAMES=20 HUMAN_TURNS=60 HUMAN_SEED=1 npm run test:human  (a longer soak)
+ *   HUMAN_LEVEL=3 plays against the Expert bots (1 Normal, the default; 2 Smart).
  * Uses only fully supported (100%) precons.
  */
 import { spawn, type ChildProcess, execSync } from 'node:child_process';
@@ -33,6 +34,7 @@ const SHOTS = process.env.E2E_SHOTS ?? 'test-results';
 const GAMES = Number(process.env.HUMAN_GAMES ?? 1);
 const TURNS = Number(process.env.HUMAN_TURNS ?? 8);
 const BASE_SEED = Number(process.env.HUMAN_SEED ?? 1);
+const LEVEL = Number(process.env.HUMAN_LEVEL ?? 1) as SharedGame['level'];
 const CURRENT = 'deck-tester:current-game';
 
 const cards: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
@@ -245,7 +247,7 @@ async function playGame(g: number): Promise<string | null> {
   const pod = [0, 1, 2, 3].map((i) => (i === 0 ? FULL[(seed - 1) % FULL.length]! : rng.pick(FULL)));
   // Mobile browser only: a phone-sized touch profile.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-  const start: SharedGame = { v: 1, seed, level: 1, decks: pod, actions: [] };
+  const start: SharedGame = { v: 1, seed, level: LEVEL, decks: pod, actions: [] };
   await ctx.addInitScript((save: string) => {
     localStorage.setItem('deck-tester:speed', 'instant');
     localStorage.setItem('deck-tester:images', 'off');

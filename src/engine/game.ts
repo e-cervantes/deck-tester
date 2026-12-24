@@ -489,8 +489,9 @@ export function cloneState(s: GameState): GameState {
   const objects: Record<number, GameObject> = {};
   for (const id in s.objects) {
     const o = s.objects[id] as GameObject;
-    objects[id] = { ...o, tempKeywords: o.tempKeywords.length ? o.tempKeywords.slice() : o.tempKeywords };
+    objects[id] = { ...o, tempKeywords: o.tempKeywords.slice() };
   }
+  // Copy empty lists too: a shared one would let an action on the copy change the original.
   return {
     ...s,
     players: s.players.map((p) => ({
@@ -508,15 +509,15 @@ export function cloneState(s: GameState): GameState {
     objects,
     stack: s.stack.map((i) => ({ ...i, target: i.target && { ...i.target } })),
     pending: s.pending.slice(),
-    discards: s.discards.length ? s.discards.map((d) => ({ ...d })) : s.discards,
+    discards: s.discards.map((d) => ({ ...d })),
     modeAsks: s.modeAsks.slice(),
-    sacrifices: s.sacrifices.length ? s.sacrifices.map((d) => ({ ...d })) : s.sacrifices,
-    tapAsks: s.tapAsks.length ? s.tapAsks.map((d) => ({ ...d })) : s.tapAsks,
+    sacrifices: s.sacrifices.map((d) => ({ ...d })),
+    tapAsks: s.tapAsks.map((d) => ({ ...d })),
     holdAsks: s.holdAsks.slice(),
-    pickAsks: s.pickAsks.length ? s.pickAsks.map((d) => ({ ...d })) : s.pickAsks,
-    searchAsks: s.searchAsks.length ? s.searchAsks.map((d) => ({ ...d, ...(d.found ? { found: d.found.slice() } : {}) })) : s.searchAsks,
-    scryAsks: s.scryAsks.length ? s.scryAsks.map((d) => ({ ...d, top: d.top.slice(), bottom: d.bottom.slice() })) : s.scryAsks,
-    upToAsks: s.upToAsks.length ? s.upToAsks.map((d) => ({ ...d, chosen: d.chosen.slice() })) : s.upToAsks,
+    pickAsks: s.pickAsks.map((d) => ({ ...d })),
+    searchAsks: s.searchAsks.map((d) => ({ ...d, ...(d.found ? { found: d.found.slice() } : {}) })),
+    scryAsks: s.scryAsks.map((d) => ({ ...d, top: d.top.slice(), bottom: d.bottom.slice() })),
+    upToAsks: s.upToAsks.map((d) => ({ ...d, chosen: d.chosen.slice() })),
     mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {

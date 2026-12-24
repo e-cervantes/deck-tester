@@ -1,3 +1,4 @@
+import type { BotLevel } from '../ai';
 import { readFileSync } from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
 import type { CardLibrary, DeckEntry } from '../data/library';
@@ -5,7 +6,7 @@ import { playPod, podFromData, syntheticPod } from './pod';
 
 interface Job {
   ids: string[] | null;
-  levels: (0 | 1 | 2)[];
+  levels: BotLevel[];
   seed: number;
   from: number;
   to: number;

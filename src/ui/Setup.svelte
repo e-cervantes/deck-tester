@@ -31,7 +31,7 @@
   const SPEED = 'deck-tester:speed';
   const saved = (() => {
     try {
-      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 };
+      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 | 3 };
     } catch {
       return {};
     }
@@ -50,7 +50,7 @@
     return pool.slice(0, 4);
   }
   let slots = $state<string[]>(saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaultSlots());
-  let level = $state<1 | 2>(saved.level ?? 2);
+  let level = $state<1 | 2 | 3>(saved.level ?? 2);
   let speed = $state<string>(localStorage.getItem(SPEED) || 'normal');
   /** Seat whose deck is being picked, or null when the picker is closed. */
   let picking = $state<number | null>(null);
@@ -216,6 +216,7 @@
     <div class="row seg" role="radiogroup" aria-label="Bot level">
       <button class="grow" class:primary={level === 1} role="radio" aria-checked={level === 1} onclick={() => ((level = 1), persist())}>Normal bots</button>
       <button class="grow" class:primary={level === 2} role="radio" aria-checked={level === 2} onclick={() => ((level = 2), persist())}>Smart bots</button>
+      <button class="grow" class:primary={level === 3} role="radio" aria-checked={level === 3} onclick={() => ((level = 3), persist())}>Expert bots</button>
     </div>
   </section>
 

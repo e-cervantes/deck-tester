@@ -20,7 +20,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Engine: not built
 
-11. Level 3 lookahead bots.
+11. ~~Level 3 lookahead bots.~~ Done in v0.73.0.
 12. Transform and modal double-faced cards.
 13. General adventures (only the three adventure cards in the omen table work).
 14. Raising coverage of the other precons (12-46% implemented, median 23%; 19 decks are 100%).

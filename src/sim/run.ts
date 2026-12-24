@@ -8,6 +8,7 @@
  * and seat bias cancels out. With no --decks it uses four fully supported
  * precons (or synthetic decks if the card data has not been built).
  */
+import type { BotLevel } from '../ai';
 import { existsSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker } from 'node:worker_threads';
@@ -46,7 +47,7 @@ const ids: string[] | null = flag('decks')
   : haveData
     ? defaultPod(decks)
     : null;
-const levels = (flag('bots') ?? '1').split(',').map(Number) as (0 | 1 | 2)[];
+const levels = (flag('bots') ?? '1').split(',').map(Number) as BotLevel[];
 const maxTurns = Number(flag('max-turns') ?? 400);
 const workers = Math.max(1, Math.min(Number(flag('workers') ?? cpus().length), games));
 
@@ -68,7 +69,7 @@ const parts = await Promise.all(
   }),
 );
 const results = parts.filter((p): p is PodStats => p !== null);
-const total = results.reduce((a, b) => mergeStats(a, b), emptyStats(results[0]!.decks.map((d) => ({ ...d, commander: null as never, cards: [], level: d.level as 0 | 1 | 2 }))));
+const total = results.reduce((a, b) => mergeStats(a, b), emptyStats(results[0]!.decks.map((d) => ({ ...d, commander: null as never, cards: [], level: d.level as BotLevel }))));
 const seconds = (Date.now() - started) / 1000;
 
 if (bool('json')) {

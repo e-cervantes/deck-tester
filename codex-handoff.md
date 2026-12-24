@@ -268,3 +268,7 @@ Every "engine pick" in sections 6, 9 and 10 is now asked. Three new up-to kinds 
 - The 5-game soak stalled on Ponder's order: `rescue` in `tests/e2e/human.e2e.ts` pressed sheet buttons by position, and the first one is a card picture that opens a preview, so nothing was ticked. It now ticks options (`aria-pressed=false`) until a disabled main button enables, then presses it, as a person would. New sheets with a disabled Confirm should keep `aria-pressed` on their options.
 - UI touches: the footer prompt (`upto-prompt`) no longer says "creatures" for card, yes/no and option asks; an exact sheet's title and disabled button say "choose 3" / "Choose 3" instead of "up to" / "Choose none".
 
+## v0.73.0: Expert bots (level 3)
+
+- `Setup.svelte` has a third bot button, **Expert bots** (`level: 3`), next to Normal and Smart. Restyle it freely; the phone test finds it by role and name.
+- Level 3 bots think for up to a second or two on a slow phone. `advance()` in `Game.svelte` now awaits `session.botThink(pause, stop)`, which gives the screen a turn between slices. Keep using it instead of `botStep`. A "Bot 2 is thinking" hint would be a good addition.

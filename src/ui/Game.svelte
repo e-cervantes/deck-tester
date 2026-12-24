@@ -430,6 +430,14 @@
     if (!saveStops(next)) flash('Priority stops apply to this game only. Storage is unavailable.');
   }
 
+  /** Let the screen draw and answer taps while a bot thinks: once a frame is enough, as every timer costs a few ms. */
+  let breathed = 0;
+  async function breathe() {
+    if (performance.now() - breathed < 12) return;
+    await new Promise((r) => setTimeout(r));
+    breathed = performance.now();
+  }
+
   async function advance() {
     if (busy || replay) return;
     busy = true;
@@ -453,7 +461,8 @@
         if (session.state.decider === HUMAN) break;
         const ms = SPEED_MS[speed];
         if (ms > 0 || ++n % 20 === 0) await new Promise((r) => setTimeout(r, ms));
-        session.botStep();
+        await session.botThink(breathe, () => dead);
+        if (dead) break;
         await refresh();
       }
     } finally {

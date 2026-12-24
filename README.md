@@ -11,7 +11,7 @@ All six phases of the plan are built. The honest summary of what that means:
 - **Engine**: stack and priority, triggered abilities, keywords, combat, commander tax and commander damage, four-seat turns and elimination. Deterministic from a seed; replays are exact.
 - **Cards** — The current data includes 6,586 cards from 178 Commander precons. Twelve decks are fully supported. The deck picker shows coverage, and partially implemented cards are flagged in play.
 - **My decks** — Custom decks appear here. Generated Practice decks were retired in v0.39.0.
-- **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware. Level 3 lookahead is not built.
+- **Bots**: level 0 random (tests), level 1 heuristic, level 2 threat-aware, level 3 lookahead. The app calls 1 to 3 Normal, Smart and Expert bots.
 - **App**: mobile-first Svelte PWA, installable, works offline, card images fetched from Scryfall on demand and cached, share links for the app, a deck, or a whole game (exact replay).
 
 ## At the table
