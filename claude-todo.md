@@ -55,6 +55,10 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 28. ~~Seeded phone tests for the older choices that still have none (section 2 of the five files): mostly discards, scry, X, kicker and other casting options.~~ Done in v0.77.0 (`ACTION_CASES` in `tests/e2e/choice-cases.ts`): section 2 is empty in all five files, and discards, scry, X and kicker have a test for nearly every card.
 30. Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass (Dreadhorde Invasion) and which Jace token gets the loyalty from empower Jace. Both need a copied Army or Jace token of your own, which 477 test games never made. Engine tests cover them, and they use the ordinary card list (`upto-option`).
 
+## Engine: differences from the Magic rules
+
+31. Audit of v0.84.0 against the Comprehensive Rules: the open differences, with rule numbers and a suggested order, are in `docs/rules-gaps.md`. Start with A1 (protection from a colour does nothing against most cards), A2 (drain gains life once per opponent) and A3 (lifelink and deathtouch on noncombat damage). Delete a line there when it is fixed.
+
 ## UI (`codex-handoff.md`; Claude does this work too since v0.78.0)
 
 19. ~~Copy badges and discounted Equip costs: the engine data exists, so this is unblocked.~~ Done by Codex in v0.68.0 (Phase 19).
