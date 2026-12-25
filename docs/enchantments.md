@@ -12,11 +12,11 @@ Every unique mechanic on the 84 enchantments and planeswalkers of the fully supp
 | Mechanics with a player choice | 32 |
 | … with a seeded phone test | 32 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 19 |
-| Cards reached by the soaks | 17 |
+| Cards in a seeded phone test | 20 |
+| Cards reached by the soaks | 20 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.78.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 131, 132, 133, 134, 135 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.79.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 204, 223, 242 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -38,24 +38,24 @@ None.
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `annieDouble` | Annie Joins Up: triggered abilities of your legendary creatures trigger an additional time. | — | Annie Joins Up | — | — |
+| `annieDouble` | Annie Joins Up: triggered abilities of your legendary creatures trigger an additional time. | — | Annie Joins Up | — | 1 of 1 cards |
 | `anthem` | Your creatures that match get a bonus while this is on the battlefield. | — | Always Watching; Bad Moon; Crucible of Fire; Liliana's Mastery; On the Shoulders of Giants (+2) | — | — |
 | `anthems` | Extra static effects beyond `anthem` (a card with two lord lines). | — | Fires of Yavimaya; Garruk's Uprising; Sphere Grid; Temur Ascendancy | — | 3 of 4 cards |
-| `attach` | Aura: what it can enchant (chosen when cast). | creature to equip | Angelic Destiny; Eye of Nidhogg; Fall from Favor; Gift of Immortality; Kenrith's Transformation (+1) | Hero's Heirloom Equip, Behemoth Sledge Equip | 3 of 6 cards |
+| `attach` | Aura: what it can enchant (chosen when cast). | creature to equip | Angelic Destiny; Eye of Nidhogg; Fall from Favor; Gift of Immortality; Kenrith's Transformation (+1) | Hero's Heirloom Equip, Behemoth Sledge Equip | 4 of 6 cards |
 | `attackTax` | Creatures cannot attack the controller unless their controller pays this much generic mana for each. | — | Propaganda | — | 1 of 1 cards |
 | `chooseMode` | The engine picks one of these as it enters (Outpost Siege). | — | Frontier Siege; Outpost Siege | Frontier Siege (chosen), Outpost Siege (chosen) | 1 of 2 cards |
 | `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Kindred Discovery; Reflections of Littjara | Temple of the Dragon Queen (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | — |
 | `divineVisitation` | Creature tokens its controller would create are 4/4 white Angels with flying and vigilance instead (Divine Visitation). | — | Divine Visitation | — | — |
 | `enchantOpponent` | Enchant opponent (Archnemesis): cast targeting an opponent, it enchants that player. | — | Archnemesis | — | — |
-| `extraCounter` | Hardened Scales: +1/+1 counters put on your creatures get one more. | — | Hardened Scales | — | — |
+| `extraCounter` | Hardened Scales: +1/+1 counters put on your creatures get one more. | — | Hardened Scales | Hardened Scales | — |
 | `extraLand` | You may play this many additional lands each turn. | — | Exploration | — | — |
-| `grants` | What an Aura or Equipment gives the creature it is attached to. | — | Angelic Destiny; Eye of Nidhogg; Fall from Favor; Kenrith's Transformation; Observed Stasis | — | 2 of 5 cards |
+| `grants` | What an Aura or Equipment gives the creature it is attached to. | — | Angelic Destiny; Eye of Nidhogg; Fall from Favor; Kenrith's Transformation; Observed Stasis | — | 3 of 5 cards |
 | `holdsExile` | Exiles permanents until it leaves the battlefield (Grasp of Fate). | — | Grasp of Fate | — | — |
 | `oppCreaturesEnterTapped` | Creatures your opponents control enter tapped (Authority of the Consuls). | — | Authority of the Consuls | — | — |
 | `plainSaga` | A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. | — | Age of Ultron; Balance of Terror; Kang Dynasty; Sins of the Father; The Best of Both Worlds (+1) | — | 1 of 6 cards |
 | `returnOnDeath` | An Aura that returns to its owner's hand when the creature it enchants dies. | — | Angelic Destiny | — | — |
 | `saga` | A Saga with read ahead: chapter abilities in order. | — | Age of Ultron; Balance of Terror; Kang Dynasty; Sins of the Father; The Best of Both Worlds (+2) | — | 1 of 7 cards |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Age of Ultron; Annie Joins Up; Archnemesis; Balance of Terror; Dragon Tempest (+16) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip | 6 of 21 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Age of Ultron; Annie Joins Up; Archnemesis; Balance of Terror; Dragon Tempest (+16) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip | 7 of 21 cards |
 | `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Champions from Beyond | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 1 of 1 cards |
 
 ### Effects (66)
@@ -74,18 +74,18 @@ None.
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron | — | — |
 | `countersUpTo` | a +1/+1 counter on each of up to 2 Soldiers you control. A +1/+1 counter on each of up to `count` creatures you control of this subtype. | up-to choice | SOLDIER Military Program | SOLDIER Military Program (counters) | — |
 | `countersX` | those +1/+1 counters on it. X +1/+1 counters (X from the trigger) on the target. | target | Resourceful Defense | — | 1 of 1 cards |
-| `damage` | deal 1 damage | target | Annie Joins Up; Dragon Tempest; Outpost Siege; Sarkhan, the Dragonspeaker; Warstorm Surge | Lightning Bolt in an upkeep | 2 of 5 cards |
+| `damage` | deal 1 damage | target | Annie Joins Up; Dragon Tempest; Outpost Siege; Sarkhan, the Dragonspeaker; Warstorm Surge | Lightning Bolt in an upkeep | 3 of 5 cards |
 | `destroy` | destroy | target | Age of Ultron; Balance of Terror | — | — |
 | `dilation` | that player exiles their top card; you may cast it for free. The casting opponent exiles their top card; you may cast it for free if it is a nonland card (Mind's Dilation). | up-to choice | Mind's Dilation | Mind's Dilation (freeCast) | — |
 | `discard` | discard 1 | discard choice | Greater Good | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
 | `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Breaching Dragonstorm | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | — |
 | `doubleAll` | double the power and toughness of your creatures. Double the power and toughness of each of your creatures until end of turn. | — | Unnatural Growth | — | — |
 | `doubleCounters` | put counters on it equal to its power. Put counters on the target creature equal to its power. | target | Thickest in the Thicket | — | — |
-| `draw` | Draw cards. | target | Archnemesis; Black Market Connections; Bred for the Hunt; Champions from Beyond; Colossal Majesty (+14) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo) | 4 of 19 cards |
+| `draw` | Draw cards. | target | Archnemesis; Black Market Connections; Bred for the Hunt; Champions from Beyond; Colossal Majesty (+14) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo) | 5 of 19 cards |
 | `dynasty` | tap and goad that creature; its combat damage to a player draws you a card. Tap the target, goad it; until your next turn its combat damage to a player draws you a card (Kang Dynasty). | target | Kang Dynasty | — | — |
 | `emblem` | emblem: draw two more cards in your draw step, discard your hand at your end step. You get an emblem. | — | Sarkhan, the Dragonspeaker | — | — |
 | `enchantPlayer` | you may it enchants the attacking player. Archnemesis: it enchants that player now (the attacking player, or the target). | — | Archnemesis | Archnemesis (mayDo) | — |
-| `explore` | it explores. The subject (or the source) explores. | scry / surveil | Path of Discovery | Lieutenant Hikaru Sulu (explore) | — |
+| `explore` | it explores. The subject (or the source) explores. | scry / surveil | Path of Discovery | Lieutenant Hikaru Sulu (explore) | 1 of 1 cards |
 | `feveredBurn` | that player draws; 2 damage if an opponent with four or more cards. Fevered Visions: that player draws (done by the turn's own trigger); 2 damage if it is an opponent with four or more cards. | — | Fevered Visions | — | — |
 | `fightTarget` | it fights target creature you don't control. The source (or the subject) fights the target. | target | Frontier Siege | — | — |
 | `flicker` | exile two of your permanents; they return at the next end step. Exile the target permanent; it returns under its owner's control at the beginning of the next end step. | target; up-to choice | Balance of Terror | Temporal Tribulation (flicker) | — |
@@ -143,10 +143,10 @@ None.
 | `combatStart` (trigger) | The beginning of combat (yours, or every player's with who: 'any'). | — | Fight Rigging; SOLDIER Military Program; Unnatural Growth | — | — |
 | `connives` (trigger) | A creature you control connives (the subject is that creature). | — | Glorious Purpose | — | — |
 | `creatureAttacks` (trigger) | A creature you control (matching the filter) attacks. | — | Glory to the Empire!; Kindred Discovery; Shared Animosity | — | — |
-| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Breaching Dragonstorm; Dragon Tempest; Elemental Bond; Encroaching Dragonstorm; Frontier Siege (+6) | — | 4 of 11 cards |
+| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Breaching Dragonstorm; Dragon Tempest; Elemental Bond; Encroaching Dragonstorm; Frontier Siege (+6) | — | 5 of 11 cards |
 | `endStep` (trigger) | At the beginning of your end step. | — | Fevered Visions; Furious Rise; Summoner's Sending; Thickest in the Thicket | — | 1 of 4 cards |
 | `equippedDies` (trigger) | The creature this Equipment is attached to dies. | — | Gift of Immortality | — | 1 of 1 cards |
-| `etb` (trigger) | When it enters. | — | Annie Joins Up; Bastion of Remembrance; Bitter Reunion; Breaching Dragonstorm; Champions from Beyond (+13) | Misleading Signpost | 5 of 18 cards |
+| `etb` (trigger) | When it enters. | — | Annie Joins Up; Bastion of Remembrance; Bitter Reunion; Breaching Dragonstorm; Champions from Beyond (+13) | Misleading Signpost | 7 of 18 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Black Market Connections; Cosmic Crucible | — | — |
 | `leavesToGy` (trigger) | This permanent is put into a graveyard from the battlefield (any type). | — | Eye of Nidhogg | — | 1 of 1 cards |
 | `mainStart` (trigger) | The beginning of each of your main phases (Frontier Siege, Khans). | — | Frontier Siege | — | — |
@@ -182,7 +182,7 @@ None.
 | Age of Ultron | `countersAll`, `destroy`, `plainSaga`, `pumpAll`, `saga`, `target`, `token` | — | — | — |
 | Always Watching | `anthem` | — | — | — |
 | Angelic Destiny | `attach`, `grants`, `returnOnDeath` | — | — | — |
-| Annie Joins Up | `annieDouble`, `damage`, `etb` (trigger), `target` | — | — | — |
+| Annie Joins Up | `annieDouble`, `damage`, `etb` (trigger), `target` | — | — | Yes |
 | Archnemesis | `draw`, `enchantOpponent`, `enchantPlayer`, `gain`, `lose`, `attackEnchanted` (trigger), `may` (trigger), `oppAttacksYou` (trigger), `target` | — | Archnemesis (mayDo) | — |
 | Authority of the Consuls | `gain`, `oppCreaturesEnterTapped`, `anyEtb` (trigger) | — | — | — |
 | Bad Moon | `anthem` | — | — | — |
@@ -222,10 +222,10 @@ None.
 | Grasp of Fate | `holdExile`, `holdsExile`, `etb` (trigger) | — | Grasp of Fate (holdExile) | — |
 | Greater Good | `discard`, `draw`, `sacCreature` | — | — | — |
 | Guardian Project | `guardianProject`, `permanentEtb` (trigger) | — | — | — |
-| Hardened Scales | `extraCounter` | — | — | — |
+| Hardened Scales | `extraCounter` | — | Hardened Scales | — |
 | Inexorable Tide | `proliferate`, `cast` (trigger) | — | — | — |
 | Kang Dynasty | `dynasty`, `plainSaga`, `pump`, `saga`, `target` | — | — | — |
-| Kenrith's Transformation | `attach`, `draw`, `grants`, `etb` (trigger) | — | — | — |
+| Kenrith's Transformation | `attach`, `draw`, `grants`, `etb` (trigger) | — | — | Yes |
 | Kindred Discovery | `chooseType`, `draw`, `creatureAttacks` (trigger), `creatureEtb` (trigger) | — | — | — |
 | Liliana's Mastery | `anthem`, `etb` (trigger), `token` | — | — | — |
 | Love on the Battlefield | `loveBattle`, `youAttack` (trigger) | — | — | — |
@@ -237,7 +237,7 @@ None.
 | Open the Graves | `anyDies` (trigger), `token` | — | — | — |
 | Outpost Siege | `chooseMode`, `damage`, `impulse`, `permLeaves` (trigger), `upkeep` (trigger), `target` | — | Outpost Siege (chosen) | Yes |
 | Oversold Cemetery | `regrow`, `mayTarget` (trigger), `upkeep` (trigger), `target` | — | Oversold Cemetery (mayTarget) | — |
-| Path of Discovery | `explore`, `creatureEtb` (trigger) | — | — | — |
+| Path of Discovery | `explore`, `creatureEtb` (trigger) | — | — | Yes |
 | Phyrexian Arena | `draw`, `lose`, `upkeep` (trigger) | — | — | Yes |
 | Propaganda | `attackTax` | — | — | Yes |
 | Reconnaissance Mission | `cycling`, `draw`, `fromHand`, `combatDamage` (trigger), `may` (trigger) | — | Reconnaissance Mission (mayDo) | — |

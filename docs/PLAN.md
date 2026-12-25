@@ -794,3 +794,8 @@ The engine's old pick stays first, so bots play as before except where noted.
 - The card sheet has a button that shows the other face; both faces' pictures come from Scryfall like every other card.
 - **Hybrid mana** ({W/U}, {2/W}) is paid with either half (`Cost.hybrid`). **Evoke**, one more land this turn, land searches that share a type or name two types, and about a hundred common texts (Signets, Tainted lands, Panoramas, board wipes, death and spell triggers) are built.
 - None of the 19 decks at 100% holds a two-faced card beyond the five of the omen table, so the new faces have engine tests (`tests/engine/twofaces.test.ts`) and no phone tests yet; the decks that hold them are still locked.
+
+## Round 62 – Hardened Scales and counters a creature enters with
+
+- +1/+1 counters a creature enters with (its own, X, Tromell, Yuna, undying, Heart-Shaped Herb) went on directly and skipped Hardened Scales. They are now added up and put on once through `addCounters`, so each Hardened Scales adds one to the total and "whenever you put counters on a creature" triggers see them. `GameObject.bonusCounters` holds what a spell or effect adds as the card enters.
+- Tests: `tests/engine/counterblitz.test.ts`, and the phone test for Scholar of New Horizons with Hardened Scales.
