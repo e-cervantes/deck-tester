@@ -463,7 +463,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `keep` | Keep the chosen ones; the rest are sacrificed (vows) | Promise of Loyalty |
 | `toHand` / `toBattlefield` | Return cards from graveyard or hand; may enter tapped, with counters (`bonus`) or with haste (`farragut`) | Lt. Arex, Chief Montgomery Scott |
 | `fromTop` | Put one of the looked-at top cards onto the battlefield; the rest go to the bottom | |
-| `copy` | Enter as, or become, a copy of the chosen creature (also creature cards in graveyards) | Altered Ego, Kimahri, Ezri Dax, Voq |
+| `copy` | Enter as, or become, a copy of the chosen creature (also creature cards in graveyards), or of none. The sheet lists the card's exceptions (`copyPrompt`) and marks a choice that the legend rule would undo (`copy-clash`, engine query `copyClash`) | Altered Ego, Kimahri, Ezri Dax, Voq, Cursed Mirror |
 | `drain` | Remove counters from the chosen permanents; the source gets twice as many | |
 | `punish` | Sacrifice, or take damage / lose life (`loseOnly`) | Fandaniel |
 | `payX` | Pay any X up to the maximum (`xColor`: that much mana of one colour), or decline (`payx-minus`, `payx-plus`, `payx-pay`, `payx-decline`) | Flameblast Dragon; Leyline Tyrant |
@@ -473,7 +473,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `goad` | Goad the chosen creatures | Galvanizing Tenor |
 | `untap` / `tap` | Untap or tap the chosen creatures | |
 | `assimilate` | Assimilate the chosen card (yours, a Borg artifact creature with a +1/+1 counter). The cards are in a graveyard or exile and can belong to different players (Assimilation Assessor); `zoneOf` is set only when they share an owner | Star Trek Borg |
-| `legend` | The legend rule: keep exactly one of your legendary permanents with this name (no stopping); the others go to the graveyard | any deck with copies of a legend |
+| `legend` | The legend rule (704.5j): you control two or more legendary permanents with the same name, so you keep exactly one (no stopping) and the others go to their owners' graveyards. Each row says which one it is: your commander, the card, a token, or "Cursed Mirror as a copy" (`origin`) | any deck with copies of a legend |
 | `ward` | Ward: pay the ward cost (`xCost` mana and/or `wardLife` life) with `x: 1`, or decline and the stack item `wardItem` is countered | any deck facing a warded permanent (Hulking Raptor, Zul Ashur, One, Borg Evolved) |
 | `reselect` | Attack reselection: up to `max` attacking creatures, then the player says what each one attacks instead (up-to kind `name`, goal `redirect`) | Tuvok, Chief Tactical Officer (flashed in after attackers are declared) |
 | `endCombat` | End the combat phase (`x: 1`) or keep fighting: attackers and blockers leave combat and the stack is exiled | Merciful Mandate |
@@ -483,6 +483,14 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `may` | Yes or no (`x: 1` is yes): each player for a wheel, the damaged player for Lumpkin, Spock's revealed card, Ponder's shuffle, replicate (asked again while payable) and every "you may pay" trigger | Snort; Ruin Grinder; Willie Lumpkin; Commander Spock; Ponder; Hugh, First of Many; Speed, Young Avenger; Combustible Gearhulk; G'raha Tia |
 | `name` | One option from `names` (`x` is its index): Photon's mana colour, "any combination of colours" mana, the colour or creature type a permanent chooses as it enters without a cast choice, Chekov's draw mode, the chapter a read ahead Saga starts on (`readAhead`), the ability Sublime Epiphany counters (`counterAbility`; `carry` holds the stack items), what a reselected creature attacks (`redirect`; `attack.to` holds the player or planeswalker behind each name, the first is what it attacks now), and the v0.76.0 goals below the table | Photon; lands that choose a colour or type; Pavel Chekov; The Elder Dragon War; Sublime Epiphany; Misleading Signpost, Portal Mage, Tuvok |
 | `play` | Play the exiled card `candidates[0]` now, without its mana cost and whatever its timing: the options are its `Cast` and `PlayLand` actions, and no id leaves it hidden (`play-options`, `play-option`, `play-done`, `play-none`) | Mosswort Bridge; Spinerock Knoll; Fight Rigging; every free cast (goal `freeCast`, below) |
+
+**Copies and the legend rule** (rules 707.2 and 704.5j): a copy has the name, and is legendary, like the original, unless the copying card says otherwise.
+
+- Copy a legendary permanent **you control**: both have the name, so you choose which one stays.
+- The copy **keeps its own name** (Chameleon, Gogo, Kimahri, Sarkhan, Ezri Dax) or **isn't legendary** (Spark Double, Helm of the Host, Quantum Misalignment, Loki): both stay.
+- Copy **an opponent's** legendary permanent: both stay, because the rule looks at each player on their own.
+- Copy a **nonlegendary** permanent: both stay.
+- A face-down creature is copied as a 2/2 with no name or abilities.
 
 **Free casts** (`play`, goal `freeCast`, `PendingUpTo.free`): a card may be cast without paying its mana cost while something resolves. The options are its `Cast` actions (one per mode and target); no id means it isn't cast, and `free.no` says where it then goes: it stays in exile (rebound, suspend, Kefka, Strago and Relm, Scarlet Witch, Lady Loki), into the hand (discover), to the bottom (cascade, Uhura), drawn (Commander Spock) or left in the graveyard (Torrential Gearhulk). `free.pay` is a cost to pay first and `free.copy` casts a copy (Blue Mage's Cane). `free.copier` is the player who copies the spell, or draws when it isn't cast (Cmdr. Troi). A card that can't be cast goes there without a question.
 

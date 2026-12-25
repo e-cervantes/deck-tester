@@ -841,3 +841,11 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **UI:** pills for phased-out permanents, poison and untargetable players open the seat sheet; the two piles of Fact or Fiction are shown as cards; cycling with X names each X and its cost (the buttons all read the same before).
 - **Bots** keep a copy effect off permanents that would copy themselves without end (Venser copying Venser).
 - Tests: `tests/engine/multiversereforged.test.ts` (49) and 41 cases in `tests/e2e/choice-cases.ts`. No phone test: the Army and Jace token picks (claude-todo.md item 30).
+
+## Round 67 – Copies and the legend rule (v0.84.0)
+
+- **Checked:** the copy cards of the 100% decks against rules 707.2 (what is copied) and 704.5j (the legend rule), each with your own legend, an opponent's legend and a nonlegendary creature. The engine already asked who stays in every case that needs it, and left the others alone.
+- **The screens hid it.** The legend question listed two rows that read the same and was titled "choose up to 1". It now says "keep one", and each row says what it is: your commander, the card, a token, or "Cursed Mirror as a copy until end of turn". Cursed Mirror's question said it keeps its name and becomes legendary, which is wrong: every copy question now lists the real exceptions of its card, and warns when you would keep only one.
+- **Engine fixes:** Gogo copying a nonlegendary creature is no longer legendary; a copy of a face-down creature is a nameless 2/2 instead of the hidden card; a copy that is legendary by its own text (Sarkhan, Ezri Dax) says so on its type line.
+- **Bots** no longer copy their own legend with a copy that would clash, unless nothing else is there to copy, and may copy one when the copy isn't legendary.
+- Tests: `tests/engine/copy.test.ts`, and in `tests/e2e/choices.e2e.ts` a phone test that copies your own legend and keeps each of the two in turn. Five seeded situations moved.

@@ -1887,7 +1887,7 @@ function applyCopyMods(def: CardDef, m: CopyMods | undefined): CardDef {
     ...def,
     typeLine,
     ...(m.name ? { name: m.name } : {}),
-    ...(m.legendary ? { legendary: true } : {}),
+    ...(m.legendary ? { legendary: true, typeLine: /\bLegendary\b/.test(typeLine) ? typeLine : `Legendary ${typeLine}`.trim() } : {}),
     ...(m.nonLegendary ? { legendary: false, typeLine: typeLine.replace(/^Legendary /, '') } : {}),
     ...(m.addKeywords ? { keywords: [...new Set([...(def.keywords ?? []), ...m.addKeywords])] } : {}),
     ...(m.pt ? { power: m.pt[0], toughness: m.pt[1] } : {}),
@@ -1898,11 +1898,36 @@ function applyCopyMods(def: CardDef, m: CopyMods | undefined): CardDef {
 
 /**
  * What a copy of this permanent copies: what it has become a copy of (a Cursed Mirror that is an Angel is copied as the Angel),
- * without effects that only change it (a Borg, an Insect under Darksteel Mutation, a face-down card).
+ * without effects that only change it (a Borg, an Insect under Darksteel Mutation).
+ * A face-down creature is copied as what everyone sees: a 2/2 with no name or abilities (rule 707.2).
  */
 function copiable(o: GameObject): CardDef {
   if (o.mutated) return o.mutated.def;
-  return o.baseDef && o.def.id !== o.baseDef.id && o.def.id !== 'manifest' ? o.def : (o.baseDef ?? o.def);
+  if (o.def.id === 'manifest') return { ...o.def, id: 'face-down-copy', activated: undefined };
+  return o.baseDef && o.def.id !== o.baseDef.id ? o.def : (o.baseDef ?? o.def);
+}
+
+/** Someone the player controls (Council of Reeds) lets this permanent ignore the legend rule. */
+function legendExempt(s: GameState, p: Player, o: GameObject): boolean {
+  return p.battlefield.some((id) => {
+    const x = obj(s, id).def.noLegendRule;
+    return !!x && (!x.creature || isCreature(o)) && (!x.token || o.isToken) && (!x.subtype || subs(o).includes(x.subtype));
+  });
+}
+
+/**
+ * Copying this card with this ask would leave the player with two legendary permanents of one name, so only one could stay.
+ * The name and "legendary" are copied unless the copying card says otherwise.
+ */
+export function copyClash(s: GameState, ask: Pick<PendingUpTo, 'player' | 'source' | 'copyMods' | 'keepName'>, id: number): boolean {
+  const model = s.objects[id];
+  if (!model || ask.keepName) return false;
+  const def = applyCopyMods(copiable(model), ask.copyMods);
+  const p = player(s, ask.player);
+  return !!def.legendary && p.battlefield.some((x) => {
+    const o = obj(s, x);
+    return x !== ask.source && !!o.def.legendary && o.def.name === def.name && !legendExempt(s, p, o);
+  });
 }
 
 function becomeCopy(s: GameState, self: GameObject, model: GameObject, keepName: boolean, mods?: CopyMods): void {
@@ -2819,6 +2844,8 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
   const hurts = ability.effects.some((e) => (e.k === 'exileLinked' && spec === 'permanent') || ['damage', 'destroy', 'detour', 'exile', 'bounce', 'lose', 'duplicate', 'exileCard', 'chaosWarp', 'dieBurn', 'stunTarget', 'exileHeldWeaker', 'detour', 'landfallDamage', 'punish', 'payXDamage', 'smelt', 'fightTarget', 'copyToken', 'stealMuted', 'manifest'].includes(e.k));
   // Venser, Fervent Forger: the best permanent to have twice. Legendary copies only see each other off, and another Venser would never stop.
   const twice = ability.effects.some((e) => e.k === 'copyToken' && e.copies);
+  // A token copy of your own legendary permanent only trades with it.
+  const doubles = ability.effects.some((e) => e.k === 'copyToken' && !e.mods.nonLegendary);
   const own = source !== undefined ? s.objects[source]?.def.name : undefined;
   const dmg = ability.effects.find((e) => e.k === 'damage');
   const bog = ability.effects.some((e) => e.k === 'exileGraveyard');
@@ -2840,7 +2867,7 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
       else if (hurts) {
         const kills = !dmg || dmg.k !== 'damage' || dmg.n >= creatureStats(s, o)[1] - o.damage;
         score = mine ? -1000 : kills ? val * 3 : -500;
-      } else score = mine ? val : -1000;
+      } else score = mine ? val * (doubles && copyClash(s, { player: controller }, t.id) ? 0.1 : 1) : -1000;
     } else if (t.t === 'player') {
       const p = player(s, t.id);
       const mine = p.id === controller;
@@ -6486,8 +6513,8 @@ function spellAway(s: GameState, item: StackItem, o: GameObject, resolved = fals
 function askEnterCopy(s: GameState, o: GameObject, controller: number): void {
   if (!o.def.enterAsCopy) return;
   const lim = o.def.copyOf;
-  // A copy of your own legendary permanent would only trade with it.
-  const dup = (c: GameObject) => Number(!!lim?.artifact && c.owner === controller && !!c.def.legendary);
+  // A copy with the name of a legendary permanent you control would only trade with it.
+  const dup = (c: GameObject) => Number(copyClash(s, { player: controller, source: o.id, copyMods: lim?.mods }, c.id));
   const me0 = player(s, controller);
   const pool = lim?.diedThisTurn
     ? me0.graveyard.filter((id) => me0.diedIds?.turn === s.turn && me0.diedIds.ids.includes(id)).map((id) => obj(s, id))
@@ -8452,8 +8479,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!src || !tObj || !onBattlefield(s, tObj) || tObj.id === src.id) break;
         if (!src.copyEnd) {
-          becomeCopy(s, src, tObj, false);
-          src.def = { ...src.def, name: (src.baseDef as CardDef).name, legendary: true };
+          // Only the name is its own: a copy of a nonlegendary creature isn't legendary.
+          becomeCopy(s, src, tObj, false, { name: (src.baseDef ?? src.def).name });
           src.copyEnd = true;
         }
         for (const c of [src, tObj]) {
@@ -11436,7 +11463,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (!src) break;
         const models = battlefieldCreatures(s).filter((c) => c.id !== src.id).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
         if (!models.length) break;
-        const strong = models.filter((c) => creatureStats(s, c)[0] >= 3).slice(0, 1).map((c) => c.id);
+        const strong = models.filter((c) => creatureStats(s, c)[0] >= 3 && !copyClash(s, { player: me.id, source: src.id }, c.id)).slice(0, 1).map((c) => c.id);
         s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'copy', source: src.id, best: strong, candidates: models.map((c) => c.id), max: 1, n: 0, chosen: [], copyTemp: true, copyEnters: true, copyMods: { addKeywords: ['haste'] }, ...rest });
         return;
       }
@@ -12743,7 +12770,7 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
       const to = a.attack?.to[x ?? 0];
       if (!s.combat || !to || player(s, to.target).eliminated) break;
       if (!src) break;
-      const copy = newObject(s, src.def, me.id, true);
+      const copy = newObject(s, copiable(src), me.id, true);
       place(s, copy.id, 'battlefield', 'stack');
       copy.tapped = true;
       copy.exileEnd = true;
@@ -13579,11 +13606,10 @@ function legendRule(s: GameState): void {
   for (const p of s.players) {
     if (p.eliminated || s.upToAsks.some((a) => a.what === 'legend' && a.player === p.id)) continue;
     const byName = new Map<string, number[]>();
-    const exempt = p.battlefield.map((id) => obj(s, id).def.noLegendRule).filter((x) => !!x);
     for (const id of p.battlefield) {
       const o = obj(s, id);
       if (!o.def.legendary || o.phasedUntil !== undefined) continue;
-      if (exempt.some((x) => (!x.creature || isCreature(o)) && (!x.token || o.isToken) && (!x.subtype || subs(o).includes(x.subtype)))) continue;
+      if (legendExempt(s, p, o)) continue;
       byName.set(o.def.name, [...(byName.get(o.def.name) ?? []), id]);
     }
     for (const [name, ids] of byName) {

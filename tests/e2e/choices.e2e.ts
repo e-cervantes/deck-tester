@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { budgetFits, convokeFits, delveFits, manaActions, type Action, type PendingUpTo } from '../../src/engine';
+import { budgetFits, convokeFits, copyClash, delveFits, manaActions, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
 import { ordered } from '../../src/ui/table';
 import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
@@ -367,4 +367,41 @@ describe('phone: other choices the player makes', () => {
       }
     });
   }
+});
+
+describe('phone: copying a legendary creature you control', () => {
+  it('warns that only one can stay, then lets you choose the copy or the original (Cursed Mirror)', async () => {
+    const c = { deck: 'MultiverseReforged_FRC', seed: 775, actions: 151 };
+    const session = seeded(c);
+    const ask = session.state.upToAsks[0]!;
+    const model = ask.candidates.find((id) => copyClash(session.state, ask, id));
+    if (ask.what !== 'copy' || ask.sourceName !== 'Cursed Mirror' || model === undefined) throw new Error(`seed ${c.seed}, action ${c.actions} does not offer a copy of your own legend`);
+    const save = JSON.stringify(session.toShared());
+    const name = session.state.objects[model]!.def.name;
+    const mirror = ask.source!;
+    for (const keep of [mirror, model]) {
+      const g = await open(save);
+      const options = g.page.getByTestId('upto-option');
+      const rows = await options.allInnerTexts();
+      const own = rows.findIndex((x: string) => x.includes(name));
+      expect(rows[own]).toContain("you'll keep only one");
+      expect(await g.page.getByTestId('copy-clash').count()).toBe(1);
+      expect(await g.page.getByRole('dialog').innerText()).toContain('It copies the name too');
+      await options.nth(own).tap();
+      await g.page.getByTestId('upto-done').tap();
+      // Now both have the name: the legend rule asks, and its two rows can be told apart.
+      const sheet = g.page.getByRole('dialog');
+      await sheet.getByText('Legend rule').waitFor();
+      expect(await sheet.innerText()).toContain('keep one');
+      const both: string[] = await options.allInnerTexts();
+      expect(both).toHaveLength(2);
+      expect(both.filter((x) => x.includes('Cursed Mirror as a copy until end of turn'))).toHaveLength(1);
+      expect(both.filter((x) => x.includes('the card'))).toHaveLength(1);
+      expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
+      await options.nth(both.findIndex((x) => x.includes(keep === mirror ? 'Cursed Mirror' : 'the card'))).tap();
+      await g.page.getByTestId('upto-done').tap();
+      await g.saved([{ type: 'UpToChoice', id: model }, { type: 'UpToChoice', id: keep }]);
+      await g.done();
+    }
+  });
 });

@@ -236,6 +236,30 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
   }
 }
 
+/** What a copy choice does, with the card's own exceptions: everything else is copied, the name and "legendary" too. */
+export function copyPrompt(ask: Pick<PendingUpTo, 'sourceName' | 'copyMods' | 'keepName' | 'copyTemp'>): string {
+  const m = ask.copyMods;
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const but = [
+    (m?.name || ask.keepName) && 'it keeps its own name',
+    m?.legendary && 'it is legendary',
+    m?.nonLegendary && "it isn't legendary",
+    m?.addTypes?.length && `it is also a ${m.addTypes.join(' ')}`,
+    (m?.addKeywords?.length || ask.keepName) && `it has ${list(ask.keepName ? ['vigilance', 'this ability'] : m!.addKeywords!)}`,
+    m?.plusCounter && 'it gets an extra +1/+1 or loyalty counter',
+    m?.dynamicPT?.of === 'namedLands' && 'its power and toughness are the number of differently named lands you control',
+  ].filter((x): x is string => !!x);
+  return `${ask.sourceName} can become a copy of the one you choose${ask.copyTemp ? ' until end of turn' : ''}.${m?.name || ask.keepName ? '' : ' It copies the name too.'}${but.length ? ` But ${list(but)}.` : ''}`;
+}
+
+/** What tells two permanents with one name apart: the card, a token, or something that became a copy. */
+export function origin(c: GameObject): string {
+  const theirs = c.realOwner !== undefined && c.realOwner !== c.owner;
+  if (c.isCommander) return theirs ? "another player's commander" : 'your commander';
+  if (c.baseDef && c.def.id !== 'manifest' && !c.mutated && c.baseDef.id !== c.def.id) return `${c.baseDef.name} as a copy${c.mirror || c.copyEnd ? ' until end of turn' : ''}`;
+  return c.isToken ? 'token' : theirs ? "another player's card" : 'the card';
+}
+
 export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal; n?: number }): string {
   switch (ask.what) {
     case 'cards': return ask.goal === 'spread' ? `${ask.n ?? 0} damage to each target you choose.` : (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
@@ -248,7 +272,7 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'reselect': return 'Choose up to two attacking creatures. Then choose what each one attacks instead.';
     case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
     case 'search': return 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
-    case 'legend': return 'Legend rule: you control two legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
+    case 'legend': return 'Legend rule: you control two or more legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [
       `Put the chosen cards from your ${ask.zone ?? 'hand'} onto the battlefield${ask.tapped ? ' tapped' : ''}.`,

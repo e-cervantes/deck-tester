@@ -431,8 +431,8 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
   if (has('tokenForTarget') && has('exile')) return target && target.owner !== me && (isCreature(target) ? creatureValue(s, target) : mv(target.def)) >= 12 ? 9 : -1;
   if (has('copyToken') || has('twinflame')) {
     if (!target || target.owner !== me || (has('twinflame') && s.step !== 'main1')) return -1;
-    // A second legendary permanent would only go to the graveyard.
-    if (target.def.legendary) return -1;
+    // A second legendary permanent of that name would only go to the graveyard, unless the copy isn't legendary.
+    if (target.def.legendary && !eff.some((e) => e.k === 'copyToken' && e.mods.nonLegendary)) return -1;
     return 3.5 + (isCreature(target) ? creatureValue(s, target) : mv(target.def)) * 0.3;
   }
   if (has('surge')) return target && s.step === 'main1' && creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick).length >= 2 ? 4 + mv(target.def) : -1;
