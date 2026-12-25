@@ -797,8 +797,7 @@ export const CONCEPTS: Concept[] = [
     test: /Adventure/,
     rules:
       "A card with an instant or sorcery half; cast that half, then cast the creature later from exile.",
-    app: "Built for three cards only (the omen table).",
-    status: "partial",
+    app: "The card's sheet offers both halves by name and cost. The adventure half goes to exile when it resolves; the creature is then cast from there.",
   },
   {
     group: "Card types",

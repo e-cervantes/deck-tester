@@ -74,7 +74,7 @@
 
   const color = $derived.by(() => {
     if (def.type === 'land') return 'land';
-    const cs = (['W', 'U', 'B', 'R', 'G'] as const).filter((c) => (def.cost[c] ?? 0) > 0);
+    const cs = (['W', 'U', 'B', 'R', 'G'] as const).filter((c) => (def.cost[c] ?? 0) > 0 || !!def.cost.hybrid?.some((h) => h.includes(c)));
     return cs.length > 1 ? 'multi' : (cs[0] ?? 'C');
   });
 </script>

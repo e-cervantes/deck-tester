@@ -197,3 +197,13 @@ describe('choices on lands', () => {
     expect(t.objects[pw]!.loyalty).toBe(5);
   });
 });
+
+it('Tome of Legends enters with a page counter that its ability can use', () => {
+  let s = blankGame();
+  giveLands(s, 0, ['W']);
+  const id = give(s, 0, free('Tome of Legends'));
+  s = cast(s, id);
+  expect(s.objects[id]).toMatchObject({ charge: 1, counters: 0 });
+  s = until(use(s, id));
+  expect(s.objects[id]!.charge ?? 0).toBe(0);
+});

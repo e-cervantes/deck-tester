@@ -116,6 +116,8 @@
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
   /** Smaller values of X for my X spells (legal lists only the largest). */
   const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
+  /** Double-faced card whose other face the card sheet shows. */
+  let otherFace = $state<number | null>(null);
   /** The X chosen in the card sheet (null: the largest I can pay). */
   let xChoice = $state<number | null>(null);
   /** Attacks and blocks I can still take back. */
@@ -534,13 +536,14 @@
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
-      case 'PlayLand': return 'Play as land';
+      case 'PlayLand': return a.back ? `Play its back face, ${obj(a.id).def.back?.name}, as land` : 'Play as land';
       case 'Foretell': return `Foretell: pay 2, exile it face down (cast later for ${costText(obj(a.id).def.foretell ?? { generic: 0 })})`;
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : ` X=${a.x}`;
-        const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
+        const face = a.omen && o.def.omen?.split ? o.def.omen : a.back && o.def.back ? o.def.back : o.def;
+        const modeAb = a.mode !== undefined ? modeOptions(face.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
         const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
         // "Choose two": the options are the pairs of bullets in order (1+2, 1+3, ..., 3+4), named with the card's own lines.
@@ -554,6 +557,9 @@
         const paid = a.payLife ? ` · pay ${o.def.discardOrLife} life` : o.def.discardOrLife ? ' · discard a card' : '';
         const how =
           a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
+          a.fuse && o.def.fuse ? ` both halves, fused (${costText(o.def.fuse.cost)})` :
+          a.back && o.def.back ? ` its back face, ${o.def.back.name} (${costText(o.def.back.cost)})` :
+          a.omen && o.def.omen?.split ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})${a.gy ? ' from your graveyard' : ''}` :
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
@@ -566,6 +572,7 @@
           a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
+          a.alt && o.def.altCost?.evoke ? ` with evoke (${costText(o.def.altCost.mana)}, then sacrifice it)` :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
         const given = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
@@ -1966,11 +1973,13 @@
   {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
   {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
-  {const lines = $derived(o.def.text ? o.def.text.split('\n') : rulesSummary(o.def))}
+  {@const other = o.frontDef ?? o.def.back}
+  {@const shown = other && otherFace === o.id ? other : o.def}
+  {const lines = $derived(shown.text ? shown.text.split('\n') : rulesSummary(shown))}
   {#snippet printedRules()}
     {#each lines as line}<p>{line}</p>{/each}
   {/snippet}
-  <Sheet title={o.def.name} onClose={closeCard}>
+  <Sheet title={shown.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
       {#if pile.length > 1}
@@ -1987,24 +1996,26 @@
       {/if}
     {/if}
     <div class="detail" class:compact={!desktop}>
-      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
-        creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
+      <CardTile def={shown} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
+        creature={shown === o.def ? !!sheetCreature : undefined} power={sheetCreature && shown === o.def ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature && shown === o.def ? creatureStats(gs, o)[1] : undefined} />
       {#if desktop}
         <div class="grow rules">
-          <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
+          <div class="dim">{shown.typeLine ?? shown.type} · {costText(shown.cost)}</div>
           {@render printedRules()}
+          {#if other}<button class="ghost" data-testid="other-face" onclick={() => (otherFace = otherFace === o.id ? null : o.id)}>⟲ Show {shown === o.def ? other.name : o.def.name}</button>{/if}
           {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
         </div>
       {:else}
         <div class="identity">
-          <strong>{o.def.typeLine ?? o.def.type}</strong>
-          {#if o.def.type !== 'land'}
+          <strong>{shown.typeLine ?? shown.type}</strong>
+          {#if shown.type !== 'land'}
             <div class="printed-cost" role="group" aria-label="Mana cost">
-              {#each costText(o.def.cost).split(' ') as symbol}
+              {#each costText(shown.cost).split(' ') as symbol}
                 <span data-mana={symbol}>{symbol}</span>
               {/each}
             </div>
           {/if}
+          {#if other}<button class="ghost" data-testid="other-face" onclick={() => (otherFace = otherFace === o.id ? null : o.id)}>⟲ Show {shown === o.def ? other.name : o.def.name}</button>{/if}
         </div>
       {/if}
     </div>

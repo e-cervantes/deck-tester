@@ -50,7 +50,9 @@ export function checkInvariants(s: GameState): void {
 
   for (const p of s.players) {
     if (!Number.isFinite(p.life)) fail(`P${p.id} life is not finite`);
-    if (p.landsPlayed < 0 || p.landsPlayed > 3) fail(`P${p.id} landsPlayed=${p.landsPlayed}`);
+    // One land a turn, plus this turn's effects and every permanent that allows another (one may have left since).
+    const lands = 1 + (p.moreLands ?? 0) + Object.values(s.objects).reduce((n, o) => n + (o.def.extraLand ?? 0), 0);
+    if (p.landsPlayed < 0 || (s.active === p.id && p.landsPlayed > lands)) fail(`P${p.id} landsPlayed=${p.landsPlayed} of ${lands}`);
     if (p.eliminated) {
       const live =
         p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length;

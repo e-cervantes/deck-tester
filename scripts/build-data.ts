@@ -3,19 +3,23 @@
  * Usage: npm run data:build  (after npm run data:fetch)
  * Writes public/data/cards.json, decks.json and meta.json.
  */
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { deckCoverage, validateDeck, type CardLibrary, type DeckEntry } from '../src/data/library';
+import type { Face } from '../src/data/compile';
 import { convertDeck, type RawDeck } from '../src/data/mtgjson';
 
 const IN = 'data/cache/decks';
 const OUT = 'public/data';
 
+const FACES = 'data/cache/faces.json';
+const faces: Record<string, Face> = existsSync(FACES) ? JSON.parse(readFileSync(FACES, 'utf8')) : {};
+if (!Object.keys(faces).length) console.warn('no second faces: run npm run data:fetch');
 const lib: CardLibrary = {};
 const decks: DeckEntry[] = [];
 
 for (const file of readdirSync(IN).sort()) {
   const raw = (JSON.parse(readFileSync(`${IN}/${file}`, 'utf8')) as { data: RawDeck }).data;
-  const converted = convertDeck(file.replace(/\.json$/, ''), raw, lib);
+  const converted = convertDeck(file.replace(/\.json$/, ''), raw, lib, faces);
   if (!converted) continue;
   Object.assign(lib, converted.added);
   decks.push(converted.entry);

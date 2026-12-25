@@ -44,6 +44,7 @@ function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold
   const session = Session.resume({ v: 1, seed: c.seed, level: 1, decks: Array(4).fill(c.deck), actions: [] }, cards, decks);
   const human = makeBot(1, 31);
   while (session.actions.length < c.actions) {
+    if (session.state.status !== 'playing') throw new Error(`seed ${c.seed} of ${c.deck} ends before action ${c.actions}`);
     if (session.state.decider === 0) {
       const name = (a: Action) => ('id' in a && a.id !== undefined ? session.state.objects[a.id]?.def.name : undefined);
       let legal = session.legal().filter((a) => !(c.hold && a.type === 'Cast' && name(a) === c.hold));
@@ -165,7 +166,7 @@ describe('phone: choices the player makes', () => {
         await g.page.getByTestId('move-minus').tap();
         expect(await g.page.getByTestId('move-value').innerText()).toBe(String(all - 1));
         await g.page.getByTestId('move-done').tap();
-        await g.saved([{ type: 'UpToChoice', x: 1 }]);
+        await g.saved([{ type: 'UpToChoice', x: all - 1 }]);
       } else if (ask.what === 'name') {
         const x = ask.names!.length - 1;
         if (ask.attack) expect(await g.page.getByTestId('name-attacker').innerText()).toContain(session.state.objects[ask.attack.id]!.def.name);
@@ -304,7 +305,8 @@ describe('phone: other choices the player makes', () => {
       const session = seeded(c);
       const legal = session.legal();
       const fits = (a: Action) => Object.entries(c.want).every(([k, v]) => JSON.stringify((a as unknown as Record<string, unknown>)[k]) === JSON.stringify(v));
-      if (session.state.decider !== 0 || (c.x === undefined && !legal.some(fits))) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);
+      const smaller = legal.some((a) => a.type === 'Cast' && a.id === c.want.id && a.x !== undefined && c.x !== undefined && a.x > c.x);
+      if (session.state.decider !== 0 || (c.x === undefined ? !legal.some(fits) : !smaller)) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);
       const save = JSON.stringify(session.toShared());
       const g = await open(save);
       await g.saved([await answer(g.page, session, c)]);

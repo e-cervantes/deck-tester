@@ -6,7 +6,7 @@ const raw = (r: Partial<RawCard> & { name: string; type: string }): RawCard => (
 describe('parseManaCost', () => {
   it('reads generic, coloured, hybrid and X symbols', () => {
     expect(parseManaCost('{2}{W}{W}').cost).toEqual({ generic: 2, W: 2 });
-    expect(parseManaCost('{W/U}').approx).toBe(true);
+    expect(parseManaCost('{W/U}').cost).toEqual({ generic: 0, hybrid: [['W', 'U']] });
     expect(parseManaCost('{X}{R}').hasX).toBe(true);
     expect(parseManaCost(undefined).cost).toEqual({ generic: 0 });
   });

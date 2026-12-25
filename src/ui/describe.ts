@@ -7,6 +7,7 @@ export function costText(c: Cost): string {
   const parts: string[] = [];
   if (c.generic) parts.push(`${c.generic}`);
   for (const k of ['W', 'U', 'B', 'R', 'G'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
+  for (const h of c.hybrid ?? []) parts.push(h.join('/'));
   return parts.join(' ') || '0';
 }
 
@@ -71,7 +72,7 @@ const effectText = (e: Effect): string => {
     case 'sacrifice': return e.who === 'each' ? 'each player sacrifices a creature' : 'each opponent sacrifices a creature';
     case 'monarch': return 'become the monarch';
     case 'investigate': return `investigate ${e.n}`;
-    case 'discard': return `discard ${e.n}`;
+    case 'discard': return e.who === 'eachOpp' ? `each opponent discards ${e.n}` : `discard ${e.n}`;
     case 'oppDraw': return `each opponent draws ${e.n}`;
     case 'mill': return `mill ${e.n}`;
     case 'exileGraveyard': return "exile target player's graveyard";
@@ -192,6 +193,17 @@ const effectText = (e: Effect): string => {
     case 'avalanche': return 'draw a card per creature you control with power 4+, then your creatures get +X/+X (X = cards in hand)';
     case 'putFromHand': return 'you may put a permanent card with mana value up to that damage from your hand onto the battlefield';
     case 'steal': return 'gain control of it';
+    case 'transform': return `${e.exile ? 'exile this, then return it transformed' : `transform this${e.untap ? ' and untap it' : ''}`}${e.next ? ' at the beginning of the next upkeep' : ''}${e.if?.lands ? ` if you control ${e.if.lands} or more lands` : e.if?.gyCards ? ` if ${e.if.gyCards} or more cards are in your graveyard` : e.if?.targetCounters ? ` if it has ${e.if.targetCounters} or more +1/+1 counters` : ''}`;
+    case 'loseTargetMv': return 'lose life equal to its mana value';
+    case 'exileMatching': return 'exile everything that matches';
+    case 'landThisTurn': return 'you may play an additional land this turn';
+    case 'treasureMap': return 'with three landmark counters: remove them, transform this and make three Treasures';
+    case 'journey': return 'return that creature, then this transformed';
+    case 'untapFromCombat': return 'untap it and remove it from combat';
+    case 'millTake': return `mill ${e.n}, then put one of the matching cards into your hand`;
+    case 'lookTakeAny': return `look at the top ${e.n}; take a matching card`;
+    case 'regrowAll': return 'return every matching card from your graveyard to your hand';
+    case 'shuffleGraveyards': return 'each player shuffles their graveyard into their library';
     case 'treasurePerDeath': return 'a Treasure for each nontoken creature that died this turn';
     case 'exertSelf': return 'exert it (it won\'t untap next untap step)';
     case 'selfKeyword': return `it gains ${e.keyword === 'doubleStrike' ? 'double strike' : e.keyword} until end of turn`;
