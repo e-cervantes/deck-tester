@@ -742,7 +742,7 @@ describe('phone portrait UI', () => {
   }
 
   for (const [seed, index, deck, card, kind] of [
-    [4, 231, 'WeAreTheBorg_TRC', 'Conquest Mission', 'quest'],
+    [4, 243, 'WeAreTheBorg_TRC', 'Conquest Mission', 'quest'],
     [12, 152, 'DraconicDestruction_SCD', "Dragon's Hoard", 'gold'],
     [10, 322, 'CallingAllAngels_FDC', 'Tome of Legends', 'page'],
   ] as const) {
@@ -1579,6 +1579,34 @@ describe('phone portrait UI', () => {
     await view.getByRole('button', { name: `Tap ${basic[1]} → U B` }).tap();
     await page.waitForFunction(() => document.querySelector('[data-testid=my-pool]')?.textContent?.includes('2'), undefined, { timeout: 3000 });
     expect(await actionAt(page, 83)).toMatchObject({ type: 'TapMana', color: 'U', color2: 'B', pay: basic[1] });
+    await clean();
+  });
+
+  it('taps a bounce land by hand for one mana of each colour', async () => {
+    // Lorehold Legacies in all four seats: our main phase with an untapped Boros Garrison.
+    const { page, land, clean } = await openLands(effectSave(68, 54, 'LoreholdLegacies_C21'));
+    const view = await land('Boros Garrison');
+    expect(await labels(view)).toEqual(['Tap R + W']);
+    await view.getByRole('button', { name: 'Tap R + W' }).tap();
+    await page.waitForFunction(() => document.querySelector('[data-testid=my-pool]')?.textContent?.includes('2'), undefined, { timeout: 3000 });
+    expect(await actionAt(page, 54)).toMatchObject({ type: 'TapMana', color: 'R', color2: 'W' });
+    await clean();
+  });
+
+  it('turns {1} into any color with Study Hall once the pool can pay', async () => {
+    // Lorehold Legacies in all four seats: our main phase with an untapped Study Hall and a Plains.
+    const { page, land, clean } = await openLands(effectSave(1, 35, 'LoreholdLegacies_C21'));
+    let view = await land('Study Hall');
+    expect(await labels(view)).toEqual(['Tap ◇']);
+    expect(await view.getByTestId('filter-hint').textContent()).toContain('Any color: first tap another source');
+    await page.locator('.sheet button[aria-label=Close]').first().tap();
+    view = await land('Plains');
+    await view.getByRole('button', { name: 'Tap W', exact: true }).first().tap();
+    await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
+    view = await land('Study Hall');
+    expect(await labels(view)).toContain('Tap W → R');
+    await view.getByRole('button', { name: 'Tap W → R', exact: true }).tap();
+    await expect.poll(() => actionAt(page, 36)).toMatchObject({ type: 'TapMana', color: 'R', pay: 'W' });
     await clean();
   });
 

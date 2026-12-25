@@ -27,7 +27,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 11. ~~Level 3 lookahead bots.~~ Done in v0.73.0.
 12. ~~Transform and modal double-faced cards.~~ Done in v0.78.0 (`docs/PLAN.md` Round 61). Still flagged: meld, day and night, Rooms, prepare, and faces whose own text is not built.
 13. ~~General adventures (only the three adventure cards in the omen table work).~~ Done in v0.78.0, with split cards, aftermath and fuse.
-14. Raising coverage of the other precons. After v0.78.0: 1,883 of 6,586 cards are finished (1,734 before), and the 159 decks below 100% have 28-68% of their different nonbasic cards (median 45%, 40% before); 19 decks are 100%. Closest to done: Animated Army (Bloomburrow), 26 cards left. `docs/PLAN.md` Round 61.
+14. Raising coverage of the other precons. After v0.80.0: 1,921 of 6,586 cards are finished, 20 decks are 100%, and the 158 decks below 100% have 28-70% of their different nonbasic cards (median 46%). Now: the ten Strixhaven decks. Lorehold Legacies is done; cards left in the others: Lorehold Spirit 41, Prismari Artistry 42, Silverquill Statement 43, Witherbloom Witchcraft 44, Prismari Performance 45, Witherbloom Pestilence 46, Quantum Quandrix 47, Quandrix Unlimited 50, Silverquill Influence 50. `docs/PLAN.md` Rounds 61 and 63.
 
 ## Engine: requests from Codex (`claude-handoff.md`)
 

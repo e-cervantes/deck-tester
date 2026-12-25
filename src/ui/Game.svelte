@@ -39,6 +39,7 @@
     type CardDef,
     type GameState,
     type Player,
+    manaValue,
   } from '../engine';
   import CommanderSeal from './CommanderSeal.svelte';
   import ManaDisplay from './ManaDisplay.svelte';
@@ -570,6 +571,7 @@
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
           a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
+          a.flash && o.def.flashExtra ? ` as though it had flash (${costText(o.def.flashExtra)} more)` :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.alt && o.def.altCost?.evoke ? ` with evoke (${costText(o.def.altCost.mana)}, then sacrifice it)` :
@@ -600,7 +602,7 @@
         if (ab?.effects.some((e) => e.k === 'zackPass')) {
           return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
         }
-        const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
+        const sac = a.from !== undefined && ab?.exileGyX ? ` · exile ${obj(a.from).def.name}` : a.sac !== undefined ? ` · sacrifice ${sacLabel(a)}` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
         const x = a.x !== undefined ? ` · X=${a.x}` : '';
@@ -747,6 +749,14 @@
   }
   /** The target ticked for an activated ability with several targets on the open card sheet: `${groupKey}|${target}`. */
   let pickedAct = $state<string | null>(null);
+  /** What to sacrifice, ticked before the target when an ability asks for both (an `actKey`). */
+  let pickedSac = $state<string | null>(null);
+  /** The permanent an ability gives up, with what matters about it: its mana value (Bosh) or its size. */
+  function sacLabel(a: Extract<Action, { type: 'Activate' }>): string {
+    const o = obj(a.sac!);
+    const mv = obj(a.id).def.activated?.[a.ability]?.sacCreature?.mv;
+    return `${o.def.name}${mv ? ` (mana value ${manaValue(o.def.cost)})` : o.def.type === 'creature' ? ` (${creatureStats(gs, o).join('/')})` : ''}`;
+  }
   const actKey = (a: Extract<Action, { type: 'Activate' }>) => `${a.ability}:${a.sac ?? ''}:${a.crew?.join(',') ?? ''}:${a.x ?? ''}:${a.from ?? ''}`;
   function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
     const m = new Map<string, T[]>();
@@ -806,7 +816,7 @@
       const to = ask.attack?.to[k];
       if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
     }
-    if (ask.goal === 'giftTo') {
+    if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo') {
       const seat = ask.seats?.[k];
       if (seat !== undefined) return `${names[seat]} (${gs.players[seat]!.hand.length} in hand)`;
     }
@@ -831,6 +841,7 @@
   function tapCard(id: number, stack?: number[], browser?: ZoneView) {
     pickedModes = [];
     pickedAct = null;
+    pickedSac = null;
     xChoice = null;
     sheet = { kind: 'card', id, browser, zone: browser ? sheet?.zone : undefined, stack: stack && stack.length > 1 ? stack : undefined };
   }
@@ -1813,7 +1824,7 @@
       {#if choicePrompt}
         {choicePrompt}
       {:else}
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the creature you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the creature you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the permanent cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the ${myUpTo.candidates.every((id) => obj(id).def.type === 'creature') ? 'creature' : 'artifact'} you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the ${myUpTo.candidates.every((id) => obj(id).def.type === 'creature') ? 'creature' : 'artifact'} you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
       {myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
@@ -2178,7 +2189,21 @@
     {/each}
     {#each actGroups as [key, xs] (key)}
       {@const sel = xs.find((a) => pickedAct === `${key}|${JSON.stringify(a.target)}`)}
-      <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined })}</div>
+      {@const sacs = xs[0]!.sac === undefined ? [] : actGroups.filter(([, ys]) => ys[0]!.sac !== undefined && ys[0]!.ability === xs[0]!.ability && ys[0]!.x === xs[0]!.x)}
+      {#if sacs.length > 1 && sacs[0]![0] === key}
+        <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined, sac: undefined })}</div>
+        <div class="grouphead">First choose what to sacrifice</div>
+        <div class="modepick" data-testid="sac-pick">
+          {#each sacs as [k2, ys] (k2)}
+            <button class="modeopt" class:on={pickedSac === k2} aria-pressed={pickedSac === k2} onclick={() => { pickedSac = pickedSac === k2 ? null : k2; pickedAct = null; }} data-testid="sac-option">
+              <span class="tick radio">{pickedSac === k2 ? '✓' : ''}</span><span>{sacLabel(ys[0]!)}</span>
+            </button>
+          {/each}
+        </div>
+      {:else if sacs.length <= 1}
+        <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined })}</div>
+      {/if}
+      {#if sacs.length <= 1 || pickedSac === key}
       {#each groupTargets(xs).groups as tg (tg.head)}
         <div class="grouphead">{tg.head}</div>
         <div class="modepick" data-testid="target-pick">
@@ -2194,6 +2219,7 @@
       {/each}
       {const selectedPrice = $derived(sel && equipPrice(sel))}
       <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { pickedAct = null; act(a); } }} data-testid="confirm-target">{sel ? `${selectedPrice ? 'Equip ' + selectedPrice : 'Activate'} → ${targetLabel(gs, names, sel.target!)}` : 'Choose a target'}</button>
+      {/if}
     {/each}
     {#each g.groups as grp (grp.head)}
       <div class="grouphead">{grp.head}</div>
@@ -2229,7 +2255,7 @@
           {#each auras as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>✦ {a.def.name}</button>{/each}
           {#each taps as a (JSON.stringify(a))}<button class="small tapbtn" onclick={() => act(a)}>Tap {tapShort(gs, a)}</button>{/each}
           {#if !o.tapped && o.def.mana?.filter && sheet.zone === HUMAN && !taps.some((a) => a.pay !== undefined)}
-            <small class="dim" data-testid="filter-hint">Two mana: first tap {o.def.mana.filter === 'generic' ? 'another source' : `a source of ${o.def.mana.colors.join(' or ')}`} into your pool</small>
+            <small class="dim" data-testid="filter-hint">{o.def.mana.filter === 'prism' ? 'Any color' : 'Two mana'}: first tap {o.def.mana.filter !== 'hybrid' ? 'another source' : `a source of ${o.def.mana.colors.join(' or ')}`} into your pool</small>
           {/if}
         </div>
       {/each}

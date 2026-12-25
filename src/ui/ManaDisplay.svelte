@@ -74,8 +74,8 @@
         </div>
         {#each actions as a}
           {#if a.type === 'TapMana' && a.id === id}
-            <button onclick={() => onTap?.(a)} aria-label={a.pay !== undefined || a.limited ? `${source.def.name}: ${tapLong(gs, a)}` : `Tap ${source.def.name} for ${labels[a.color]}`}>
-              Tap {#if a.pay !== undefined || a.limited}{tapShort(gs, a)}{:else}{@render gem(a.color)}{/if}</button>
+            <button onclick={() => onTap?.(a)} aria-label={a.pay !== undefined || a.limited ? `${source.def.name}: ${tapLong(gs, a)}` : `Tap ${source.def.name} for ${labels[a.color]}${a.color2 ? ` and ${labels[a.color2]}` : ''}`}>
+              Tap {#if a.pay !== undefined || a.limited}{tapShort(gs, a)}{:else}{@render gem(a.color)}{#if a.color2}{@render gem(a.color2)}{/if}{/if}</button>
           {/if}
         {/each}
       </div>

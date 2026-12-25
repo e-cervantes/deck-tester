@@ -290,6 +290,11 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       const button = sheet.locator('button.primary:enabled').filter({ hasText: new RegExp(c.tap ?? '.') });
       if (await button.count()) await button.first().tap({ timeout: 5000 });
       else {
+        // Something to sacrifice comes first, then the target.
+        if (c.want.sac !== undefined && (await sheet.getByTestId('sac-option').count())) {
+          expect(await sheet.getByTestId('confirm-target').count()).toBe(0);
+          await sheet.getByTestId('sac-option').filter({ hasText: (c.tap ?? '').replace(/^sacrifice /, '') }).first().tap({ timeout: 5000 });
+        }
         // An ability with several targets: tick one, then confirm.
         await sheet.getByTestId('target-option').last().tap({ timeout: 5000 });
         await sheet.getByTestId('confirm-target').tap({ timeout: 5000 });

@@ -39,7 +39,7 @@ const EFFECT_TEXT = (e: Effect): string => {
 
 const effectText = (e: Effect): string => {
   switch (e.k) {
-    case 'damage': return `deal ${e.n} damage`;
+    case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
     case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
     case 'gain': return `gain ${e.n} life`;
     case 'drain': return `drain ${e.n}`;
@@ -49,10 +49,11 @@ const effectText = (e: Effect): string => {
     case 'wrath': return 'destroy all creatures';
     case 'ramp': return e.forTarget ? 'its controller may fetch a basic land' : `fetch ${e.n + (e.toHand ?? 0)} land${e.n + (e.toHand ?? 0) > 1 ? 's' : ''}`;
     case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
-    case 'regrow': return 'return creature to hand';
-    case 'scry': return `scry ${e.n}`;
+    case 'regrow': return 'return that card to hand';
+    case 'scry': return `scry ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'}`;
     case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
     case 'pump': {
+      if (e.xFrom && e.powerOnly && !e.power) return '+X/+0 until end of turn';
       const stats = e.power || e.toughness ? `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}` : '';
       const kws = (e.keywords ?? []).join(', ');
       if (!stats && kws) return `gains ${kws} until end of turn`;
@@ -129,7 +130,7 @@ const effectText = (e: Effect): string => {
     case 'toHandSelf': return 'return this card to your hand';
     case 'bounceSelf': return 'return this to its owner\'s hand';
     case 'beholdTreasure': return 'behold a Dragon: create a Treasure';
-    case 'rummageAny': return 'discard spare lands, then draw that many cards';
+    case 'rummageAny': return e.max ? `discard up to ${e.max} cards, then draw that many` : 'discard any number of cards, then draw that many';
     case 'rummage': return `${e.must ? 'discard a card' : 'you may discard a card'}; if you do, draw ${e.n}`;
     case 'eachLoot': return 'each player draws a card, then discards a card';
     case 'returnSelf': return 'return this to the battlefield';
@@ -423,6 +424,15 @@ const effectText = (e: Effect): string => {
     case 'worldAtWar': return 'an extra combat after the second main phase, untapping the attackers';
     case 'celebrant': return 'exert it: untap your other creatures and take an extra combat';
     case 'pass': return 'do nothing';
+    case 'tokensOfSubject': return `create ${e.n} token copies of the exiled card`;
+    case 'sacOneThen': return 'sacrifice an artifact; if you do';
+    case 'revealUntil': return `reveal cards until ${e.filter.artifact ? 'an artifact' : 'a matching card'} and put it onto the battlefield${e.hurt ? '; 1 damage to you for each card revealed' : ''}`;
+    case 'copyCard': return `create a token copy of that card${e.mods.artifact ? ', an artifact too' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}${e.mods.sacEnd ? '; sacrifice it at the next end step' : ''}`;
+    case 'cantBlockTarget': return "it can't block this turn";
+    case 'demonstrate': return 'you may copy this spell; if you do, an opponent you choose copies it too';
+    case 'returnAll': return `return every ${e.filter.artifact ? 'artifact card' : 'matching card'} from your graveyard to the battlefield${e.haste ? ' with haste' : ''}`;
+    case 'copyAbility': return 'copy that ability (you may choose new targets)';
+    case 'returnOwn': return `return a ${e.filter.type ?? 'permanent'} you control to its owner's hand`;
     case 'untapAttackedTurn': return 'untap all creatures that attacked this turn';
     case 'grilkaHit': return 'its combat damage to players this turn makes tapped Treasures';
     case 'goadLinked': return 'goad it and this while you control this';
@@ -526,7 +536,8 @@ export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).filter(Boo
 export function rulesSummary(def: CardDef): string[] {
   const out: string[] = [];
   if (def.keywords?.length) out.push(def.keywords.join(', '));
-  if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
+  if (def.mana?.pair) out.push(`Taps for ${def.mana.colors.join(' and ')}`);
+  else if (def.mana) out.push(`Taps for ${def.mana.amount > 1 ? def.mana.amount + ' ' : ''}${def.mana.any ? 'any colour' : def.mana.colors.join('/') || 'colourless'}`);
   if (def.anthem) {
     const kind = def.anthem.filter?.subtype ? `${def.anthem.filter.subtype}s` : 'creatures';
     out.push(`${def.anthem.other ? `Other ${kind}` : kind[0]!.toUpperCase() + kind.slice(1)} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
@@ -571,14 +582,16 @@ export function limitWords(f: CardFilter | undefined, chosen?: string): string {
 
 /** The short label of a land's tap button: "◇", "R (Hero)", or "B → W B" for a filter land paid with {B} from the pool. */
 export function tapShort(gs: GameState, a: TapAction): string {
-  if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${manaSymbol(a.color)} ${manaSymbol(a.color2 ?? '')}`;
+  if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${manaSymbol(a.color)}${a.color2 ? ` ${manaSymbol(a.color2)}` : ''}`;
+  if (a.color2) return `${a.color} + ${a.color2}`;
   const o = gs.objects[a.id];
   return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor, o?.chosen)})` : ''}`;
 }
 
 /** The same in words, for the card sheet and screen readers. */
 export function tapLong(gs: GameState, a: TapAction): string {
-  if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add {${a.color}}{${a.color2}}`;
+  if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add {${a.color}}${a.color2 ? `{${a.color2}}` : ''}`;
+  if (a.color2) return `Tap for {${a.color}}{${a.color2}}`;
   if (a.color === 'C') return 'Tap for colourless mana';
   const o = gs.objects[a.id];
   const m = o?.def.mana;

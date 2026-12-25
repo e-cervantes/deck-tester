@@ -158,6 +158,12 @@ export const NOTES: Record<string, MechanicNote> = {
     app: 'A "Foretell" button in the card sheet (`Foretell` action), then a cast option from exile.',
     engine: ["f:foretell"],
   },
+  demonstrate: {
+    rules:
+      "When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies.",
+    app: 'A sheet asks whether to copy the spell (`mayDo`), then which opponent copies it too (goal `demonstrateTo`). Each player may then choose a new target for their copy.',
+    engine: ["e:demonstrate"],
+  },
   gift: {
     rules:
       "You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect.",
