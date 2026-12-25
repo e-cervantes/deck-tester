@@ -2,7 +2,7 @@ export * from './types';
 export * from './rng';
 export {
   mayCards,
-  convokeFits, delveFits,
+  budgetFits, convokeFits, delveFits,
   createGame,
   legalActions,
   applyAction,

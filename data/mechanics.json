@@ -53,6 +53,10 @@
    "name": "Wakanda Forever"
   },
   {
+   "id": "LoreholdSpirit_SOC",
+   "name": "Lorehold Spirit"
+  },
+  {
    "id": "CounterBlitzFinalFantasyX_FIC",
    "name": "Counter Blitz (FINAL FANTASY X)"
   },
@@ -123,6 +127,16 @@
    ],
    "decks": [
     "We Are the Borg"
+   ]
+  },
+  {
+   "name": "Backup",
+   "kind": "Keyword ability",
+   "cards": [
+    "Guardian Scalelord"
+   ],
+   "decks": [
+    "Lorehold Spirit"
    ]
   },
   {
@@ -276,9 +290,11 @@
    "name": "Council's dilemma",
    "kind": "Ability word",
    "cards": [
+    "Fateful Tempest",
     "Selvala's Stampede"
    ],
    "decks": [
+    "Lorehold Spirit",
     "Temur Roar"
    ]
   },
@@ -360,6 +376,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -487,6 +504,16 @@
    ]
   },
   {
+   "name": "Echo",
+   "kind": "Keyword ability",
+   "cards": [
+    "Karmic Guide"
+   ],
+   "decks": [
+    "Lorehold Spirit"
+   ]
+  },
+  {
    "name": "Enchant",
    "kind": "Keyword ability",
    "cards": [
@@ -510,6 +537,16 @@
    ]
   },
   {
+   "name": "Encore",
+   "kind": "Keyword ability",
+   "cards": [
+    "Angel of Indemnity"
+   ],
+   "decks": [
+    "Lorehold Spirit"
+   ]
+  },
+  {
    "name": "Enrage",
    "kind": "Ability word",
    "cards": [
@@ -528,6 +565,7 @@
     "Basilisk Collar",
     "Battlemage's Bracers",
     "Behemoth Sledge",
+    "Bitterthorn, Nissa's Animus",
     "Blue Mage's Cane",
     "Champion's Helm",
     "Colossus Hammer",
@@ -573,6 +611,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -673,11 +712,14 @@
     "Dora Milaje Elite",
     "Dragonkin Berserker",
     "Jor Kadeen, the Prevailer",
+    "Lorehold Archivist // Restore Relic",
     "Lyra Dawnbringer",
     "Norn's Choirmaster",
+    "Relic Retriever",
     "Shang-Chi and the Ten Rings",
     "Summon: Ixion",
-    "Titania, Proud Pummeler"
+    "Titania, Proud Pummeler",
+    "White Orchid Phantom"
    ],
    "decks": [
     "Avengers Assemble",
@@ -686,6 +728,7 @@
     "Doom Prevails",
     "Draconic Destruction",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Wakanda Forever"
@@ -697,6 +740,7 @@
    "cards": [
     "Ezri Dax, Newly Joined",
     "Gatta and Luzzu",
+    "Guardian of Faith",
     "Herald of Eternal Dawn",
     "King Solomon's Frogs",
     "Misleading Signpost",
@@ -721,6 +765,7 @@
     "Federation Fleet",
     "Keen Engineering",
     "Landing Party",
+    "Lorehold Spirit",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Tramplesaurus Rex",
@@ -742,6 +787,7 @@
     "Moan of the Unhallowed",
     "Rite of Oblivion",
     "Seize the Day",
+    "Sevinne's Reclamation",
     "Snort",
     "Temporal Tribulation"
    ],
@@ -750,6 +796,7 @@
     "Klingon Fury",
     "Landing Party",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
@@ -762,14 +809,17 @@
    "cards": [
     "Akoum Hellkite",
     "Angel of Finality",
+    "Angel of Indemnity",
     "Angel of Vitality",
     "Angel of the Ruins",
     "Angelic Field Marshal",
     "Angelic Sleuth",
+    "Ao, the Dawn Sky",
     "Archangel of Tithes",
     "Archfiend of Depravity",
     "Atarka, World Render",
     "Atsushi, the Blazing Sky",
+    "Augusta, Order Returned",
     "Avengers Quinjet",
     "Baleful Strix",
     "Birds of Paradise",
@@ -789,7 +839,9 @@
     "Dragonlord Atarka",
     "Drakuseth, Maw of Flames",
     "Dream Pillager",
+    "Drumbellower",
     "Emeria Shepherd",
+    "Excava, the Risen Past",
     "Exemplar of Light",
     "Falcon and Redwing",
     "Firebird, Blazing Ranger",
@@ -806,6 +858,7 @@
     "Goddric, Cloaked Reveler",
     "Goldlust Triad",
     "Grateful Apparition",
+    "Guardian Scalelord",
     "H.E.R.B.I.E., Lovable Robot",
     "Hammerhead Tyrant",
     "Harbinger of the Hunt",
@@ -825,6 +878,7 @@
     "Iron Monger, Sadistic Tycoon",
     "Jocasta, Automaton Avenger",
     "Kang Prime",
+    "Karmic Guide",
     "Keiga, the Tide Star",
     "Lathliss, Dragon Queen",
     "Leyline Tyrant",
@@ -835,6 +889,7 @@
     "Memory Guardian",
     "Merchant of Truth",
     "Metropolis Reformer",
+    "Moonshaker Cavalry",
     "Moonstone, Harsh Mistress",
     "Mordant Dragon",
     "N'Yami-Class Mother Ship",
@@ -849,6 +904,7 @@
     "Planet Killer",
     "Power Pack",
     "Rapacious Dragon",
+    "Remorseful Cleric",
     "Rescue, Pepper Potts",
     "Research Thief",
     "Reya Dawnbringer",
@@ -861,9 +917,11 @@
     "Scourge of Valkas",
     "Scourge of the Throne",
     "Segovian Angel",
+    "Selfless Spirit",
     "Sephara, Sky's Blade",
     "Seraph of the Sword",
     "Serra Avenger",
+    "Serra Paragon",
     "Shimmer Dragon",
     "Shivan Devastator",
     "Silver Surfer, Galactus's Herald",
@@ -883,6 +941,7 @@
     "Sunscorch Regent",
     "Territorial Hellkite",
     "Terror of Mount Velus",
+    "Teshar, Ancestor's Apostle",
     "The Falcon, Airship Restored",
     "The Fantasticar",
     "The Squadron Sinister",
@@ -902,11 +961,13 @@
     "Ureni of the Unwritten",
     "Utvara Hellkite",
     "Vanguard Seraph",
+    "Vanguard of the Restless",
     "Vengeful Ancestor",
     "Verix Bladewing",
     "Vision, Synthezoid Avenger",
     "War Machine, Avenging Arsenal",
     "Whirlwing Stormbrood // Dynamic Soar",
+    "White Orchid Phantom",
     "Wojek Investigator",
     "Youthful Valkyrie"
    ],
@@ -921,6 +982,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -1004,6 +1066,7 @@
     "Anger",
     "Cloud, Ex-SOLDIER",
     "Commander William Riker",
+    "Excava, the Risen Past",
     "Glorybringer",
     "Goddric, Cloaked Reveler",
     "Hellkite Charger",
@@ -1035,6 +1098,7 @@
     "Klingon Fury",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
@@ -1047,9 +1111,11 @@
    "kind": "Keyword ability",
    "cards": [
     "Carnage Tyrant",
-    "Dungrove Elder"
+    "Dungrove Elder",
+    "Lotus Field"
    ],
    "decks": [
+    "Lorehold Spirit",
     "Tramplesaurus Rex"
    ]
   },
@@ -1240,6 +1306,7 @@
    "kind": "Keyword ability",
    "cards": [
     "Aerith, Last Ancient",
+    "Angel of Indemnity",
     "G'raha Tia, Scion Reborn",
     "Kalitas, Traitor of Ghet",
     "Krile Baldesion",
@@ -1257,6 +1324,7 @@
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Limit Break (FINAL FANTASY VII)",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Wakanda Forever",
@@ -1268,11 +1336,13 @@
    "name": "Living weapon",
    "kind": "Keyword ability",
    "cards": [
+    "Bitterthorn, Nissa's Animus",
     "Nettlecyst",
     "Tangleweave Armor"
    ],
    "decks": [
     "Keen Engineering",
+    "Lorehold Spirit",
     "Tramplesaurus Rex"
    ]
   },
@@ -1377,10 +1447,15 @@
    "name": "Mill",
    "kind": "Keyword action",
    "cards": [
+    "Advanced Reconstruction",
     "Combustible Gearhulk",
+    "Fateful Tempest",
+    "Kirol, History Buff // Pack a Punch",
     "Locke, Treasure Hunter",
     "Millikin",
     "Mire Triton",
+    "Perpetual Timepiece",
+    "Quintorius, History Chaser",
     "Rejoin the Fight",
     "Siegfried, Famed Swordsman",
     "Stitcher's Supplier",
@@ -1392,6 +1467,7 @@
    ],
    "decks": [
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Wakanda Forever",
     "We Are the Borg",
@@ -1524,6 +1600,18 @@
    ]
   },
   {
+   "name": "Prepared",
+   "kind": "Keyword action",
+   "cards": [
+    "Kirol, History Buff // Pack a Punch",
+    "Lorehold Archivist // Restore Relic",
+    "Naktamun Lorespinner // Wheel of Fortune"
+   ],
+   "decks": [
+    "Lorehold Spirit"
+   ]
+  },
+  {
    "name": "Proliferate",
    "kind": "Keyword action",
    "cards": [
@@ -1543,9 +1631,11 @@
    "name": "Protection",
    "kind": "Keyword ability",
    "cards": [
+    "Karmic Guide",
     "Stormbreath Dragon"
    ],
    "decks": [
+    "Lorehold Spirit",
     "Temur Roar"
    ]
   },
@@ -1665,6 +1755,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -1768,12 +1859,14 @@
     "B'Elanna Torres, Scrapper",
     "Coin of Fate",
     "Fandaniel, Telophoroi Ascian",
+    "Fields of Strife",
     "H.E.R.B.I.E., Lovable Robot",
     "Vanguard Seraph"
    ],
    "decks": [
     "Calling All Angels",
     "Federation Fleet",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four"
@@ -1846,6 +1939,7 @@
     "Triplicate Titan",
     "Umaro, Raging Yeti",
     "Ureni of the Unwritten",
+    "Venerable Warsinger",
     "Vibranium Mining Mech",
     "Wakka, Devoted Guardian",
     "Zuri, Warrior of Wakanda"
@@ -1860,6 +1954,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
@@ -1916,17 +2011,21 @@
     "Alexander, Ship's Fool",
     "Alphinaud Leveilleur",
     "Ambassador K'Ehleyr",
+    "Ao, the Dawn Sky",
+    "Augusta, Order Returned",
     "Auron, Venerated Guardian",
     "B'Elanna Torres, Scrapper",
     "Captain America, Living Legend",
     "Captain Kirk, Boldly Going",
     "Captain Mar-Vell, Space-Born",
     "Chancellor Gorkon",
+    "Claim Jumper",
     "Cmdr. Troi, Outgoing Empath",
     "Commander William Riker",
     "Curious Altisaur",
     "Elder Gargaroth",
     "Giada, Font of Hope",
+    "Guardian of Faith",
     "Hraesvelgr of the First Brood",
     "Kimahri, Valiant Guardian",
     "Lockjaw, Slobbering Teleporter",
@@ -1937,6 +2036,7 @@
     "N'Yami-Class Mother Ship",
     "Osgir, the Reconstructor",
     "Power Pack",
+    "Quintorius, Loremaster",
     "Red XIII, Proud Warrior",
     "Segovian Angel",
     "Serra Avenger",
@@ -1945,6 +2045,7 @@
     "Sun Titan",
     "Thraben Watcher",
     "Triplicate Titan",
+    "Venerable Warsinger",
     "W'Kabi, Shield of the Nation",
     "Wojek Investigator",
     "Y'shtola, Night's Blessed"
@@ -1958,6 +2059,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
@@ -2333,10 +2435,12 @@
     "Bastion of Remembrance",
     "Beast Within",
     "Bishop of Wings",
+    "Bitterthorn, Nissa's Animus",
     "Black Market Connections",
     "Borg Incursion",
     "Bovine Intervention",
     "Captain Janeway, Endgame",
+    "Ceaseless Conflict",
     "Cemetery Reaper",
     "Cha'DIch Investigator",
     "Champions from Beyond",
@@ -2399,6 +2503,9 @@
     "Open the Graves",
     "Pia Nalaar",
     "Pongify",
+    "Quintorius, Field Historian",
+    "Quintorius, History Chaser",
+    "Quintorius, Loremaster",
     "Rapid Hybridization",
     "Red Ghost, Intangible Genius",
     "Right of Vengeance",
@@ -2410,8 +2517,10 @@
     "Scute Swarm",
     "Shuttlecraft Galileo",
     "Sins of the Father",
+    "Skyclave Apparition",
     "Skyline Despot",
     "Speaker of the Heavens",
+    "Staff of the Storyteller",
     "Stratagem Emulator",
     "Summon: Good King Mog XII",
     "Summoner's Sending",
@@ -2448,6 +2557,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -2474,10 +2584,12 @@
     "Ambassador K'Ehleyr",
     "Annie Joins Up",
     "Ant-Man, Elusive Avenger",
+    "Ao, the Dawn Sky",
     "Arasta of the Endless Web",
     "Ardbert, Warrior of Darkness",
     "Atarka, World Render",
     "Atsushi, the Blazing Sky",
+    "Augusta, Order Returned",
     "Auron, Venerated Guardian",
     "Avalanche of Sector 7",
     "Ayara, First of Locthwain",
@@ -2489,6 +2601,7 @@
     "Bast, Panther Goddess",
     "Batroc the Leaper",
     "Beverly Crusher, Ship's Doctor",
+    "Bitterthorn, Nissa's Animus",
     "Black Bolt, Inhuman King",
     "Black Widow, Agile Avenger",
     "Bontu's Monument",
@@ -2538,6 +2651,7 @@
     "Eshki, Temur's Roar",
     "Estinien Varlineau",
     "Everett K. Ross, Hapless Attaché",
+    "Excava, the Risen Past",
     "Eye of Nidhogg",
     "Ezri Dax, Newly Joined",
     "Falcon and Redwing",
@@ -2578,6 +2692,7 @@
     "Hero's Blade",
     "Hero's Heirloom",
     "Hildibrand Manderville // Gentleman's Rise",
+    "Hofri Ghostforge",
     "Hraesvelgr of the First Brood",
     "Hugh, First of Many",
     "Hulkbuster Armor",
@@ -2605,6 +2720,7 @@
     "Killmonger, Ruthless Usurper",
     "Kimahri, Valiant Guardian",
     "King Solomon's Frogs",
+    "Kirol, History Buff // Pack a Punch",
     "Klaw, Master of Sound",
     "Koloth, Tribble Hunter",
     "Kor, Cause of Vengeance",
@@ -2668,6 +2784,9 @@
     "Queen Mother Ramonda",
     "Queen's Diamond",
     "Quicksilver, Speedster",
+    "Quintorius, Field Historian",
+    "Quintorius, History Chaser",
+    "Quintorius, Loremaster",
     "Red Ghost, Intangible Genius",
     "Red XIII, Proud Warrior",
     "Reg Barclay, Fidgety Fantasist",
@@ -2706,6 +2825,7 @@
     "Spark Double",
     "Speed, Young Avenger",
     "Spot, Felis catus",
+    "Squee, Goblin Nabob",
     "Starship Enterprise",
     "Stilt-Man, Towering Terror",
     "Storm, Queen of Wakanda",
@@ -2719,6 +2839,7 @@
     "Tataru Taru",
     "Terra, Herald of Hope",
     "Terrian, World Tyrant",
+    "Teshar, Ancestor's Apostle",
     "Thancred Waters",
     "The Beacon of Kahless",
     "The Borg Queen",
@@ -2790,6 +2911,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -2807,10 +2929,12 @@
     "Altered Ego",
     "Amanda Grayson, Logic's Link",
     "Ambassador K'Ehleyr",
+    "Ao, the Dawn Sky",
     "Ardbert, Warrior of Darkness",
     "Assimilate the Wounded",
     "Assimilation Assessor",
     "Astrologian's Planisphere",
+    "Augusta, Order Returned",
     "Auron, Venerated Guardian",
     "B'Elanna Torres, Scrapper",
     "Bane of Progress",
@@ -2859,6 +2983,7 @@
     "Giada, Font of Hope",
     "Gift of Perfection",
     "Glorious Purpose",
+    "Guardian Scalelord",
     "Guinan, Ancient Advisor",
     "Gyre Sage",
     "Hardened Scales",
@@ -2921,6 +3046,7 @@
     "Skarrgan Hellkite",
     "Spark Double",
     "Sphere Grid",
+    "Spirit of Resilience",
     "Steel Overseer",
     "Stormbreath Dragon",
     "Summon: Good King Mog XII",
@@ -2967,6 +3093,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -2988,6 +3115,7 @@
     "Authority of the Consuls",
     "Avenge",
     "Ayara, First of Locthwain",
+    "Balefire Liege",
     "Basilisk Collar",
     "Bastion of Remembrance",
     "Bishop of Wings",
@@ -3038,6 +3166,7 @@
     "Scavenging Ooze",
     "Scrawling Crawler",
     "Seraph Sanctuary",
+    "Serra Paragon",
     "Shamanic Revelation",
     "Shang-Chi and the Ten Rings",
     "Sign in Blood",
@@ -3071,6 +3200,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3085,6 +3215,7 @@
    "cards": [
     "Altered Ego",
     "Ancestral Communion",
+    "Angel of Indemnity",
     "Archmage Emeritus",
     "Battlemage's Bracers",
     "Blue Mage's Cane",
@@ -3106,14 +3237,18 @@
     "Goldlust Triad",
     "Hatut Zeraze Strike Force",
     "Helm of the Host",
+    "Hofri Ghostforge",
     "Hugh, First of Many",
     "Imperial Hullbreachers",
     "Jurati, Cordial Queen",
     "Kimahri, Valiant Guardian",
+    "Kirol, History Buff // Pack a Punch",
     "Living Laser",
     "Loki, the Deceiver",
+    "Lorehold Archivist // Restore Relic",
     "Mirage Mirror",
     "Mister Fantastic",
+    "Naktamun Lorespinner // Wheel of Fortune",
     "Osgir, the Reconstructor",
     "Quantum Misalignment",
     "Reflections of Littjara",
@@ -3122,8 +3257,10 @@
     "Sarkhan, Soul Aflame",
     "Sculpting Steel",
     "Scute Swarm",
+    "Sevinne's Reclamation",
     "Shore Leave Planet",
     "Spark Double",
+    "Spirit of Resilience",
     "Starfleet Communicator",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
@@ -3137,6 +3274,7 @@
     "Klingon Fury",
     "Landing Party",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3153,6 +3291,7 @@
     "Bane of Progress",
     "Become the Avalanche",
     "Blasphemous Act",
+    "Ceaseless Conflict",
     "Celes, Rune Knight",
     "Chain Reaction",
     "Challenger Troll",
@@ -3207,6 +3346,7 @@
     "Ultimate Nullification",
     "Unnatural Growth",
     "Vanquish the Horde",
+    "Wave of Reckoning",
     "Whiptongue Hydra",
     "Wight of Precinct Six",
     "Wrath of God",
@@ -3224,6 +3364,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3249,6 +3390,7 @@
     "Age of Ultron",
     "All Is Dust",
     "An Offer You Can't Refuse",
+    "Angel of Indemnity",
     "Angelic Sleuth",
     "Archfiend of Depravity",
     "Audacious Reshapers",
@@ -3294,12 +3436,16 @@
     "High Market",
     "Infernal Idol",
     "Kalitas, Traitor of Ghet",
+    "Kami of Ancient Law",
     "Kang Dynasty",
+    "Karmic Guide",
     "Kes, Evolving Telepath",
     "Killmonger, Ruthless Usurper",
     "Kor, Cause of Vengeance",
     "Loki, the Deceiver",
     "Lord Jyscal Guado",
+    "Lorehold Charm",
+    "Lotus Field",
     "Loyal Retainers",
     "Memorial to Folly",
     "Metalwork Colossus",
@@ -3317,8 +3463,11 @@
     "Priest of Fell Rites",
     "Professional Face-Breaker",
     "Promise of Loyalty",
+    "Quintorius, Loremaster",
     "Rapacious Dragon",
     "Reclamation Specialist",
+    "Relic Retriever",
+    "Remorseful Cleric",
     "Rite of Oblivion",
     "Sabin, Master Monk",
     "Sai, Master Thopterist",
@@ -3327,6 +3476,8 @@
     "Scavenger Grounds",
     "Scourglass",
     "Search the Premises",
+    "Seize the Spoils",
+    "Selfless Spirit",
     "Sephiroth, Fallen Hero",
     "Shadow, Mysterious Assassin",
     "Shattered Landscape",
@@ -3378,6 +3529,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3486,6 +3638,7 @@
     "Mosswort Bridge",
     "Power Pack",
     "Quantum Misalignment",
+    "Quintorius, Loremaster",
     "Recurring Insight",
     "Rishkar's Expertise",
     "Scarlet Witch, Chaotic Avenger",
@@ -3504,6 +3657,7 @@
     "Federation Fleet",
     "Klingon Fury",
     "Landing Party",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3541,6 +3695,7 @@
     "Chameleon, Master of Disguise",
     "Coastal Peak",
     "Cold-Blooded Crew",
+    "Conspiracy Theorist",
     "Containment Construct",
     "Contaminated Landscape",
     "Cryptbreaker",
@@ -3578,6 +3733,7 @@
     "Prowler, Clawed Thief",
     "Pull from Tomorrow",
     "Quicksmith Genius",
+    "Quintorius, History Chaser",
     "Rain-Slicked Copse",
     "Reconnaissance Mission",
     "Remote Isle",
@@ -3588,6 +3744,7 @@
     "Sarkhan, the Dragonspeaker",
     "Scattered Groves",
     "Secluded Steppe",
+    "Seize the Spoils",
     "Seven of Nine, Tertiary Adjunct",
     "Shattered Landscape",
     "Sheltered Thicket",
@@ -3624,6 +3781,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3686,8 +3844,10 @@
     "Professional Face-Breaker",
     "Puppet Master, String Puller",
     "Rapacious Dragon",
+    "Relic Retriever",
     "Rom and Leeta, Unlikely Pair",
     "Sarkhan, Dragon Ascendant",
+    "Seize the Spoils",
     "Setzer, Wandering Gambler",
     "Summon: Yojimbo",
     "Tataru Taru",
@@ -3703,6 +3863,7 @@
     "Klingon Fury",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3712,6 +3873,7 @@
   },
   "Token copies": {
    "cards": [
+    "Angel of Indemnity",
     "Council of Reeds",
     "Espers to Magicite",
     "Feldon of the Third Path",
@@ -3719,6 +3881,7 @@
     "Giant Space Amoeba",
     "Goldlust Triad",
     "Helm of the Host",
+    "Hofri Ghostforge",
     "Imperial Hullbreachers",
     "Jurati, Cordial Queen",
     "Living Laser",
@@ -3738,6 +3901,7 @@
     "Klingon Fury",
     "Landing Party",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3876,6 +4040,7 @@
    "cards": [
     "Annie Joins Up",
     "Archangel of Tithes",
+    "Balefire Liege",
     "Bedevil",
     "Bite Down",
     "Bitter Triumph",
@@ -3899,6 +4064,7 @@
     "Marchesa's Decree",
     "Myr Battlesphere",
     "Promise of Loyalty",
+    "Quintorius, History Chaser",
     "Reconstruct History",
     "Rip Apart",
     "Sarkhan, the Dragonspeaker",
@@ -3918,6 +4084,7 @@
     "Federation Fleet",
     "Keen Engineering",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3976,11 +4143,13 @@
     "Nakia, Wakandan Operative",
     "Path of Ancestry",
     "Queen's Diamond",
+    "Quintorius, History Chaser",
     "Study Hall",
     "T'Chaka, Venerable King",
     "Tangleweave Armor",
     "Tome of Legends",
     "Tyrant's Familiar",
+    "Vanguard of the Restless",
     "W'Kabi, Shield of the Nation",
     "War Room"
    ],
@@ -3996,6 +4165,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4033,6 +4203,7 @@
     "Ilysian Caryatid",
     "Loki's Scepter",
     "Lotus Cobra",
+    "Lotus Field",
     "Ornithopter of Paradise",
     "Paradise Druid",
     "Patchwork Banner",
@@ -4043,8 +4214,10 @@
     "Progenitor's Icon",
     "Qo'noS Quartermaster",
     "Rapacious Dragon",
+    "Relic Retriever",
     "Relic of Legends",
     "Secluded Courtyard",
+    "Seize the Spoils",
     "Spire of Industry",
     "Study Hall",
     "The Beacon of Kahless",
@@ -4066,6 +4239,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4082,9 +4256,11 @@
     "Angel of the Ruins",
     "Archaeomancer's Map",
     "Ash Barrens",
+    "Bitterthorn, Nissa's Animus",
     "Bountiful Landscape",
     "Burnished Hart",
     "Captain Kirk, Boldly Going",
+    "Claim Jumper",
     "Cold-Blooded Crew",
     "Contaminated Landscape",
     "Cultivate",
@@ -4126,6 +4302,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -4142,6 +4319,7 @@
     "Chronomantic Escape",
     "Commander Spock",
     "Conduit of Worlds",
+    "Conspiracy Theorist",
     "Containment Construct",
     "Count on Luck",
     "Doom's Time Platform",
@@ -4160,6 +4338,7 @@
     "Parapet Thrasher",
     "Power Pack",
     "Professional Face-Breaker",
+    "Quintorius, Loremaster",
     "Rout",
     "Strago and Relm",
     "Superior Foes of Spider-Man",
@@ -4174,6 +4353,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4184,6 +4364,7 @@
   },
   "Cost reduction": {
    "cards": [
+    "Advanced Reconstruction",
     "Alisaie Leveilleur",
     "Amanda Grayson, Logic's Link",
     "Avenge",
@@ -4241,6 +4422,7 @@
     "Klingon Fury",
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4299,6 +4481,7 @@
     "Basilisk Collar",
     "Battlemage's Bracers",
     "Behemoth Sledge",
+    "Bitterthorn, Nissa's Animus",
     "Blue Mage's Cane",
     "Champion's Helm",
     "Cid, Freeflier Pilot",
@@ -4354,6 +4537,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4382,6 +4566,7 @@
   "Phasing": {
    "cards": [
     "Clever Concealment",
+    "Guardian of Faith",
     "U.S.S. Defiant, Mirror Migrant",
     "Vision, Synthezoid Avenger"
    ],
@@ -4389,6 +4574,7 @@
     "Avengers Assemble",
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
+    "Lorehold Spirit",
     "The Fantastic Four"
    ]
   },
@@ -4423,6 +4609,7 @@
     "Angelic Destiny",
     "Archnemesis",
     "Darksteel Mutation",
+    "Excava, the Risen Past",
     "Eye of Nidhogg",
     "Fall from Favor",
     "Gift of Immortality",
@@ -4438,6 +4625,7 @@
     "Keen Engineering",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
+    "Lorehold Spirit",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex"
    ]
@@ -4472,6 +4660,7 @@
   },
   "Vehicles": {
    "cards": [
+    "Ao, the Dawn Sky",
     "Avengers Quinjet",
     "Cid, Freeflier Pilot",
     "Cultivator's Caravan",
@@ -4491,6 +4680,7 @@
     "Doom Prevails",
     "Keen Engineering",
     "Limit Break (FINAL FANTASY VII)",
+    "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "The Fantastic Four",
     "Wakanda Forever"
@@ -4551,10 +4741,30 @@
   },
   "Finality counters": {
    "cards": [
+    "Excava, the Risen Past",
     "Shuri's Fabricator"
    ],
    "decks": [
+    "Lorehold Spirit",
     "Wakanda Forever"
+   ]
+  },
+  "Classes": {
+   "cards": [
+    "Advanced Reconstruction"
+   ],
+   "decks": [
+    "Lorehold Spirit"
+   ]
+  },
+  "Voting": {
+   "cards": [
+    "Fateful Tempest",
+    "Selvala's Stampede"
+   ],
+   "decks": [
+    "Lorehold Spirit",
+    "Temur Roar"
    ]
   },
   "Shield counters": {
@@ -4572,14 +4782,6 @@
    ],
    "decks": [
     "Scions & Spellcraft (FINAL FANTASY XIV)"
-   ]
-  },
-  "Voting": {
-   "cards": [
-    "Selvala's Stampede"
-   ],
-   "decks": [
-    "Temur Roar"
    ]
   }
  }

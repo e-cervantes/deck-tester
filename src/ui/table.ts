@@ -117,7 +117,11 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   plusCost: 'Cost: choose the creature to remove a +1/+1 counter from.',
   proliferate: 'Proliferate: each permanent you choose gets another counter of each kind already there.',
   double: 'Double the number of each kind of counter on the permanents you choose.',
-  costSac: 'Cost: choose what to sacrifice.',
+  costSac: 'Choose what to sacrifice.',
+  gyEach: 'Exile a card from your graveyard.',
+  becomeLeft: 'This creature may become a copy of the card you choose until end of turn.',
+  aoField: 'Put any number of these cards onto the battlefield, up to total mana value 4. The rest go to the bottom of your library in a random order.',
+  exilePlay: 'You may exile one of the discarded cards. You may cast it this turn.',
   costReturn: "Cost: choose the artifact to return to its owner's hand.",
   costTap: 'Cost: choose what to tap.',
 };
@@ -140,6 +144,9 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   demonstrate: ['Demonstrate: copy this spell? If you do, an opponent you choose copies it too.', 'Copy it'],
   copySpell: ['Copy the spell? You may do this once each turn.', 'Copy it'],
   uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
+  catchUpPlains: ['An opponent controls more lands than you. Search your library for a Plains and put it onto the battlefield tapped?', 'Search'],
+  copyIfGy: ['Copy this spell? The copy may have a new target.', 'Copy it'],
+  toHandSelf: ['Return this card from your graveyard to your hand?', 'Return it'],
   belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
 };
 
@@ -176,6 +183,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'gearhulk': return { text: 'Let the caster draw three cards? If not, they mill three cards and you take damage equal to the total mana value of those cards.', yes: 'Let them draw', no: 'Take the damage' };
     case 'graha': return { text: `Pay ${ask.n} life to create a 1/1 Hero token with ${ask.n} +1/+1 counters?`, yes: `Pay ${ask.n} life`, no: "Don't pay" };
     case 'revealLand': return { text: 'Reveal a card from your hand so this land enters untapped?', yes: 'Reveal', no: 'Enter tapped' };
+    case 'echo': return { text: 'Pay the echo cost? If you don\'t, you sacrifice it.', yes: 'Pay echo', no: 'Sacrifice it' };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
@@ -184,6 +192,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
 /** The question a 'name' ask puts, by its goal. */
 export function namePrompt(goal: UpToGoal | undefined, subject?: string): string {
   switch (goal) {
+    case 'voteTime': return 'For each past vote the caster mills a card, and each of their opponents takes damage equal to its mana value. For each present vote the caster exiles their top card and may play it.';
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
     case 'chosen': return 'Choose for this permanent as it enters.';

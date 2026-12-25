@@ -44,7 +44,8 @@ export function checkInvariants(s: GameState): void {
       if (!host || !onBattlefield.has(host.id) || !isCreature(host)) fail(`object ${o.id} attached to a missing creature`);
     }
     if (onBf && o.def.type === 'planeswalker' && o.loyalty <= 0) fail(`planeswalker ${o.id} at ${o.loyalty} loyalty`);
-    if (o.isToken && !onBf) fail(`token ${o.id} outside the battlefield`);
+    // The copy of a prepare spell waits in exile (or is on the stack) without being a card.
+    if (o.isToken && !onBf && o.preparedBy === undefined) fail(`token ${o.id} outside the battlefield`);
     if (o.isCommander && o.isToken) fail('commander is a token');
   }
 
