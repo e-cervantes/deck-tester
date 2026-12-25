@@ -840,4 +840,4 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Changed for every deck:** phased-out permanents now leave the battlefield, with what is attached to them, until their controller untaps (`Player.phased`), so nothing can count or target them. Proliferate can choose players with poison counters. Fierce Guardianship, Deadly Rollick, Deflecting Swat and Obscuring Haze can be cast free with a commander.
 - **UI:** pills for phased-out permanents, poison and untargetable players open the seat sheet; the two piles of Fact or Fiction are shown as cards; cycling with X names each X and its cost (the buttons all read the same before).
 - **Bots** keep a copy effect off permanents that would copy themselves without end (Venser copying Venser).
-- Tests: `tests/engine/multiversereforged.test.ts` (49) and 40 cases in `tests/e2e/choice-cases.ts`. No phone test: the Army and Jace token picks (claude-todo.md item 30).
+- Tests: `tests/engine/multiversereforged.test.ts` (49) and 41 cases in `tests/e2e/choice-cases.ts`. No phone test: the Army and Jace token picks (claude-todo.md item 30).

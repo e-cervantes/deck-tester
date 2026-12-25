@@ -13,10 +13,10 @@ Every unique mechanic on the 140 sorceries of the fully supported precons, who m
 | … with a seeded phone test | 63 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 54 |
-| Cards reached by the soaks | 36 |
+| Cards reached by the soaks | 40 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.82.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 35, 37, 40, 56, 59, 60, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 404, 505 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.83.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -49,11 +49,11 @@ None.
 | `escalate` | Escalate: pay the extra cost for each mode beyond the first. | modes, then the extra cost | Collective Effort | Collective Resistance, Collective Effort | — |
 | `extraDiscard` | Additional cost to cast: discard this many other cards. | discard choice | Seize the Spoils | Thrill of Possibility (extraDiscard), Unexpected Windfall (extraDiscard), Laughing Mad (extraDiscard), Big Score (extraDiscard) | — |
 | `extraTargets` | Spells with several targets, or several modes with a target, ask for each further one after casting. | each further target, right after casting | Aether Gale; Austere Command; Clan Defiance; Collective Effort; Farewell (+3) | Collective Resistance, Collective Effort, Sublime Epiphany, Prismari Charm (copy) (newTargets), Aether Gale (extraTargets), Magma Opus (extraTargets), Prismari Charm (extraTargets), Prismari Command (extraTargets), Volcanic Salvo (extraTargets) | 1 of 8 cards |
-| `flashback` | Flashback cost: may be cast from the graveyard, then exiled. | cast from the graveyard or not | Army of the Damned; Deep Analysis; Echo of Eons; Faithless Looting; Lingering Souls (+6) | Faithful Mending (flashback), Galvanic Iteration (flashback), Laughing Mad (flashback), Lingering Souls (flashback) | 6 of 11 cards |
+| `flashback` | Flashback cost: may be cast from the graveyard, then exiled. | cast from the graveyard or not | Army of the Damned; Deep Analysis; Echo of Eons; Faithless Looting; Lingering Souls (+6) | Faithful Mending (flashback), Galvanic Iteration (flashback), Laughing Mad (flashback), Lingering Souls (flashback) | 7 of 11 cards |
 | `flashbackLife` | Flashback also costs this much life (Deep Analysis). | — | Deep Analysis | — | 1 of 1 cards |
 | `flashExtra` | It can be cast as though it had flash for this much more (Rout). | the dearer way is offered when only an instant could be cast | Rout | Rout (flashExtra) | — |
 | `foretell` | Foretell: during your turn pay {2} to exile it face down; cast it on a later turn for this cost. | foretell or cast | Ultimate Magic: Meteor | Ultimate Magic: Meteor (foretell), Lifestream's Blessing (foretell), Ultimate Magic: Holy (foretell) | — |
-| `harmonize` | Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. | tap one of your creatures or none | Zenith Festival | Zenith Festival (harmonize) | — |
+| `harmonize` | Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. | tap one of your creatures or none | Zenith Festival | Zenith Festival (harmonize) | 1 of 1 cards |
 | `kicker` | Kicker cost: an optional extra cost when casting. | kicked or not | Rite of Replication | Blood-Sport Champion (kicker), Verix Bladewing (kicker), Rite of Replication (kicker), Josu Vess, Lich Knight (kicker) | 1 of 1 cards |
 | `modes` | Modes: "choose one", "choose two" or "choose one or more". | mode on the cast screen | Austere Command; Clan Defiance; Cleansing Nova; Collective Effort; Crux of Fate (+8) | Collective Resistance, Collective Effort, Sublime Epiphany, Fatehold Charm (modes) | 5 of 13 cards |
 | `rebound` | Rebound: cast from your hand, it is exiled and cast again free at your next upkeep. | cast it free again or not, with its mode and target | Fantastic Elasticity; Flame On!; Into the Time Vortex; It's Clobberin' Time!; Quantum Misalignment (+3) | It's Clobberin' Time! (freeCast) | 1 of 8 cards |
@@ -65,7 +65,7 @@ None.
 | `strive` | Strive: this much more mana for each target beyond the first; X is the number of targets (Twinflame). | how many targets on the cast screen, then each further target | Twinflame | Twinflame (strive) | 1 of 1 cards |
 | `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Aether Gale; Ancestral Communion; Cemetery Recruitment; Chandra's Ignition; Clan Defiance (+33) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 12 of 38 cards |
 | `uncounterable` | Can't be countered. | — | Supreme Verdict | — | — |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Clan Defiance; Exsanguinate; Martial Coup; Nova Flame; Primal Might (+4) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 2 of 9 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Clan Defiance; Exsanguinate; Martial Coup; Nova Flame; Primal Might (+4) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 5 of 9 cards |
 | `xLife` | As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. | X, paid as life, on the cast screen | Toxic Deluge | Toxic Deluge (xLife) | 1 of 1 cards |
 
 ### Effects (108)
@@ -97,7 +97,7 @@ None.
 | `discard` | discard 2 | discard choice | Faithless Looting | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | 1 of 1 cards |
 | `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Hit the Mother Lode | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | — |
 | `divideDamage` | deal damage equal to your greatest power, divided as you choose. Deal damage equal to your greatest power as the spell was cast, divided as the caster chooses among creatures. | up-to choice | Monstrous Onslaught | Monstrous Onslaught | — |
-| `draw` | Draw cards. | target | Ambition's Cost; Circle of Power; Cut a Deal; Deep Analysis; Dismantling Wave (+15) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 7 of 20 cards |
+| `draw` | Draw cards. | target | Ambition's Cost; Circle of Power; Cut a Deal; Deep Analysis; Dismantling Wave (+15) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 8 of 20 cards |
 | `drawGreatestMv` | draw cards equal to the greatest mana value among permanents you control. The target player (or you) draws cards equal to the greatest mana value among permanents you control. | target | Will of the Temur | — | — |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | target | Hunter's Prowess | — | — |
 | `drawTargetHand` | draw cards equal to that player's hand size. Draw cards equal to the number of cards in the target player's hand (Recurring Insight). | target | Recurring Insight | — | — |
@@ -117,9 +117,9 @@ None.
 | `giftPerfection` | each opponent reveals until a creature card; assimilate one of them. Gift of Perfection: each opponent reveals until a creature card; you assimilate one of them (the engine's pick); the rest go to the bottom. | up-to choice | Gift of Perfection | Gift of Perfection (gift) | — |
 | `goadAll` | goad all creatures you don't control. Goad every creature you don't control. | — | Disrupt Decorum | — | — |
 | `ignite` | the creature deals damage equal to its power to each other creature and each opponent. The target creature you control deals damage equal to its power to each other creature and each opponent. | target | Chandra's Ignition | — | — |
-| `impulse` | exile the top 1 card; you may play them this turn. Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. | play the cards or not | Zenith Festival | Worf, Defiant Commander (impulse), Atsushi, the Blazing Sky (impulse) | — |
+| `impulse` | exile the top 1 card; you may play them this turn. Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. | play the cards or not | Zenith Festival | Worf, Defiant Commander (impulse), Atsushi, the Blazing Sky (impulse) | 1 of 1 cards |
 | `joinCollective` | destroy all creatures; a 1/1 Borg for each nonartifact creature destroyed. Destroy all creatures; a 1/1 Borg artifact token for each nonartifact creature destroyed. | — | Join the Collective | — | — |
-| `lose` | lose 3 life | target | Ambition's Cost; Circle of Power; Exsanguinate; Night's Whisper; Painful Truths (+1) | — | 1 of 6 cards |
+| `lose` | lose 3 life | target | Ambition's Cost; Circle of Power; Exsanguinate; Night's Whisper; Painful Truths (+1) | — | 2 of 6 cards |
 | `martialCoup` | create X 1/1 Soldiers; if X is 5 or more, destroy all other creatures. Martial Coup: X 1/1 Soldiers; with X 5 or more, destroy all other creatures first. | — | Martial Coup | — | 1 of 1 cards |
 | `massPolymorph` | exile your creatures; put as many creature cards from your library onto the battlefield. Exile your creatures; put as many creature cards from your library onto the battlefield, now or at the next end step (`later`). | — | Mass Polymorph | — | — |
 | `meteorDestroy` | for each opponent, destroy an artifact or land. For each opponent, destroy their best artifact or land. | up-to choice | Ultimate Magic: Meteor | Ultimate Magic: Meteor (meteor) | — |
@@ -137,7 +137,7 @@ None.
 | `predation` | for each opposing creature, make a 4/4 Beast that fights it. For each creature your opponents control, make a 4/4 Beast that fights it. | — | Ezuri's Predation | — | — |
 | `pump` | +1/+0 until end of turn | target | Flame On!; Hunter's Prowess; Primal Might | — | — |
 | `pumpAll` | your creatures gain haste until end of turn | up-to choice | Battle of Wolf 359; Circle of Power; Mutilate; Overwhelming Stampede | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 2 of 4 cards |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Cultivate; Farseek; Kodama's Reach; Migration Path; Nature's Lore (+3) | Ash Barrens landcycling | 2 of 8 cards |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Cultivate; Farseek; Kodama's Reach; Migration Path; Nature's Lore (+3) | Ash Barrens landcycling | 3 of 8 cards |
 | `reanimate` | reanimate | target | Defy Death; Reanimate; Sevinne's Reclamation; Unfinished Business | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | 1 of 4 cards |
 | `reanimateAll` | return all other matching creature cards from your graveyard to the battlefield. Return all other matching creature cards from your graveyard to the battlefield. | — | The Promise of Kahless | — | — |
 | `reattachGear` | return up to 2 Aura and/or Equipment cards attached to it. Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. | target; up-to choice | Unfinished Business | Unfinished Business (reattach) | — |
@@ -170,7 +170,7 @@ None.
 | `torrent` | damage to each creature and planeswalker your opponents control, equal to the number of spells you've cast this turn. Damage to each creature and planeswalker your opponents control: the number of spells you cast this turn (Volcanic Torrent). | — | Volcanic Torrent | — | 1 of 1 cards |
 | `tragic` | each player keeps one artifact, creature, enchantment and planeswalker; sacrifice the rest. Tragic Arrogance: you choose an artifact, creature, enchantment and planeswalker of each player; the other nonland permanents are sacrificed. | up-to choice | Tragic Arrogance | Tragic Arrogance (tragic) | — |
 | `treasure` | make 1 Treasure | target | Excavation Technique; Seize the Spoils | — | — |
-| `twilight` | gain X life and create X Phyrexian Mites; if X is 5 or more, destroy all other creatures. White Sun's Twilight. | — | White Sun's Twilight | White Sun's Twilight (twilight) | — |
+| `twilight` | gain X life and create X Phyrexian Mites; if X is 5 or more, destroy all other creatures. White Sun's Twilight. | — | White Sun's Twilight | White Sun's Twilight (twilight) | 1 of 1 cards |
 | `twinflame` | a hasty token copy of each target; exile them at the next end step. A hasty token copy of each target, exiled at the next end step (Twinflame). | target | Twinflame | — | 1 of 1 cards |
 | `untapAttackedTurn` | untap all creatures that attacked this turn. Untap all creatures that attacked this turn. | — | Own the Day | — | — |
 | `vow` | each player keeps one creature (with a vow counter) and sacrifices the rest. Each player keeps one creature (with a vow counter) and sacrifices the rest. | up-to choice (keep) | Promise of Loyalty | Promise of Loyalty (keep) | — |
@@ -196,8 +196,8 @@ None.
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `suspend` (ability) | Suspend from hand: exile the card with this many time counters (sorcery speed). | suspend or cast | Chronomantic Escape; Rousing Refrain | Chronomantic Escape, Last time counter removed (freeCast) | 1 of 2 cards |
-| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Dismantling Wave; Migration Path; Pest Control; Sweltering Suns | Ash Barrens landcycling, Shark Typhoon (xCost) | — |
-| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Chronomantic Escape; Dismantling Wave; Migration Path; Pest Control; Rousing Refrain (+1) | Magma Opus (fromHand), Rousing Refrain (suspend) | 1 of 6 cards |
+| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Dismantling Wave; Migration Path; Pest Control; Sweltering Suns | Ash Barrens landcycling, Shark Typhoon (xCost) | 1 of 4 cards |
+| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Chronomantic Escape; Dismantling Wave; Migration Path; Pest Control; Rousing Refrain (+1) | Magma Opus (fromHand), Rousing Refrain (suspend) | 2 of 6 cards |
 
 ## 4. Every sorcery (140)
 
@@ -240,7 +240,7 @@ None.
 | Excavation Technique | `demonstrate`, `destroy`, `cast` (trigger), `may` (trigger), `target`, `treasure` | — | Excavation Technique (mayDo), Excavation Technique (demonstrateTo), Excavation Technique (demonstrate) | — |
 | Exorcise | `exile`, `target` | — | — | — |
 | Expressive Iteration | `expressive` | — | Expressive Iteration (expressiveHand), Expressive Iteration (expressiveExile) | Yes |
-| Exsanguinate | `lose`, `xCost` | — | Exsanguinate (xCost) | — |
+| Exsanguinate | `lose`, `xCost` | — | Exsanguinate (xCost) | Yes |
 | Extract Power | `extractPower` | — | Extract Power (extractPower) | — |
 | Ezuri's Predation | `predation` | — | — | — |
 | Faithless Looting | `discard`, `draw`, `flashback` | — | — | Yes |
@@ -268,7 +268,7 @@ None.
 | Mana Geyser | `ritual` | — | — | — |
 | Martial Coup | `martialCoup`, `xCost` | — | Martial Coup (xCost) | Yes |
 | Mass Polymorph | `massPolymorph` | — | — | — |
-| Migration Path | `cycling`, `draw`, `fromHand`, `ramp` | — | — | — |
+| Migration Path | `cycling`, `draw`, `fromHand`, `ramp` | — | — | Yes |
 | Moan of the Unhallowed | `flashback`, `token` | — | — | — |
 | Monstrous Onslaught | `divideDamage` | — | Monstrous Onslaught | — |
 | Mutilate | `pumpAll` | — | — | Yes |
@@ -337,9 +337,9 @@ None.
 | Wake the Past | `returnAll` | — | — | — |
 | Wave of Reckoning | `reckoning` | — | — | — |
 | West Coast Expansion | `westCoast`, `xCost` | — | West Coast Expansion (freeCast), West Coast Expansion (westCoast), West Coast Expansion (xCost) | — |
-| White Sun's Twilight | `twilight`, `xCost` | — | White Sun's Twilight (twilight) | — |
+| White Sun's Twilight | `twilight`, `xCost` | — | White Sun's Twilight (twilight) | Yes |
 | Will of the Temur | `copyToken`, `drawGreatestMv`, `extraTargets`, `modes`, `target` | — | — | — |
 | World at War | `rebound`, `worldAtWar` | — | — | — |
 | Wrath of God | `wrath` | — | — | — |
 | Yuna's Decision | `modes`, `pilgrimage`, `regrowPermUpTo` | — | Yuna's Decision (sacrifice), Yuna's Decision (toBattlefield) | Yes |
-| Zenith Festival | `flashback`, `harmonize`, `impulse`, `xCost` | — | Zenith Festival (harmonize), Zenith Festival (xCost) | — |
+| Zenith Festival | `flashback`, `harmonize`, `impulse`, `xCost` | — | Zenith Festival (harmonize), Zenith Festival (xCost) | Yes |

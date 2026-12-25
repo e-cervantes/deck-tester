@@ -233,6 +233,7 @@ async function tapCard(page: any, session: Session, id: number) {
   const spots: [string, object?][] = [
     [`.hand [data-hid="${id}"]`, { position: { x: 12, y: 32 } }],
     [`[data-testid=outside] ${named}`],
+    ...(session.state.players[0]!.command.includes(id) ? [[`[data-testid=my-command] ${named}`] as [string]] : []),
     [`.my-half [data-oids~="${id}"] ${named}`],
     [`.my-half [data-peek="${id}"]`],
   ];
