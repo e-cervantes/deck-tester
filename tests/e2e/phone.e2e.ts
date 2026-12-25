@@ -477,9 +477,9 @@ describe('phone portrait UI', () => {
   });
 
   it('keeps Suspend distinct from cycling', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(8, 56, 'FederationFleet_TRC'), 'Chronomantic Escape');
+    const { page, ctx, errors } = await openHandChoice(effectSave(8, 57, 'FederationFleet_TRC'), 'Chronomantic Escape');
     await page.getByRole('button', { name: /^Suspend 3/ }).tap({ timeout: 4000 });
-    expect(await actionAt(page, 56)).toMatchObject({ type: 'Activate', id: 62 });
+    expect(await actionAt(page, 57)).toMatchObject({ type: 'Activate', id: 62 });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -669,16 +669,16 @@ describe('phone portrait UI', () => {
   }
 
   it('quotes a single free Equip before tapping Helitrooper', async () => {
-    const { ctx, page, errors } = await resumePhoneGame(8, 134, 'LimitBreakFinalFantasyVii_FIC');
+    const { ctx, page, errors } = await resumePhoneGame(8, 136, 'LimitBreakFinalFantasyVii_FIC');
     await page.getByTestId('my-support').locator('[data-name="Hero\'s Heirloom"]').tap({ timeout: 5000 });
     await page.getByRole('button', { name: /Equip Free.*Helitrooper/ }).tap({ timeout: 4000 });
-    expect(await actionAt(page, 134)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
+    expect(await actionAt(page, 136)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
     expect(errors).toEqual([]);
     await ctx.close();
   });
 
   it('updates the Equip quote when switching between free and paid targets', async () => {
-    const { ctx, page, errors } = await resumePhoneGame(8, 214, 'LimitBreakFinalFantasyVii_FIC');
+    const { ctx, page, errors } = await resumePhoneGame(8, 216, 'LimitBreakFinalFantasyVii_FIC');
     await page.locator('.my-half [data-oids="6"] [data-name="Helitrooper"]').tap({ timeout: 5000 });
     await page.getByRole('button', { name: /Equipped with Hero's Heirloom/ }).tap({ timeout: 4000 });
     const opts = page.getByTestId('target-option');
@@ -695,7 +695,7 @@ describe('phone portrait UI', () => {
     expect(await confirm.innerText()).toContain('Equip Free');
     await page.screenshot({ path: `${SHOTS}/equip-prices.png` });
     await confirm.tap();
-    expect(await actionAt(page, 214)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
+    expect(await actionAt(page, 216)).toMatchObject({ type: 'Activate', id: 77, target: { t: 'object', id: 6 } });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -730,12 +730,12 @@ describe('phone portrait UI', () => {
 
   for (const bot of [1, 2]) {
     it(`lets a spell copy ${bot === 1 ? 'keep' : 'change'} its original target`, async () => {
-      const { ctx, page, errors } = await resumePhoneGame(10, 608, 'TheFantasticFour_MSC');
+      const { ctx, page, errors } = await resumePhoneGame(10, 611, 'TheFantasticFour_MSC');
       const dialog = page.getByRole('dialog', { name: /Spell copy · Recurring Insight/ });
       await dialog.waitFor({ timeout: 5000 });
       expect(await dialog.innerText()).toContain('Original target · Bot 1');
       await dialog.getByRole('button', { name: `Bot ${bot}`, exact: true }).tap();
-      expect(await actionAt(page, 608)).toMatchObject({ type: 'ChooseTarget', item: 92, target: { t: 'player', id: bot } });
+      expect(await actionAt(page, 611)).toMatchObject({ type: 'ChooseTarget', item: 92, target: { t: 'player', id: bot } });
       expect(errors).toEqual([]);
       await ctx.close();
     });
@@ -765,7 +765,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 343, 'LimitBreakFinalFantasyVii_FIC'));
+    }, effectSave(3, 344, 'LimitBreakFinalFantasyVii_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     await page.getByTestId('my-support').locator('[data-name="Behemoth Sledge"]').tap({ timeout: 5000 });
@@ -775,7 +775,7 @@ describe('phone portrait UI', () => {
     await targets.filter({ hasText: 'Bugenhagen' }).tap();
     await page.getByTestId('confirm-target').tap();
     expect(await page.locator('.toast').allTextContents()).toEqual([]);
-    expect(await actionAt(page, 343)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
+    expect(await actionAt(page, 344)).toMatchObject({ type: 'Activate', id: 72, target: { t: 'object', id: 15 } });
     const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
     if (await pass.isVisible()) await pass.tap();
     await page.locator('.my-half [data-oids="15"] .attached [data-name="Behemoth Sledge"]').waitFor({ timeout: 5000 });
@@ -786,7 +786,7 @@ describe('phone portrait UI', () => {
   it('keeps repeated Atarka triggers readable and scrollable on mobile', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save),
-      effectSave(2, 421, 'DraconicDestruction_SCD'));
+      effectSave(2, 423, 'DraconicDestruction_SCD'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const stack = page.getByTestId('stack');
@@ -1210,7 +1210,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(3, 452, 'TemurRoar_TDC'));
+    }, effectSave(3, 453, 'TemurRoar_TDC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const life = await page.getByTestId('my-life').textContent();
@@ -1220,7 +1220,7 @@ describe('phone portrait UI', () => {
     expect((await cell.locator('.tapbtn').allTextContents()).map((t: string) => t.trim()).sort()).toEqual(['Tap G', 'Tap U', 'Tap ◇']);
     await cell.getByRole('button', { name: 'Tap ◇' }).tap();
     await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
-    expect(await actionAt(page, 452)).toMatchObject({ type: 'TapMana', color: 'C' });
+    expect(await actionAt(page, 453)).toMatchObject({ type: 'TapMana', color: 'C' });
     expect(await page.getByTestId('my-life').textContent()).toBe(life);
     expect(await page.locator('.toast').allTextContents()).toEqual([]);
     expect(errors).toEqual([]);
@@ -1418,7 +1418,7 @@ describe('phone portrait UI', () => {
     });
 
     it('counters the chosen ability with Sublime Epiphany', async () => {
-      const g = await openSave(effectSave(28, 724, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      const g = await openSave(effectSave(28, 729, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
       await g.page.locator('.hand .can [data-name="Sublime Epiphany"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
       await g.page.getByTestId('mode-option').nth(1).tap();
       await g.page.getByTestId('cast-modes').first().tap();
@@ -1592,12 +1592,12 @@ describe('phone portrait UI', () => {
 
   it('taps Villainous Hideout for a colour that only Villains can use', async () => {
     // Doom Prevails in all four seats: our main phase with an untapped Villainous Hideout.
-    const { page, land, clean } = await openLands(effectSave(5, 568, 'DoomPrevails_MSC'));
+    const { page, land, clean } = await openLands(effectSave(5, 569, 'DoomPrevails_MSC'));
     const view = await land('Villainous Hideout');
     expect((await labels(view)).sort()).toEqual(['Tap B (Villain)', 'Tap R (Villain)', 'Tap U (Villain)', 'Tap ◇']);
     await view.getByRole('button', { name: 'Tap B (Villain)' }).tap();
     await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
-    expect(await actionAt(page, 568)).toMatchObject({ type: 'TapMana', color: 'B', limited: true });
+    expect(await actionAt(page, 569)).toMatchObject({ type: 'TapMana', color: 'B', limited: true });
     await page.getByTestId('my-mana').tap();
     expect(await page.getByTestId('pool-limited').textContent()).toContain('Villain only');
     await clean();

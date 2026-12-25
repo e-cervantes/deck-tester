@@ -209,6 +209,9 @@ describe('Limit Break: lands', () => {
     const trail = give(t, 0, card('Game Trail'), 'hand');
     give(t, 0, lib['Forest'] ?? creature('Forest', 0, 0, { type: 'land', landTypes: ['Forest'] }), 'hand');
     t = act(t, find(t, (a) => a.type === 'PlayLand' && a.id === trail));
+    expect(t.upToAsks[0]!.goal).toBe('revealLand');
+    expect(act(t, { type: 'UpToChoice' }).objects[trail]!.tapped).toBe(true);
+    t = act(t, { type: 'UpToChoice', x: 1 });
     expect(t.objects[trail]!.tapped).toBe(false);
   });
 });

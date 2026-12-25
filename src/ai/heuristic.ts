@@ -32,7 +32,7 @@ import type { Bot } from '../engine/bot';
 
 export type BotLevel = 1 | 2;
 
-const mv = (d: CardDef) => d.cost.generic + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0);
+const mv = (d: CardDef) => d.cost.generic + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0) + (d.cost.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
 const obj = (s: GameState, id: number): GameObject => s.objects[id] as GameObject;
 const isCreature = (o: GameObject) => o.def.type === 'creature';
 
@@ -161,7 +161,7 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
   const big = mv(spell.def) >= 3 || spell.isCommander || kindOf(spell.def) === 'wrath' || kindOf(spell.def) === 'removal';
   if (!big) return pass;
   const counter = actions.find(
-    (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && kindOf(obj(s, a.id).def) === 'counter',
+    (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && kindOf(faceOf(s, a)) === 'counter',
   );
   // Level 2 saves counterspells for spells that target me or are creatures worth countering.
   if (counter && (level === 1 || spell.def.type !== 'creature' || creatureValue(s, spell) >= 6)) return counter;
@@ -192,7 +192,7 @@ function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel):
       continue;
     }
     if (a.type !== 'Cast') continue;
-    const k = kindOf(obj(s, a.id).def);
+    const k = kindOf(faceOf(s, a));
     if (k !== 'creature' && k !== 'draw') continue;
     const score = scoreCast(s, a, me, level);
     if (score > bestScore) {
@@ -255,7 +255,7 @@ function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayL
   let best = lands[0] as Action;
   let bestScore = -Infinity;
   for (const a of lands) {
-    const d = obj(s, a.id).def;
+    const d = faceOf(s, a);
     let score = 0;
     for (const c of d.mana?.any ? p.identity : (d.mana?.colors ?? [])) {
       score += Math.max(0, (needs[c] ?? 0) - (have[c] ?? 0)) * 2 + ((have[c] ?? 0) === 0 ? 3 : 0);
@@ -271,9 +271,16 @@ function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayL
   return best;
 }
 
+/** The face or half of the card this action casts or plays (an omen or adventure half is judged as the whole card). */
+function faceOf(s: GameState, a: Extract<Action, { type: 'Cast' | 'PlayLand' }>): CardDef {
+  const d = obj(s, a.id).def;
+  if (a.back && d.back) return d.back;
+  return a.type === 'Cast' && a.omen && d.omen?.split ? d.omen : d;
+}
+
 function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: number, level: BotLevel): number {
   const o = obj(s, a.id);
-  const base = o.def;
+  const base = faceOf(s, a);
   // A modal spell is scored as the mode that was chosen.
   const d: CardDef = a.mode !== undefined ? { ...base, spell: modeOptions(base.spell)[a.mode] } : base;
   const p = s.players[me] as Player;

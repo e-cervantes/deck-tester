@@ -2,18 +2,20 @@
 
 ~~Strikethrough~~ marks completed mobile work through Phase 19. Test instructions and regression saves remain active.
 
-## Open mobile work
+## ~~Open mobile work~~ (done in v0.78.0 by Claude)
 
-- Retire `storedCounterKind` in `Game.svelte`. Since v0.70.0 every named counter is in `GameObject.charge`, and `namedCounters(object)` returns its kind and count (see “Returned in v0.70.0” in `claude-handoff.md`).
-- Review the v0.72.0 choice of what a redirected creature attacks (Misleading Signpost, Portal Mage, Tuvok): up-to kind `name`, goal `redirect`. It uses the generic name sheet. `PendingUpTo.attack` holds the creature (`id`) and the player or planeswalker behind each option (`to`; the first keeps the attack as it is). Saves: the Misleading Signpost and Tuvok tests in `tests/e2e/phone.e2e.ts`.
-- Review Ward, end-combat prompts and the legend rule in section 13.
-- Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.
-- Review the v0.69.0 choices on mobile. They work with these sheets today:
-  - Up-to kind `play` (Mosswort Bridge, Spinerock Knoll, Fight Rigging) has a plain sheet of its own (`play-options`, `play-option`, `play-done`, `play-none`). Its options are the hidden card's legal `Cast` and `PlayLand` actions, one per target or mode.
-  - New `cards` goals use the generic sheet: `hideaway`, `regrow`, `myr`, `costSac`, `costReturn` and `costTap`. New `name` goals are `readAhead` (shows the chapter's text) and `counterAbility` (shows each ability and its controller).
-  - A hidden card has `GameObject.faceDown` (the player who may look at it). Exile shows it as "Face down" to that player only. Nothing links it to the permanent that hid it yet (`GameObject.hidden` on that permanent).
-  - Sublime Epiphany has all five modes since v0.57.0. Nothing more is waiting on the engine.
-  - Saves: see the `choices the engine used to make` tests in `tests/e2e/phone.e2e.ts`.
+- ~~Retire `storedCounterKind` in `Game.svelte`. Since v0.70.0 every named counter is in `GameObject.charge`, and `namedCounters(object)` returns its kind and count (see “Returned in v0.70.0” in `claude-handoff.md`).~~
+- ~~Review the v0.72.0 choice of what a redirected creature attacks (Misleading Signpost, Portal Mage, Tuvok): up-to kind `name`, goal `redirect`. It uses the generic name sheet. `PendingUpTo.attack` holds the creature (`id`) and the player or planeswalker behind each option (`to`; the first keeps the attack as it is). Saves: the Misleading Signpost and Tuvok tests in `tests/e2e/phone.e2e.ts`.~~
+- ~~Review Ward, end-combat prompts and the legend rule in section 13.~~
+- ~~Review the choices in sections 14 and 15 on mobile. The engine now exposes the choices listed in sections 6, 9 and 10.~~
+- ~~Review the v0.69.0 choices on mobile. They work with these sheets today:~~
+  - ~~Up-to kind `play` (Mosswort Bridge, Spinerock Knoll, Fight Rigging) has a plain sheet of its own (`play-options`, `play-option`, `play-done`, `play-none`). Its options are the hidden card's legal `Cast` and `PlayLand` actions, one per target or mode.~~
+  - ~~New `cards` goals use the generic sheet: `hideaway`, `regrow`, `myr`, `costSac`, `costReturn` and `costTap`. New `name` goals are `readAhead` (shows the chapter's text) and `counterAbility` (shows each ability and its controller).~~
+  - ~~A hidden card has `GameObject.faceDown` (the player who may look at it). Exile shows it as "Face down" to that player only. Nothing links it to the permanent that hid it yet (`GameObject.hidden` on that permanent).~~
+  - ~~Sublime Epiphany has all five modes since v0.57.0. Nothing more is waiting on the engine.~~
+  - ~~Saves: see the `choices the engine used to make` tests in `tests/e2e/phone.e2e.ts`.~~
+
+What changed: `docs/PLAN.md`, Round 60. A hidden card is now named on the permanent that hid it (only to the player who may look at it).
 
 ## ~~Phase 19 · Mobile Equip prices, copies and counter names~~
 

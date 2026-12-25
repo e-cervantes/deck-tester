@@ -8,6 +8,8 @@ export interface Cost {
   B?: number;
   R?: number;
   G?: number;
+  /** Hybrid symbols: one of these colours each, or two generic mana ('2', as in {2/W}). */
+  hybrid?: (Color | '2')[][];
 }
 
 export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment' | 'planeswalker';
@@ -132,6 +134,8 @@ export interface CardFilter {
   counters?: 'any' | 'plus' | 'none';
   /** Entered the battlefield this turn. */
   enteredThisTurn?: boolean;
+  /** Is attacking or blocking right now. */
+  inCombat?: boolean;
 }
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
@@ -194,6 +198,8 @@ export type TargetSpec =
   | 'otherCreature'
   /** A commander on the battlefield. */
   | 'commanderCreature'
+  /** A commander on the battlefield, creature or planeswalker (Forge of Heroes). */
+  | 'commander'
   /** A permanent you control. */
   | 'ownPermanent'
   /** Any card in your own graveyard (narrow it with targetFilter). */
@@ -240,7 +246,13 @@ export type Effect = XScaled &
   | { k: 'exile'; lifeToController?: boolean; /** Only while you control this many artifacts (metalcraft). */ ifArtifacts?: number }
   | { k: 'wrath' }
   /** Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. */
-  | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[]; /** The lands must also be basic (Archaeomancer's Map). */ basic?: boolean; /** The target's controller searches instead (Path to Exile). */ forTarget?: boolean; /** Untap it if you control at least this many lands (Fabled Passage). */ untapIfLands?: number }
+  | { k: 'ramp'; n: number; tapped: boolean; toHand?: number; types?: string[]; /** The lands must also be basic (Archaeomancer's Map). */ basic?: boolean; /** The target's controller searches instead (Path to Exile). */ forTarget?: boolean; /** Untap it if you control at least this many lands (Fabled Passage). */ untapIfLands?: number; /** All lands found share a land type (Myriad Landscape). */ share?: boolean; /** One land of each of `types` (Krosan Verge). */ each?: boolean }
+  /** You may play this many more lands this turn (Explore). */
+  | { k: 'landThisTurn'; n: number }
+  /** You lose life equal to the target's mana value (Feed the Swarm). */
+  | { k: 'loseTargetMv' }
+  /** Exile every nonland permanent that matches (Urza's Ruinous Blast, Merciless Eviction). */
+  | { k: 'exileMatching'; filter: CardFilter }
   | { k: 'treasure'; n: number; /** Only if the source has at least this much power. */ ifSourcePower?: number }
   | { k: 'regrow'; drawIf?: string; /** Threshold: onto the battlefield instead with at least this many cards in your graveyard. */ fieldIfGy?: number }
   /** Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. */
@@ -255,7 +267,9 @@ export type Effect = XScaled &
       colors?: Color[];
       /** Tokens enter tapped. */
       tapped?: boolean;
-      /** The target's controller gets the tokens. */
+      /** Its power and toughness are this count (Dokai). */
+      ptFrom?: Count;
+      /** The target's controller (or the target player) gets the tokens. */
       forTarget?: boolean;
       artifact?: boolean;
       /** A legendary token (Karox Bladewing). */
@@ -283,7 +297,7 @@ export type Effect = XScaled &
   | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; nontoken?: boolean; zombies?: boolean; greatest?: boolean; /** Only opponents who lost life this turn (Papalymo). */ lostLife?: boolean }
   | { k: 'monarch' }
   | { k: 'investigate'; n: number; who?: 'targetOwner' }
-  | { k: 'discard'; n: number; who?: 'target' }
+  | { k: 'discard'; n: number; who?: 'target' | 'eachOpp' }
   /** Each other player draws n cards. */
   | { k: 'oppDraw'; n: number }
   | { k: 'mill'; n: number }
@@ -305,7 +319,7 @@ export type Effect = XScaled &
   /** Exile every permanent of these types (Farewell). */
   | { k: 'exileAllTypes'; types: CardType[] }
   /** Destroy every permanent of these types. */
-  | { k: 'destroyAllTypes'; types: CardType[]; /** Put a +1/+1 counter on the source for each permanent destroyed (Bane of Progress). */ selfCounters?: boolean }
+  | { k: 'destroyAllTypes'; /** Every nonland permanent (Ondu Inversion). */ nonland?: boolean; types: CardType[]; /** Put a +1/+1 counter on the source for each permanent destroyed (Bane of Progress). */ selfCounters?: boolean }
   /** Exile the target card from a graveyard. */
   | { k: 'exileCard' }
   /** Exile each opponent's graveyard. */
@@ -512,6 +526,25 @@ export type Effect = XScaled &
   | { k: 'putFromHand' }
   /** Gain control of the target, for good (Keiga). */
   | { k: 'steal' }
+  /**
+   * Turn a double-faced permanent over. `if`: only when it holds as this resolves. `may`: its controller is asked.
+   * `untap`: untap it too. `next`: at the beginning of the next upkeep. `exile`: exile it, then return it with the back up.
+   */
+  | { k: 'transform'; if?: { lands?: number; gyCards?: number; charge?: number; targetCounters?: number }; may?: boolean; untap?: boolean; next?: boolean; exile?: boolean }
+  /** Treasure Map: with three or more landmark counters, remove them, transform it and make three Treasures. */
+  | { k: 'treasureMap' }
+  /** Journey to Eternity: the subject returns to the battlefield under your control, then the source, transformed. */
+  | { k: 'journey' }
+  /** Untap the target attacking creature and remove it from combat (Spires of Orazca). */
+  | { k: 'untapFromCombat' }
+  /** Mill cards, then put one that matches into your hand (Free the Fae). */
+  | { k: 'millTake'; n: number; filter: CardFilter }
+  /** Look at the top cards and take one that matches; `anyOrder` as for lookTake. */
+  | { k: 'lookTakeAny'; n: number; filter: CardFilter; anyOrder?: boolean }
+  /** Return every matching card from your graveyard to your hand (Dawn). */
+  | { k: 'regrowAll'; filter: CardFilter }
+  /** Each player shuffles their graveyard into their library (Survive). */
+  | { k: 'shuffleGraveyards' }
   /** A Treasure for each nontoken creature that died this turn (Gadrak). */
   | { k: 'treasurePerDeath' }
   /** The source is exerted: it won't untap during its controller's next untap step. */
@@ -1053,7 +1086,8 @@ export type Effect = XScaled &
   /** Pay as much {R} as you can: that much damage to the target. */
   | { k: 'dieBurn' }
   /** Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. */
-  | { k: 'lookTake'; n: number; subtype: string }
+  /** `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). */
+  | { k: 'lookTake'; n: number; subtype: string; anyOrder?: boolean }
   /** If the top card matches the filter, put it into your hand. */
   | { k: 'topToHand'; filter: CardFilter }
   /** As this artifact enters it may become a copy of the best creature until end of turn, with haste. */
@@ -1182,6 +1216,8 @@ export interface Ability {
 }
 
 export type TriggerOn =
+  /** This permanent transforms into this face (Avacyn, the Purifier). */
+  | 'transforms'
   | 'cast'
   | 'combatDamage'
   | 'endStep'
@@ -1361,6 +1397,8 @@ export interface Activated extends Ability {
   sacrifice?: boolean;
   /** Crew N: tap untapped creatures with total power N or more. */
   crew?: number;
+  /** Cost: sacrifice this many creatures (Westvale Abbey), never the source. */
+  sacCreatures?: number;
   /** Cost: sacrifice this many artifacts you control. */
   sacArtifacts?: number;
   /** Activated from your hand by discarding the card (cycling). */
@@ -1384,7 +1422,7 @@ export interface Activated extends Ability {
   /** The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). */
   reduce?: { count: Count; per: number; excludeSelf?: boolean };
   /** Only while this holds. */
-  cond?: { /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number; /** At least this many creature cards in your graveyard. */ gyCreatures?: number; /** Only while you control your commander. */ commander?: boolean; /** Only in your first main phase (Scourglass: the upkeep has no priority here). */ firstMain?: boolean; /** You control a creature with toughness at least this (Baxter Building). */ toughness?: number; /** A triggered ability you control is on the stack (Mister Fantastic). */ triggerOnStack?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; /** Only during an opponent's turn. */ oppTurn?: boolean };
+  cond?: { /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; /** You control this many creatures of this type (Bloodline Keeper). */ subtypes?: { name: string; n: number }; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number; /** At least this many creature cards in your graveyard. */ gyCreatures?: number; /** Only while you control your commander. */ commander?: boolean; /** Only in your first main phase (Scourglass: the upkeep has no priority here). */ firstMain?: boolean; /** You control a creature with toughness at least this (Baxter Building). */ toughness?: number; /** A triggered ability you control is on the stack (Mister Fantastic). */ triggerOnStack?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; /** Only during an opponent's turn. */ oppTurn?: boolean };
   /** Cost: remove a +1/+1 counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
@@ -1466,6 +1504,8 @@ export interface ManaSource {
   only?: CardFilter;
   /** Produces mana of the colour chosen as it entered. */
   chosen?: boolean;
+  /** Its coloured mana needs one of these land types on your battlefield (the Tainted lands); {C} otherwise. */
+  colorIfType?: string[];
   /** Works only while its controller has at least this many lands. */
   minLands?: number;
   /** A creature that taps for mana even while summoning sick (Hulking Raptor adds its mana in the main phase). */
@@ -1496,7 +1536,7 @@ export interface CardDef {
   mana?: ManaSource;
   entersTapped?: boolean;
   /** Enters tapped unless this condition holds when it enters. */
-  entersTappedUnless?: { otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[]; /** You may reveal a card of this subtype from your hand (Temple of the Dragon Queen). */ revealSubtype?: string };
+  entersTappedUnless?: { /** Your opponents control this many lands (Turbulent lands). */ oppLands?: number; otherLands?: number; basics?: number; opponents?: number; types?: string[]; otherSubtype?: { name: string; n: number }; /** You may reveal a card of one of these land types from your hand. */ revealTypes?: string[]; /** You may reveal a card of this subtype from your hand (Temple of the Dragon Queen). */ revealSubtype?: string };
   spell?: Ability;
   triggers?: Trigger[];
   activated?: Activated[];
@@ -1651,7 +1691,7 @@ export interface CardDef {
   /** Cannot be cast during your first n-1 turns. */
   noCastBefore?: number;
   /** Alternative cost: pay this mana and tap creatures that match. */
-  altCost?: { mana: Cost; tap?: { n: number; filter: CardFilter }; /** Pay this much life instead (Snuff Out), only while you control a permanent with `ifSubtype`. */ life?: number; ifSubtype?: string };
+  altCost?: { mana: Cost; /** Evoke: it is sacrificed when it enters. */ evoke?: boolean; tap?: { n: number; filter: CardFilter }; /** Pay this much life instead (Snuff Out), only while you control a permanent with `ifSubtype`. */ life?: number; ifSubtype?: string };
   /** Exiles permanents until it leaves the battlefield (Grasp of Fate). */
   holdsExile?: boolean;
   /** You may play this many additional lands each turn. */
@@ -1677,6 +1717,19 @@ export interface CardDef {
   omen?: CardDef;
   /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
   omenFace?: boolean;
+  /** This omen half is a half of a split card: the card goes to the graveyard (exile with `aftermath`, which is cast from the graveyard only). */
+  split?: boolean;
+  aftermath?: boolean;
+  /** The other face of a double-faced card. */
+  back?: CardDef;
+  /** Modal double-faced: the back can be cast or played from the hand instead of the front. */
+  mdfc?: boolean;
+  /** Split card with fuse: both halves as one spell. */
+  fuse?: CardDef;
+  /** Can't attack unless you control a 1/1 creature (Lovestruck Beast). */
+  attackNeeds11?: boolean;
+  /** Can block only creatures with flying (Brazen Borrower). */
+  blocksOnlyFlying?: boolean;
   /** Harmonize: castable from the graveyard (`flashback` cost, X added); tapping a creature reduces it by its power. */
   harmonize?: boolean;
   /** Mayhem: castable from your graveyard for this cost if you discarded it this turn. */
@@ -2005,6 +2058,10 @@ export interface GameObject {
   trigTurn: number;
   /** The card's own definition while a copy effect has replaced `def` (Duplicant). */
   baseDef?: CardDef;
+  /** The back face is up (`def`): this is the front, which it has everywhere but on the stack and the battlefield. */
+  frontDef?: CardDef;
+  /** It transforms at the beginning of the next upkeep (Archangel Avacyn). */
+  turnOver?: boolean;
   /** Exiled and playable until this turn number; `burn` = damage per card still exiled at the end step. */
   impulse: {
     until: number;
@@ -2106,6 +2163,8 @@ export interface Player {
   exile: number[];
   command: number[];
   eliminated: boolean;
+  /** More land plays this turn (Explore). */
+  moreLands?: number;
   landsPlayed: number;
   /** Set when the player had to draw from an empty library; checked as a state-based action. */
   drewFromEmpty: boolean;
@@ -2231,6 +2290,8 @@ export interface StackItem {
   fromHand?: boolean;
   /** Cast for its blitz cost: haste, draws a card when it dies, sacrificed at the next end step. */
   blitz?: boolean;
+  /** Cast for its evoke cost. */
+  evoked?: boolean;
   /** Enters tapped (Edgar's graveyard artifact casts). */
   enterTapped?: boolean;
   /** Convoke: the creatures tapped to help cast it (Lethal Scheme: each connives). */
@@ -2349,6 +2410,8 @@ export interface PendingSearch {
   types?: string[];
   /** Only basic lands of those types. */
   basic?: boolean;
+  share?: boolean;
+  each?: boolean;
   /** Cultivate-style searches (some to the battlefield, some to the hand): the lands chosen so far, still in the library. */
   found?: number[];
   /** All lands are found: the player now chooses which go onto the battlefield. */
@@ -2370,7 +2433,8 @@ export type UpToGoal =
   | 'proliferate' | 'double' | 'phaseOut' | 'flicker' | 'untapLands' | 'expressiveHand' | 'expressiveExile' | 'genesis'
   | 'freePick' | 'meteor' | 'reattach' | 'take' | 'takeField' | 'grab' | 'shuriken' | 'unstash' | 'gyExile' | 'pumpPick'
   | 'bontu' | 'attachTo' | 'dragonAttack' | 'destroyOne' | 'valigarmanda' | 'tokenCopy' | 'bounceOwn' | 'spread' | 'sacOne'
-  | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor';
+  | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor'
+  | 'spacecraft' | 'commander' | 'moveCount' | 'revealLand';
 
 /** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
 export interface FreeCast {
@@ -2411,6 +2475,10 @@ export interface PendingUpTo {
   xColor?: Color;
   /** 'cards' (delve): the spell being paid for (mana with a spending limit may still pay for it). */
   costFor?: number;
+  /** 'name' (moveCount): the kind of counter moved (`carry`: from, to and how many there are). */
+  counter?: CounterKind;
+  /** 'cards' (take): the rest go to the bottom in an order the player chooses. */
+  anyOrder?: boolean;
   /** 'cards' (convoke): the coloured mana the chosen creatures must be able to pay. */
   pips?: Color[];
   /** 'may': the effects skipped when the answer is no (default: only the one that asks). */
@@ -2559,7 +2627,7 @@ export interface PendingDiscard {
 }
 
 export type Action =
-  | { type: 'PlayLand'; id: number }
+  | { type: 'PlayLand'; id: number; /** Modal double-faced card: its back face. */ back?: true }
   /** Pay {2} and exile a card with foretell from your hand face down. */
   | { type: 'Foretell'; id: number }
   /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
@@ -2574,7 +2642,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Modal double-faced card: its back face. */ back?: true; /** Split card: both halves. */ fuse?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

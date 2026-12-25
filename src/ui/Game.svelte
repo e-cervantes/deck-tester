@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { chapterText, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
+  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, optionColor, ordered, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -116,6 +116,8 @@
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
   /** Smaller values of X for my X spells (legal lists only the largest). */
   const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
+  /** Double-faced card whose other face the card sheet shows. */
+  let otherFace = $state<number | null>(null);
   /** The X chosen in the card sheet (null: the largest I can pay). */
   let xChoice = $state<number | null>(null);
   /** Attacks and blocks I can still take back. */
@@ -531,23 +533,17 @@
     return [copyLabel(item), stackName(item)].filter(Boolean).join(' · ');
   }
 
-  // Older noncreature cards such as Dragon's Hoard keep named counters in counters.
-  // Never relabel a creature's +1/+1 counters or combine separate pools.
-  function storedCounterKind(o: GameObject) {
-    if (desktop || o.charge !== undefined || !o.counters || o.def.station || o.def.type === 'creature' || isCreature(o)) return;
-    return counterKind(o.def);
-  }
-
   function optionLabel(a: Action): string {
     const t = (a.type === 'Cast' || a.type === 'Activate') && a.target ? ` → ${targetLabel(gs, names, a.target)}` : '';
     switch (a.type) {
-      case 'PlayLand': return 'Play as land';
+      case 'PlayLand': return a.back ? `Play its back face, ${obj(a.id).def.back?.name}, as land` : 'Play as land';
       case 'Foretell': return `Foretell: pay 2, exile it face down (cast later for ${costText(obj(a.id).def.foretell ?? { generic: 0 })})`;
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : ` X=${a.x}`;
-        const modeAb = a.mode !== undefined ? modeOptions(o.def.spell)[a.mode] : undefined;
+        const face = a.omen && o.def.omen?.split ? o.def.omen : a.back && o.def.back ? o.def.back : o.def;
+        const modeAb = a.mode !== undefined ? modeOptions(face.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
         const bullets = (o.def.text ?? '').split('\n').filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, '').replace(/\s*\(.*\)\s*$/, ''));
         // "Choose two": the options are the pairs of bullets in order (1+2, 1+3, ..., 3+4), named with the card's own lines.
@@ -561,6 +557,9 @@
         const paid = a.payLife ? ` · pay ${o.def.discardOrLife} life` : o.def.discardOrLife ? ' · discard a card' : '';
         const how =
           a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
+          a.fuse && o.def.fuse ? ` both halves, fused (${costText(o.def.fuse.cost)})` :
+          a.back && o.def.back ? ` its back face, ${o.def.back.name} (${costText(o.def.back.cost)})` :
+          a.omen && o.def.omen?.split ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})${a.gy ? ' from your graveyard' : ''}` :
           a.omen ? ` its omen, ${o.def.omen?.name ?? 'omen'} (${costText(o.def.omen?.cost ?? o.def.cost)})` :
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
@@ -573,6 +572,7 @@
           a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
+          a.alt && o.def.altCost?.evoke ? ` with evoke (${costText(o.def.altCost.mana)}, then sacrifice it)` :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
         const given = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
@@ -794,6 +794,8 @@
   }
   /** The ticked option of a 'name' ask (colour, type or mode), confirmed with its button. */
   let namePick = $state<number | null>(null);
+  /** Counters to move on the move sheet (null: all of them). */
+  let moveN = $state<number | null>(null);
   /** What an option of a 'name' ask stands for, where its name alone does not say (a Saga's chapter, an ability on the stack). */
   function nameLabel(ask: NonNullable<typeof myUpTo>, label: string, k: number): string {
     if (ask.goal === 'readAhead' && ask.source !== undefined) {
@@ -1201,7 +1203,6 @@
 {#snippet tiles(list: Stack[], size: 'xs' | 'sm' | 'md')}
   {#each list as st (st.o.id)}
     {@const o = st.o}
-    {const stored = $derived(storedCounterKind(o))}
     {@const att = [...(attachments.get(o.id) ?? []), ...(held.get(o.id) ?? [])]}
     <span class="host" class:combatSource={combatSources.has(o.id)} data-drop={'object-' + o.id} class:aimable={targets.has('object-' + o.id)} class:locked={hovered === 'object-' + o.id} data-peek={o.id} data-oids={st.ids.join(' ')} style:--att={Math.min(att.length, 3)} data-testid={att.length ? 'host' : undefined}>
       {#each att as a, i (a.id)}
@@ -1210,7 +1211,7 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={stored ? 0 : o.counters} shield={o.shield ?? 0} damage={o.damage} charge={stored ? o.counters : o.charge}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
         loyalty={!desktop && o.def.type === 'planeswalker' ? o.loyalty : undefined}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
@@ -1690,6 +1691,17 @@
 {:else if myUpTo && myUpTo.what === 'endCombat' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — end combat?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">You may end the combat phase. Attackers and blockers leave combat, and every spell and ability on the stack is exiled.</p>
+    {#if gs.combat?.attackers.length}
+      <div class="holdlist" data-testid="endcombat-attackers">
+        {#each gs.combat.attackers as a (a.id)}
+          {@const c = obj(a.id)}
+          <div class="holdrow">
+            <CardTile def={c.def} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+            <span class="grow">{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}, attacking {a.target === HUMAN ? 'you' : names[a.target]})</span></span>
+          </div>
+        {/each}
+      </div>
+    {/if}
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="endcombat-yes">End combat</button>
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="endcombat-no">Keep fighting</button>
   </Sheet>
@@ -1706,14 +1718,46 @@
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="may-yes">{q.yes}</button>
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="may-no">{q.no}</button>
   </Sheet>
+{:else if myUpTo && myUpTo.goal === 'moveCount' && upToHidden !== upToKey(myUpTo)}
+  {@const all = (myUpTo.names?.length ?? 1) - 1}
+  {@const mv = Math.min(all, moveN ?? all)}
+  {@const [from, to] = (myUpTo.carry ?? []).map((id) => gs.objects[id])}
+  {@const kind = (myUpTo.names?.[0] ?? '').replace(/^\d+ /, '').replace(/s$/, '')}
+  <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small" data-testid="move-prompt">Move how many {kind}s from {from?.def.name} onto {to?.def.name}?</p>
+    <div class="holdrow">
+      {#each [from, to] as c, k (k)}
+        {#if c}<CardTile def={c.def} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{#if !k}<span aria-hidden="true">→</span>{/if}{/if}
+      {/each}
+    </div>
+    <div class="xpick">
+      <button aria-label="Fewer counters" disabled={mv <= 0} onclick={() => (moveN = mv - 1)} data-testid="move-minus">−</button>
+      <b data-testid="move-value">{mv}</b>
+      <button aria-label="More counters" disabled={mv >= all} onclick={() => (moveN = mv + 1)} data-testid="move-plus">+</button>
+      <span class="dim small">of {all}</span>
+    </div>
+    <button class="primary" onclick={() => { moveN = null; void act({ type: 'UpToChoice', x: all - mv }); }} data-testid="move-done">{mv ? `Move ${mv} ${kind}${mv === 1 ? '' : 's'}` : 'Move none'}</button>
+  </Sheet>
 {:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
+    {#if myUpTo.attack && gs.objects[myUpTo.attack.id]}
+      {@const atk = obj(myUpTo.attack.id)}
+      <div class="holdrow" data-testid="name-attacker">
+        <CardTile def={atk.def} size="sm" {showImages} counters={atk.counters} onclick={() => preview(atk.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+        <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, HUMAN, names)})</span></span>
+      </div>
+    {/if}
     <div class="holdlist" data-testid="name-options">
       {#each myUpTo.names ?? [] as label, k (k)}
-        <button class="modeopt grow" class:on={namePick === k} aria-pressed={namePick === k} onclick={() => (namePick = k)} data-testid="name-option">
-          <span class="tick">{namePick === k ? '✓' : ''}</span><span>{nameLabel(myUpTo, label, k)}</span>
-        </button>
+        {@const swatch = optionColor(label)}
+        {@const from = (myUpTo.goal === 'counterAbility' || myUpTo.goal === 'copyTrigger') ? gs.objects[gs.stack.find((i) => i.id === myUpTo.carry?.[k])?.source ?? -1] : undefined}
+        <div class="holdrow">
+          {#if from}<CardTile def={from.def} size="sm" {showImages} onclick={() => preview(from.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
+          <button class="modeopt grow" class:on={namePick === k} aria-pressed={namePick === k} onclick={() => (namePick = k)} data-testid="name-option">
+            <span class="tick radio">{namePick === k ? '✓' : ''}</span>{#if swatch}<span class="swatch {swatch}" aria-hidden="true"></span>{/if}<span>{nameLabel(myUpTo, label, k)}</span>
+          </button>
+        </div>
       {/each}
     </div>
     <button class="primary" disabled={namePick === null} onclick={() => { const x = namePick ?? 0; namePick = null; act({ type: 'UpToChoice', x }); }} data-testid="name-done">Confirm</button>
@@ -1744,6 +1788,8 @@
     <p class="dim small">{myUpTo.sourceName} has ward. Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
     {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
       <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">Pay {wardCost}</button>
+    {:else}
+      <p class="dim small" data-testid="ward-short">You can't pay {wardCost} now.</p>
     {/if}
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="ward-decline">Don't pay</button>
   </Sheet>
@@ -1777,16 +1823,16 @@
         {#if id < 0}
           {@const q = gs.players[-id - 1]!}
           <div class="holdrow">
-            <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
-              <span class="tick">{on ? '✓' : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : `life ${q.life}`})</span></span>
+            <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
+              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : `life ${q.life}`})</span></span>
             </button>
           </div>
         {:else}
         {@const c = obj(id)}
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
-          <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
-            <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({isCreatureObj(c) ? creatureStats(gs, c).join('/') : c.def.type}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}{#if !desktop && (myUpTo.what === 'copy' || myUpTo.what === 'assimilate')}{gs.players[c.owner]?.graveyard.includes(id) ? ' · Graveyard' : inExile(c) ? ' · Exile' : ''}{/if})</span></span>
+          <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
+            <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({choiceDetails(gs, c, HUMAN, names)})</span></span>
           </button>
         </div>
         {/if}
@@ -1923,16 +1969,17 @@
   </Sheet>
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
-  {const stored = $derived(sheetOnField && storedCounterKind(o))}
   {@const allOpts = optionsFor(o.id)}
   {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
   {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
-  {const lines = $derived(o.def.text ? o.def.text.split('\n') : rulesSummary(o.def))}
+  {@const other = o.frontDef ?? o.def.back}
+  {@const shown = other && otherFace === o.id ? other : o.def}
+  {const lines = $derived(shown.text ? shown.text.split('\n') : rulesSummary(shown))}
   {#snippet printedRules()}
     {#each lines as line}<p>{line}</p>{/each}
   {/snippet}
-  <Sheet title={o.def.name} onClose={closeCard}>
+  <Sheet title={shown.name} onClose={closeCard}>
     {#if sheet.stack}
       {@const pile = sheet.stack.filter((id) => gs.players.some((p) => p.battlefield.includes(id)))}
       {#if pile.length > 1}
@@ -1949,24 +1996,26 @@
       {/if}
     {/if}
     <div class="detail" class:compact={!desktop}>
-      <CardTile def={o.def} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={stored ? 0 : o.counters} damage={o.damage}
-        creature={!!sheetCreature} power={sheetCreature ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature ? creatureStats(gs, o)[1] : undefined} />
+      <CardTile def={shown} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
+        creature={shown === o.def ? !!sheetCreature : undefined} power={sheetCreature && shown === o.def ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature && shown === o.def ? creatureStats(gs, o)[1] : undefined} />
       {#if desktop}
         <div class="grow rules">
-          <div class="dim">{o.def.typeLine ?? o.def.type} · {costText(o.def.cost)}</div>
+          <div class="dim">{shown.typeLine ?? shown.type} · {costText(shown.cost)}</div>
           {@render printedRules()}
+          {#if other}<button class="ghost" data-testid="other-face" onclick={() => (otherFace = otherFace === o.id ? null : o.id)}>⟲ Show {shown === o.def ? other.name : o.def.name}</button>{/if}
           {#if o.def.flagged}<div class="warn small">⚠ Not fully implemented: {o.def.flagged.slice(0, 160)}</div>{/if}
         </div>
       {:else}
         <div class="identity">
-          <strong>{o.def.typeLine ?? o.def.type}</strong>
-          {#if o.def.type !== 'land'}
+          <strong>{shown.typeLine ?? shown.type}</strong>
+          {#if shown.type !== 'land'}
             <div class="printed-cost" role="group" aria-label="Mana cost">
-              {#each costText(o.def.cost).split(' ') as symbol}
+              {#each costText(shown.cost).split(' ') as symbol}
                 <span data-mana={symbol}>{symbol}</span>
               {/each}
             </div>
           {/if}
+          {#if other}<button class="ghost" data-testid="other-face" onclick={() => (otherFace = otherFace === o.id ? null : o.id)}>⟲ Show {shown === o.def ? other.name : o.def.name}</button>{/if}
         </div>
       {/if}
     </div>
@@ -2022,15 +2071,17 @@
           {#if o.def.type === 'planeswalker'}<div>Loyalty · {o.loyalty}</div>{/if}
           {#if o.def.station}
             <div>Station · {o.charge ?? 0}/{o.def.station.at} charge counters · {isCreature(o) ? 'Artifact creature' : 'Spacecraft'}</div>
-          {:else if stored && stored !== 'plan' && stored !== 'soul'}
-            <div>{o.counters} {stored} {o.counters === 1 ? 'counter' : 'counters'}</div>
           {:else if o.charge !== undefined}
             <div>{o.charge} {counterKind(o.def) ?? ''} {o.charge === 1 ? 'counter' : 'counters'}</div>
+          {/if}
+          {#if o.hidden !== undefined && gs.objects[o.hidden]}
+            {@const kept = gs.objects[o.hidden]!}
+            <div data-testid="hidden-card">Hidden card · {kept.faceDown === HUMAN ? kept.def.name : 'face down'}</div>
           {/if}
           {#if o.linked?.length}<div>Linked cards · {o.linked.length}</div>{/if}
           {#if gs.bottoms?.includes(o.id)}<div>Next end step · Goes to the bottom of the library and its controller draws a card</div>{/if}
         {/if}
-        {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.counters}/6</div>{/if}
+        {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.charge ?? 0}/6</div>{/if}
         {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
         {#if !desktop}
           {#if o.finality}<div>Finality · Exile instead of putting this card into a graveyard</div>{/if}
@@ -2462,6 +2513,8 @@
   .modeopt .tick.radio { border-radius: 50%; }
   .modeopt .tick { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1px solid #ffffff55; display: grid; place-items: center; font-size: 13px; color: var(--gold); }
   .modeopt.on .tick { border-color: var(--gold); }
+  .swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #0006; }
+  .swatch.W { background: #f8f1cf; } .swatch.U { background: #3f8fd6; } .swatch.B { background: #57505c; } .swatch.R { background: #d8492f; } .swatch.G { background: #35905a; }
   .turn-banner, .life-ring { display: none; pointer-events: none; }
   .slot.can { position: relative; }
   .slot.can::after, .cmdslot.can::after {

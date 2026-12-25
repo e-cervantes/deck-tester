@@ -63,7 +63,7 @@ Engine:
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick). "Up to N" targets beyond the first, scry and surveil are player choices too (`upToAsks`, `scryAsks`). What the engine still decides is listed in `docs/MECHANICS.md`, section 7.
 
 Data:
-- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Hybrid mana is approximated by its first colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, double-faced and split cards are flagged.
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Phyrexian mana is approximated by its colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, meld, day/night, Rooms and prepare cards are flagged.
 
 Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.
 
@@ -693,7 +693,7 @@ The inventories in `codex-handoff.md` sections 6, 9 and 10 listed decisions the 
   - Hugh's replicate, asked again while it can be paid; Combustible Gearhulk's opponent decides; G'raha Tia's life payment.
   - Every "you may pay" trigger (`TriggerDef.pay`: Speed, Hellkite Charger, the Spellbombs and the others) now asks before paying.
 - **`name`**: one of `names` (`x` is its index).
-  - Photon's colour; "add mana in any combination of colours" (the engine's mix, or all of one colour).
+  - Photon's colour; "add mana in any combination of colours" (a mix chosen for you, or all of one colour).
   - The colour or creature type of a permanent that chooses as it enters without a cast choice (lands such as Secluded Courtyard, and permanents put onto the battlefield).
   - Pavel Chekov: a compiled upkeep trigger asks how draws go until the next upkeep (`Player.chekovMode`: land, nonland, draw normally, or the engine's pick each time).
 - **Elsewhere:** Ultimate Nullification's sacrifice is a cast variant (`Cast.sac`, one per legendary creature). Galactus may attack any opponent tied for the most life (`mustAttackP.or`).
@@ -775,3 +775,22 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Bots** use Cmdr. Troi and, while their graveyard has fewer than eight cards, The Warring Triad in the end step before their own turn (`scoreWindowAbility` in `src/ai/heuristic.ts`), so you answer their questions.
 - **Screens fixed:** the top card of your library is shown beside your hand when you may play it, and the cast button names the creature you sacrifice (Rite of Oblivion).
 - **Tests:** `ACTION_CASES` in `tests/e2e/choice-cases.ts` holds saved games for the ways to play a card (kicker, X, flashback, foretell, omens, crew and more), discards, scry and surveil, and optional targets.
+
+## Round 60 – Enchantments, planeswalkers and lands; screens for the generic choices (claude-todo.md items 20, 21 and 25)
+
+- `docs/enchantments.md` (planeswalkers included) and `docs/lands.md` do for the last 241 cards of the fully supported precons what Rounds 56 and 57 did for the others. All six card types are now audited.
+- **Asked now:** Khans or Dragons (Frontier Siege, Outpost Siege), revealing a card for Temple of the Dragon Queen, Game Trail and the other reveal lands, how many counters Resourceful Defense moves, the Spacecraft Unification puts down (or none), the four free spells of Glorious Purpose, the order of the cards Avengers Tower puts on the bottom, which of two commanders Command Beacon takes, which Desert Scavenger Grounds sacrifices, what Rite of Ascension's Warriors attack, and "you may" on Archnemesis, Bred for the Hunt, Cosmic Crucible, Oversold Cemetery, Reconnaissance Mission, Temur Ascendancy and Witch's Cottage.
+- **Rules that differed from the card:** Annie Joins Up hits planeswalkers, Forge of Heroes takes planeswalker commanders, Rite of Ascension counts every opponent attacked this turn, and an unanswered Cosmic Crucible no longer uses up its one copy a turn.
+- **Screens:** every choice sheet says what tells its cards apart (size, zone, owner, counters, attachments, tapped). Ordered choices number the cards. A choice of one card switches with one tap. Colours have a swatch. Redirect, myriad and Rite of Ascension show the attacking creature; Sublime Epiphany and Mister Fantastic show the card behind each ability; end-combat prompts list the attackers; ward says when you can't pay. Moving counters has its own sheet with − and +. A permanent with a hideaway card names it in its details.
+- `storedCounterKind` is gone: plan counters are in `GameObject.charge` like every other named counter.
+- Found by the tests: Scavenger Grounds that sacrificed itself was tapped after it had left, and Tome of Legends entered with a +1/+1 counter instead of its page counter.
+- Tests: `tests/engine/choices3.test.ts` and new cases in `tests/e2e/choice-cases.ts`.
+
+## Round 61 – Cards with two faces, and common cards of the other precons (claude-todo.md items 12, 13 and 14)
+
+- MTGJSON's deck files give only the front of a card, so `npm run data:fetch` also runs `scripts/fetch-faces.ts`, which gets the text of the second faces from Scryfall into the cache (text only, no images). `compileCard` compiles each face as a card and joins them.
+- **Adventures:** any adventure card (`def.omen` with `adventure`). **Split cards:** either half; **aftermath** halves only from the graveyard, then exile; **fuse** casts both when each half has one target.
+- **Modal double-faced cards** (`def.back`, `mdfc`): `PlayLand.back` and `Cast.back`. **Transforming cards:** the `transform` effect turns a permanent over (`GameObject.frontDef` keeps its front); "exile, then return it transformed" gives a new object. A card is its front face again anywhere but on the battlefield or the stack.
+- The card sheet has a button that shows the other face; both faces' pictures come from Scryfall like every other card.
+- **Hybrid mana** ({W/U}, {2/W}) is paid with either half (`Cost.hybrid`). **Evoke**, one more land this turn, land searches that share a type or name two types, and about a hundred common texts (Signets, Tainted lands, Panoramas, board wipes, death and spell triggers) are built.
+- None of the 19 decks at 100% holds a two-faced card beyond the five of the omen table, so the new faces have engine tests (`tests/engine/twofaces.test.ts`) and no phone tests yet; the decks that hold them are still locked.

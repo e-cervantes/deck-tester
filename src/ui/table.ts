@@ -1,4 +1,4 @@
-import type { Effect, FreeCast, GameObject, PendingUpTo, UpToGoal } from '../engine';
+import { creatureStats, isCreature, namedCounters, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
 import { abilityText } from './describe';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
@@ -106,6 +106,8 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   sacOne: 'Choose the artifact you sacrifice.',
   krile: 'You may return the creature card you choose to your hand (once each turn).',
   chargeShip: 'Put the charge counters on up to one Spacecraft.',
+  spacecraft: 'Put up to one Spacecraft card from your hand or graveyard onto the battlefield.',
+  commander: 'Choose the commander to put into your hand.',
   delve: 'Delve: choose the cards to exile from your graveyard. Each pays for {1}, and your lands and other mana pay for the rest.',
   convoke: 'Convoke: choose the creatures to tap for this spell.',
   improvise: 'Improvise: choose the artifacts to tap for this spell.',
@@ -133,6 +135,8 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   libraryThird: ["Put this into its owner's library third from the top?", 'Put it there'],
   topLandIn: ['The top card of your library is a land. Put it onto the battlefield tapped?', 'Put it there'],
   topToHand: ['The top card of your library is of the chosen type. Reveal it and put it into your hand?', 'Take it'],
+  enchantPlayer: ['Attach this to the player who attacks you?', 'Attach it'],
+  copySpell: ['Copy the spell? You may do this once each turn.', 'Copy it'],
   uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
   belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
 };
@@ -169,6 +173,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'replicate': return { text: 'Pay replicate {2}{U} to copy the spell?', yes: 'Pay and copy', no: "Don't pay" };
     case 'gearhulk': return { text: 'Let the caster draw three cards? If not, they mill three cards and you take damage equal to the total mana value of those cards.', yes: 'Let them draw', no: 'Take the damage' };
     case 'graha': return { text: `Pay ${ask.n} life to create a 1/1 Hero token with ${ask.n} +1/+1 counters?`, yes: `Pay ${ask.n} life`, no: "Don't pay" };
+    case 'revealLand': return { text: 'Reveal a card from your hand so this land enters untapped?', yes: 'Reveal', no: 'Enter tapped' };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
@@ -188,6 +193,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'myriad': return 'Myriad: choose what the token copy attacks, or make no token.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';
     case 'counterKind': return 'Choose the kind of counter to remove.';
+    case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
@@ -232,4 +238,40 @@ export function zoneResults(cards: GameObject[], visible: (card: GameObject) => 
   const term = query.trim().toLowerCase();
   return cards.map(card => visible(card) ? card : null).reverse().filter(card =>
     !term || (card && [card.def.name, card.def.typeLine ?? card.def.type].some(s => s.toLowerCase().includes(term))));
+}
+
+/** Asks whose order matters: the sheet numbers the cards in the order they are ticked. */
+export function ordered(ask: Pick<PendingUpTo, 'what' | 'goal'>): boolean {
+  return ask.goal === 'bottomOrder' || ask.goal === 'ponderOrder' || ask.what === 'putBack';
+}
+
+const COLOR_LETTERS: Record<string, string> = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+
+/** The mana letter an option of a 'name' ask stands for ("blue", "all blue"), to draw it in its colour. */
+export function optionColor(label: string): string | undefined {
+  return COLOR_LETTERS[label.toLowerCase().replace(/^all /, '')];
+}
+
+/** What tells a card on a choice sheet apart from the next one: size or type, zone, owner, counters, attachments, tapped. */
+export function choiceDetails(gs: GameState, c: GameObject, viewer: number, names: string[]): string {
+  const onField = gs.players.some((p) => p.battlefield.includes(c.id));
+  const out: string[] = [];
+  if (isCreature(c)) out.push(creatureStats(gs, c).join('/'));
+  else out.push(c.def.type);
+  const whose = c.owner === viewer ? '' : names[c.owner] ?? '';
+  if (!onField) {
+    const holder = gs.players.find((p) => p.graveyard.includes(c.id) || p.hand.includes(c.id) || p.command.includes(c.id));
+    if (holder) out.push(holder.graveyard.includes(c.id) ? 'graveyard' : holder.hand.includes(c.id) ? 'hand' : 'command zone');
+    else if (gs.players.some((p) => p.exile.includes(c.id))) out.push('exile');
+  }
+  if (whose) out.push(whose);
+  if (onField) {
+    if (c.counters) out.push(`${c.counters} ${c.def.saga && !isCreature(c) ? 'lore' : '+1/+1'} counter${c.counters === 1 ? '' : 's'}`);
+    const named = namedCounters(c);
+    if (named) out.push(`${named.count} ${named.kind} counter${named.count === 1 ? '' : 's'}`);
+    const worn = Object.values(gs.objects).filter((o) => o.attachedTo === c.id).map((o) => o.def.name);
+    if (worn.length) out.push(`with ${worn.join(', ')}`);
+    if (c.tapped) out.push('tapped');
+  }
+  return out.join(' · ');
 }

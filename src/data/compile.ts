@@ -40,6 +40,21 @@ export interface RawCard {
   layout?: string;
   loyalty?: string;
   identifiers?: { scryfallId?: string; scryfallOracleId?: string };
+  faceName?: string;
+  /** The other face or half, for the layouts that have one (scripts/fetch-faces.ts). */
+  back?: Face;
+}
+
+/** The printed second face of a card, as Scryfall gives it. */
+export interface Face {
+  name: string;
+  mana_cost?: string;
+  type_line?: string;
+  oracle_text?: string;
+  power?: string;
+  toughness?: string;
+  loyalty?: string;
+  colors?: string[];
 }
 
 export interface Compiled {
@@ -123,7 +138,12 @@ export function parseManaCost(raw: string | undefined): { cost: Cost; approx: bo
       const c = sym as Color;
       cost[c] = (cost[c] ?? 0) + 1;
     } else {
-      // Hybrid ({W/U}, {2/W}) and Phyrexian ({G/P}) are approximated by their first colour.
+      const parts = sym.split('/');
+      if (parts.length === 2 && parts.every((p) => p === '2' || (COLORS as readonly string[]).includes(p))) {
+        (cost.hybrid ??= []).push(parts as (Color | '2')[]);
+        continue;
+      }
+      // Phyrexian ({G/P}) is approximated by its colour.
       approx = true;
       const first = sym.split('/').find((p) => (COLORS as readonly string[]).includes(p)) as Color | undefined;
       if (first) cost[first] = (cost[first] ?? 0) + 1;
@@ -245,6 +265,7 @@ function countPhrase(t: string): Count | null {
   if (/^creatures? you control$/i.test(t)) return { of: 'permanents', filter: { type: 'creature' } };
   if ((m = /^creatures? you control with power (\d+) or greater$/i.exec(t))) return { of: 'permanents', filter: { type: 'creature', minPower: Number(m[1]) } };
   if (/^creatures attacking you$/i.test(t)) return { of: 'attackingYou' };
+  if (/^lands you control$/i.test(t)) return { of: 'permanents', filter: { type: 'land' } };
   if (/^creature cards in your graveyard$/i.test(t)) return { of: 'graveyard', filter: { type: 'creature' } };
   if ((m = /^(Zombies|Angels|Dragons|Dinosaurs) you control$/.exec(t))) return { of: 'permanents', filter: { subtype: singular(m[1] as string) } };
   if ((m = /^creature cards? in your opponents' graveyards$/i.exec(t))) return { of: 'graveyard', filter: { type: 'creature' }, scope: 'opp' };
@@ -283,6 +304,47 @@ function parseSentence(raw: string): Parsed | null {
   let m: RegExpExecArray | null;
 
   if (/^they can't be regenerated$/i.test(t)) return { effects: [] };
+  if (/^destroy target creature or enchantment an opponent controls$/i.test(t)) return { target: 'permanent', targetFilter: { notYours: true, typeAny: ['creature', 'enchantment'] }, effects: [{ k: 'destroy' }] };
+  if (/^you lose life equal to that permanent's mana value$/i.test(t)) return { effects: [{ k: 'loseTargetMv' }] };
+  if (/^exile all planeswalkers$/i.test(t)) return { effects: [{ k: 'exileMatching', filter: { type: 'planeswalker' } }] };
+  if ((m = /^search your library for an? (basic )?((?:(?:Forest|Plains|Island|Swamp|Mountain)(?:, or |, | or )?)+) card, put (?:it|that card) onto the battlefield( tapped)?$/.exec(t.replace(/^S/, 's')))) {
+    return { effects: [{ k: 'ramp', n: 1, tapped: !!m[3], types: (m[2] as string).match(/Forest|Plains|Island|Swamp|Mountain/g) as string[], ...(m[1] ? { basic: true } : {}) }] };
+  }
+  if ((m = /^creatures you control gain ([a-z ]+?) and ([a-z ]+?) until end of turn$/i.exec(t)) && KEYWORDS[(m[1] as string).toLowerCase()] && KEYWORDS[(m[2] as string).toLowerCase()]) {
+    return { effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: [m[1], m[2]].map((x) => KEYWORDS[(x as string).toLowerCase()] as Keyword) }] };
+  }
+  if (/^destroy target (?:artifact or creature|creature or artifact)$/i.test(t)) return { target: 'permanent', targetFilter: { or: [{ artifact: true }, { type: 'creature' }] }, effects: [{ k: 'destroy' }] };
+  if (/^destroy target artifact, enchantment, or land$/i.test(t)) return { target: 'permanent', targetFilter: { or: [{ artifact: true }, { typeAny: ['enchantment', 'land'] }] }, effects: [{ k: 'destroy' }] };
+  if (/^(?:tap target permanent)$/i.test(t)) return { target: 'permanent', effects: [{ k: 'tapTarget' }] };
+  if ((m = /^exile target permanent with mana value (\d+) or greater$/i.exec(t))) return { target: 'permanent', targetFilter: { minMv: Number(m[1]) }, effects: [{ k: 'exile' }] };
+  if (/^exile target attacking creature$/i.test(t)) return { target: 'attackingCreature', effects: [{ k: 'exile' }] };
+  if (/^destroy all nontoken creatures$/i.test(t)) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', nontoken: true } }] };
+  if (/^you may play an additional land this turn$/i.test(t)) return { effects: [{ k: 'landThisTurn', n: 1 }] };
+  if ((m = /^discard (a|two|three) cards?$/i.exec(t))) return { effects: [{ k: 'discard', n: num(m[1] as string) as number }] };
+  if ((m = /^~ deals (X|\d+) damage to each creature(?: (with|without) flying)?$/i.exec(t))) {
+    const filter: CardFilter | undefined = m[2] ? (m[2] === 'with' ? { type: 'creature', keyword: 'flying' } : { type: 'creature', notKeyword: 'flying' }) : undefined;
+    return { effects: [{ k: 'sweep', n: m[1] === 'X' ? 0 : Number(m[1]), ...(m[1] === 'X' ? { byX: 1 } : {}), ...(filter ? { filter } : {}) }] };
+  }
+  if ((m = /^its controller creates a (\d+)\/(\d+) (colorless|white|blue|black|red|green) ([A-Z][A-Za-z]+) (artifact )?creature token(?: with (changeling|flying|trample))?$/i.exec(t))) {
+    const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[(m[3] as string).toLowerCase()];
+    return { effects: [{ k: 'token', n: 1, power: Number(m[1]), toughness: Number(m[2]), name: m[4] as string, colors: color ? [color] : [], forTarget: true, ...(m[5] ? { artifact: true } : {}), ...(m[6] ? { keywords: [m[6].toLowerCase() as Keyword] } : {}) }] };
+  }
+  if ((m = /^(?:you may )?search your library for (?:a|up to (two|three)) basic land cards?, reveal (?:it|them|those cards), put (?:it|them) into your hand$/i.exec(t))) return { effects: [{ k: 'ramp', n: 0, tapped: false, toHand: m[1] ? (num(m[1]) as number) : 1 }] };
+  if ((m = /^(?:you may )?search your library for (?:a|up to (two|three)) basic land cards?, put (?:it|them) onto the battlefield( tapped)?$/i.exec(t))) return { effects: [{ k: 'ramp', n: m[1] ? (num(m[1]) as number) : 1, tapped: !!m[2] }] };
+  if (/^search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped$/i.test(t)) return { effects: [{ k: 'ramp', n: 2, tapped: true, share: true }] };
+  if ((m = /^search your library for an? (Forest|Plains|Island|Swamp|Mountain) card and an? (Forest|Plains|Island|Swamp|Mountain) card, put them onto the battlefield tapped$/i.exec(t))) return { effects: [{ k: 'ramp', n: 2, tapped: true, types: [m[1] as string, m[2] as string], each: true }] };
+  if (/^shuffle$/i.test(t)) return { effects: [] };
+  if (/^destroy all nonland permanents$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: [], nonland: true }] };
+  if ((m = /^[Dd]estroy all non-([A-Z][a-z]+) creatures$/.exec(t))) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', notSubtype: m[1] } }] };
+  if ((m = /^destroy all creatures with power (\d+) or greater$/i.exec(t))) return { effects: [{ k: 'destroyAll', filter: { type: 'creature', minPower: Number(m[1]) } }] };
+  if ((m = /^return all creature cards with power (\d+) or less from your graveyard to your hand$/i.exec(t))) return { effects: [{ k: 'regrowAll', filter: { type: 'creature', maxPower: Number(m[1]) } }] };
+  if (/^each player shuffles their graveyard into their library$/i.test(t)) return { effects: [{ k: 'shuffleGraveyards' }] };
+  if (/^return target nonland permanent an opponent controls to its owner's hand$/i.test(t)) return { target: 'opponentNonland', effects: [{ k: 'bounce' }] };
+  if (/^return target card from your graveyard to your hand$/i.test(t)) return { target: 'ownGraveyardCard', effects: [{ k: 'regrow' }] };
+  if (/^mill four cards$/i.test(t)) return { effects: [{ k: 'mill', n: 4 }] };
+  if (/^damage can't be prevented this turn$/i.test(t)) return { effects: [] };
+  if (/^put target creature card from a graveyard onto the battlefield under your control$/i.test(t)) return { target: 'graveyardCreatureAny', effects: [{ k: 'reanimate', mine: true }] };
+  if (/^destroy target attacking or blocking creature$/i.test(t)) return { target: 'creature', targetFilter: { inCombat: true }, effects: [{ k: 'destroy' }] };
   if (/^destroy all artifacts$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact'] }] };
   if (/^destroy all enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['enchantment'] }] };
   if (/^destroy all artifacts and enchantments$/i.test(t)) return { effects: [{ k: 'destroyAllTypes', types: ['artifact', 'enchantment'] }] };
@@ -614,6 +676,8 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
+  const half = halfText(text.trim());
+  if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
     return { effects: [{ k: 'digArtifact', n: num(w[1] as string) as number }] };
@@ -689,12 +753,20 @@ function parseEffects(text: string): Parsed | null {
       parts.push(...sentence.split(/ and /i));
       const subs = parts.map(parseSentence);
       if (subs.some((x) => !x)) return null;
-      p = { effects: subs.flatMap((x) => (x as Parsed).effects), target: subs.find((x) => x?.target)?.target };
+      p = { effects: subs.flatMap((x) => (x as Parsed).effects), target: subs.find((x) => x?.target)?.target, ...(subs.find((x) => x?.target)?.targetFilter ? { targetFilter: subs.find((x) => x?.target)?.targetFilter } : {}) };
+    }
+    // "Scry 2, then draw a card" -> two sentences, when at most one half has a target.
+    if (!p && /, then /i.test(sentence)) {
+      const subs = sentence.split(/, then /i).map(parseSentence);
+      if (subs.some((x) => !x) || subs.filter((x) => x?.target).length > 1) return null;
+      const aimed = subs.find((x) => x?.target);
+      p = { effects: subs.flatMap((x) => (x as Parsed).effects), target: aimed?.target, ...(aimed?.targetFilter ? { targetFilter: aimed.targetFilter } : {}) };
     }
     if (!p) return null;
     if (p.target) {
       if (out.target && out.target !== p.target) return null;
       out.target = p.target;
+      if (p.targetFilter) out.targetFilter = p.targetFilter;
     }
     if (p.optional) out.optional = true;
     if (p.merge) {
@@ -735,6 +807,9 @@ interface TriggerHead {
 /** Richer trigger lines: type filters, cast and combat-damage triggers, conditional upkeeps. */
 function parseTriggerHead(line: string): TriggerHead | null {
   let m: RegExpExecArray | null;
+  if ((m = /^[Ww]henever (~ or another|another|a) creature you control dies, ?/.exec(line))) return { trig: { on: 'anyDies', yours: true, ...(m[1] === 'another' ? { notSelf: true } : {}) }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you cast an instant or sorcery spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { typeAny: ['instant', 'sorcery'] } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you cast an Aura, Equipment, or Vehicle spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { subtypeAny: ['Aura', 'Equipment', 'Vehicle'] } }, rest: line.slice(m[0].length) };
   const SUB = '([A-Z][a-z]+)';
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (six|seven|five) or more lands, ?/.exec(line))) {
     return { trig: { on: 'upkeep', cond: { lands: ({ five: 5, six: 6, seven: 7 } as Record<string, number>)[m[1] as string] } }, rest: line.slice(m[0].length) };
@@ -1147,12 +1222,17 @@ const MAY_KINDS: [kind: Effect['k'], text: RegExp][] = [
   ['topLandIn', /you may put/i],
   ['topToHand', /you may reveal/i],
   ['uriangerLook', /you may exile/i],
+  ['enchantPlayer', /you may attach/i],
   ['belanna', /you may reveal/i],
 ];
 
 /** "You may draw a card" and "you may put a +1/+1 counter on ~" as a trigger of their own: cards whose only optional part that is. */
 const MAY_CARDS: Record<string, { k: Effect['k']; may: true | 'all' | 'target'; who?: 'target'; once?: true }> = {
   Drumhunter: { k: 'draw', may: true },
+  'Bred for the Hunt': { k: 'draw', may: true },
+  'Reconnaissance Mission': { k: 'draw', may: true },
+  'Temur Ascendancy': { k: 'draw', may: true },
+  'Cosmic Crucible': { k: 'copySpell', may: true, once: true },
   'Fathom Mage': { k: 'draw', may: true },
   "Garruk's Packleader": { k: 'draw', may: true },
   'Puresteel Paladin': { k: 'draw', may: true },
@@ -1198,6 +1278,14 @@ function playerChoices(name: string, text: string, def: Compiled['def'], trigger
   };
   switch (name) {
     case 'Reya Dawnbringer': return trig('upkeep', (t) => (t.mayTarget = true));
+    case 'Oversold Cemetery': return trig('upkeep', (t) => (t.mayTarget = true));
+    case "Witch's Cottage": return trig('etb', (t) => (t.mayTarget = true));
+    case 'Annie Joins Up': return trig('etb', (t) => (t.target = 'opponentCreatureOrWalker'));
+    case 'Scavenger Grounds': return activated.forEach((a) => {
+      if (!a.sacrifice) return;
+      delete a.sacrifice;
+      a.sacPermanent = { subtype: 'Desert' };
+    });
     case 'Emeria Shepherd': return trig('landfall', (t) => (t.mayTarget = true));
     case 'Undead Butler': return trig('dies', (t) => (t.mayTarget = true));
     case 'Cloud, Ex-SOLDIER': return trig('etb', (t) => (t.mayTarget = true));
@@ -1235,7 +1323,120 @@ function twoTargets(first: TargetSpec, does: Effect[], second: TargetSpec, then:
   return { target: first, effects: [{ k: 'modeTarget', pick: -1, n: does.length }, ...does, { k: 'modeTarget', pick: 0, n: then.length }, ...then], extraTargets: [{ target: second, kind, friendly: false }] };
 }
 
+function addCosts(a: Cost, b: Cost): Cost {
+  const out: Cost = { ...a, generic: a.generic + b.generic };
+  for (const c of COLORS) if (b[c]) out[c] = (out[c] ?? 0) + (b[c] as number);
+  if (b.hybrid) out.hybrid = [...(a.hybrid ?? []), ...b.hybrid];
+  return out;
+}
+
+/** Lines printed on double-faced cards, adventures and split cards. True when the line is understood. */
+function faceLine(line: string, def: CardDef, triggers: Trigger[], activated: Activated[]): boolean {
+  const back = "exile ~, then return (?:him|her|it|them) to the battlefield transformed under (?:his|her|its|their) owner's control";
+  let m: RegExpExecArray | null;
+  if ((m = /^~ enters tapped unless your opponents control (eight|\d+) or more lands\.?$/i.exec(line))) def.entersTappedUnless = { oppLands: m[1] === 'eight' ? 8 : Number(m[1]) };
+  else if (/^when ~ enters, you may destroy target artifact or enchantment\.?$/i.test(line)) triggers.push({ on: 'etb', target: 'artifactOrEnchantment', mayTarget: true, effects: [{ k: 'destroy' }] });
+  else if (/^when ~ enters, you may return target card from your graveyard to your hand\.?$/i.test(line)) triggers.push({ on: 'etb', target: 'ownGraveyardCard', mayTarget: true, effects: [{ k: 'regrow' }] });
+  else if (/^when ~ enters, each opponent discards a card\.?$/i.test(line)) triggers.push({ on: 'etb', effects: [{ k: 'discard', n: 1, who: 'eachOpp' }] });
+  else if ((m = /^evoke ((?:\{[^}]+\})+)$/i.exec(line)) && !parseManaCost(m[1]).approx) def.altCost = { mana: parseManaCost(m[1]).cost, evoke: true };
+  else if ((m = /^instant and sorcery spells you cast cost \{(\d)\} less to cast\.?$/i.exec(line)) && !def.reduce) def.reduce = { filter: { typeAny: ['instant', 'sorcery'] }, n: Number(m[1]) };
+  else if (/^when a non-Angel creature you control dies, transform ~ at the beginning of the next upkeep\.?$/i.test(line)) triggers.push({ on: 'anyDies', yours: true, filter: { notSubtype: 'Angel' }, effects: [{ k: 'transform', next: true }] });
+  else if (/^when ~ transforms into ~, it deals 3 damage to each other creature and each opponent\.?$/i.test(line)) triggers.push({ on: 'transforms', effects: [{ k: 'sweep', n: 3, other: true, opponents: true }] });
+  else if ((m = /^\{B\}: transform ~\. activate only if you control (five) or more ([A-Z][a-z]+)s\.?$/i.exec(line))) activated.push({ tap: false, mana: { generic: 0, B: 1 }, cond: { subtypes: { name: m[2] as string, n: 5 } }, effects: [{ k: 'transform' }] });
+  else if (/^\{5\}, \{T\}, Sacrifice five creatures: Transform ~, then untap it\.?$/i.test(line)) activated.push({ tap: true, mana: { generic: 5 }, sacCreatures: 5, effects: [{ k: 'transform', untap: true }] });
+  else if (/^\{5\}, \{T\}, Pay 1 life: Create a 1\/1 white and black Human Cleric creature token\.?$/i.test(line)) activated.push({ tap: true, mana: { generic: 5 }, life: 1, effects: [{ k: 'token', n: 1, power: 1, toughness: 1, name: 'Human Cleric', colors: ['W', 'B'] }] });
+  else if (/^Sacrifice three other creatures: Transform ~\.?$/i.test(line)) activated.push({ tap: false, sacCreatures: 3, effects: [{ k: 'transform' }] });
+  else if (/^when you attack with three or more creatures, transform ~\.?$/i.test(line)) triggers.push({ on: 'youAttack', cond: { attackers: 3 }, effects: [{ k: 'transform' }] });
+  else if (/^at the beginning of combat on your turn, put a \+1\/\+1 counter on target creature you control\. then if that creature has three or more \+1\/\+1 counters on it, transform ~\.?$/i.test(line)) triggers.push({ on: 'combatStart', target: 'ownCreature', effects: [{ k: 'counters', n: 1 }, { k: 'transform', if: { targetCounters: 3 } }] });
+  else if (/^at the beginning of your upkeep, surveil 1\. then if you have seven or more cards in your graveyard, you may transform ~\.?$/i.test(line)) triggers.push({ on: 'upkeep', effects: [{ k: 'surveil', n: 1 }, { k: 'transform', if: { gyCards: 7 }, may: true }] });
+  else if (/^at the beginning of your end step, if you control seven or more lands, transform ~\.?$/i.test(line)) triggers.push({ on: 'endStep', cond: { lands: 7 }, effects: [{ k: 'transform', if: { lands: 7 } }] });
+  else if (/^\{1\}, \{T\}: Scry 1\. Put a landmark counter on ~\./i.test(line)) activated.push({ tap: true, mana: { generic: 1 }, effects: [{ k: 'scry', n: 1 }, { k: 'charge', n: 1, self: true }, { k: 'treasureMap' }] });
+  else if (/^\{T\}, Sacrifice a Treasure: Draw a card\.?$/i.test(line)) activated.push({ tap: true, sacPermanent: { subtype: 'Treasure' }, effects: [{ k: 'draw', n: 1 }] });
+  else if (/^when enchanted creature dies, return it to the battlefield under your control, then return ~ to the battlefield transformed under your control\.?$/i.test(line)) triggers.push({ on: 'equippedDies', effects: [{ k: 'journey' }] });
+  else if (/^when ~ enters, target opponent creates two 0\/2 green Plant creature tokens with defender\.?$/i.test(line)) triggers.push({ on: 'etb', target: 'opponent', effects: [{ k: 'token', n: 2, power: 0, toughness: 2, name: 'Plant', colors: ['G'], keywords: ['defender'], forTarget: true }] });
+  else if (/^whenever equipped creature deals combat damage to a player, you may transform ~\.?$/i.test(line)) triggers.push({ on: 'combatDamage', equippedHost: true, effects: [{ k: 'transform', may: true }] });
+  else if (/^\{T\}: untap target attacking creature an opponent controls and remove it from combat\.?$/i.test(line)) activated.push({ tap: true, target: 'attackingCreature', targetFilter: { notYours: true }, effects: [{ k: 'untapFromCombat' }] });
+  else if (/^\{3\}, \{T\}: Search your library for a basic land card, reveal it, put it into your hand, then shuffle\.?$/i.test(line)) activated.push({ tap: true, mana: { generic: 3 }, effects: [{ k: 'ramp', n: 0, tapped: false, toHand: 1 }] });
+  else if (/^\{2\}\{U\}, \{T\}: Look at the top four cards of your library\. You may reveal a noncreature, nonland card from among them and put it into your hand\. Put the rest on the bottom of your library in any order\.?$/i.test(line)) activated.push({ tap: true, mana: { generic: 2, U: 1 }, effects: [{ k: 'lookTakeAny', n: 4, filter: { notType: 'creature', or: [{ typeAny: ['instant', 'sorcery', 'artifact', 'enchantment', 'planeswalker'] }] }, anyOrder: true }] });
+  else if (/^\{4\}\{G\}\{G\}, \{T\}: Create an X\/X green Elemental creature token, where X is the number of lands you control\.?$/i.test(line)) activated.push({ tap: true, mana: { generic: 4, G: 2 }, effects: [{ k: 'token', n: 1, power: 0, toughness: 0, name: 'Elemental', colors: ['G'], ptFrom: { of: 'permanents', filter: { type: 'land' } } }] });
+  else if (new RegExp(`^whenever another nontoken creature you control dies, ${back}\\. if you do, create a 2/2 black Zombie creature token\\.?$`, 'i').test(line)) triggers.push({ on: 'anyDies', yours: true, filter: { nontoken: true, notSelf: true }, effects: [{ k: 'transform', exile: true }, { k: 'token', n: 1, power: 2, toughness: 2, name: 'Zombie', colors: ['B'] }] });
+  else if (/^~ can block only creatures with flying\.?$/i.test(line)) def.blocksOnlyFlying = true;
+  else if (/^~ can't attack unless you control a 1\/1 creature\.?$/i.test(line)) def.attackNeeds11 = true;
+  else return false;
+  return true;
+}
+
+/** A back face or second half as a card of its own. */
+function faceCard(f: Face): RawCard {
+  const [left, right] = (f.type_line ?? '').split(' — ');
+  const words = (left ?? '').split(' ').filter(Boolean);
+  const supers = ['Legendary', 'Basic', 'Snow', 'World'];
+  return {
+    name: f.name, manaCost: f.mana_cost, type: f.type_line ?? '', text: f.oracle_text, power: f.power, toughness: f.toughness, loyalty: f.loyalty, layout: 'normal',
+    types: words.filter((w) => !supers.includes(w)), supertypes: words.filter((w) => supers.includes(w)), subtypes: right ? right.split(' ') : [],
+  };
+}
+
+/** Cards with two faces or halves: each is compiled as a card, then joined. */
+function compileTwoFaced(raw: RawCard & { back: Face }): Compiled {
+  const layout = raw.layout as string;
+  const name = raw.faceName ?? (raw.name.split(' // ')[0] as string);
+  const front = compileCard({ ...raw, name, layout: 'normal', back: undefined });
+  const second = compileCard(faceCard(raw.back));
+  const def = front.def;
+  const back = second.def;
+  back.id = `face:${raw.back.name}`;
+  if (raw.back.colors) back.colors = raw.back.colors.filter((c): c is Color => (COLORS as readonly string[]).includes(c));
+  let issues = [...front.issues, ...second.issues.map((i) => `${raw.back.name}: ${i}`)];
+  delete back.flagged;
+  const joined = (label: string) => `${raw.text ?? ''}\n— ${label}: ${raw.back.name}${raw.back.mana_cost ? ` ${raw.back.mana_cost}` : ''} —\n${raw.back.oracle_text ?? ''}`;
+  if (layout === 'adventure') {
+    const omen = /\bOmen\b/.test(raw.back.type_line ?? '');
+    def.name = raw.name;
+    def.omen = { ...back, id: `${omen ? 'omen' : 'adventure'}:${back.name}`, omenFace: true, ...(omen ? {} : { adventure: true }) };
+    def.text = joined(omen ? 'Omen' : 'Adventure');
+  } else if (layout === 'split' || layout === 'aftermath') {
+    def.name = raw.name;
+    def.omen = { ...back, id: `half:${back.name}`, omenFace: true, split: true, ...(layout === 'aftermath' ? { aftermath: true } : {}) };
+    issues = issues.filter((i) => !/(^|: )Aftermath$/.test(i));
+    def.text = joined(layout === 'aftermath' ? 'Aftermath' : 'Second half');
+    const a = def.spell;
+    const b = back.spell;
+    if (/^Fuse\b/m.test(raw.text ?? '') && a?.target && b?.target && !a.modes && !b.modes) {
+      // Fused: both halves, the second target chosen right after casting.
+      const cost = addCosts(def.cost, back.cost);
+      def.fuse = {
+        ...back, id: `fuse:${raw.name}`, name: raw.name, cost, omenFace: true, split: true, typeLine: raw.type, text: def.text,
+        spell: { target: a.target, ...(a.targetFilter ? { targetFilter: a.targetFilter } : {}), effects: [{ k: 'modeTarget', pick: -1, n: a.effects.length }, ...a.effects, { k: 'modeTarget', pick: 0, n: b.effects.length }, ...b.effects], extraTargets: [{ target: b.target, kind: `${b.target === 'enchantment' ? 'enchantment' : 'target'} (mode 2)` as `${string} (mode ${number})`, friendly: false, ...(b.targetFilter ? { targetFilter: b.targetFilter } : {}) }] },
+      };
+      issues = issues.filter((i) => !/(^|: )Fuse$/.test(i));
+    }
+  } else {
+    if (layout === 'modal_dfc') def.mdfc = true;
+    // A transformed permanent has the front's mana value.
+    else back.cost = def.cost;
+    if (def.scryfallId && layout !== 'flip') back.scryfallId = `${def.scryfallId}#back`;
+    else if (def.scryfallId) back.scryfallId = def.scryfallId;
+    if (def.identity) back.identity = def.identity;
+    def.back = back;
+  }
+  delete def.flagged;
+  if (issues.length) def.flagged = issues.join(' | ');
+  return { def, issues };
+}
+
+const TWO_FACED = new Set(['adventure', 'modal_dfc', 'transform', 'split', 'aftermath', 'flip']);
+
+/** Whole texts of adventure and split halves that are more than one sentence. */
+function halfText(text: string): Parsed | null {
+  if (/^mill four cards\. then put an instant, sorcery, or Faerie card from among the milled cards into your hand\.?$/i.test(text)) return { effects: [{ k: 'millTake', n: 4, filter: { or: [{ typeAny: ['instant', 'sorcery'] }, { subtype: 'Faerie' }] } }] };
+  return null;
+}
+
 export function compileCard(raw: RawCard): Compiled {
+  // Two printings of one card, back to back.
+  if (raw.layout === 'reversible_card') return compileCard({ ...raw, name: raw.faceName ?? (raw.name.split(' // ')[0] as string), layout: 'normal' });
+  if (raw.back && raw.layout && TWO_FACED.has(raw.layout) && !OMENS[raw.name]) return compileTwoFaced(raw as RawCard & { back: Face });
   const issues: string[] = [];
   const types = raw.types ?? [];
   const subtypes = raw.subtypes ?? [];
@@ -1355,6 +1556,8 @@ export function compileCard(raw: RawCard): Compiled {
       line = line.slice('Boast — '.length);
       boastFrom = activated.length;
     }
+
+    if (faceLine(line, def, triggers, activated)) continue;
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
@@ -2825,7 +3028,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if ((m = /^\{4\}, \{T\}: Look at the top three cards of your library\. You may reveal a ([A-Z][a-z]+) card from among them and put it into your hand\. Put the rest on the bottom of your library in any order\.?$/i.exec(line))) {
-      activated.push({ mana: { generic: 4 }, tap: true, effects: [{ k: 'lookTake', n: 3, subtype: m[1] as string }] });
+      activated.push({ mana: { generic: 4 }, tap: true, effects: [{ k: 'lookTake', n: 3, subtype: m[1] as string, anyOrder: true }] });
       continue;
     }
     if (/^Whenever a creature an opponent controls dies, if ~ dealt damage to it this turn, draw a card\.?$/i.test(line)) {
@@ -4504,7 +4707,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{T\}: Choose target commander that entered this turn\. Put a \+1\/\+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker\.?$/i.test(line)) {
-      activated.push({ tap: true, target: 'commanderCreature', targetFilter: { enteredThisTurn: true }, effects: [{ k: 'commanderCounter' }] });
+      activated.push({ tap: true, target: 'commander', targetFilter: { enteredThisTurn: true }, effects: [{ k: 'commanderCounter' }] });
       continue;
     }
     if (/^\{1\}: Choose target creature with a counter on it\. When that creature dies this turn, return that card to its owner's hand\.?$/i.test(line)) {
@@ -4716,7 +4919,11 @@ export function compileCard(raw: RawCard): Compiled {
       mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, filter: 'hybrid' };
       continue;
     }
-    if (type === 'land' && (m = /^\{1\}, \{T\}: Add \{([WUBRG])\}\{([WUBRG])\}\.?$/.exec(line)) && m[1] !== m[2]) {
+    if (type === 'land' && (m = /^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. Activate only if you control an? (Swamp|Island|Forest|Plains|Mountain)\.?$/i.exec(line))) {
+      mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, colorIfType: [m[3] as string] };
+      continue;
+    }
+    if ((type === 'land' || type === 'artifact') && (m = /^\{1\}, \{T\}: Add \{([WUBRG])\}\{([WUBRG])\}\.?$/.exec(line)) && m[1] !== m[2]) {
       mana = { colors: [m[1] as Color, m[2] as Color], amount: 1, filter: 'generic' };
       continue;
     }
@@ -5082,7 +5289,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^~ enters with a page counter on it\.?$/i.test(line)) {
-      def.entersWith = 1;
+      def.entersCharge = 1;
       continue;
     }
     if (subtypes.includes('Aura') && /^when enchanted creature dies, return ~ to its owner's hand\.?$/i.test(line)) {

@@ -265,6 +265,7 @@ describe('Temur Roar, batch 1', () => {
     const t = give(s, 0, card('Temple of the Dragon Queen'), 'hand');
     give(s, 0, dragon('Hand Drake', 2, 2), 'hand');
     s = act(s, { type: 'PlayLand', id: t });
+    s = act(s, { type: 'UpToChoice', x: 1 }); // reveal the Dragon
     expect(s.objects[t]!.tapped).toBe(false);
     s = blankGame();
     const t2 = give(s, 0, card('Temple of the Dragon Queen'), 'hand');

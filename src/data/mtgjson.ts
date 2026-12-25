@@ -1,5 +1,5 @@
 import { COLORS, type CardDef, type Color } from '../engine/types';
-import { compileCard, type RawCard } from './compile';
+import { compileCard, type Face, type RawCard } from './compile';
 import type { CardLibrary, DeckEntry } from './library';
 
 /** The part of an MTGJSON deck file ("data" object) that we read. */
@@ -14,14 +14,14 @@ export interface RawDeck {
 /**
  * Convert an MTGJSON deck into a deck entry, compiling any card not yet in `lib`
  * (new cards are added to `lib` and returned in `added`). Rules text is kept for the card detail sheet;
- * images come from Scryfall.
+ * images come from Scryfall. `faces`: the second face or half of the cards that have one.
  */
-export function convertDeck(id: string, d: RawDeck, lib: CardLibrary): { entry: DeckEntry; added: Record<string, CardDef> } | null {
+export function convertDeck(id: string, d: RawDeck, lib: CardLibrary, faces: Record<string, Face> = {}): { entry: DeckEntry; added: Record<string, CardDef> } | null {
   if (!d.commander?.length) return null;
   const added: Record<string, CardDef> = {};
   for (const raw of [...d.commander, ...d.mainBoard]) {
     if (lib[raw.name] || added[raw.name]) continue;
-    const { def } = compileCard(raw);
+    const { def } = compileCard(faces[raw.name] ? { ...raw, back: faces[raw.name] } : raw);
     added[raw.name] = def;
   }
   const counts = new Map<string, number>();

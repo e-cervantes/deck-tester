@@ -86,6 +86,7 @@ describe('lands', () => {
       for (const b of hand) give(s, 0, card(b));
       const id = give(s, 0, card(name));
       s = play(s, id);
+      if (s.upToAsks[0]?.goal === 'revealLand') s = act(s, { type: 'UpToChoice', x: 1 });
       return s.objects[id]!.tapped ? 'tapped' : 'untapped';
     };
     expect(entered('Clifftop Retreat', ['Island'])).toBe('tapped');

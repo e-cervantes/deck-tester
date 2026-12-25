@@ -96,7 +96,7 @@ describe('Doom Prevails, batch 2: cards from exile and free casts', () => {
     let s = blankGame();
     const kang = give(s, 0, card('Kang, Temporal Tyrant'), 'battlefield', { ready: true });
     const gp = give(s, 0, card('Glorious Purpose'), 'battlefield');
-    s.objects[gp]!.counters = 5;
+    s.objects[gp]!.charge = 5;
     const big = give(s, 0, creature('Big', 6, 6, { cost: { generic: 8 } }), 'library');
     const lnd = give(s, 0, land(), 'library');
     give(s, 0, creature('A', 1, 1), 'library');
@@ -109,10 +109,7 @@ describe('Doom Prevails, batch 2: cards from exile and free casts', () => {
     expect(s.players[0]!.graveyard).toContain(gp);
     expect(s.objects[kang]!.counters).toBe(2);
     expect(s.players[0]!.hand).toContain(lnd);
-    expect(s.objects[big]!.impulse?.free).toBe(true);
-    // Back in main 2 the 8-drop is cast for nothing.
-    while (s.step !== 'main2') s = act(s, legalActions(s).find((a) => a.type === 'PassPriority' || a.type === 'DoneBlocking') ?? (legalActions(s)[0] as Action));
-    s = settle(act(s, find(s, (a) => a.type === 'Cast' && a.id === big)));
+    // The 8-drop was cast for nothing, in the middle of combat.
     expect(s.players[0]!.battlefield).toContain(big);
   });
 
