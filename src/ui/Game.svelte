@@ -582,6 +582,9 @@
           a.flash && o.def.flashExtra ? ` as though it had flash (${costText(o.def.flashExtra)} more)` :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
+          a.morph ? ' face down, as a 2/2 creature ({3})' :
+          a.alt && o.def.altCost?.impending ? ` with impending (${costText(o.def.altCost.mana)}, not a creature until its ${o.def.altCost.impending} time counters are gone)` :
+          a.alt && o.def.altCost?.commander ? ' without paying its mana cost' :
           a.alt && o.def.altCost?.evoke ? ` with evoke (${costText(o.def.altCost.mana)}, then sacrifice it)` :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
@@ -597,7 +600,7 @@
         if (!desktop && ab?.fromHand) {
           const cost = costText(ab.mana ?? { generic: 0 });
           if (ab.suspend) return `Suspend ${ab.suspend} · ${cost} · Exile this card`;
-          if (ab.cycling) return cyclingText(ab);
+          if (ab.cycling) return cyclingText(ab, a.x);
           if (ab.target) return `Discard this card · ${cost} · ${abilityText(ab)}${t}`;
           return `Discard this card · ${cost} · ${abilityText(ab)}`;
         }
@@ -825,7 +828,7 @@
       const to = ask.attack?.to[k];
       if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
     }
-    if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo' || ask.goal === 'whichOpp') {
+    if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo' || ask.goal === 'whichOpp' || ask.goal === 'dackTo') {
       const seat = ask.seats?.[k];
       if (seat !== undefined) return `${names[seat]} (${gs.players[seat]!.hand.length} in hand)`;
     }
@@ -1251,6 +1254,9 @@
   <div class="zones" data-testid={`${who}-zones`}>
     <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'graveyard' })} data-testid={`${who}-graveyard`} aria-label={`${names[seat]}'s graveyard: ${pl.graveyard.length}`}><span class="zone-name">Graveyard</span>{#if !desktop}<span class="abbr">GY</span>{/if} {pl.graveyard.length}</button>
     <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}><span class="zone-name">Exile</span>{#if !desktop}<span class="abbr">EX</span>{/if} {pl.exile.length}</button>
+    {#if pl.phased?.length}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-phased`} aria-label={`${names[seat]}'s phased-out permanents: ${pl.phased.length}`}>{desktop ? 'Phased out' : 'PH'} {pl.phased.length}</button>{/if}
+    {#if pl.poison}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-poison`} aria-label={`${names[seat]}: ${pl.poison} poison counters`}>☠ {pl.poison}</button>{/if}
+    {#if pl.sealed}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-sealed`} aria-label={`${names[seat]} has protection from everything`}>🛡</button>{/if}
   </div>
 {/snippet}
 
@@ -1760,13 +1766,28 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
+    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.goal === 'dackTo' ? gs.objects[myUpTo.source ?? -1]?.def.name : myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
     {#if myUpTo.attack && gs.objects[myUpTo.attack.id]}
       {@const atk = obj(myUpTo.attack.id)}
       <div class="holdrow" data-testid="name-attacker">
         <CardTile def={atk.def} size="sm" {showImages} counters={atk.counters} onclick={() => preview(atk.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
         <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, HUMAN, names)})</span></span>
       </div>
+    {/if}
+    {#if myUpTo.goal === 'dackTo' && gs.objects[myUpTo.source ?? -1]}
+      <CardTile def={obj(myUpTo.source!).def} size="sm" {showImages} onclick={() => preview(myUpTo.source!, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+    {/if}
+    {#if myUpTo.goal === 'fofPick'}
+      {#each [myUpTo.looked ?? [], myUpTo.carry ?? []] as pile, k (k)}
+        <p class="dim small">Pile {k + 1}:{pile.length ? '' : ' no cards'}</p>
+        {#if pile.length}
+          <div class="holdrow wrap" data-testid={`fof-pile-${k + 1}`}>
+            {#each pile as id (id)}
+              <CardTile def={obj(id).def} size="sm" {showImages} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+            {/each}
+          </div>
+        {/if}
+      {/each}
     {/if}
     {#if myUpTo.goal === 'pilePick' && myUpTo.looked?.length}
       <p class="dim small">The face-up pile:</p>
@@ -1852,7 +1873,7 @@
           {@const q = gs.players[-id - 1]!}
           <div class="holdrow">
             <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
-              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : `life ${q.life}`})</span></span>
+              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : myUpTo.goal === 'proliferate' ? `${q.poison ?? 0} poison counter${q.poison === 1 ? '' : 's'}` : `life ${q.life}`})</span></span>
             </button>
           </div>
         {:else}
@@ -2084,6 +2105,8 @@
     {#if !desktop && gs.returns?.includes(o.id)}<span class="chip">Returns at the next end step</span>{/if}
     {#if inExile(o)}
       {#if o.rebound}<span class="chip">Rebound</span>{/if}
+      {#if o.phasedUntil !== undefined}<span class="chip">Phased out until its controller's next turn begins</span>{/if}
+      {#if o.def.id === 'manifest' && o.owner === HUMAN && o.baseDef}<span class="chip" data-testid="face-down-name">Face down: {o.baseDef.name}</span>{/if}
       {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
       {#if o.jailedBy !== undefined}<span class="chip">Held until the monarch changes</span>{/if}
     {/if}
@@ -2412,6 +2435,18 @@
           <div>Damage to {names[seat]} and their creatures goes to {target.def.name} this turn.</div>
         {/if}
       {/if}
+    {/if}
+    {#if player.poison}<div data-testid="seat-poison">Poison counters · {player.poison}/10</div>{/if}
+    {#if player.sealed}<div data-testid="seat-sealed">Protection from everything, and their life total can’t change, until their next turn.</div>{/if}
+    {#if player.typeWards?.length}<div>Protection from {player.typeWards.map((w) => `${w.toLowerCase()}s`).join(' and ')}</div>{/if}
+    {#if player.emblems?.includes('elspeth')}<div>Emblem · Creatures you control get +2/+2 and have flying</div>{/if}
+    {#if player.phased?.length}
+      <b>Phased out · back as {seat === HUMAN ? 'your' : 'their'} next turn begins</b>
+      <div class="holdrow wrap" data-testid="seat-phased">
+        {#each player.phased as id (id)}
+          <CardTile def={obj(id).def} tapped={obj(id).tapped} size="sm" {showImages} counters={obj(id).counters} onclick={() => tapCard(id)} />
+        {/each}
+      </div>
     {/if}
     <b>Commander damage received</b>
     {#each Object.entries(player.commanderDamage) as [id, damage]}
@@ -2941,6 +2976,7 @@
   .mull h2 { margin: 0; font-size: 18px; }
   .holdlist { display: flex; flex-direction: column; gap: 6px; }
   .holdrow { display: flex; gap: 8px; align-items: center; }
+  .holdrow.wrap { flex-wrap: wrap; }
   .attached.heldcard { filter: saturate(0.5) brightness(0.8); }
   .peek { display: flex; gap: 10px; text-align: left; padding: 8px; border-radius: 12px; background: #ffffff0d; }
   .peek .rules p { margin: 4px 0; }

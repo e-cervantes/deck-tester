@@ -222,6 +222,8 @@ describe('mobile costs and effects', () => {
     const cycling = { tap: false, cycling: true, fromHand: true, mana: { generic: 2 } };
     expect(cyclingText({ ...cycling, effects: [{ k: 'ramp', n: 0, tapped: false, toHand: 1, types: ['Plains'] }] }))
       .toContain('Plainscycling · 2');
+    // Shark Typhoon: one button for each X, with what that X costs.
+    expect(cyclingText({ ...cycling, mana: { generic: 1, U: 1 }, xCost: true, effects: [{ k: 'draw', n: 1 }] }, 2)).toBe('Cycle · X=2 · 3 U · Discard to draw a card');
     expect(cyclingText({ ...cycling, effects: [{ k: 'draw', n: 1 }, { k: 'destroyArtEnch' }] }))
       .toBe('Cycle · 2 · Discard to draw a card · destroy all artifacts and enchantments');
   });

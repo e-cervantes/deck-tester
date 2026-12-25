@@ -2,18 +2,18 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 302 creatures of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Legendary creatures are in [legendary.md](legendary.md). Artifact creatures are here and in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 307 creatures of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Legendary creatures are in [legendary.md](legendary.md). Artifact creatures are here and in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 302 |
-| Unique mechanics | 285 |
-| … that are on one card only | 146 |
+| Cards | 307 |
+| Unique mechanics | 293 |
+| … that are on one card only | 152 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 77 |
-| … with a seeded phone test | 77 |
+| Mechanics with a player choice | 79 |
+| … with a seeded phone test | 79 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 94 |
+| Cards in a seeded phone test | 97 |
 | Cards reached by the soaks | 85 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
@@ -40,11 +40,12 @@ None.
 
 "Your choice" is — when the mechanic is automatic. **Picked for you** points to section 1. "Phone test" names the test that checks the mechanic, sometimes on a card of another type.
 
-### Unique abilities, each on one card in this list (146)
+### Unique abilities, each on one card in this list (152)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `adapt` | adapt 3. Adapt n: n +1/+1 counters if the source has none. | — | Incubation Druid | — | 1 of 1 cards |
+| `altCost` | Alternative cost: pay this mana and tap creatures that match. | pay it or the normal cost | Overlord of the Mistmoors | Snuff Out (altCost), Sephara, Sky's Blade (altCost), Overlord of the Mistmoors (altCost), Flawless Maneuver (altCost) | — |
 | `artifactCreatureMana` | Artifact creatures you control have "{T}: Add {C}" for artifact spells and abilities (Ambulatory Reactor). | — | Ambulatory Reactor | — | 1 of 1 cards |
 | `assessorAssimilate` | you may assimilate a creature card exiled with this. You may assimilate a creature card exiled with the source. | up-to choice (assimilate) | Assimilation Assessor | Assimilation Assessor (assimilate) | — |
 | `assessorExile` | exile target opponent's graveyard. Exile the target opponent's graveyard (linked to the source). | target | Assimilation Assessor | Assimilation Assessor (assimilate) | — |
@@ -60,16 +61,16 @@ None.
 | `broodmoth` | return it to the battlefield with a flying counter. The dead subject returns to the battlefield with a flying counter (Luminous Broodmoth). | — | Luminous Broodmoth | — | — |
 | `burnBest` | 3 damage to each of up to 2 opposing creatures. n damage to each of up to `count` opposing creatures, the engine's pick. | up-to choice | Summon: Kujata | Summon: Kujata (damage), Summon: Kujata (noBlock) | — |
 | `burnOthers` | 2 damage to each other opponent. Damage to each opponent other than the player this trigger is about. | — | Parapet Thrasher | — | — |
-| `cantLose` | You can't lose the game and your opponents can't win. | — | Herald of Eternal Dawn | — | — |
 | `castFreeExile` | cast it free, then exile it. Cast the target instant card from your graveyard without paying its mana cost; exile it afterwards. | target; up-to choice | Torrential Gearhulk | Torrential Gearhulk (freeCast) | 1 of 1 cards |
 | `castFromGy` | May be cast from the graveyard while you control a permanent matching this. | cast it from the graveyard or not | Gravecrawler | Gravecrawler (castFromGy) | — |
 | `catchUpPlains` | you may search for a Plains and put it onto the battlefield tapped. Claim Jumper: a Plains onto the battlefield tapped, if an opponent controls more lands than you. | library search | Claim Jumper | Claim Jumper (mayDo), Claim Jumper (catchUpPlains) | — |
 | `celebrant` | exert it: untap your other creatures and take an extra combat. Exert the source: untap your other creatures and add a combat phase after this one. | — | Combat Celebrant | — | — |
 | `chargeBonus` | Optimization Annex: charge counters put on your artifacts get one more. | — | Optimization Annex | — | — |
+| `chooseMode` | The engine picks one of these as it enters (Outpost Siege). | — | Serra's Emissary | Frontier Siege (chosen), Outpost Siege (chosen) | — |
 | `cluesExalted` | Clues you control have exalted. | — | Merchant of Truth | — | 1 of 1 cards |
 | `copyNextSpell` | copy your next instant or sorcery spell this turn once for each time you've cast your commander from the command zone. When you next cast an instant or sorcery spell this turn, copy it once per cast of your commander (Thunderclap Drake). | — | Thunderclap Drake | Thunderclap Drake (copyNextSpell) | 1 of 1 cards |
 | `copyPerCommanderCast` | copy it for each time you cast your commander from the command zone. Hatut Zeraze: a token copy of the source for each time you cast your commander from the command zone. | — | Hatut Zeraze Strike Force | — | — |
-| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | target | Inspired Skypainter // Maestro's Gift | Good King Mog XII (tokenCopy), Replication Technique (copyToken), Rionya, Fire Dancer (copyToken) | 1 of 1 cards |
+| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | target | Inspired Skypainter // Maestro's Gift | Good King Mog XII (tokenCopy), Replication Technique (copyToken), Rionya, Fire Dancer (copyToken), Venser, Fervent Forger (pickOne) | 1 of 1 cards |
 | `counter` | counter spell | target | Hypnotic Sprite // Mesmeric Glare | — | — |
 | `countersSubject` | put 1 +1/+1 counter on that creature. Put +1/+1 counters on the trigger's subject. | — | Supplementation Node | — | 1 of 1 cards |
 | `courser` | you may put your commander onto the battlefield from the command zone with haste; it returns at the next end step. You may put a commander you own from the command zone onto the battlefield with haste; it returns at the next end step (Hellkite Courser). | up-to choice (courser) | Hellkite Courser | Hellkite Courser (courser) | — |
@@ -81,7 +82,6 @@ None.
 | `dethrone` | +1/+1 counter when attacking the player with the most life. | — | Scourge of the Throne | — | 1 of 1 cards |
 | `dieBurn` | pay any amount of {R}: that much damage. Pay as much {R} as you can: that much damage to the target. | target; up-to choice (payX) | Leyline Tyrant | Leyline Tyrant (payX) | — |
 | `digArtifact` | look at the top 6, take an artifact. Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. | up-to choice | Ingenious Smith | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take) | — |
-| `discard` | discard 2 | discard choice | Liliana's Reaver | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
 | `divide` | 4 damage divided as you choose among up to 4 targets. n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. | up-to choice | Skarrgan Hellkite | Dragonlord Atarka (divide), Dragonlord Atarka (legend), Magma Opus (divide) | — |
 | `drain` | drain 1 | — | Gray Merchant of Asphodel | — | — |
 | `duplicate` | exile target creature and copy its stats. Exile the target creature; this becomes a copy of its power, toughness and creature types. | target | Duplicant | — | 1 of 1 cards |
@@ -119,6 +119,7 @@ None.
 | `holdsExile` | Exiles permanents until it leaves the battlefield (Grasp of Fate). | — | Summon: Ixion | — | — |
 | `ifX` | make 1 1/1 Elemental (make 3 1/1 Elemental if the spell's mana value is 5 or more). `then` when X is at least `min`, else `otherwise` (Prismari Pianist). | — | Prismari Pianist | — | — |
 | `illusionsForExiled` | the exiled card's owner creates an X/X Illusion, where X is its mana value | — | Skyclave Apparition | — | 1 of 1 cards |
+| `impendingTick` | remove a time counter from this. Impending: remove a time counter from the source. | — | Overlord of the Mistmoors | Overlord of the Mistmoors (altCost) | — |
 | `improvise` | Artifacts you control can help pay this spell's generic cost (Improvise). | up-to choice (cards: improvise): the artifacts to tap | Kappa Cannoneer | Ultimate Magic: Holy (improvise), Red XIII, Proud Warrior (improvise), Professor Hojo (improvise) | — |
 | `jail` | exile until an opponent becomes the monarch. Palace Jailer: exile the target until an opponent becomes the monarch. | target | Palace Jailer | — | 1 of 1 cards |
 | `keepRedMana` | Leyline Tyrant: you don't lose unspent red mana as steps and phases end. | — | Leyline Tyrant | — | — |
@@ -132,6 +133,7 @@ None.
 | `lieutenant` | Gets this while you control your commander. | — | Tyrant's Familiar | — | 1 of 1 cards |
 | `lifeBonus` | Each time you would gain life, you gain this much more. | — | Angel of Vitality | — | — |
 | `loam` | target player shuffles any number of cards from their graveyard into their library. The target player shuffles any number of cards from their graveyard into their library, chosen. | target; up-to choice (shuffleIn) | Loaming Shaman | Loaming Shaman (shuffleIn) | — |
+| `lossAgain` | each opponent loses the life they lost this turn again. Each opponent loses the life they already lost this turn (Archfiend of Despair). | — | Archfiend of Despair | — | — |
 | `magusRandom` | at random: three +1/+1 counters on a creature; or a shield counter and 3 life; or this fights up to one creature. Summon: Magus Sisters: one of three modes at random (three counters, shield and 3 life, or fight). | up-to choice (fight) | Summon: Magus Sisters | Summon: Magus Sisters (counters), Summon: Magus Sisters (fight), Summon: Magus Sisters (shield) | 1 of 1 cards |
 | `mirrorwing` | the caster copies that spell for each other creature they control that it could target. The caster copies the spell for each other creature they control that it could target (Mirrorwing Dragon). | — | Mirrorwing Dragon | — | — |
 | `mogCopyOn` | noncreature spells this turn copy a token you control. Good King Mog XII, II and III: noncreature spells you cast this turn copy a non-Saga token you control. | — | Summon: Good King Mog XII | — | — |
@@ -141,8 +143,10 @@ None.
 | `noBlockBest` | up to 3 opposing creatures can't block this turn. Up to `count` opposing creatures can't block this turn, the engine's pick. | up-to choice | Summon: Kujata | Summon: Kujata (damage), Summon: Kujata (noBlock) | — |
 | `noCastBefore` | Cannot be cast during your first n-1 turns. | — | Serra Avenger | — | — |
 | `noMaxHand` | You have no maximum hand size. | — | Curiosity Crafter | — | 1 of 1 cards |
+| `noMinusCounters` | Creatures you control can't have -1/-1 counters put on them (nothing here puts any). | — | Darksteel Angel | — | — |
 | `onDragonTargeted` | A Dragon you control that an opponent's spell or ability targets: that player takes this much damage. | — | Thunderbreak Regent | — | — |
 | `oozeEat` | exile a card from a graveyard (creature: +1/+1 counter and 1 life). Exile the target graveyard card; a creature card gives this a counter and you 1 life. | target | Scavenging Ooze | — | — |
+| `oppsNoGain` | Your opponents can't gain life (Archfiend of Despair). | — | Archfiend of Despair | — | — |
 | `payXDamage` | you may pay {X}{R}: X damage to any target. You may pay {X}{R}: X damage to the target (Flameblast Dragon). | target; up-to choice (payX) | Flameblast Dragon | Flameblast Dragon's X | — |
 | `phaseOutAll` | your nonland permanents phase out. Your nonland permanents phase out until your next turn. | up-to choice | Guardian of Faith | Clever Concealment (phaseOut), Guardian of Faith (phaseOut) | 1 of 1 cards |
 | `planetKiller` | a +1/+1 counter here for each land that player controls. A +1/+1 counter on the source for each land the damaged player controls. | — | Planet Killer | — | — |
@@ -157,7 +161,7 @@ None.
 | `reduceByArtifactMv` | Costs {X} less, X = the total mana value of noncreature artifacts you control (Metalwork Colossus). | — | Metalwork Colossus | — | 1 of 1 cards |
 | `regrowPerm` | return a permanent card to hand (to the battlefield for a Plains). Return the target nonland permanent card to hand, or to the battlefield when the land that triggered this is a Plains. | target; up-to choice | Emeria Shepherd | N'Yami-Class Mother Ship (toField), Emeria Shepherd (toField) | 1 of 1 cards |
 | `relic` | exile it and create a token copy of it. Restore Relic: exile the target graveyard card and create a token that's a copy of it. | target | Lorehold Archivist // Restore Relic | Lorehold Archivist // Restore Relic (prepare) | — |
-| `revealUntil` | reveal cards until an artifact and put it onto the battlefield; 1 damage to you for each card revealed. Reveal cards until one matches: it enters, the rest go to the bottom; `hurt`: that many damage to you (Audacious Reshapers). | — | Audacious Reshapers | Audacious Reshapers (sacCreature) | — |
+| `revealUntil` | reveal cards until an artifact and put it onto the battlefield; 1 damage to you for each card revealed. Reveal cards until one matches: it enters, the rest go to the bottom; `hurt`: that many damage to you (Audacious Reshapers). | — | Audacious Reshapers | Audacious Reshapers (sacCreature), Jace, Multiverse Architect (exile) | — |
 | `richTreasures` | Your Treasures make two mana of one colour (Goldspan Dragon). | — | Goldspan Dragon | — | 1 of 1 cards |
 | `satyr` | reveal the top four: a land into your hand, the rest into your graveyard. Satyr Wayfinder: reveal the top four, a land into your hand, the rest into your graveyard. | up-to choice | Satyr Wayfinder | Satyr Wayfinder (satyr) | — |
 | `scholarPlains` | search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand. Search for a Plains card: onto the battlefield tapped if an opponent controls more lands, else into your hand (Scholar of New Horizons). | up-to choice; library search | Scholar of New Horizons | Scholar of New Horizons (scholar) | 1 of 1 cards |
@@ -173,11 +177,13 @@ None.
 | `stunTarget` | put a stun counter on it. A stun counter on the target (Lulu). | target | Summon: Valefor | — | — |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Vanguard Seraph | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
 | `tapMyr` | tap any number of Myr for +X/+0 and X damage. Tap any number of your untapped Myr (the player chooses): this gets +X/+0 and deals X damage to the player or planeswalker it attacks. | up-to choice | Myr Battlesphere | Myr Battlesphere | — |
+| `targetSacrifices` | they sacrifice a creature or planeswalker. The target player sacrifices a permanent of these types (Archon of Cruelty). | target; up-to choice | Archon of Cruelty | Archon of Cruelty (costSac), Archon of Cruelty (targetSacrifices) | — |
 | `taxUntapped` | The attack tax applies only while this is untapped. | — | Archangel of Tithes | — | 1 of 1 cards |
 | `territorial` | choose an opponent at random it didn't attack last combat: it attacks them if able, or it taps. Territorial Hellkite: choose an opponent at random it didn't attack last combat; it must attack them, or it taps. | — | Territorial Hellkite | — | — |
 | `titanDraw` | you may draw a card for each other creature sharing a type with it, then discard a card. Draw a card for each other creature you control sharing a creature type with this; if you do, discard a card. | discard choice | Titan of Littjara | Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo) | 1 of 1 cards |
 | `toHandSelf` | return this card to your hand. Return this card from your graveyard to your hand. | — | Metalwork Colossus | Squee, Goblin Nabob (mayDo) | 1 of 1 cards |
 | `topCastPowers` | `topCast` only while you control this many creatures with different powers. | — | Augur of Autumn | — | — |
+| `typeWard` | You and creatures you control have protection from the chosen card type (Serra's Emissary). | — | Serra's Emissary | — | — |
 | `unblockNamed` | creatures named Leitmotif Composer can't be blocked this turn. Creatures with this name can't be blocked this turn (Leitmotif Composer). | — | Leitmotif Composer | Leitmotif Composer (unblockNamed) | 1 of 1 cards |
 | `undying` | Undying: when it dies without a +1/+1 counter, it returns with one. | — | Flayer of the Hatebound | — | 1 of 1 cards |
 | `unearth` | return it from your graveyard with haste; exile it at the next end step. Unearth: return this from your graveyard with haste; exile it at the next end step or if it would leave. | — | Priest of Fell Rites | — | — |
@@ -191,14 +197,15 @@ None.
 | `yojimboTax` | until your next turn, creatures can't attack you unless their controller pays {2} each. Until your next turn, creatures can't attack you unless their controller pays {2} each (Summon: Yojimbo). | — | Summon: Yojimbo | — | — |
 | `yojimboTreasure` | a Treasure for each opponent who controls a creature with power 4 or greater. A Treasure for each opponent who controls a creature with power 4 or greater. | — | Summon: Yojimbo | — | — |
 
-### Casting, costs and card rules (23)
+### Casting, costs and card rules (24)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `anthem` | Your creatures that match get a bonus while this is on the battlefield. | — | Angelic Field Marshal; Balefire Liege; Bastion Protector; Cemetery Reaper; Chief of the Foundry (+9) | — | — |
 | `anthems` | Extra static effects beyond `anthem` (a card with two lord lines). | — | Angel of Vitality; Angelic Field Marshal; Balefire Liege; Death Baron; Duskshell Crawler (+5) | — | 2 of 10 cards |
 | `cantBlock` | Cannot block. | — | Carrion Feeder; Gravecrawler; Razorlash Transmogrant | — | 1 of 3 cards |
-| `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Metallic Mimic; Titan of Littjara | Temple of the Dragon Queen (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 1 of 2 cards |
+| `cantLose` | You can't lose the game and your opponents can't win. | — | Darksteel Angel; Herald of Eternal Dawn | — | — |
+| `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Metallic Mimic; Titan of Littjara | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 1 of 2 cards |
 | `chosenIsType` | The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). | — | Metallic Mimic; Titan of Littjara | — | 1 of 2 cards |
 | `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | — | Colossal Clone Master; Deceptive Frostkite; Spark Double | — | — |
 | `dynamicPT` | Power and toughness equal to a count (characteristic-defining ability). | — | Broodstar; Darksteel Juggernaut; Dungrove Elder; Master of Etherium; Psychosis Crawler (+2) | — | — |
@@ -211,7 +218,7 @@ None.
 | `reduce` | Cost reduction for spells you cast that match the filter (generic mana only). | — | Dirgur Focusmage // Braingeyser; Dragonlord's Servant; Dragonspeaker Shaman; Etherium Sculptor; Foundry Inspector (+6) | — | 5 of 11 cards |
 | `saga` | A Saga with read ahead: chapter abilities in order. | — | Summon: Esper Valigarmanda; Summon: Good King Mog XII; Summon: Ixion; Summon: Kujata; Summon: Magus Sisters (+2) | — | 1 of 7 cards |
 | `selfReduce` | This spell costs {n} less for each thing counted. | — | Broodstar; Memory Guardian; Panther Robot; Spire Golem; Thought Monitor | — | 1 of 5 cards |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Assimilation Assessor (+60) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 19 of 65 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Archon of Cruelty (+61) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 19 of 66 cards |
 | `topCast` | You may cast creature spells matching this from the top of your library; they gain haste (Thundermane Dragon). | cast it from the library or not | Augur of Autumn; Thundermane Dragon | Augur of Autumn (topCast), Thundermane Dragon (topCast), Summoning Materia (topCast) | — |
 | `uncounterable` | Can't be countered. | — | Altered Ego; Carnage Tyrant | — | 1 of 2 cards |
 | `ward` | Ward {n}: opposing spells and abilities that target this need n extra generic mana. | — | Bronze Guardian; Hulking Raptor; Kappa Cannoneer | — | — |
@@ -219,7 +226,7 @@ None.
 | `xCounters` | Permanent enters with X +1/+1 counters. | — | Altered Ego; Shivan Devastator; Walking Ballista | — | 2 of 3 cards |
 | `xTimes` | {X}{X}: X is paid this many times (Walking Ballista). | — | Imperial Hullbreachers; Walking Ballista | — | — |
 
-### Effects (40)
+### Effects (41)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -232,21 +239,22 @@ None.
 | `damage` | deal 2 damage | target | Balefire Liege; Flayer of the Hatebound; Glorybringer; Scourge of Valkas; Tyrant's Familiar (+2) | Lightning Bolt in an upkeep, Balefire Liege (damage) | 2 of 7 cards |
 | `destroy` | destroy | target | Hatut Zeraze Strike Force; Kami of Ancient Law; Meteor Golem; Murderous Rider // Swift End; Scrapshooter (+2) | White Orchid Phantom (destroy) | 2 of 7 cards |
 | `destroyAll` | destroy all creatures with mana value 3 or less. Destroy every matching creature (a filterless wrath is `wrath`). | — | Sunblast Angel; Whiptongue Hydra | — | — |
-| `draw` | Draw cards. | target | Archmage Emeritus; Baleful Strix; Beast Whisperer; Co-Option Adjutant; Cryptbreaker (+28) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge) | 15 of 33 cards |
-| `exile` | exile | target | Angel of the Ruins; Summon: Yojimbo | — | — |
+| `discard` | discard 2 | target; discard choice | Archon of Cruelty; Liliana's Reaver | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
+| `draw` | Draw cards. | target | Archmage Emeritus; Archon of Cruelty; Baleful Strix; Beast Whisperer; Co-Option Adjutant (+29) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 15 of 34 cards |
+| `exile` | exile | target | Angel of the Ruins; Summon: Yojimbo | Jace, Multiverse Architect (exile) | — |
 | `exileGraveyard` | exile target player's graveyard | target | Angel of Finality; Remorseful Cleric | — | — |
 | `extraCombat` | an additional combat phase follows. After this combat there is an additional combat phase. | — | Hellkite Charger; Scourge of the Throne | — | 1 of 2 cards |
-| `gain` | gain 0 life | — | Balefire Liege; Bishop of Wings; Dazzling Angel; Elder Gargaroth; Inspiring Overseer (+3) | — | 1 of 8 cards |
+| `gain` | gain 0 life | target | Archon of Cruelty; Balefire Liege; Bishop of Wings; Dazzling Angel; Elder Gargaroth (+4) | — | 1 of 9 cards |
 | `gainToughness` | gain life equal to its toughness. Gain life equal to the toughness of the creature that triggered this. | — | Righteous Valkyrie; Verdant Sun's Avatar | — | — |
 | `impulse` | exile the top 1 card; you may play them this turn. Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. | play the cards or not | Dream Pillager; Parapet Thrasher; Professional Face-Breaker | Worf, Defiant Commander (impulse), Atsushi, the Blazing Sky (impulse) | 2 of 3 cards |
 | `investigate` | investigate 1 | — | Angelic Sleuth; Merchant of Truth; Tireless Tracker; Wojek Investigator | — | 2 of 4 cards |
-| `lose` | lose 3 life | target | Cryptbreaker; Firespitter Whelp; Gagh Slinger; Graveborn Muse; Hive Mind Coprocessor (+6) | — | 4 of 11 cards |
+| `lose` | lose 3 life | target | Archon of Cruelty; Cryptbreaker; Firespitter Whelp; Gagh Slinger; Graveborn Muse (+7) | — | 4 of 12 cards |
 | `mill` | mill 3 | — | Mire Triton; Stitcher's Supplier; Undead Butler | — | 1 of 3 cards |
 | `monarch` | become the monarch | — | Palace Jailer; Skyline Despot | — | 2 of 2 cards |
 | `monstrosity` | monstrosity 1. Monstrosity n: if the source isn't monstrous, n +1/+1 counters and it becomes monstrous; otherwise the rest of the ability does nothing. | — | Fleecemane Lion; Stormbreath Dragon | — | 1 of 2 cards |
 | `oppDraw` | each opponent draws 1. Each other player draws n cards. | — | Faerie Mastermind; Scrawling Crawler | — | — |
 | `pass` | do nothing. Do nothing (the "no" option of a choice). | — | Combat Celebrant; Hive Mind Coprocessor | — | — |
-| `pickOne` | choose one of several effects. The engine picks one of these effect lists ("choose one" on a trigger). | mode choice ("choose one") | Combat Celebrant; Elder Gargaroth; Hive Mind Coprocessor; Parapet Thrasher; Skarrgan Hellkite | Parapet Thrasher's mode | — |
+| `pickOne` | choose one of several effects. The engine picks one of these effect lists ("choose one" on a trigger). | mode choice ("choose one") | Combat Celebrant; Elder Gargaroth; Hive Mind Coprocessor; Parapet Thrasher; Skarrgan Hellkite | Parapet Thrasher's mode, Venser, Fervent Forger (pickOne) | — |
 | `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Lotus Cobra; Qo'noS Quartermaster | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny) | — |
 | `prepare` | this becomes prepared: you may cast a copy of its spell. The source becomes prepared: a copy of its prepare spell waits in exile, castable while it is prepared. | — | Dirgur Focusmage // Braingeyser; Inspired Skypainter // Maestro's Gift; Lorehold Archivist // Restore Relic; Naktamun Lorespinner // Wheel of Fortune | Kirol, History Buff // Pack a Punch (prepare), Lorehold Archivist // Restore Relic (prepare), Naktamun Lorespinner // Wheel of Fortune (prepare), Dirgur Focusmage // Braingeyser (prepare), Inspired Skypainter // Maestro's Gift (prepare) | 2 of 4 cards |
 | `proliferate` | add a counter to each permanent you control that has one. Add a counter to each of your permanents that has one. | up-to choice | Grateful Apparition; Norn's Choirmaster | Tidus, Yuna's Guardian (proliferate), Grateful Apparition (proliferate) | — |
@@ -259,7 +267,7 @@ None.
 | `rummage` | you may discard a card; if you do, draw 2. "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. | discard choice | Conspiracy Theorist; Quicksmith Genius; Stormshriek Feral // Flush Out | Conspiracy Theorist (payTrigger), Transpose (rummage), Hazoret's Monument (rummage), Quicksmith Genius (rummage), Quintorius, History Chaser (rummage) | 1 of 3 cards |
 | `supportUpTo` | a +1/+1 counter on each of up to 2 creatures. "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). | up-to choice | Generous Patron; Summon: Ixion | Beverly Crusher, Ship's Doctor (counters), Blitzball Stadium (counters), Generous Patron (counters), Martok, Hero of the Empire (counters), Summon: Ixion (counters), Together Forever (counters) | — |
 | `sweep` | 13 damage to each creature. Damage to every matching creature (and optionally each opponent). | — | Harbinger of the Hunt; Thundermaw Hellkite | — | — |
-| `token` | make 1 1/1 Shapeshifter | target | Bishop of Wings; Cemetery Reaper; Cha'DIch Investigator; Chasm Skulker; Cryptbreaker (+22) | — | 4 of 27 cards |
+| `token` | make 1 1/1 Shapeshifter | target | Bishop of Wings; Cemetery Reaper; Cha'DIch Investigator; Chasm Skulker; Cryptbreaker (+23) | Kher Keep (token) | 4 of 28 cards |
 | `treasure` | make 1 Treasure | — | Goldlust Triad; Goldspan Dragon; Pitiless Plunderer; Professional Face-Breaker; Rapacious Dragon (+2) | — | 3 of 7 cards |
 | `untapAttackers` | untap all attacking creatures. Untap all attacking creatures. | — | Hellkite Charger; Scourge of the Throne | — | 1 of 2 cards |
 | `wheel` | each player discards their hand, then draws seven cards. Each player discards their hand, then draws seven cards. | — | Dragon Mage; Naktamun Lorespinner // Wheel of Fortune; Runehorn Hellkite | Naktamun Lorespinner // Wheel of Fortune (prepare) | 1 of 3 cards |
@@ -271,7 +279,7 @@ None.
 | `anyDies` (trigger) | When it or another matching creature dies. | — | Bishop of Wings; Headless Rider; Luminous Broodmoth; Merchant of Truth; Midnight Reaper (+4) | — | 6 of 9 cards |
 | `anyEtb` (trigger) | Any creature enters, whoever controls it. | — | Noxious Ghoul | — | — |
 | `artifactDies` (trigger) | An artifact you control is put into a graveyard from the battlefield (the subject; the source itself counts; Scrap Trawler). | — | Scrap Trawler | Scrap Trawler (artifactDies) | — |
-| `attacks` (trigger) | When it attacks. | — | Armory Automaton; Assimilation Assessor; Combat Celebrant; Conspiracy Theorist; Elder Gargaroth (+26) | Flameblast Dragon's X, Myr Battlesphere | 9 of 31 cards |
+| `attacks` (trigger) | When it attacks. | — | Archon of Cruelty; Armory Automaton; Assimilation Assessor; Combat Celebrant; Conspiracy Theorist (+28) | Flameblast Dragon's X, Myr Battlesphere | 9 of 33 cards |
 | `blocks` (trigger) | This creature blocks. | — | Elder Gargaroth | — | — |
 | `cast` (trigger) | When a matching spell is cast. | — | Archmage Emeritus; Balefire Liege; Beast Whisperer; Digsite Engineer; Diregraf Colossus (+17) | — | 6 of 22 cards |
 | `combatDamage` (trigger) | When it (or a matching creature) deals combat damage to a player. | — | Broodcaller Scourge; Co-Option Adjutant; Curiosity Crafter; Curious Altisaur; Dragon Mage (+15) | Parapet Thrasher's mode | 8 of 20 cards |
@@ -281,15 +289,15 @@ None.
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Bishop of Wings; Champion of the Perished; Dazzling Angel; Fathom Mage; Garruk's Packleader (+6) | — | 1 of 11 cards |
 | `dealtDamage` (trigger) | This permanent is dealt damage. | — | Metropolis Reformer; Ripjaw Raptor | — | 1 of 2 cards |
 | `dies` (trigger) | When it dies. | — | Chasm Skulker; Leyline Tyrant; Murderous Rider // Swift End; Myr Retriever; Nesting Dragon (+8) | — | 5 of 13 cards |
-| `endStep` (trigger) | At the beginning of your end step. | — | Archfiend of Depravity; Drumhunter; Relic Retriever | — | 1 of 3 cards |
-| `etb` (trigger) | When it enters. | — | Angel of Finality; Angel of Indemnity; Angel of the Ruins; Armory Automaton; Assimilation Assessor (+58) | Misleading Signpost | 18 of 63 cards |
+| `endStep` (trigger) | At the beginning of your end step. | — | Archfiend of Depravity; Archfiend of Despair; Drumhunter; Overlord of the Mistmoors; Relic Retriever | — | 1 of 5 cards |
+| `etb` (trigger) | When it enters. | — | Angel of Finality; Angel of Indemnity; Angel of the Ruins; Archon of Cruelty; Armory Automaton (+60) | Misleading Signpost | 18 of 65 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Hulking Raptor | — | — |
 | `goadedAttacks` (trigger) | A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). | — | Vengeful Ancestor | — | — |
 | `gyEnter` (trigger) | A creature enters the battlefield from your graveyard, or cast from it (subject: that creature). | — | Flayer of the Hatebound | — | 1 of 1 cards |
 | `gyLeave` (trigger) | One or more cards (matching the filter) leave your graveyard (`cards`: which ones). | — | Spirit of Resilience | — | — |
 | `landfall` (trigger) | When a land you control enters. | — | Akoum Hellkite; Emeria Shepherd; Lotus Cobra; Nesting Dragon; Scute Swarm (+2) | — | 2 of 7 cards |
 | `leaves` (trigger) | This permanent leaves the battlefield, wherever it goes (`cards`: the ones exiled with it). | — | Skyclave Apparition | — | 1 of 1 cards |
-| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Claim Jumper; Containment Construct; Drumhunter; Fathom Mage; Forgotten Ancient (+6) | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo) | 7 of 11 cards |
+| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Claim Jumper; Containment Construct; Drumhunter; Fathom Mage; Forgotten Ancient (+6) | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo), Niv-Mizzet, Ghost Counsel (mayDo) | 7 of 11 cards |
 | `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Duplicant; Emeria Shepherd; Foe-Razer Regent; Glorybringer; Hammerhead Tyrant (+9) | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy), Muddle, the Ever-Changing (mirrorMyriad), Mystic Sanctuary (topFromGy), Renegade Bull (exileCopyCast) | 7 of 14 cards |
 | `onlyTargeted` (trigger) | A player casts an instant or sorcery spell that targets only this permanent (Mirrorwing Dragon). | — | Mirrorwing Dragon | — | — |
 | `oppDraw` (trigger) | When an opponent draws a card. | — | Faerie Mastermind; Scrawling Crawler | — | — |
@@ -315,9 +323,9 @@ None.
 | `cond` (ability) | Only while this holds. | — | Skarrgan Hellkite; Speaker of the Heavens | — | — |
 | `discard` (ability) | Cost: discard this many cards. | discard choice | Cryptbreaker | Cryptbreaker (discard), Ro Laren, Double Agent (discard), Key to the City (discard) | 1 of 1 cards |
 | `life` (ability) | Cost: pay this much life. | — | Priest of Fell Rites | — | — |
-| `xCost` (ability) | {X} in the cost: the activator chooses X. | X on the ability | Steel Hellkite | Kessig Wolf Run (xCost), Steel Hellkite (xCost) | — |
+| `xCost` (ability) | {X} in the cost: the activator chooses X. | X on the ability | Steel Hellkite | Kessig Wolf Run (xCost), Steel Hellkite (xCost), Shark Typhoon (xCost) | — |
 | `boast` | Boast: only if the source attacked this turn, once each turn. | — | Dragonkin Berserker | — | — |
-| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Angel of the Ruins; Cold-Blooded Crew; Ruin Grinder | Ash Barrens landcycling | 1 of 3 cards |
+| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Angel of the Ruins; Cold-Blooded Crew; Ruin Grinder | Ash Barrens landcycling, Shark Typhoon (xCost) | 1 of 3 cards |
 | `exileSelf` | Cost: exile the source from your graveyard. | — | Angel of Indemnity; Runehorn Hellkite | — | — |
 | `fromGraveyard` | Works only from the graveyard. | — | Angel of Indemnity; Metalwork Colossus; Priest of Fell Rites; Razorlash Transmogrant; Runehorn Hellkite | — | 1 of 5 cards |
 | `fromHand` | Activated from your hand by discarding the card (cycling). | — | Angel of the Ruins; Cold-Blooded Crew; Ruin Grinder | Magma Opus (fromHand), Rousing Refrain (suspend) | 1 of 3 cards |
@@ -343,10 +351,10 @@ None.
 | `doubleStrike` | Keyword ability; automatic. | — | Bronze Guardian; Ferocious Colonist; Terror of Mount Velus | — | — |
 | `firstStrike` | Keyword ability; automatic. | — | Combustible Gearhulk; Dora Milaje Elite; Dragonkin Berserker; Lorehold Archivist // Restore Relic; Norn's Choirmaster (+4) | — | 4 of 9 cards |
 | `flash` | Keyword ability; automatic. | — | Brazen Borrower // Petty Theft; Faerie Mastermind; Guardian of Faith; Herald of Eternal Dawn; Research Thief (+3) | — | 3 of 8 cards |
-| `flying` | Keyword ability; automatic. | — | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Angel of Vitality (+106) | — | 28 of 111 cards |
+| `flying` | Keyword ability; automatic. | — | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Angel of Vitality (+110) | — | 28 of 115 cards |
 | `haste` | Keyword ability; automatic. | — | Anger; Glorybringer; Goldspan Dragon; Hellkite Charger; Hellkite Igniter (+10) | — | 6 of 15 cards |
 | `hexproof` | Keyword ability; automatic. | — | Carnage Tyrant; Dungrove Elder | — | — |
-| `indestructible` | Keyword ability; automatic. | — | Darksteel Juggernaut; Planet Killer | — | — |
+| `indestructible` | Keyword ability; automatic. | — | Darksteel Angel; Darksteel Juggernaut; Planet Killer | — | — |
 | `intimidate` | Can't be blocked except by artifact creatures and/or creatures that share a colour with it. | — | Sepulchral Primordial | — | — |
 | `lifelink` | Keyword ability; automatic. | — | Angel of Indemnity; Murderous Rider // Swift End; Speaker of the Heavens; Summon: Good King Mog XII | — | — |
 | `menace` | Keyword ability; automatic. | — | Galvanizing Tenor; Minion of the Mighty; Professional Face-Breaker; Qo'noS Quartermaster; Ruin Grinder | — | 3 of 5 cards |
@@ -355,7 +363,7 @@ None.
 | `trample` | Keyword ability; automatic. | — | Carnage Tyrant; Elder Gargaroth; Gnarling Targ; Hellkite Tyrant; Loyal Guardian (+8) | — | 1 of 13 cards |
 | `vigilance` | Keyword ability; automatic. | — | Claim Jumper; Curious Altisaur; Elder Gargaroth; Guardian of Faith; Metropolis Reformer (+9) | — | 3 of 14 cards |
 
-## 4. Every creature (302)
+## 4. Every creature (307)
 
 | Card | Printed abilities | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -372,7 +380,9 @@ None.
 | Anger | Haste / As long as this card is in your graveyard and you control a Mountain, creatures you control have haste. | `gyHaste`, `haste` | — | — | Yes |
 | Archangel of Tithes | Flying / As long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures. / As long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures. | `attackTax`, `blockTax`, `flying`, `taxUntapped` | — | — | Yes |
 | Archfiend of Depravity | Flying / At the beginning of each opponent's end step, that player chooses up to two creatures they control, then sacrifices the rest. | `flying`, `keepTwo`, `endStep` (trigger) | — | Archfiend of Depravity (keep) | — |
+| Archfiend of Despair | Flying / Your opponents can't gain life. / At the beginning of each end step, each opponent loses life equal to the life that player lost this turn. | `flying`, `lossAgain`, `oppsNoGain`, `endStep` (trigger) | — | — | — |
 | Archmage Emeritus | Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card. | `draw`, `cast` (trigger) | — | — | Yes |
+| Archon of Cruelty | Flying / Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life. | `discard`, `draw`, `gain`, `flying`, `lose`, `attacks` (trigger), `etb` (trigger), `target`, `targetSacrifices` | — | Archon of Cruelty (costSac), Archon of Cruelty (targetSacrifices) | — |
 | Armory Automaton | Whenever this creature enters or attacks, you may attach any number of target Equipment to it. | `grabEquipment`, `attacks` (trigger), `etb` (trigger) | — | Armory Automaton (grab) | Yes |
 | Assimilation Assessor | When this creature enters, exile target opponent's graveyard. / Whenever this creature attacks, assimilate a creature card exiled with it. | `assessorAssimilate`, `assessorExile`, `attacks` (trigger), `etb` (trigger), `target` | — | Assimilation Assessor (assimilate) | — |
 | Audacious Reshapers | {T}, Sacrifice an artifact: Reveal cards from the top of your library until you reveal an artifact card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. This creature deals damage to you equal to the number of cards revealed this way. | `revealUntil`, `sacCreature` | — | Audacious Reshapers (sacCreature) | — |
@@ -412,6 +422,7 @@ None.
 | Cryptbreaker | {1}{B}, {T}, Discard a card: Create a 2/2 black Zombie creature token. / Tap three untapped Zombies you control: You draw a card and lose 1 life. | `discard` (ability), `draw`, `lose`, `tapFilter`, `token` | — | Cryptbreaker (costTap), Cryptbreaker (discard) | Yes |
 | Curiosity Crafter | Flying / You have no maximum hand size. / Whenever a creature token you control deals combat damage to a player, draw a card. | `draw`, `flying`, `noMaxHand`, `combatDamage` (trigger) | — | — | Yes |
 | Curious Altisaur | Reach, vigilance / Whenever a Dinosaur you control deals combat damage to a player, draw a card. | `draw`, `reach`, `vigilance`, `combatDamage` (trigger) | — | — | — |
+| Darksteel Angel | Flying, indestructible / You can't lose the game and your opponents can't win the game. / Creatures you control can't have -1/-1 counters put on them. | `cantLose`, `flying`, `indestructible`, `noMinusCounters` | — | — | — |
 | Darksteel Juggernaut | Indestructible / Darksteel Juggernaut's power and toughness are each equal to the number of artifacts you control. / This creature attacks each combat if able. | `dynamicPT`, `indestructible`, `mustAttack` | — | — | — |
 | Dazzling Angel | Flying / Whenever another creature you control enters, you gain 1 life. | `gain`, `flying`, `creatureEtb` (trigger) | — | — | — |
 | Death Baron | Skeletons you control and other Zombies you control get +1/+1 and have deathtouch. | `anthems` | — | — | — |
@@ -539,6 +550,7 @@ None.
 | Opportunistic Dragon | Flying / When this creature enters, choose target Human or artifact an opponent controls. For as long as this creature remains on the battlefield, gain control of that permanent, it loses all abilities, and it can't attack or block. | `flying`, `stealMuted`, `etb` (trigger), `target` | — | — | — |
 | Optimization Annex | If one or more charge counters would be put on an artifact you control, that many plus one charge counters are put on it instead. | `chargeBonus` | — | — | — |
 | Ornithopter of Paradise | Flying / {T}: Add one mana of any color. | `flying` | — | — | Yes |
+| Overlord of the Mistmoors | Impending 4—{2}{W}{W} / Whenever this permanent enters or attacks, create two 2/1 white Insect creature tokens with flying. | `altCost`, `impendingTick`, `attacks` (trigger), `endStep` (trigger), `etb` (trigger), `token` | — | Overlord of the Mistmoors (altCost) | — |
 | Palace Jailer | When this creature enters, you become the monarch. / When this creature enters, exile target creature an opponent controls until an opponent becomes the monarch. | `jail`, `monarch`, `etb` (trigger), `target` | — | — | Yes |
 | Palladium Myr | {T}: Add {C}{C}. | — | — | — | — |
 | Panther Robot | Affinity for artifacts / Reach, trample | `reach`, `trample`, `selfReduce` | — | — | — |
@@ -588,6 +600,7 @@ None.
 | Seraph of the Sword | Flying / Prevent all combat damage that would be dealt to this creature. | `flying`, `preventCombat` | — | — | — |
 | Serra Avenger | You can't cast Serra Avenger during your first, second, or third turns of the game. / Flying, vigilance | `flying`, `vigilance`, `noCastBefore` | — | — | — |
 | Serra Paragon | Flying / Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life." | `flying`, `pray` | — | Serra Paragon (pray) | Yes |
+| Serra's Emissary | Flying / As this creature enters, choose a card type. / You and creatures you control have protection from the chosen card type. | `chooseMode`, `flying`, `typeWard` | — | Serra's Emissary (chosen) | — |
 | Shimmer Dragon | Flying / As long as you control four or more artifacts, this creature has hexproof. / Tap two untapped artifacts you control: Draw a card. | `anthems`, `draw`, `flying`, `tapArtifacts` | — | Shimmer Dragon (costTap) | — |
 | Shimmer Myr | Flash / You may cast artifact spells as though they had flash. | `flashFor`, `flash` | — | — | — |
 | Shivan Devastator | Flying, haste / This creature enters with X +1/+1 counters on it. | `flying`, `haste`, `xCost`, `xCounters` | — | Shivan Devastator (xCost) | Yes |

@@ -28,7 +28,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 11. ~~Level 3 lookahead bots.~~ Done in v0.73.0.
 12. ~~Transform and modal double-faced cards.~~ Done in v0.78.0 (`docs/PLAN.md` Round 61). Still flagged: meld, day and night, Rooms, prepare, and faces whose own text is not built.
 13. ~~General adventures (only the three adventure cards in the omen table work).~~ Done in v0.78.0, with split cards, aftermath and fuse.
-14. Raising coverage of the other precons. After v0.82.0: 2,012 of 6,586 cards are finished, 22 decks are 100%, and the 156 decks below 100% have 29-71% of their different nonbasic cards (median 46%). Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit and Prismari Artistry are done; cards left in the others: Prismari Performance 33, Silverquill Statement 43, Witherbloom Witchcraft 44, Quantum Quandrix 45, Witherbloom Pestilence 46, Quandrix Unlimited 50, Silverquill Influence 50. `docs/PLAN.md` Rounds 61 and 63–65.
+14. Raising coverage of the other precons. After v0.83.0: 2,055 of 6,586 cards are finished, 23 decks are 100%, and the 155 decks below 100% have 31-71% of their different nonbasic cards (median 46%). Reality Fracture is complete: its one Commander deck, Multiverse Reforged, was finished in v0.83.0. Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit and Prismari Artistry are done; cards left in the others: Prismari Performance 33, Silverquill Statement 43, Witherbloom Witchcraft 44, Quantum Quandrix 45, Witherbloom Pestilence 46, Quandrix Unlimited 50, Silverquill Influence 50. `docs/PLAN.md` Rounds 61 and 63–65.
 
 ## Engine: requests from Codex (`claude-handoff.md`)
 
@@ -53,6 +53,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 27. ~~Seeded phone tests for the choices that have none (section 2 of the same five files).~~ Done in v0.76.0 (`tests/e2e/choices.e2e.ts`, 176 cases) for every choice built in that version and most older up-to choices. Bots use The Warring Triad and Cmdr. Troi since v0.77.0, so the two questions an opponent answers have a phone test too.
 28. ~~Seeded phone tests for the older choices that still have none (section 2 of the five files): mostly discards, scry, X, kicker and other casting options.~~ Done in v0.77.0 (`ACTION_CASES` in `tests/e2e/choice-cases.ts`): section 2 is empty in all five files, and discards, scry, X and kicker have a test for nearly every card.
+30. Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass (Dreadhorde Invasion) and which Jace token gets the loyalty from empower Jace. Both need a copied Army or Jace token of your own, which 477 test games never made. Engine tests cover them, and they use the ordinary card list (`upto-option`).
 
 ## UI (`codex-handoff.md`; Claude does this work too since v0.78.0)
 

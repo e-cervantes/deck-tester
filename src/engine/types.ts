@@ -76,6 +76,8 @@ export interface CopyMods {
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
+  /** Has toxic. */
+  toxic?: boolean;
   type?: CardType;
   subtype?: string;
   notSubtype?: string;
@@ -148,7 +150,9 @@ export interface CardFilter {
 export interface Count {
   of: 'attackers' | 'identity' | 'namedLands' | 'greatestArtifactMv' | 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv' | 'colorsAmong' | 'oppMoreCreatures' | 'opponentsAttacked' | 'greatestNoncreatureMv'
     /** Spells you cast this turn; instants and sorceries among them, and the greatest mana value among those. */
-    | 'spellsCast' | 'instantsCast' | 'greatestInstantMv';
+    | 'spellsCast' | 'instantsCast' | 'greatestInstantMv'
+    /** Unspent mana you have (Omnath, Locus of the Void). */
+    | 'poolMana';
   filter?: CardFilter;
   /** Whose cards: you (default), opponents, or everyone. */
   scope?: 'you' | 'opp' | 'all';
@@ -243,6 +247,10 @@ export type TargetSpec =
   | 'playerOrWalker'
   /** An instant or sorcery spell you control (Rootha, Mercurial Artist). */
   | 'ownInstantSpell'
+  /** An instant or sorcery spell an opponent controls (Venser, Fervent Forger). */
+  | 'opponentInstantSpell'
+  /** A spell or a creature (Fatehold Charm). */
+  | 'spellOrCreature'
   /** A creature with flying / without flying. */
   | 'flyingCreature'
   | 'nonflyingCreature';
@@ -287,6 +295,13 @@ export type Effect = XScaled &
       dynamicPT?: Count;
       /** Its power and toughness are the ability's X (Manaform Hellkite). */
       ptX?: boolean;
+      /** X of them (Secure the Wastes). */
+      nX?: boolean;
+      /** Toxic N; can't block (Phyrexian Mite). */
+      toxic?: number;
+      cantBlock?: boolean;
+      /** Gains these until end of turn (Windcrag Siege). */
+      tempKeywords?: Keyword[];
       /** Exiled at the beginning of the next end step. */
       exileStep?: boolean;
       /** The target's controller (or the target player) gets the tokens. */
@@ -312,7 +327,7 @@ export type Effect = XScaled &
   /** Damage to every matching creature (and optionally each opponent). */
   | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean; /** Not the source itself. */ other?: boolean; /** Only opponents' creatures, which are also tapped (Thundermaw Hellkite). */ oppTap?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
-  | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean }
+  | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean; /** You gain this much life for each creature destroyed (Ob Nixilis, the Ascended). */ gainEach?: number }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
   | { k: 'sacrifice'; who: 'eachOpp' | 'each' | 'target'; n?: number; nontoken?: boolean; zombies?: boolean; greatest?: boolean; /** Only opponents who lost life this turn (Papalymo). */ lostLife?: boolean }
   | { k: 'monarch' }
@@ -403,7 +418,7 @@ export type Effect = XScaled &
   /** Prevent all combat damage this turn from creatures that are not of this subtype. */
   | { k: 'fogNon'; subtype: string }
   /** The engine picks one of these effect lists ("choose one" on a trigger). */
-  | { k: 'pickOne'; options: Effect[][]; /** Always one at random (Umaro). */ random?: boolean; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean; /** One option at random, unless you discarded a card this turn (then you choose: Typhoid Mary). */ randomUnlessDiscarded?: boolean; /** Only options the source hasn't chosen yet (Kimoyo Beads). */ unused?: boolean }
+  | { k: 'pickOne'; options: Effect[][]; /** What each option targets, chosen after the option (Venser, Fervent Forger). */ targets?: ({ target: TargetSpec; targetFilter?: CardFilter } | null)[]; /** Always one at random (Umaro). */ random?: boolean; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean; /** One option at random, unless you discarded a card this turn (then you choose: Typhoid Mary). */ randomUnlessDiscarded?: boolean; /** Only options the source hasn't chosen yet (Kimoyo Beads). */ unused?: boolean }
   /** For each creature your opponents control, make a 4/4 Beast that fights it. */
   | { k: 'predation' }
   /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
@@ -521,7 +536,7 @@ export type Effect = XScaled &
   /** The source becomes a creature until end of turn (Sarkhan, Atarka Monument). */
   | { k: 'animate'; power: number; toughness: number; types: string[]; keywords: Keyword[]; /** Only during your turn (Restless Spire). */ yourTurnKeywords?: Keyword[] }
   /** You get an emblem. */
-  | { k: 'emblem'; name: 'sarkhan' | 'daretti' }
+  | { k: 'emblem'; name: 'sarkhan' | 'daretti' | 'elspeth' }
   /** The source (or the subject) fights the target. */
   | { k: 'fightTarget'; subject?: boolean }
   /** The target fights up to one creature you don't control, chosen (Primal Might). */
@@ -531,7 +546,7 @@ export type Effect = XScaled &
   /** Tuvok: during the declare attackers step, up to `n` attacking creatures, chosen; then the player says what each one attacks instead. */
   | { k: 'reselect'; n: number }
   /** Add mana to your pool; `allTurn`: it stays until end of turn. */
-  | { k: 'addPool'; mana: Partial<Record<Color, number>>; allTurn?: boolean }
+  | { k: 'addPool'; mana: Partial<Record<Color | 'C', number>>; allTurn?: boolean }
   /** This turn, when the target deals combat damage to a player, its controller draws that many cards. */
   | { k: 'drawOnDamage' }
   /** Double the target's power until end of turn. */
@@ -805,6 +820,60 @@ export type Effect = XScaled &
   | { k: 'communicator' }
   /** The target phases out (until its controller's next untap step). */
   | { k: 'phaseOutTarget' }
+  /** Jace, Multiverse Architect: the active player may pay {2}; if they don't, their creatures can't attack your Jaces this turn. */
+  | { k: 'jaceTax' }
+  /** Then put a card from your hand on the bottom of your library. */
+  | { k: 'handToBottom' }
+  /** Goes on only the first time the source's ability resolves each turn (Nissa, Leyline Tamer). */
+  | { k: 'firstResolution' }
+  /** Dack Fayden, Helping Hand: one creature from your library for each opponent, goaded for the rest of the game. */
+  | { k: 'dackGift' }
+  /** Teferi's Reproach: protection from everything, a life total that can't change, and nonland permanents phase out. */
+  | { k: 'reproach' }
+  /** The subject returns under your control at the beginning of the next end step (Avacyn, Angel of Horror). */
+  | { k: 'comeback' }
+  /** Jhoira, Weatherlight Corsair: the target opponent's first historic permanent card is yours; lose its mana value in life. */
+  | { k: 'jhoira' }
+  /** Copy the target spell this many times (Venser, Fervent Forger). */
+  /** You may pay X life; draw that many cards (Niv-Mizzet, Ghost Counsel). */
+  | { k: 'payLifeDraw' }
+  /** Tap the creatures the trigger is about and put a stun counter on each (Tamiyo, Upriser Crowned). */
+  | { k: 'tapStunCards' }
+  /** The Ur-Sphinx: each player mills X; then one free cast for each player in `left`, among `cards`. */
+  | { k: 'urMill' }
+  | { k: 'urCast'; left: { seat: number; cards: number[] }[] }
+  /** Create a Gingerbrute token; its own ability: only creatures with haste can block it this turn. */
+  | { k: 'gingerbrute' }
+  | { k: 'hasteOnlySelf' }
+  /** Create a Map token. */
+  | { k: 'map' }
+  /** Impending: remove a time counter from the source. */
+  | { k: 'impendingTick' }
+  /** The target creature explores (a Map token). */
+  | { k: 'exploreTarget' }
+  /** Create an Incubator token with this many +1/+1 counters; `exiled`: exile all creatures first and use their number (Sunfall). */
+  | { k: 'sunfall' }
+  /** White Sun's Twilight. */
+  | { k: 'twilight' }
+  /** Exile your creatures; put as many creature cards from your library onto the battlefield, now or at the next end step (`later`). */
+  | { k: 'massPolymorph'; later?: boolean }
+  | { k: 'revealCreatures'; n: number }
+  /** Occult Epiphany: draw X, discard X, a Spirit for each card type discarded. */
+  | { k: 'occultEpiphany' }
+  /** Each opponent loses the life they already lost this turn (Archfiend of Despair). */
+  | { k: 'lossAgain' }
+  /** The target player sacrifices a permanent of these types (Archon of Cruelty). */
+  | { k: 'targetSacrifices'; types: CardType[] }
+  /** Amass: put counters on an Army you control (made first if there is none), which becomes this creature type too. */
+  | { k: 'amass'; n: number; subtype: string }
+  /** The trigger's subject gains these until end of turn. */
+  | { k: 'subjectKeywords'; keywords: Keyword[] }
+  /** Proteus Staff. */
+  | { k: 'proteus' }
+  /** Put N loyalty counters on a Jace token you control, made first if there is none. */
+  | { k: 'empowerJace'; n: number }
+  /** Fact or Fiction: an opponent separates the top five cards into two piles. */
+  | { k: 'factOrFiction' }
   /** The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). */
   | { k: 'shoreLeave' }
   /** Each player shuffles their hand and graveyard into their library, then draws seven. */
@@ -814,7 +883,7 @@ export type Effect = XScaled &
   /** Guardian Project: draw if the subject's name is unique among your creatures and creature cards in your graveyard. */
   | { k: 'guardianProject' }
   /** Brainstorm: draw three, then put two cards from your hand on top (the engine picks the worst). */
-  | { k: 'brainstorm' }
+  | { k: 'brainstorm'; /** Draw this many instead of three (Brainsurge). */ n?: number }
   /** Ponder: look at the top three, keep them in the best order or shuffle (the engine decides). */
   | { k: 'ponder' }
   /** Satyr Wayfinder: reveal the top four, a land into your hand, the rest into your graveyard. */
@@ -1060,13 +1129,13 @@ export type Effect = XScaled &
   /** Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). */
   | { k: 'lookPut'; n: number; filter: CardFilter }
   /** A token copy of the target permanent, with changes (Will of the Temur). */
-  | { k: 'copyToken'; mods: CopyMods; /** The tokens gain haste. */ haste?: boolean; /** One plus this many copies (Rionya). */ onePlus?: Count; /** Kicked: this many copies instead (Rite of Replication). */ kickedN?: number }
+  | { k: 'copyToken'; mods: CopyMods; /** The tokens gain haste. */ haste?: boolean; /** One plus this many copies (Rionya). */ onePlus?: Count; /** Kicked: this many copies instead (Rite of Replication). */ kickedN?: number; /** This many copies, sacrificed at the beginning of the next end step (Venser, Fervent Forger). */ copies?: number; sacEnd?: boolean }
   /** The target player (or you) draws cards equal to the greatest mana value among permanents you control. */
   | { k: 'drawGreatestMv' }
   /** A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). */
   | { k: 'copySpell'; /** Once for each time you cast your commander from the command zone this game (Thunderclap Drake). */ perCommanderCast?: boolean }
   /** Copy the target instant or sorcery spell (Rootha, Mercurial Artist). */
-  | { k: 'copyTargetSpell' }
+  | { k: 'copyTargetSpell'; n?: number }
   /** When you next cast an instant or sorcery spell this turn, copy it once per cast of your commander (Thunderclap Drake). */
   | { k: 'copyNextSpell' }
   /** The caster copies the spell for each other creature they control that it could target (Mirrorwing Dragon). */
@@ -1407,6 +1476,8 @@ export type TriggerOn =
   | 'oppActivatesArtifact'
   /** You attack with one or more creatures. */
   | 'youAttack'
+  /** One or more creatures dealt combat damage to you while you were the monarch (`cards`: which). */
+  | 'monarchHit'
   /** You sacrifice a permanent (matching the filter). */
   | 'youSacrifice'
   /** You put one or more counters on a creature you don't control (Generous Patron). */
@@ -1540,6 +1611,10 @@ export interface Trigger extends Ability {
   equippedHost?: boolean;
   /** X is the life you gained this turn, as it triggers (Aerith). */
   xLifeGained?: boolean;
+  /** youGainLife: X is the life gained this time (Niv-Mizzet, Ghost Counsel). */
+  xGained?: boolean;
+  /** youAttack: X is the number of your attacking creatures that match (The Ur-Sphinx). */
+  xAttackers?: CardFilter;
   /** dies: X is the creature's last +1/+1 counters or power (Chasm Skulker, Rampant Rejuvenator). */
   lastKnown?: 'counters' | 'power';
   /** creatureEtb: evolve, only when the entering creature has greater power or toughness than this one. */
@@ -1683,6 +1758,8 @@ export interface ManaSource {
   legendColors?: boolean;
   /** Spend this mana only to cast spells that match. */
   only?: CardFilter;
+  /** Makes nothing unless another land you control could make mana (Reflecting Pool). */
+  needsLand?: boolean;
   /** Produces mana of the colour chosen as it entered. */
   chosen?: boolean;
   /** Its coloured mana needs one of these land types on your battlefield (the Tainted lands); {C} otherwise. */
@@ -1731,7 +1808,7 @@ export interface CardDef {
     /** Affects every player's matching creatures. */
     all?: boolean;
     /** Only while this condition holds. */
-    cond?: { /** The source has at least this many charge counters. */ charge?: number; commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean; yourTurn?: boolean };
+    cond?: { /** The source has at least this many charge counters. */ charge?: number; commander?: boolean; artifacts?: number; life?: number; lifeOver?: number; untapped?: boolean; yourTurn?: boolean; /** An opponent has three or more poison counters (corrupted). */ corrupted?: boolean };
     /** Base power and toughness become these values. */
     setPT?: [number, number];
     /** Affects only the source itself. */
@@ -1836,6 +1913,22 @@ export interface CardDef {
   /** Council of Reeds, Cadric, The Master, Sliver Gravemother: the legend rule doesn't apply to your permanents that match all of these. */
   /** Leyline Tyrant: you don't lose unspent red mana as steps and phases end. */
   keepRedMana?: boolean;
+  /** Omnath, Locus of the Void: unspent mana becomes colorless instead of being lost. */
+  voidMana?: boolean;
+  /** With this mode chosen, triggers of your permanents caused by a creature attacking happen an additional time (Windcrag Siege). */
+  attackDouble?: string;
+  /** Morph: may be cast face down as a 2/2 for {3}, and turned face up for this cost. */
+  morph?: Cost;
+  /** Toxic N: combat damage to a player also gives that many poison counters. */
+  toxic?: number;
+  /** Eminence: other matching spells you cast cost less while this is in the command zone or on the battlefield. */
+  eminence?: { filter: CardFilter; n: number };
+  /** Your opponents can't gain life (Archfiend of Despair). */
+  oppsNoGain?: boolean;
+  /** You and creatures you control have protection from the chosen card type (Serra's Emissary). */
+  typeWard?: boolean;
+  /** Creatures you control can't have -1/-1 counters put on them (nothing here puts any). */
+  noMinusCounters?: boolean;
   noLegendRule?: { creature?: boolean; token?: boolean; subtype?: string };
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
@@ -1878,7 +1971,7 @@ export interface CardDef {
   /** Cannot be cast during your first n-1 turns. */
   noCastBefore?: number;
   /** Alternative cost: pay this mana and tap creatures that match. */
-  altCost?: { mana: Cost; /** Evoke: it is sacrificed when it enters. */ evoke?: boolean; tap?: { n: number; filter: CardFilter }; /** Pay this much life instead (Snuff Out), only while you control a permanent with `ifSubtype`. */ life?: number; ifSubtype?: string };
+  altCost?: { mana: Cost; /** Evoke: it is sacrificed when it enters. */ evoke?: boolean; tap?: { n: number; filter: CardFilter }; /** Pay this much life instead (Snuff Out), only while you control a permanent with `ifSubtype`. */ life?: number; ifSubtype?: string; /** Only while you control a commander (Flawless Maneuver). */ commander?: boolean; /** Impending: it enters with this many time counters (`GameObject.charge`) and isn't a creature until the last is removed. */ impending?: number };
   /** Exiles permanents until it leaves the battlefield (Grasp of Fate). */
   holdsExile?: boolean;
   /** You may play this many additional lands each turn. */
@@ -2325,6 +2418,8 @@ export interface GameObject {
   foretold?: number;
   /** Phased out until its controller's turn with this number. */
   phasedUntil?: number;
+  /** The turn one of its "first time this turn" abilities last resolved (Nissa, Leyline Tamer). */
+  resolvedTurn?: number;
   /** Controlled by `owner` (which zones follow) but owned by this player: control changes back when it leaves the battlefield. */
   realOwner?: number;
   /** Control lasts only while this object stays under the new controller (Yuffie). */
@@ -2378,7 +2473,7 @@ export interface Player {
   /** Yuna's Grand Summon: the next creature spell this player casts this turn enters with 2n more +1/+1 counters. */
   grandSummon?: { turn: number; n: number };
   /** Emblems (Sarkhan, the Dragonspeaker: two more cards each draw step, discard your hand at your end step). */
-  emblems?: ('sarkhan' | 'daretti')[];
+  emblems?: ('sarkhan' | 'daretti' | 'elspeth')[];
   /** Nontoken creatures that died this turn, all players' (Gadrak). */
   deaths?: { turn: number; n: number };
   /** The creatures this player attacked with this turn (boast). Kept here, not on each object, so objects keep one shape (cloneState speed). */
@@ -2398,6 +2493,18 @@ export interface Player {
   battlefield: number[];
   graveyard: number[];
   exile: number[];
+  /** Permanents that are phased out: they come back as their controller's next untap step begins. */
+  phased?: number[];
+  /** Poison counters: a player with ten or more loses. */
+  poison?: number;
+  /** Synthetic Destiny: creature cards to reveal at the next end step. */
+  polymorphs?: { source: number; name: string; n: number }[];
+  /** Teferi's Reproach: protection from everything and a life total that can't change, until this player's next turn. */
+  sealed?: boolean;
+  /** Card types this player and their creatures have protection from (Serra's Emissary), worked out like other grants. */
+  typeWards?: string[];
+  /** The active player didn't pay for attacking this player's Jaces this turn. */
+  jaceTurn?: number;
   command: number[];
   eliminated: boolean;
   /** More land plays this turn (Explore). */
@@ -2551,6 +2658,9 @@ export interface StackItem {
   repick?: boolean;
   /** Abstract Performance: the face-down pile, then the face-up one. */
   piles?: [number[], number[]];
+  /** Cast for its impending cost, or face down for {3} (morph). */
+  impending?: number;
+  morph?: boolean;
   /** The opponent chosen to make a choice (Abstract Performance, Plargg and Nassari). */
   oppPick?: number;
 }
@@ -2585,6 +2695,8 @@ export interface GameState {
   combatAfterMain?: number;
   /** Exiled cards that return to the battlefield under their owner's control at the next end step. */
   returns?: number[];
+  /** Cards in graveyards that return to the battlefield under this player's control at the next end step (Avacyn, Angel of Horror). */
+  comebacks?: { id: number; to: number }[];
   /** World at War: the extra combat after the second main phase untaps the creatures that attacked this turn. */
   warUntap?: number;
   /** Cards that go to the bottom of their owner's library at the next end step, their controller drawing a card (U.S.S. Farragut). */
@@ -2687,7 +2799,8 @@ export type UpToGoal =
   | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor'
   | 'gyEach' | 'becomeLeft' | 'aoField' | 'exilePlay' | 'echo' | 'voteTime'
   | 'spacecraft' | 'commander' | 'moveCount' | 'revealLand'
-  | 'populate' | 'tokenModel' | 'castAmong' | 'calamity' | 'whichOpp' | 'plarggPick' | 'pilePick' | 'pileCast' | 'stormsinger' | 'newTargets' | 'costDiscard';
+  | 'populate' | 'tokenModel' | 'castAmong' | 'calamity' | 'whichOpp' | 'plarggPick' | 'pilePick' | 'pileCast' | 'stormsinger' | 'newTargets' | 'costDiscard'
+  | 'jacePay' | 'handBottom' | 'dackTo' | 'urPick' | 'fofSplit' | 'fofPick' | 'amassPick' | 'empowerPick' | 'epiphany';
 
 /** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
 export interface FreeCast {
@@ -2899,7 +3012,7 @@ export type Action =
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Modal double-faced card: its back face. */ back?: true; /** Split card: both halves. */ fuse?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Paid extra to cast it as though it had flash (Rout). */ flash?: true; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; /** Morph: face down, as a 2/2 creature for {3}. */ morph?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Modal double-faced card: its back face. */ back?: true; /** Split card: both halves. */ fuse?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Paid extra to cast it as though it had flash (Rout). */ flash?: true; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
   | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }

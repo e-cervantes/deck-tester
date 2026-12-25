@@ -447,6 +447,25 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
   }
   if (has('flocking')) return s.step === 'main1' ? 10 : -1;
   if (has('creativeTechnique') || has('piles') || has('calamity')) return 7;
+  // Multiverse Reforged.
+  const mine = creaturesOf(s, me);
+  if (has('factOrFiction')) return 6.5 + (p.hand.length < 4 ? 2 : 0);
+  if (has('occultEpiphany')) return (a.x ?? 0) >= 2 ? 4 + (a.x ?? 0) * 0.5 : -1;
+  if (has('twilight')) return (a.x ?? 0) >= 5 || (a.x ?? 0) >= 3 ? 4 + (a.x ?? 0) * 0.5 : -1;
+  if (has('sunfall')) {
+    const theirs = foes.flatMap((q) => creaturesOf(s, q.id)).reduce((v, c) => v + creatureValue(s, c), 0);
+    const diff = theirs - mine.reduce((v, c) => v + creatureValue(s, c), 0) * 1.3;
+    return diff > 6 ? 6 + diff / 3 : -1;
+  }
+  if (has('massPolymorph')) {
+    // Tokens and small creatures for whatever the library holds.
+    const paid = mine.reduce((v, c) => v + (c.isToken ? 0 : mv(c.def)), 0);
+    return mine.length >= 2 && p.library.length > 15 && paid / mine.length < 3 ? 5 + mine.length : -1;
+  }
+  // Its best use is in answer to something, which the bot can't judge: only with nothing better to do.
+  if (has('reproach')) return p.battlefield.filter((id) => obj(s, id).def.type === 'land').length >= 8 ? 0.5 : -1;
+  // Only useful against removal or a sweep.
+  if (d.altCost?.commander && eff.every((e) => e.k === 'indestructibleAll' || (e.k === 'pumpAll' && !e.power && !!e.keywords?.includes('indestructible')))) return -1;
   return null;
 }
 
@@ -464,6 +483,19 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
     const g = o.def.grants ?? {};
     const evasive = g.keywords?.some((k) => k === 'flying' || k === 'trample' || k === 'menace') ? 1 : 0;
     return 3.5 + (g.power ?? 0) * 0.5 + creatureValue(s, host) * 0.1 + evasive;
+  }
+  // Multiverse Reforged: face-down creatures, Incubators, Maps, Gingerbrutes, Kher Keep and Proteus Staff.
+  if (eff.some((e) => e.k === 'faceUp')) return 9;
+  if (eff.some((e) => e.k === 'transform') && o.def.id === 'token:Incubator') return o.counters > 0 ? 4 + o.counters * 0.5 : -1;
+  if (eff.some((e) => e.k === 'exploreTarget')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 2.5 : -1;
+  if (eff.some((e) => e.k === 'hasteOnlySelf')) return s.step === 'main1' && !o.tapped && o.hasteOnlyTurn !== s.turn ? 0.5 : -1;
+  if (o.def.type === 'land' && eff.some((e) => e.k === 'token')) return o.tapped ? -1 : 1;
+  if (eff.some((e) => e.k === 'proteus')) {
+    // Its own cheap creature for whatever comes next, or an opponent's best one.
+    const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+    if (!c) return -1;
+    if (c.owner === me) return !c.isCommander && p.library.length > 15 && (c.isToken || mv(c.def) <= 2) && creatureValue(s, c) < 7 ? 6 - creatureValue(s, c) * 0.2 : -1;
+    return creatureValue(s, c) >= 14 ? 3 + creatureValue(s, c) * 0.1 : -1;
   }
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
@@ -553,6 +585,19 @@ function scoreLoyalty(
   const t = a.target;
   const target = t?.t === 'object' ? obj(s, t.id) : null;
   const hurts = eff.some((e) => ['damage', 'destroy', 'exile', 'bounce'].includes(e.k));
+  if (eff.some((e) => e.k === 'exile') && eff.some((e) => e.k === 'revealUntil')) {
+    // Jace, Multiverse Architect: a token or a small creature for the next one in the library.
+    if (!target || target.isCommander || o.loyalty < 4 || (s.players[me] as Player).library.length < 15) return -1;
+    return (target.isToken || mv(target.def) <= 2) && creatureValue(s, target) < 7 ? 7 - creatureValue(s, target) * 0.1 : -1;
+  }
+  const sweep = eff.find((e) => e.k === 'destroyAll');
+  if (sweep?.k === 'destroyAll') {
+    // Elspeth, Sun's Champion.
+    const worth = (q: Player) => creaturesOf(s, q.id).filter((c) => matches(s, c, sweep.filter)).reduce((v, c) => v + creatureValue(s, c), 0);
+    const diff = s.players.filter((q) => q.id !== me && !q.eliminated).reduce((v, q) => v + worth(q), 0) - worth(s.players[me] as Player) * 1.3;
+    return diff > 14 ? 6 + diff / 6 : -1;
+  }
+  if (eff.some((e) => e.k === 'emblem' && e.name === 'elspeth')) return creaturesOf(s, me).length >= 3 ? 12 : 5;
   if (hurts) {
     if (t?.t === 'player') return t.id === me ? -1 : 2.5;
     if (!target || target.owner === me) return -1;

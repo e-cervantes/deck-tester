@@ -182,6 +182,51 @@ export const NOTES: Record<string, MechanicNote> = {
     app: 'A "Foretell" button in the card sheet (`Foretell` action), then a cast option from exile.',
     engine: ["f:foretell"],
   },
+  amass: {
+    rules:
+      "Amass Zombies N: put N +1/+1 counters on an Army you control. If you don't control one, create a 0/0 black Zombie Army creature token first. The Army is a Zombie in addition to its other types.",
+    app: "Automatic. With several Armies a sheet asks which one gets the counters (goal `amassPick`).",
+    engine: ["e:amass"],
+  },
+  corrupted: {
+    rules: "An ability that works while an opponent has three or more poison counters.",
+    app: "Automatic: Skrelv's Hive gives your creatures with toxic lifelink while it holds (`anthem.cond.corrupted`).",
+    engine: ["f:anthems", "f:toxic"],
+  },
+  eminence: {
+    rules: "An ability that works while the card is in the command zone or on the battlefield.",
+    app: "Automatic: the cost shown for your other Sphinx spells already includes The Ur-Sphinx's {1} less.",
+    engine: ["f:eminence"],
+  },
+  "empower jace": {
+    rules:
+      "Empower Jace N: put N loyalty counters on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with “[−1]: Surveil 1” and “[−3]: Draw a card”.",
+    app: "Automatic. With several Jace tokens a sheet asks which one gets the counters (goal `empowerPick`). The token's abilities are on its card sheet.",
+    engine: ["e:empowerJace"],
+  },
+  impending: {
+    rules:
+      "Impending N—cost: if you cast this for its impending cost, it enters with N time counters and isn't a creature until the last is removed. At the beginning of your end step, remove a time counter from it.",
+    app: "The cast sheet lists both ways to cast it (`Cast.alt`). The permanent's sheet shows the time counters left and that it isn't a creature yet.",
+    engine: ["f:altCost", "e:impendingTick"],
+  },
+  incubate: {
+    rules:
+      "Incubate N: create an Incubator token with N +1/+1 counters and “{2}: Transform this token.” It transforms into a 0/0 Phyrexian artifact creature.",
+    app: "Automatic; the token's {2} ability is a button on its card sheet.",
+    engine: ["e:sunfall", "e:transform"],
+  },
+  morph: {
+    rules:
+      "You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.",
+    app: "The cast sheet lists the face-down cast next to the normal one (`Cast.morph`). Face down it is a nameless 2/2 for everyone; only its owner's sheet names the card, and offers the morph cost as an ability. Turning it face up uses the stack here.",
+    engine: ["f:morph", "e:faceUp"],
+  },
+  transform: {
+    rules: "Turn a double-faced permanent over to its other face. It keeps its counters, damage and attachments.",
+    app: "Automatic, or an ability on the card sheet when it has a cost (an Incubator's {2}).",
+    engine: ["e:transform"],
+  },
   demonstrate: {
     rules:
       "When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies.",
@@ -956,11 +1001,19 @@ export const CONCEPTS: Concept[] = [
   },
   {
     group: "Game concepts",
+    name: "Poison counters",
+    test: /poison counter|\btoxic\b/i,
+    rules: "A player with ten or more poison counters loses the game.",
+    app: "A skull pill beside the graveyard counts them, and the seat sheet says how many it takes to lose. Proliferate can choose a player who has some.",
+    engine: ["f:toxic"],
+  },
+  {
+    group: "Game concepts",
     name: "Phasing",
     test: /phases? out/i,
     rules:
       "A phased-out permanent is treated as though it doesn't exist until its controller's next untap step.",
-    app: AUTO,
+    app: 'Phased-out permanents leave the board, with what is attached to them. A "PH" pill beside the graveyard counts them and the seat sheet lists them; they return before that player untaps.',
     engine: ["e:phaseOutTarget"],
   },
   {
