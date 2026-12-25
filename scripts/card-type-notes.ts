@@ -57,6 +57,7 @@ export const PHONE: { title: string; card: string; keys: string[]; short: string
   { title: "asks before Ruin Grinder discards the hand", card: "Ruin Grinder", keys: ["wheelMay"], short: "Ruin Grinder" },
   { title: "Misleading Signpost ", card: "Misleading Signpost", keys: ["redirect", "t:etb"], short: "Misleading Signpost" },
   { title: "puts the two chosen cards of Dig Through Time", card: "Dig Through Time", keys: ["dig"], short: "Dig Through Time" },
+  { title: "Hardened Scales adds a counter to what Scholar", card: "Hardened Scales", keys: ["extraCounter"], short: "Hardened Scales" },
   { title: "names ${kind} counters", card: "Dragon's Hoard", keys: [], short: "named counters" },
   { title: "names ${kind} counters", card: "Tome of Legends", keys: ["entersWith"], short: "named counters" },
 ];

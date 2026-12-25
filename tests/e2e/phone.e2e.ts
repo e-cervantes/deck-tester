@@ -760,6 +760,22 @@ describe('phone portrait UI', () => {
     });
   }
 
+  it('Hardened Scales adds a counter to what Scholar of New Horizons enters with', async () => {
+    // Counter Blitz in all four seats: our Hardened Scales is out and Scholar is in hand.
+    const { ctx, page, errors } = await openHandChoice(effectSave(30, 296, 'CounterBlitzFinalFantasyX_FIC'), 'Scholar of New Horizons');
+    await page.getByRole('button', { name: /^Cast/ }).first().tap({ timeout: 4000 });
+    expect(await actionAt(page, 296)).toMatchObject({ type: 'Cast', id: 31 });
+    const scholar = page.locator('.my-half [data-name="Scholar of New Horizons"]');
+    const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
+    if (await pass.isVisible()) await pass.tap();
+    await scholar.waitFor({ timeout: 8000 });
+    expect(await scholar.innerText()).toContain('+2');
+    await scholar.tap();
+    expect(await page.getByTestId('now').innerText()).toContain('+1/+1 counters');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('confirms Equip on the selected creature when there are multiple targets', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => {

@@ -1086,6 +1086,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     to = 'command';
   }
   p[to].push(id);
+  if (to !== 'battlefield') o.bonusCounters = undefined;
   if (backToHand && to === 'graveyard' && removeIfIn(p.graveyard, id)) {
     p.hand.push(id);
     log(s, `${o.def.name} returns to its owner's hand`);
@@ -1117,8 +1118,9 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
       p.etbThisTurn++;
       celebrate(s, p);
     }
-    if (o.def.entersCounters) o.counters += countOf(s, o.owner, o.def.entersCounters);
-    if (o.def.entersWith) o.counters += o.def.entersWith;
+    // Everything it enters with is put on it at once, so Hardened Scales adds to the total only once.
+    let enters = (o.def.entersCounters ? countOf(s, o.owner, o.def.entersCounters) : 0) + (o.def.entersWith ?? 0) + (o.bonusCounters ?? 0);
+    o.bonusCounters = undefined;
     for (const sid of p.battlefield) {
       if (sid === id) continue;
       const src = obj(s, sid);
@@ -1130,8 +1132,9 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
         for (const xid of p.battlefield) if (xid !== id && matches(s, obj(s, xid), eb.filter, src)) n++;
         n *= eb.n;
       }
-      o.counters += n;
+      enters += n;
     }
+    addCounters(s, o, enters);
     for (const t of o.def.triggers ?? []) {
       if (t.on !== 'etb') continue;
       if (t.cond?.kicked && !o.kicked) continue;
@@ -5148,14 +5151,12 @@ export function applyAction(
         // Cards from the hand onto the battlefield, or from the graveyard into the hand.
         for (const id of a.chosen) {
           if (!removeIfIn(asker[a.zone], id)) continue;
-          place(s, id, a.what === 'toBattlefield' ? 'battlefield' : 'hand', a.zone);
           const put = obj(s, id);
+          if (a.what === 'toBattlefield' && a.bonus && isCreature(put)) put.bonusCounters = a.bonus;
+          place(s, id, a.what === 'toBattlefield' ? 'battlefield' : 'hand', a.zone);
           if (a.what === 'toBattlefield' && onBattlefield(s, put)) {
             if (a.tapped) put.tapped = true;
-            if (a.bonus) {
-              if (isCreature(put)) addCounters(s, put, a.bonus, asker.id);
-              else if (subs(put).includes('Spacecraft')) addCharge(s, put, a.bonus);
-            }
+            if (a.bonus && !isCreature(put) && subs(put).includes('Spacecraft')) addCharge(s, put, a.bonus);
             if (a.farragut) {
               put.tempKeywords = [...put.tempKeywords, 'haste'];
               s.bottoms = [...(s.bottoms ?? []), id];
@@ -5839,8 +5840,14 @@ function resolveTop(s: GameState): void {
       spellAway(s, item, o, true);
     } else {
       o.wasCast = true;
+      const extra = (o.bonusCounters ?? 0) + (o.def.xCounters ? (item.x ?? 0) : 0);
+      const theirs = o.owner !== item.controller;
+      o.bonusCounters = theirs ? undefined : extra;
       place(s, id, 'battlefield', 'stack');
-      if (o.owner !== item.controller) gainControl(s, o, item.controller);
+      if (theirs) {
+        gainControl(s, o, item.controller);
+        if (onBattlefield(s, o)) addCounters(s, o, extra, item.controller);
+      }
       if (item.enterTapped) o.tapped = true;
       if (onBattlefield(s, o)) {
         if (item.haste) o.tempKeywords = [...o.tempKeywords, 'haste'];
@@ -5857,13 +5864,8 @@ function resolveTop(s: GameState): void {
       if (item.fromGy && o.def.type === 'creature') fireOn(s, item.controller, 'gyEnter', id, undefined, o);
       if (o.def.enchantOpponent && item.target?.t === 'player') o.enchantedPlayer = item.target.id;
       if (o.def.attach && item.target?.t === 'object') o.attachedTo = item.target.id;
-      if (o.def.xCounters && item.x) o.counters += item.x;
       if (o.def.entersCharge === 'x' && item.x) addCharge(s, o, item.x);
       if (item.x) o.xPaid = item.x;
-      if (o.bonusCounters) {
-        addCounters(s, o, o.bonusCounters, item.controller);
-        o.bonusCounters = undefined;
-      }
       // Altered Ego: its controller chooses the creature it copies (or none).
       if (o.def.enterAsCopy && onBattlefield(s, o)) {
         const lim = o.def.copyOf;
@@ -6989,8 +6991,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'returnSelf': {
         const src = s.objects[item.source];
         if (!src || !player(s, src.owner).graveyard.includes(src.id)) break;
+        src.bonusCounters = e.counters;
         move(s, src.id, 'graveyard', 'battlefield');
-        src.counters += e.counters;
         if (e.tapped) src.tapped = true;
         if (e.attacking && s.combat?.attackers.length) {
           src.tapped = true;
@@ -10508,8 +10510,8 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       if (c && onBattlefield(s, c)) {
         move(s, c.id, 'battlefield', 'graveyard');
         if (me.graveyard.includes(c.id)) {
+          c.bonusCounters = 3;
           move(s, c.id, 'graveyard', 'battlefield');
-          if (onBattlefield(s, c)) addCounters(s, c, 3, me.id);
         }
       }
       setMonarch(s, me.id);

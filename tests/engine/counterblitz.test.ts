@@ -75,6 +75,45 @@ describe('Counter Blitz: counters', () => {
     expect(s.objects[theirs]!.grantKw ?? []).not.toContain('trample');
   });
 
+  it('Hardened Scales adds one to everything a creature enters with, once for each Scales', () => {
+    const enter = (name: string, lands: string[], scales: number, x?: number, tromell = false, seat = 0) => {
+      let s = blankGame();
+      for (let i = 0; i < scales; i++) give(s, seat, card('Hardened Scales'), 'battlefield');
+      if (tromell) give(s, 0, card("Tromell, Seymour's Butler"), 'battlefield');
+      const id = give(s, 0, card(name), 'hand');
+      giveLands(s, 0, lands as Parameters<typeof giveLands>[2]);
+      s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === id && (x === undefined || a.x === x))));
+      return s.objects[id]!.counters;
+    };
+    const w = (n: number) => Array(n).fill('W') as string[];
+    expect([0, 1, 2].map((n) => enter('Scholar of New Horizons', w(2), n))).toEqual([1, 2, 3]);
+    expect([0, 1, 2].map((n) => enter('Rampant Rejuvenator', ['G', 'G', 'G', 'G'], n))).toEqual([2, 3, 4]);
+    expect([0, 1, 2].map((n) => enter('Walking Ballista', w(4), n, 2))).toEqual([2, 3, 4]);
+    // Tromell's counter comes in the same event, so one Scales still adds one.
+    expect([0, 1].map((n) => enter('Walking Ballista', w(4), n, 2, true))).toEqual([3, 4]);
+    // An opponent's Scales does nothing for you.
+    expect(enter('Walking Ballista', w(4), 1, 2, false, 1)).toBe(2);
+  });
+
+  it('Hardened Scales counts for a creature that returns with a counter (undying), and Yuna’s two extra', () => {
+    let s = blankGame();
+    give(s, 0, card('Hardened Scales'), 'battlefield');
+    const id = give(s, 0, { ...creature('Undying Bear', 2, 2), undying: true }, 'battlefield');
+    s = act(s, { type: 'PassMain' });
+    s.objects[id]!.damage = 5;
+    s = resolveAll(act(s, legalActions(s)[0]!));
+    expect(s.players[0]!.battlefield).toContain(id);
+    expect(s.objects[id]!.counters).toBe(2);
+
+    s = blankGame();
+    give(s, 0, card('Hardened Scales'), 'battlefield');
+    s.players[0]!.grandSummon = { turn: s.turn, n: 1 };
+    const bear = give(s, 0, creature('Bear', 2, 2, { cost: { generic: 1 } }), 'hand');
+    giveLands(s, 0, ['G']);
+    s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === bear)));
+    expect(s.objects[bear]!.counters).toBe(3);
+  });
+
   it('Inexorable Tide proliferates on each spell; Path to Exile gives the exiled creature’s controller a tapped basic', () => {
     let s = blankGame();
     give(s, 0, card('Inexorable Tide'), 'battlefield');
