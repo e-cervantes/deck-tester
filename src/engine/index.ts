@@ -34,6 +34,7 @@ export {
   isCreature,
   isArtifact,
   wardPayable,
+  manaValue,
 } from './game';
 export { checkInvariants } from './invariants';
 export { randomBot } from './bot';

@@ -220,7 +220,9 @@ function scoreWindowAbility(s: GameState, a: Extract<Action, { type: 'Activate' 
 function mainPhase(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const p = s.players[me] as Player;
 
-  const lands = actions.filter((a): a is Extract<Action, { type: 'PlayLand' }> => a.type === 'PlayLand');
+  // A bounce land with no other land out would only return itself.
+  const landOut = p.battlefield.some((id) => obj(s, id).def.type === 'land');
+  const lands = actions.filter((a): a is Extract<Action, { type: 'PlayLand' }> => a.type === 'PlayLand' && (landOut || !bounces(faceOf(s, a))));
   if (lands.length) return bestLand(s, p, lands);
 
   let best: Action | null = null;
@@ -239,6 +241,8 @@ function mainPhase(s: GameState, actions: Action[], me: number, level: BotLevel)
 export function scoreMain(s: GameState, a: Action, me: number, level: BotLevel): number {
   return a.type === 'Cast' ? scoreCast(s, a, me, level) : a.type === 'Activate' ? scoreActivate(s, a, me, level) : 0;
 }
+
+const bounces = (d: CardDef): boolean => !!d.triggers?.some((t) => t.on === 'etb' && t.effects.some((e) => e.k === 'returnOwn'));
 
 function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayLand' }>[]): Action {
   const needs: Record<string, number> = {};
@@ -405,6 +409,10 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
   if (ab.loyalty !== undefined) return scoreLoyalty(s, a, ab, o, me, level);
+  if (ab.sacCreature?.permanent || eff.some((e) => ['tokensOfSubject', 'copyCard', 'revealUntil', 'untapTarget', 'pump'].includes(e.k))) {
+    const own = scoreArtifactCost(s, a, ab, o, p, me);
+    if (own !== null) return own;
+  }
   if (eff.some((e) => e.k === 'ramp')) return 10;
   if (eff.some((e) => e.k === 'draw')) return lands >= 6 || o.def.mana ? (ab.sacrifice && o.def.mana && lands < 6 ? -1 : 3) : 3.5;
   if (eff.some((e) => e.k === 'damage')) {
@@ -422,6 +430,26 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
     return -1;
   }
   if (eff.some((e) => e.k === 'counters')) return 3;
+  return -1;
+}
+
+/** Abilities that give up an artifact, copy a card from the graveyard or untap a creature (Lorehold Legacies). Null: score it like any other. */
+function scoreArtifactCost(s: GameState, a: Extract<Action, { type: 'Activate' }>, ab: NonNullable<CardDef['activated']>[number], o: GameObject, p: Player, me: number): number | null {
+  const eff = ab.effects;
+  const target = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+  if (eff.some((e) => e.k === 'tokensOfSubject')) return a.from !== undefined ? 5 + mv(obj(s, a.from).def) * 0.5 : -1;
+  if (eff.some((e) => e.k === 'copyCard')) return target && s.step === 'main1' ? 4 + creatureValue(s, target) * 0.3 : -1;
+  // A creature that taps for an ability, not one that merely attacked.
+  if (eff.some((e) => e.k === 'untapTarget')) return target && target.owner === me && target.tapped && target.def.activated?.some((x) => x.tap && !x.sacrifice) ? 3 : -1;
+  // Hellkite Igniter: X is the number of artifacts, so only with enough of them.
+  if (!ab.sacCreature?.permanent) return eff.some((e) => e.k === 'pump' && e.xFrom) && s.step === 'main1' && !o.tapped && p.battlefield.filter((id) => isArtifact(obj(s, id).def)).length >= 3 ? 2.5 : null;
+  if (a.sac === undefined || a.sac === a.id) return -1;
+  const fuel = obj(s, a.sac);
+  const paid = fuel.isToken ? 1 : mv(fuel.def) + 1;
+  if (eff.some((e) => e.k === 'revealUntil')) return paid <= 2 && p.life > 12 && p.library.length > 10 ? 4 : -1;
+  const dmg = ab.sacCreature.mv ? mv(fuel.def) : 0;
+  if (dmg && a.target?.t === 'player') return a.target.id !== me && (s.players[a.target.id] as Player).life <= dmg ? 9 : -1;
+  if (dmg && target && target.owner !== me && !isArtifact(target.def) && dmg >= toughness(s, target)) return creatureValue(s, target) > paid * 2 ? 3 : -1;
   return -1;
 }
 

@@ -23,6 +23,7 @@ import {
   type Trigger,
   type TriggerOn,
 } from '../engine/types';
+import { strixhavenEffect, strixhavenLine } from './strixhaven';
 
 /** The subset of an MTGJSON card object that we read. */
 export interface RawCard {
@@ -676,7 +677,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim());
+  const half = halfText(text.trim()) ?? strixhavenEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -809,6 +810,7 @@ function parseTriggerHead(line: string): TriggerHead | null {
   let m: RegExpExecArray | null;
   if ((m = /^[Ww]henever (~ or another|another|a) creature you control dies, ?/.exec(line))) return { trig: { on: 'anyDies', yours: true, ...(m[1] === 'another' ? { notSelf: true } : {}) }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever you cast an instant or sorcery spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { typeAny: ['instant', 'sorcery'] } }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever you cast or copy an instant or sorcery spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { typeAny: ['instant', 'sorcery'] }, magecraft: true }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever you cast an Aura, Equipment, or Vehicle spell, ?/.exec(line))) return { trig: { on: 'cast', filter: { subtypeAny: ['Aura', 'Equipment', 'Vehicle'] } }, rest: line.slice(m[0].length) };
   const SUB = '([A-Z][a-z]+)';
   if ((m = /^[Aa]t the beginning of your upkeep, if you control (six|seven|five) or more lands, ?/.exec(line))) {
@@ -1138,7 +1140,7 @@ function costTokens(cost: string): CostInfo | null {
   const { cost: mana, approx, hasX, xCount } = parseManaCost(symbols.join(''));
   if (approx || (hasX && xCount !== 1)) return null;
   if (hasX) extras.xCost = true;
-  const empty = mana.generic === 0 && COLORS.every((c) => !mana[c]);
+  const empty = mana.generic === 0 && !mana.hybrid && COLORS.every((c) => !mana[c]);
   return { tap, sac, mana: empty ? null : mana, extras };
 }
 
@@ -1558,6 +1560,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
 
     if (faceLine(line, def, triggers, activated)) continue;
+    if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
@@ -3617,7 +3620,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Whenever you cast or copy an instant or sorcery spell, draw a card\.?$/i.test(line)) {
-      triggers.push({ on: 'cast', filter: { typeAny: ['instant', 'sorcery'] }, effects: [{ k: 'draw', n: 1 }] });
+      triggers.push({ on: 'cast', filter: { typeAny: ['instant', 'sorcery'] }, magecraft: true, effects: [{ k: 'draw', n: 1 }] });
       continue;
     }
     if (/^Delve$/i.test(line)) {

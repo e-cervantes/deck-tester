@@ -52,7 +52,7 @@ export function groupCopies(stacks: Stack[]): Stack[] {
 
 /** What a generic 'cards' ask is for, by its goal. */
 const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
-  celes: 'Discard any number of cards from your hand, then draw that many.',
+  celes: 'Discard the cards you choose from your hand, then draw that many.',
   throw: 'You may sacrifice another nonland permanent. If you do, draw two cards and each opponent loses life equal to its mana value.',
   rejoin: 'Choose a creature card in their graveyard that no one has chosen yet. Each chosen card returns to the battlefield.',
   tragic: 'Choose the permanent of this kind this player keeps. Every other nonland permanent is sacrificed.',
@@ -97,6 +97,7 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   unstash: 'Put an exiled card into its owner\'s graveyard. A land makes a Treasure; another card makes a 2/2 Rogue.',
   gyExile: 'Exile the graveyards of the players you choose.',
   pumpPick: 'Choose the creatures that get the bonus until end of turn.',
+  returnOwn: 'Choose the land you control to return to its owner\'s hand.',
   bontu: 'Sacrifice any number of other permanents. You draw that many cards.',
   dragonAttack: 'You may put the Dragon you choose onto the battlefield tapped and attacking.',
   destroyOne: 'Choose the artifact to destroy.',
@@ -136,6 +137,7 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   topLandIn: ['The top card of your library is a land. Put it onto the battlefield tapped?', 'Put it there'],
   topToHand: ['The top card of your library is of the chosen type. Reveal it and put it into your hand?', 'Take it'],
   enchantPlayer: ['Attach this to the player who attacks you?', 'Attach it'],
+  demonstrate: ['Demonstrate: copy this spell? If you do, an opponent you choose copies it too.', 'Copy it'],
   copySpell: ['Copy the spell? You may do this once each turn.', 'Copy it'],
   uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
   belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
@@ -188,6 +190,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
     case 'redirect': return `Choose what ${subject ?? 'the creature'} attacks.`;
+    case 'demonstrateTo': return 'Demonstrate: choose the opponent who also copies the spell.';
     case 'giftTo': return 'Gift: choose the opponent who draws a card.';
     case 'drawUpTo': return 'You may draw up to two cards.';
     case 'myriad': return 'Myriad: choose what the token copy attacks, or make no token.';
