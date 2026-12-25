@@ -713,8 +713,24 @@ describe('phone portrait UI', () => {
     await ctx.close();
   });
 
+  it('says that a goaded creature must attack, and lets it', async () => {
+    // Klingon Fury in all four seats: our goaded Galvanizing Tenor has to attack somebody.
+    const { ctx, page, errors } = await resumePhoneGame(8, 182, 'KlingonFury_TRC');
+    const says = page.getByTestId('must-attack');
+    await says.waitFor({ timeout: 5000 });
+    expect(await says.innerText()).toContain('Galvanizing Tenor must attack');
+    expect(await page.getByRole('button', { name: /Done attacking|Skip attack/ }).count()).toBe(0);
+    await page.getByTestId('primary-must-attack').tap();
+    await page.getByRole('dialog').getByRole('button', { name: /^Attack Bot 2/ }).tap();
+    expect(await actionAt(page, 182)).toMatchObject({ type: 'Attack', id: 16, target: 2 });
+    await page.getByRole('button', { name: 'Done attacking', exact: true }).waitFor({ timeout: 5000 });
+    expect(await says.count()).toBe(0);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('marks a spell copy on the stack and in the card sheet', async () => {
-    const { ctx, page, errors } = await resumePhoneGame(3, 368, 'TheFantasticFour_MSC');
+    const { ctx, page, errors } = await resumePhoneGame(57, 390, 'TheFantasticFour_MSC');
     const badge = page.getByTestId('stack-copy');
     await badge.waitFor({ timeout: 5000 });
     expect(await badge.innerText()).toBe('Spell copy');
@@ -1658,14 +1674,14 @@ describe('phone portrait UI', () => {
 
   it('Bojuka Bog offers every player, yourself included', async () => {
     // Wretched Ranks in all four seats: our Bojuka Bog's trigger waits for its target.
-    const { page, clean } = await openLands(effectSave(4, 360, 'WretchedRanks_FDC'));
+    const { page, clean } = await openLands(effectSave(4, 315, 'WretchedRanks_FDC'));
     const choice = page.getByTestId('target-choice');
     await choice.waitFor({ timeout: 5000 });
     const options = choice.locator('button.primary');
     expect(await options.count()).toBe(4);
     await options.filter({ hasText: /you/i }).first().tap();
     await page.waitForTimeout(300);
-    expect(await actionAt(page, 360)).toMatchObject({ type: 'ChooseTarget', target: { t: 'player', id: 0 } });
+    expect(await actionAt(page, 315)).toMatchObject({ type: 'ChooseTarget', target: { t: 'player', id: 0 } });
     await clean();
   });
 

@@ -1,4 +1,4 @@
-import type { Activated, CardDef, CardFilter, Color, Cost, Effect, ManaSource, TargetSpec, Trigger } from '../engine';
+import type { Ability, Activated, CardDef, CardFilter, Color, Cost, Effect, ManaSource, TargetSpec, Trigger } from '../engine';
 
 /** What a line adds to: the card being compiled, its triggers and activated abilities, and its mana ability. */
 export interface LineOut {
@@ -19,14 +19,27 @@ const permanentCard = (maxMv: number): CardFilter => ({ maxMv, notSubtype: 'Aura
 const SCALELORD: Trigger = { on: 'attacks', mvUpToPower: true, target: 'graveyardPermanent', effects: [{ k: 'reanimate' }] };
 const cost = (generic: number, colors: Partial<Record<Color, number>> = {}): Cost => ({ generic, ...colors });
 
+const INSTANTS: CardFilter = { typeAny: ['instant', 'sorcery'] };
+/** Blue and red Elemental creature tokens. */
+const elemental = (n: number, size: number, more: Partial<Extract<Effect, { k: 'token' }>> = {}): Effect => ({ k: 'token', n, power: size, toughness: size, name: 'Elemental', colors: ['U', 'R'], ...more });
+type ExtraTarget = NonNullable<Ability['extraTargets']>[number];
+/** `n` more different targets of the same kind, chosen after casting. */
+const more = (n: number, t: Omit<ExtraTarget, 'distinct'>): ExtraTarget[] => Array.from({ length: n }, () => ({ ...t, distinct: true }));
+/** The same effect on the first target and on each of `n` more (`first: false`: there is no first one). */
+const onEach = (n: number, e: Effect, first = true): Effect[] => [...(first ? [-1] : []), ...Array.from({ length: n }, (_, k) => k)].flatMap((pick) => [{ k: 'modeTarget' as const, pick, n: 1 }, e]);
+
 /** Effect texts of the same decks that are used inside modes and triggers. */
-export function strixhavenEffect(text: string): { target?: TargetSpec; targetFilter?: CardFilter; effects: Effect[] } | null {
+export function strixhavenEffect(text: string): { target?: TargetSpec; targetFilter?: CardFilter; extraTargets?: Ability['extraTargets']; effects: Effect[] } | null {
   const t = text.trim().replace(/\.$/, '');
   if (/^Permanents you control gain indestructible until end of turn$/i.test(t)) return { effects: [{ k: 'indestructibleAll' }] };
   if (/^Each opponent sacrifices a nontoken artifact of their choice$/i.test(t)) return { effects: [{ k: 'oppsSacrifice', filter: { artifact: true, nontoken: true } }] };
   if (/^Return target artifact or creature card with mana value 2 or less from your graveyard to the battlefield$/i.test(t)) return { target: 'ownGraveyardCard', targetFilter: { maxMv: 2, or: [ARTIFACT, { type: 'creature' }] }, effects: [{ k: 'reanimate' }] };
   if (/^Creatures you control get \+1\/\+1 and gain trample until end of turn$/i.test(t)) return { effects: [{ k: 'pumpAll', power: 1, toughness: 1, keywords: ['trample'] }] };
   if (/^Each player discards their hand, then draws seven cards$/i.test(t)) return { effects: [{ k: 'wheel' }] };
+  if (/^Target player draws two cards, then discards two cards$/i.test(t)) return { target: 'player', effects: [{ k: 'draw', n: 2, who: 'target' }, { k: 'discard', n: 2, who: 'target' }] };
+  if (/^Target player creates a Treasure token$/i.test(t)) return { target: 'player', effects: [{ k: 'treasure', n: 1, who: 'targetOwner' }] };
+  if (/^~ deals 1 damage to each of one or two targets$/i.test(t)) return { target: 'any', extraTargets: more(1, { target: 'any', kind: 'target creature, player or planeswalker', friendly: false, upTo: true }), effects: onEach(1, { k: 'damage', n: 1 }) };
+  if (/^Create a token that's a copy of target creature you control\. That token gains haste until end of turn$/i.test(t)) return { target: 'ownCreature', effects: [{ k: 'copyToken', mods: {}, haste: true }] };
   return null;
 }
 
@@ -144,6 +157,59 @@ export function strixhavenLine(line: string, out: LineOut): boolean {
   else if (/^At the beginning of your upkeep, you may return ~ from your graveyard to your hand$/.test(l)) triggers.push({ on: 'upkeep', fromGraveyard: true, effects: [{ k: 'toHandSelf', may: true }] });
   else if (/^\{2\}, Exile ~: Shuffle any number of target cards from your graveyard into your library$/.test(l)) activated.push({ tap: false, mana: cost(2), exileSelf: true, effects: [{ k: 'loamSelf' }] });
   else if (isLand && /^\{W\}, \{T\}: Put target card from your graveyard on the bottom of your library\. Activate only if you control two or more white permanents$/.test(l)) activated.push({ tap: true, mana: cost(0, { W: 1 }), cond: { whitePermanents: 2 }, target: 'ownGraveyardCard', effects: [{ k: 'bottomCard' }] });
+
+  // Prismari Artistry
+  else if (/^At the beginning of combat on your turn, if you've cast an instant or sorcery spell this turn, create an X\/X blue and red Elemental creature token with flying and haste, where X is the greatest mana value among instant and sorcery spells you've cast this turn$/.test(l)) triggers.push({ on: 'combatStart', cond: { instantCast: true }, effects: [elemental(1, 0, { ptFrom: { of: 'greatestInstantMv' }, keywords: ['flying', 'haste'] })] });
+  else if (/^Whenever you cast an instant or sorcery spell, ~ becomes a copy of up to one target nonlegendary creature you control until end of turn, except it has myriad$/.test(l)) triggers.push({ on: 'cast', filter: INSTANTS, target: 'otherOwnCreature', targetFilter: { nonlegendary: true }, mayTarget: true, effects: [{ k: 'mirrorMyriad' }] });
+  else if (/^When ~ enters and whenever one or more creature tokens you control deal combat damage to a player, ~ becomes prepared$/.test(l)) triggers.push({ on: 'etb', effects: [{ k: 'prepare' }] }, { on: 'combatDamage', filter: { token: true }, once: true, effects: [{ k: 'prepare' }] });
+  else if (isSpell && /^Create a token that's a copy of target creature you control\. That token gains haste until end of turn$/.test(l)) spell([{ k: 'copyToken', mods: {}, haste: true }], 'ownCreature');
+  else if (isSpell && /^Exile the top four cards of your library in a face-down pile, then exile the top four cards of your library in a face-up pile\. An opponent chooses one of those piles\. Put that pile into your graveyard\. Look at the cards in the other pile\. You may cast a spell from among them without paying its mana cost\. Put the rest into your hand$/.test(l)) spell([{ k: 'piles' }, { k: 'pilePick' }]);
+  else if (/^Whenever you cast an instant or sorcery spell with mana value 5 or greater from your hand, ~ becomes prepared$/.test(l)) triggers.push({ on: 'cast', filter: INSTANTS, minSpellMv: 5, castFromHand: true, effects: [{ k: 'prepare' }] });
+  else if (/^Whenever you cast an instant or sorcery spell with mana value 5 or greater, create a token that's a copy of ~$/.test(l)) triggers.push({ on: 'cast', filter: INSTANTS, minSpellMv: 5, effects: [{ k: 'copySelf' }] });
+  else if (/^\{2\}\{U\}: Creatures named ~ can't be blocked this turn$/.test(l)) activated.push({ tap: false, mana: cost(2, { U: 1 }), effects: [{ k: 'unblockNamed', name: def.name }] });
+  else if (/^~ costs \{1\} less to cast for each instant and sorcery card in your graveyard$/.test(l)) def.selfReduce = { count: { of: 'graveyard', filter: INSTANTS }, per: 1 };
+  else if (isSpell && /^For each opponent, create two 3\/3 blue and red Elemental creature tokens with flying that attack that opponent this turn if able\. They gain haste until end of turn$/.test(l)) spell([{ k: 'flocking' }]);
+  else if (/^Whenever you cast an instant or sorcery spell, create a 1\/1 blue and red Elemental creature token\. If that spell's mana value is 5 or greater, create three of those tokens instead$/.test(l)) triggers.push({ on: 'cast', filter: INSTANTS, xSpell: 'mv', effects: [{ k: 'ifX', min: 5, then: [elemental(3, 1)], otherwise: [elemental(1, 1)] }] });
+  else if (/^Whenever you cast an instant or sorcery spell, ~ gets \+X\/\+0 until end of turn, where X is that spell's mana value$/.test(l)) triggers.push({ on: 'cast', filter: INSTANTS, xSpell: 'mv', effects: [{ k: 'pump', power: 0, toughness: 0, powerOnly: true, byX: 1 }] });
+  else if (/^Whenever ~ attacks, exile up to one target instant or sorcery card from your graveyard and copy it\. You may cast the copy without paying its mana cost$/.test(l)) triggers.push({ on: 'attacks', target: 'ownGraveyardCard', targetFilter: INSTANTS, mayTarget: true, effects: [{ k: 'exileCopyCast' }] });
+  else if (/^Whenever an opponent draws their second card each turn, you draw a card$/.test(l)) triggers.push({ on: 'oppDraw', cond: { theirSecondDraw: true }, effects: [{ k: 'draw', n: 1 }] });
+  else if (/^At the beginning of combat on your turn, populate\. The token created this way gains haste\. Sacrifice it at the beginning of the next end step$/.test(l)) triggers.push({ on: 'combatStart', effects: [{ k: 'populate' }] });
+  else if (/^If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time$/.test(l)) def.prodigyDouble = true;
+  else if (/^If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/.test(l)) def.veyranDouble = true;
+  else if (/^Whenever a creature token you control deals combat damage to a player, draw a card$/.test(l)) triggers.push({ on: 'combatDamage', filter: { token: true }, effects: [{ k: 'draw', n: 1 }] });
+  else if (isSpell && /^Create a token that's a copy of target permanent you control$/.test(l)) spell([{ k: 'copyToken', mods: {} }], 'ownPermanent');
+  else if (/^\{2\}\{U\}, Sacrifice ~: When you next cast an instant or sorcery spell this turn, copy it for each time you've cast your commander from the command zone this game\. You may choose new targets for the copies$/.test(l)) activated.push({ tap: false, sacrifice: true, mana: cost(2, { U: 1 }), effects: [{ k: 'copyNextSpell' }] });
+  else if (isSpell && /^Shuffle your library, then reveal cards from the top of it until you reveal a nonland card\. Exile that card and put the rest on the bottom of your library in a random order\. You may cast the exiled card without paying its mana cost$/.test(l)) spell([{ k: 'creativeTechnique' }]);
+  else if (isSpell && /^Shuffle your library\. As many times as you choose, you may exile the top card of your library\. If the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs$/.test(l)) spell([{ k: 'calamity' }]);
+  else if (/^Whenever ~ attacks or becomes the target of a spell, create a Treasure token$/.test(l)) for (const on of ['attacks', 'spellTargeted'] as const) triggers.push({ on, effects: [{ k: 'treasure', n: 1 }] });
+  else if (/^Treasures you control have "\{T\}, Sacrifice (?:~|this token|this artifact): Add two mana of any one color\."$/.test(l)) def.richTreasures = true;
+  else if (/^Whenever you cast a noncreature spell, create an X\/X red Dragon Illusion creature token with flying and haste, where X is the amount of mana spent to cast that spell\. Exile that token at the beginning of the next end step$/.test(l)) triggers.push({ on: 'cast', filter: { notType: 'creature' }, xSpell: 'spent', effects: [{ k: 'token', n: 1, power: 0, toughness: 0, ptX: true, name: 'Dragon Illusion', subtypes: ['Dragon', 'Illusion'], colors: ['R'], keywords: ['flying', 'haste'], exileStep: true }] });
+  else if (/^Whenever a player casts an instant or sorcery spell that targets only ~, that player copies that spell for each other creature they control that the spell could target\. Each copy targets a different one of those creatures$/.test(l)) triggers.push({ on: 'onlyTargeted', effects: [{ k: 'mirrorwing' }] });
+  else if (/^At the beginning of your upkeep, each player exiles cards from the top of their library until they exile a nonland card\. An opponent chooses a nonland card exiled this way\. You may cast up to two spells from among the other cards exiled this way without paying their mana costs$/.test(l)) triggers.push({ on: 'upkeep', effects: [{ k: 'plarggExile' }, { k: 'plarggPick' }] });
+  else if (/^Whenever ~ attacks, for each creature token you control that entered this turn, create a tapped and attacking token that's a copy of that token\. At the beginning of the next end step, sacrifice those tokens$/.test(l)) triggers.push({ on: 'attacks', effects: [{ k: 'stormsinger' }] });
+  else if (/^At the beginning of combat on your turn, create X tokens that are copies of another target creature you control, where X is one plus the number of instant and sorcery spells you've cast this turn\. They gain haste\. Exile them at the beginning of the next end step$/.test(l)) triggers.push({ on: 'combatStart', target: 'otherOwnCreature', effects: [{ k: 'copyToken', mods: { exileEnd: true }, haste: true, onePlus: { of: 'instantsCast' } }] });
+  else if (isSpell && /^Add \{R\} for each card in target opponent's hand\. Until end of turn, you don't lose this mana as steps and phases end\. Exile ~ with three time counters on it$/.test(l)) {
+    spell([{ k: 'refrain' }, { k: 'resuspend', time: 3 }], 'opponent');
+    def.resolveTo = 'exile';
+  } else if (isSpell && /^Exile target instant or sorcery card from your graveyard\. Creatures you control get \+X\/\+0 until end of turn, where X is that card's mana value\. Whenever a creature you control deals combat damage to a player this turn, copy the exiled card\. You may cast the copy without paying its mana cost$/.test(l)) spell([{ k: 'surge' }], 'ownGraveyardCard', INSTANTS);
+  else if (isSpell && /^(?:Strive — )?~ costs \{2\}\{R\} more to cast for each target beyond the first$/.test(l)) def.strive = cost(2, { R: 1 });
+  else if (isSpell && /^Choose any number of target creatures you control\. For each of them, create a token that's a copy of that creature, except it has haste\. Exile those tokens at the beginning of the next end step$/.test(l)) spell([{ k: 'twinflame' }], 'ownCreature');
+  else if (isSpell && /^~ deals 6 damage to each of up to two target creatures and\/or planeswalkers$/.test(l)) def.spell = { effects: onEach(2, { k: 'damage', n: 6 }, false), extraTargets: more(2, { target: 'creatureOrWalker', kind: 'target creature or planeswalker', friendly: false, upTo: true }) };
+  else if (/^Creature tokens you control have haste$/.test(l)) (def.anthems ??= []).push({ power: 0, toughness: 0, filter: { token: true }, keywords: ['haste'] });
+  else if (/^At the beginning of combat on your turn, create a 2\/1 blue Phyrexian Myr artifact creature token\. Then you may choose a token you control\. If you do, each other token you control becomes a copy of that token$/.test(l)) triggers.push({ on: 'combatStart', effects: [{ k: 'token', n: 1, power: 2, toughness: 1, name: 'Phyrexian Myr', subtypes: ['Phyrexian', 'Myr'], artifact: true, colors: ['U'] }, { k: 'brudiclad' }] });
+  else if (/^Artifacts you control have "\{T\}: Add one mana of any color\. Spend this mana only to cast an instant or sorcery spell\."$/.test(l)) def.artifactSpellMana = true;
+  else if (isSpell && /^~ deals 4 damage divided as you choose among any number of targets\. Tap two target permanents\. Create a 4\/4 blue and red Elemental creature token\. Draw two cards$/.test(l)) def.spell = { effects: [{ k: 'divide', n: 4, max: 4, any: true, walkers: true, players: true }, ...onEach(2, { k: 'tapTarget' }, false), elemental(1, 4), { k: 'draw', n: 2 }], extraTargets: more(2, { target: 'permanent', kind: 'target permanent to tap', friendly: false }) };
+  else if (isSpell && /^\{U\/R\}\{U\/R\}, Discard ~: Create a Treasure token$/.test(l)) activated.push({ tap: false, fromHand: true, mana: { generic: 0, hybrid: [['U', 'R'], ['U', 'R']] }, effects: [{ k: 'treasure', n: 1 }] });
+  else if (isLand && /^\{T\}: Put a \+1\/\+1 counter on target creature\. Activate only as a sorcery and only if you've cast an instant or sorcery spell this turn$/.test(l)) activated.push({ tap: true, sorcery: true, cond: { instantCast: true }, target: 'creature', effects: [{ k: 'counters', n: 1 }] });
+  else if (isLand && /^\{U\}\{R\}: Until end of turn, ~ becomes a 2\/1 blue and red Elemental creature with "During your turn, (?:~|this creature) has first strike\." It's still a land$/.test(l)) activated.push({ tap: false, mana: cost(0, { U: 1, R: 1 }), effects: [{ k: 'animate', power: 2, toughness: 1, types: ['Elemental'], keywords: [], yourTurnKeywords: ['firstStrike'] }] });
+  else if (isSpell && /^Return six target nonland permanents to their owners' hands$/.test(l)) def.spell = { target: 'permanent', targetFilter: { notType: 'land' }, effects: onEach(5, { k: 'bounce' }), extraTargets: more(5, { target: 'permanent', targetFilter: { notType: 'land' }, kind: 'target nonland permanent', friendly: false }) };
+  else if (isSpell && /^Exile target artifact or creature\. Its controller creates a 4\/4 blue and red Elemental creature token$/.test(l)) spell([{ k: 'tokenForTarget', name: 'Elemental', power: 4, toughness: 4, colors: ['U', 'R'] }, { k: 'exile' }], 'permanent', { or: [ARTIFACT, { type: 'creature' }] });
+  else if (/^~ gets \+1\/\+0 for each artifact you control$/.test(l)) (def.anthems ??= []).push({ power: 1, toughness: 0, self: true, perCount: { of: 'permanents', filter: ARTIFACT } });
+  else if (isSpell && /^Retrace$/.test(l)) def.retrace = true;
+  else if (isSpell && /^~ deals X damage to each creature and planeswalker your opponents control, where X is the number of spells you've cast this turn$/.test(l)) spell([{ k: 'torrent' }]);
+  else if (/^\{2\}, Return ~ to its owner's hand: Copy target instant or sorcery spell you control\. You may choose new targets for the copy$/.test(l)) activated.push({ tap: false, returnSelf: true, mana: cost(2), target: 'ownInstantSpell', effects: [{ k: 'copyTargetSpell' }] });
+  else if (isLand && /^~ enters tapped unless you control three or more other Islands$/.test(l)) def.entersTappedUnless = { otherSubtype: { name: 'Island', n: 3 } };
+  else if (isLand && /^When ~ enters untapped, you may put target instant or sorcery card from your graveyard on top of your library$/.test(l)) triggers.push({ on: 'etb', cond: { untapped: true }, target: 'ownGraveyardCard', targetFilter: INSTANTS, mayTarget: true, effects: [{ k: 'topFromGy' }] });
   else return false;
   return true;
 }

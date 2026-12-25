@@ -156,6 +156,11 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
 function respond(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const pass = actions.find((a) => a.type === 'PassPriority') as Action;
   const top = s.stack[s.stack.length - 1];
+  if (top?.kind === 'spell' && top.controller === me) {
+    // Rootha, Mercurial Artist: copy the bot's own bigger spells.
+    const copy = actions.find((a) => a.type === 'Activate' && a.target?.t === 'item' && a.target.id === top.id && obj(s, a.id).def.activated?.[a.ability]?.effects.some((e) => e.k === 'copyTargetSpell'));
+    if (copy && mv(obj(s, top.objectId as number).def) >= 4 && kindOf(obj(s, top.objectId as number).def) !== 'wrath') return copy;
+  }
   if (!top || top.controller === me || top.kind !== 'spell') return pass;
   const spell = obj(s, top.objectId as number);
   const big = mv(spell.def) >= 3 || spell.isCommander || kindOf(spell.def) === 'wrath' || kindOf(spell.def) === 'removal';
@@ -294,6 +299,8 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   const cost = mv(d);
   // Exiling a graveyard (Jund Charm): never the bot's own.
   if (castEffects(base, a).some((e) => e.k === 'exileGraveyard') && a.target?.t === 'player' && a.target.id === me) return -1;
+  const own = scoreSpecial(s, a, d, me);
+  if (own !== null) return own;
 
   switch (kind) {
     case 'mana':
@@ -397,6 +404,52 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   }
 }
 
+/** Spells whose worth isn't in their kind (Prismari Artistry). Null: score it like any other. */
+function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef, me: number): number | null {
+  if (d.type !== 'instant' && d.type !== 'sorcery') return null;
+  const p = s.players[me] as Player;
+  const eff = d.spell?.effects ?? [];
+  const has = (k: string) => eff.some((e) => e.k === k);
+  const target = a.target?.t === 'object' ? s.objects[a.target.id] : undefined;
+  const foes = s.players.filter((q) => q.id !== me && !q.eliminated);
+  // Mirrorwing Dragon would copy a harmful spell onto the bot's own creatures.
+  if (target?.def.triggers?.some((t) => t.on === 'onlyTargeted') && ['removal', 'burn'].includes(kindOf(d)) && creaturesOf(s, me).length) return -1;
+  // Looting and Treasures aimed at a player: the bot itself.
+  if (a.target?.t === 'player' && a.target.id !== me && (kindOf(d) === 'ramp' || kindOf(d) === 'draw') && eff.some((e) => (e.k === 'draw' && e.who === 'target') || (e.k === 'treasure' && e.who === 'targetOwner'))) return -1;
+  if (!d.spell && d.triggers?.some((t) => t.on === 'cast' && t.castSelf && t.effects.some((e) => e.k === 'cascade'))) return 6;
+  if (d.spell?.extraTargets && !a.target && has('damage')) {
+    // Volcanic Salvo: at least one opposing creature worth killing.
+    const n = eff.find((e) => e.k === 'damage')?.n as number;
+    const best = Math.max(0, ...foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= n).map((c) => creatureValue(s, c)));
+    return best >= 7 ? 5 + best * 0.6 : -1;
+  }
+  if (has('bounce') && (d.spell?.extraTargets?.length ?? 0) >= 3) {
+    // Aether Gale: enough to send back without returning the bot's own.
+    const theirs = foes.flatMap((q) => q.battlefield).filter((id) => obj(s, id).def.type !== 'land').length;
+    return target && target.owner !== me && theirs > (d.spell?.extraTargets?.length ?? 0) ? 8 : -1;
+  }
+  if (has('tokenForTarget') && has('exile')) return target && target.owner !== me && (isCreature(target) ? creatureValue(s, target) : mv(target.def)) >= 12 ? 9 : -1;
+  if (has('copyToken') || has('twinflame')) {
+    if (!target || target.owner !== me || (has('twinflame') && s.step !== 'main1')) return -1;
+    // A second legendary permanent would only go to the graveyard.
+    if (target.def.legendary) return -1;
+    return 3.5 + (isCreature(target) ? creatureValue(s, target) : mv(target.def)) * 0.3;
+  }
+  if (has('surge')) return target && s.step === 'main1' && creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick).length >= 2 ? 4 + mv(target.def) : -1;
+  if (has('refrain')) {
+    const n = a.target?.t === 'player' ? (s.players[a.target.id] as Player).hand.length : 0;
+    return n >= 4 && p.hand.length >= 2 ? 4 + n * 0.3 : -1;
+  }
+  if (has('torrent')) {
+    const n = 1 + (p.spellsTurn?.turn === s.turn ? p.spellsTurn.n : 0);
+    const worth = foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= n).reduce((v, c) => v + creatureValue(s, c), 0);
+    return worth > 6 ? 5 + worth * 0.3 : -1;
+  }
+  if (has('flocking')) return s.step === 'main1' ? 10 : -1;
+  if (has('creativeTechnique') || has('piles') || has('calamity')) return 7;
+  return null;
+}
+
 function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, me: number, level: BotLevel): number {
   const o = obj(s, a.id);
   const ab = (o.def.activated as NonNullable<CardDef['activated']>)[a.ability] as NonNullable<CardDef['activated']>[number];
@@ -415,6 +468,15 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
   if (ab.levelTo !== undefined) return 4.5;
+  // Hall of Oracles, Leitmotif Composer, Thunderclap Drake, Magma Opus.
+  if (ab.cond?.instantCast && eff.some((e) => e.k === 'counters')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 3 + creatureValue(s, obj(s, a.target.id)) * 0.1 : -1;
+  const named = eff.find((e) => e.k === 'unblockNamed');
+  if (named?.k === 'unblockNamed') return s.step === 'main1' && s.unblockNamed?.turn !== s.turn && creaturesOf(s, me).some((c) => c.def.name === named.name && !c.tapped && !c.summoningSick) ? 4 : -1;
+  if (eff.some((e) => e.k === 'copyNextSpell')) {
+    const casts = [...p.command, ...p.battlefield, ...p.graveyard, ...p.exile, ...p.hand].map((id) => obj(s, id)).filter((c) => c.isCommander).reduce((n, c) => n + c.castCount, 0);
+    return casts > 0 && p.hand.some((id) => ['instant', 'sorcery'].includes(obj(s, id).def.type) && mv(obj(s, id).def) >= 3 && mv(obj(s, id).def) + 3 <= lands) ? 5 : -1;
+  }
+  if (ab.fromHand && eff.some((e) => e.k === 'treasure')) return lands < 5 && mv(o.def) > lands + 2 ? 2.5 : -1;
   if (eff.some((e) => e.k === 'encore')) return s.step === 'main1' ? 9 : -1;
   // Quintorius, Loremaster: a spell worth more than the Spirit it costs.
   if (eff.some((e) => e.k === 'playLinkedFree')) return a.target?.t === 'object' && a.sac !== undefined && a.sac !== a.id && mv(obj(s, a.target.id).def) >= 3 ? 4 : -1;

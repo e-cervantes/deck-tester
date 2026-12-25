@@ -195,6 +195,8 @@ const caseBlocks = new Map<string, string>();
 export function choiceOf(kind: string): string {
   // Asked as the trigger goes on the stack, not while it resolves.
   if (kind === "pickOne") return 'mode choice ("choose one")';
+  // Each of its copies already has its target.
+  if (kind === "mirrorwing") return "";
   const block = caseBlocks.get(kind);
   if (!block) return "";
   const qs = pushes(block);

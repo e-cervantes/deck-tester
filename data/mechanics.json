@@ -57,6 +57,10 @@
    "name": "Lorehold Spirit"
   },
   {
+   "id": "PrismariArtistry_SOC",
+   "name": "Prismari Artistry"
+  },
+  {
    "id": "CounterBlitzFinalFantasyX_FIC",
    "name": "Counter Blitz (FINAL FANTASY X)"
   },
@@ -216,9 +220,12 @@
    "name": "Cascade",
    "kind": "Keyword ability",
    "cards": [
-    "Into the Time Vortex"
+    "Into the Time Vortex",
+    "Throes of Chaos",
+    "Volcanic Torrent"
    ],
    "decks": [
+    "Prismari Artistry",
     "The Fantastic Four"
    ]
   },
@@ -377,6 +384,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -425,9 +433,11 @@
    "name": "Delve",
    "kind": "Keyword ability",
    "cards": [
-    "Dig Through Time"
+    "Dig Through Time",
+    "Treasure Cruise"
    ],
    "decks": [
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)"
    ]
   },
@@ -435,10 +445,13 @@
    "name": "Demonstrate",
    "kind": "Keyword ability",
    "cards": [
-    "Excavation Technique"
+    "Creative Technique",
+    "Excavation Technique",
+    "Replication Technique"
    ],
    "decks": [
-    "Lorehold Legacies"
+    "Lorehold Legacies",
+    "Prismari Artistry"
    ]
   },
   {
@@ -612,6 +625,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -715,6 +729,7 @@
     "Lorehold Archivist // Restore Relic",
     "Lyra Dawnbringer",
     "Norn's Choirmaster",
+    "Redoubled Stormsinger",
     "Relic Retriever",
     "Shang-Chi and the Ten Rings",
     "Summon: Ixion",
@@ -729,6 +744,7 @@
     "Draconic Destruction",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Wakanda Forever"
@@ -738,7 +754,9 @@
    "name": "Flash",
    "kind": "Keyword ability",
    "cards": [
+    "Brazen Borrower // Petty Theft",
     "Ezri Dax, Newly Joined",
+    "Faerie Mastermind",
     "Gatta and Luzzu",
     "Guardian of Faith",
     "Herald of Eternal Dawn",
@@ -766,6 +784,7 @@
     "Keen Engineering",
     "Landing Party",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Tramplesaurus Rex",
@@ -797,6 +816,7 @@
     "Landing Party",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
@@ -824,11 +844,13 @@
     "Baleful Strix",
     "Birds of Paradise",
     "Black Bolt, Inhuman King",
+    "Brazen Borrower // Petty Theft",
     "Broodcaller Scourge",
     "Broodstar",
     "Captain Mar-Vell, Space-Born",
     "Captain Marvel, Apex Avenger",
     "Crystal, Inhuman Princess",
+    "Curiosity Crafter",
     "Damocles Base, Sword of Kang",
     "Dazzling Angel",
     "Deceptive Frostkite",
@@ -843,6 +865,7 @@
     "Emeria Shepherd",
     "Excava, the Risen Past",
     "Exemplar of Light",
+    "Faerie Mastermind",
     "Falcon and Redwing",
     "Firebird, Blazing Ranger",
     "Firemane Commando",
@@ -852,11 +875,13 @@
     "Furnace Whelp",
     "Gadrak, the Crown-Scourge",
     "Galactus, Devourer of Worlds",
+    "Galazeth Prismari",
     "Giada, Font of Hope",
     "Giant Space Amoeba",
     "Glorybringer",
     "Goddric, Cloaked Reveler",
     "Goldlust Triad",
+    "Goldspan Dragon",
     "Grateful Apparition",
     "Guardian Scalelord",
     "H.E.R.B.I.E., Lovable Robot",
@@ -873,6 +898,7 @@
     "Hraesvelgr of the First Brood",
     "Hypnotic Sprite // Mesmeric Glare",
     "Imperial Hullbreachers",
+    "Inspired Skypainter // Maestro's Gift",
     "Inspiring Overseer",
     "Iron Man, Armored Avenger",
     "Iron Monger, Sadistic Tycoon",
@@ -886,9 +912,11 @@
     "Lord Jyscal Guado",
     "Luminous Broodmoth",
     "Lyra Dawnbringer",
+    "Manaform Hellkite",
     "Memory Guardian",
     "Merchant of Truth",
     "Metropolis Reformer",
+    "Mirrorwing Dragon",
     "Moonshaker Cavalry",
     "Moonstone, Harsh Mistress",
     "Mordant Dragon",
@@ -952,6 +980,7 @@
     "Thought Monitor",
     "Thraben Watcher",
     "Thunderbreak Regent",
+    "Thunderclap Drake",
     "Thundermane Dragon",
     "Thundermaw Hellkite",
     "Tri-Sentinel, Act of Vengeance",
@@ -983,6 +1012,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -1069,6 +1099,7 @@
     "Excava, the Risen Past",
     "Glorybringer",
     "Goddric, Cloaked Reveler",
+    "Goldspan Dragon",
     "Hellkite Charger",
     "Hellkite Igniter",
     "Laelia, the Blade Reforged",
@@ -1079,6 +1110,7 @@
     "Shivan Devastator",
     "Speed, Young Avenger",
     "Stormbreath Dragon",
+    "Stormcatch Mentor",
     "Stormshriek Feral // Flush Out",
     "Summon: Esper Valigarmanda",
     "Summon: Kujata",
@@ -1099,6 +1131,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
@@ -1236,6 +1269,7 @@
    "decks": [
     "Draconic Destruction",
     "Klingon Fury",
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Wretched Ranks"
@@ -1350,9 +1384,12 @@
    "name": "Magecraft",
    "kind": "Ability word",
    "cards": [
-    "Archmage Emeritus"
+    "Archmage Emeritus",
+    "Storm-Kiln Artist",
+    "Veyran, Voice of Duality"
    ],
    "decks": [
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)"
    ]
   },
@@ -1364,6 +1401,7 @@
    ],
    "decks": [
     "Landing Party",
+    "Prismari Artistry",
     "Temur Roar"
    ]
   },
@@ -1600,15 +1638,28 @@
    ]
   },
   {
+   "name": "Populate",
+   "kind": "Keyword action",
+   "cards": [
+    "Determined Iteration"
+   ],
+   "decks": [
+    "Prismari Artistry"
+   ]
+  },
+  {
    "name": "Prepared",
    "kind": "Keyword action",
    "cards": [
+    "Dirgur Focusmage // Braingeyser",
+    "Inspired Skypainter // Maestro's Gift",
     "Kirol, History Buff // Pack a Punch",
     "Lorehold Archivist // Restore Relic",
     "Naktamun Lorespinner // Wheel of Fortune"
    ],
    "decks": [
-    "Lorehold Spirit"
+    "Lorehold Spirit",
+    "Prismari Artistry"
    ]
   },
   {
@@ -1643,9 +1694,12 @@
    "name": "Prowess",
    "kind": "Keyword ability",
    "cards": [
-    "Lyse Hext"
+    "Harmonic Prodigy",
+    "Lyse Hext",
+    "Stormcatch Mentor"
    ],
    "decks": [
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)"
    ]
   },
@@ -1716,6 +1770,16 @@
    ]
   },
   {
+   "name": "Retrace",
+   "kind": "Keyword ability",
+   "cards": [
+    "Throes of Chaos"
+   ],
+   "decks": [
+    "Prismari Artistry"
+   ]
+  },
+  {
    "name": "Riot",
    "kind": "Keyword ability",
    "cards": [
@@ -1736,9 +1800,12 @@
     "Lorehold Campus",
     "Mazemind Tome",
     "Path of Ancestry",
+    "Prismari Campus",
+    "Restless Spire",
     "Study Hall",
     "Temple of Abandon",
     "Temple of Enlightenment",
+    "Temple of Epiphany",
     "Temple of Malice",
     "Temple of Mystery",
     "Temple of Plenty",
@@ -1756,6 +1823,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -1841,6 +1909,16 @@
    ]
   },
   {
+   "name": "Strive",
+   "kind": "Ability word",
+   "cards": [
+    "Twinflame"
+   ],
+   "decks": [
+    "Prismari Artistry"
+   ]
+  },
+  {
    "name": "Support",
    "kind": "Keyword action",
    "cards": [
@@ -1861,12 +1939,15 @@
     "Fandaniel, Telophoroi Ascian",
     "Fields of Strife",
     "H.E.R.B.I.E., Lovable Robot",
+    "Prismari Charm",
+    "Spectacle Summit",
     "Vanguard Seraph"
    ],
    "decks": [
     "Calling All Angels",
     "Federation Fleet",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four"
@@ -1876,10 +1957,12 @@
    "name": "Suspend",
    "kind": "Keyword ability",
    "cards": [
-    "Chronomantic Escape"
+    "Chronomantic Escape",
+    "Rousing Refrain"
    ],
    "decks": [
-    "Federation Fleet"
+    "Federation Fleet",
+    "Prismari Artistry"
    ]
   },
   {
@@ -1927,6 +2010,7 @@
     "Power Pack",
     "Professor Hulk",
     "Red XIII, Proud Warrior",
+    "Renegade Bull",
     "She-Hulk, Wallbreaker",
     "Sin, Unending Cataclysm",
     "Summon: Kujata",
@@ -1955,6 +2039,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
@@ -2439,6 +2524,7 @@
     "Black Market Connections",
     "Borg Incursion",
     "Bovine Intervention",
+    "Brudiclad, Telchor Engineer",
     "Captain Janeway, Endgame",
     "Ceaseless Conflict",
     "Cemetery Reaper",
@@ -2451,9 +2537,11 @@
     "Conquest Mission",
     "Court of Grace",
     "Cryptbreaker",
+    "Curiosity Crafter",
     "Currency Converter",
     "Dancer's Chakrams",
     "Deliver from Chaos",
+    "Determined Iteration",
     "Digsite Engineer",
     "Diregraf Colossus",
     "Divine Visitation",
@@ -2466,6 +2554,7 @@
     "Ezuri's Predation",
     "Falcon and Redwing",
     "Foundry of the Consuls",
+    "Furygale Flocking",
     "G'raha Tia, Scion Reborn",
     "Generous Gift",
     "Ghoulcaller Gisa",
@@ -2475,6 +2564,7 @@
     "Headless Rider",
     "Heidegger, Shinra Executive",
     "Hermes, Overseer of Elpis",
+    "Inspired Skypainter // Maestro's Gift",
     "Invisible Woman",
     "Join the Collective",
     "Josu Vess, Lich Knight",
@@ -2490,6 +2580,8 @@
     "Locutus of Borg",
     "M'Ress, Crew Coordinator",
     "Madame Hydra",
+    "Magma Opus",
+    "Manaform Hellkite",
     "Martial Coup",
     "Maturation Chamber",
     "Midnight Angel Armor",
@@ -2503,13 +2595,17 @@
     "Open the Graves",
     "Pia Nalaar",
     "Pongify",
+    "Prismari Pianist",
     "Quintorius, Field Historian",
     "Quintorius, History Chaser",
     "Quintorius, Loremaster",
     "Rapid Hybridization",
     "Red Ghost, Intangible Genius",
+    "Redoubled Stormsinger",
+    "Resculpt",
     "Right of Vengeance",
     "Rite of Ascension",
+    "Rootha, Mastering the Moment",
     "Royal Talon Fighter Jet",
     "SOLDIER Military Program",
     "Sage's Nouliths",
@@ -2558,6 +2654,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -2606,6 +2703,7 @@
     "Black Widow, Agile Avenger",
     "Bontu's Monument",
     "Bosh, Iron Golem",
+    "Brudiclad, Telchor Engineer",
     "Bugenhagen, Wise Elder",
     "Cait Sith, Fortune Teller",
     "Captain America, Living Legend",
@@ -2665,6 +2763,7 @@
     "G'raha Tia, Scion Reborn",
     "Gadrak, the Crown-Scourge",
     "Galactus, Devourer of Worlds",
+    "Galazeth Prismari",
     "Gatta and Luzzu",
     "Gau, Feral Youth",
     "Geier Reach Sanitarium",
@@ -2761,6 +2860,7 @@
     "Mog, Moogle Warrior",
     "Molecule Man",
     "Moonstone, Harsh Mistress",
+    "Muddle, the Ever-Changing",
     "Nakia, Wakandan Operative",
     "Namor, Atlantean King",
     "Nogi, Draco-Zealot",
@@ -2774,6 +2874,7 @@
     "Pavel Chekov, First Posting",
     "Photon, Mighty Marvel",
     "Pia Nalaar",
+    "Plargg and Nassari",
     "Plaza of Heroes",
     "Power Pack",
     "Professor Hojo",
@@ -2796,9 +2897,12 @@
     "Rhonas the Indomitable",
     "Rhonas's Monument",
     "Rikku, Resourceful Guardian",
+    "Rionya, Fire Dancer",
     "Rishkar, Peema Renegade",
     "Ro Laren, Double Agent",
     "Rom and Leeta, Unlikely Pair",
+    "Rootha, Mastering the Moment",
+    "Rootha, Mercurial Artist",
     "S.S. Botany Bay",
     "Sabin, Master Monk",
     "Sai, Master Thopterist",
@@ -2878,6 +2982,7 @@
     "Urianger Augurelt",
     "Valeria Richards, Precocious",
     "Verix Bladewing",
+    "Veyran, Voice of Duality",
     "Vic Fontaine, One Night Only",
     "Vincent, Vengeful Atoner",
     "Vision, Synthezoid Avenger",
@@ -2912,6 +3017,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -2986,6 +3092,7 @@
     "Guardian Scalelord",
     "Guinan, Ancient Advisor",
     "Gyre Sage",
+    "Hall of Oracles",
     "Hardened Scales",
     "Heart-Shaped Herb",
     "Helmut Zemo, Mastermind",
@@ -3094,6 +3201,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3219,13 +3327,16 @@
     "Archmage Emeritus",
     "Battlemage's Bracers",
     "Blue Mage's Cane",
+    "Brudiclad, Telchor Engineer",
     "Chameleon, Master of Disguise",
     "Cmdr. Troi, Outgoing Empath",
     "Colossal Clone Master",
     "Cosmic Crucible",
     "Council of Reeds",
+    "Creative Technique",
     "Cursed Mirror",
     "Deceptive Frostkite",
+    "Determined Iteration",
     "Espers to Magicite",
     "Excavation Technique",
     "Ezri Dax, Newly Joined",
@@ -3240,20 +3351,29 @@
     "Hofri Ghostforge",
     "Hugh, First of Many",
     "Imperial Hullbreachers",
+    "Inspired Skypainter // Maestro's Gift",
     "Jurati, Cordial Queen",
     "Kimahri, Valiant Guardian",
     "Kirol, History Buff // Pack a Punch",
+    "Leitmotif Composer",
     "Living Laser",
     "Loki, the Deceiver",
     "Lorehold Archivist // Restore Relic",
     "Mirage Mirror",
+    "Mirrorwing Dragon",
     "Mister Fantastic",
+    "Muddle, the Ever-Changing",
     "Naktamun Lorespinner // Wheel of Fortune",
     "Osgir, the Reconstructor",
     "Quantum Misalignment",
+    "Redoubled Stormsinger",
     "Reflections of Littjara",
     "Reg Barclay, Fidgety Fantasist",
+    "Renegade Bull",
+    "Replication Technique",
+    "Rionya, Fire Dancer",
     "Rite of Replication",
+    "Rootha, Mercurial Artist",
     "Sarkhan, Soul Aflame",
     "Sculpting Steel",
     "Scute Swarm",
@@ -3262,8 +3382,13 @@
     "Spark Double",
     "Spirit of Resilience",
     "Starfleet Communicator",
+    "Storm-Kiln Artist",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
+    "Surge to Victory",
+    "Thunderclap Drake",
+    "Twinflame",
+    "Veyran, Voice of Duality",
     "Voq, Torchbearer",
     "Will of the Temur"
    ],
@@ -3275,6 +3400,7 @@
     "Landing Party",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3326,6 +3452,7 @@
     "Nevinyrral's Disk",
     "Pest Control",
     "Propaganda",
+    "Redoubled Stormsinger",
     "Rishkar, Peema Renegade",
     "Rout",
     "Ruinous Ultimatum",
@@ -3346,6 +3473,7 @@
     "Ultimate Nullification",
     "Unnatural Growth",
     "Vanquish the Horde",
+    "Volcanic Torrent",
     "Wave of Reckoning",
     "Whiptongue Hydra",
     "Wight of Precinct Six",
@@ -3365,6 +3493,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3414,6 +3543,7 @@
     "Daretti, Scrap Savant",
     "Demanding Dragon",
     "Demolition Field",
+    "Determined Iteration",
     "Dispeller's Capsule",
     "Dora Milaje Elite",
     "Draconic Disciple",
@@ -3429,6 +3559,7 @@
     "Ghoulcaller Gisa",
     "Glorious Purpose",
     "God-Eternal Bontu",
+    "Goldspan Dragon",
     "Greater Good",
     "Haven of the Spirit Dragon",
     "Heart-Shaped Herb",
@@ -3466,6 +3597,7 @@
     "Quintorius, Loremaster",
     "Rapacious Dragon",
     "Reclamation Specialist",
+    "Redoubled Stormsinger",
     "Relic Retriever",
     "Remorseful Cleric",
     "Rite of Oblivion",
@@ -3486,6 +3618,7 @@
     "Spot, Felis catus",
     "Stilt-Man, Towering Terror",
     "Stonespeaker Crystal",
+    "Storm-Kiln Artist",
     "Strago and Relm",
     "Summon: Esper Valigarmanda",
     "Summon: Good King Mog XII",
@@ -3504,6 +3637,7 @@
     "The Promise of Kahless",
     "Thrashing Brontodon",
     "Throne of the High City",
+    "Thunderclap Drake",
     "Tireless Tracker",
     "Trading Post",
     "Tragic Arrogance",
@@ -3530,6 +3664,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3615,10 +3750,13 @@
   },
   "Casting without paying the mana cost": {
    "cards": [
+    "Abstract Performance",
     "Breaching Dragonstorm",
     "Chronomantic Escape",
     "Cmdr. Troi, Outgoing Empath",
     "Commander Spock",
+    "Creative Technique",
+    "Dance with Calamity",
     "Data, Exploring Humanity",
     "Doom's Time Platform",
     "Extract Power",
@@ -3636,17 +3774,23 @@
     "Lieutenant Nyota Uhura",
     "Mind's Dilation",
     "Mosswort Bridge",
+    "Plargg and Nassari",
     "Power Pack",
     "Quantum Misalignment",
     "Quintorius, Loremaster",
     "Recurring Insight",
+    "Renegade Bull",
     "Rishkar's Expertise",
+    "Rousing Refrain",
     "Scarlet Witch, Chaotic Avenger",
     "Spinerock Knoll",
     "Strago and Relm",
+    "Surge to Victory",
     "Terramorph",
+    "Throes of Chaos",
     "Torrential Gearhulk",
     "Transpose",
+    "Volcanic Torrent",
     "West Coast Expansion",
     "World at War"
    ],
@@ -3658,6 +3802,7 @@
     "Klingon Fury",
     "Landing Party",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3671,11 +3816,13 @@
     "Chronomantic Escape",
     "Doom's Time Platform",
     "Kang Prime",
-    "Kes, Evolving Telepath"
+    "Kes, Evolving Telepath",
+    "Rousing Refrain"
    ],
    "decks": [
     "Doom Prevails",
-    "Federation Fleet"
+    "Federation Fleet",
+    "Prismari Artistry"
    ]
   },
   "Discard": {
@@ -3724,12 +3871,14 @@
     "Living Laser",
     "Locutus, the One Who Speaks",
     "Lonely Sandbar",
+    "Magma Opus",
     "Mask of Memory",
     "Migration Path",
     "Mog, Moogle Warrior",
     "Moonstone, Harsh Mistress",
     "Perilous Landscape",
     "Pest Control",
+    "Prismari Command",
     "Prowler, Clawed Thief",
     "Pull from Tomorrow",
     "Quicksmith Genius",
@@ -3756,6 +3905,7 @@
     "The Squadron Sinister",
     "Thirst for Knowledge",
     "Thrill of Possibility",
+    "Throes of Chaos",
     "Titan of Littjara",
     "Trading Post",
     "Tranquil Landscape",
@@ -3782,6 +3932,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3834,13 +3985,17 @@
     "Currency Converter",
     "Excavation Technique",
     "Gadrak, the Crown-Scourge",
+    "Galazeth Prismari",
     "Goldlust Triad",
+    "Goldspan Dragon",
     "Grilka, Widowed Warrior",
     "Hit the Mother Lode",
     "Killmonger, Ruthless Usurper",
     "Locke, Treasure Hunter",
+    "Magma Opus",
     "Monologue Tax",
     "Pitiless Plunderer",
+    "Prismari Command",
     "Professional Face-Breaker",
     "Puppet Master, String Puller",
     "Rapacious Dragon",
@@ -3849,6 +4004,7 @@
     "Sarkhan, Dragon Ascendant",
     "Seize the Spoils",
     "Setzer, Wandering Gambler",
+    "Storm-Kiln Artist",
     "Summon: Yojimbo",
     "Tataru Taru",
     "Typhoid Mary, Fractured",
@@ -3864,6 +4020,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3875,6 +4032,7 @@
    "cards": [
     "Angel of Indemnity",
     "Council of Reeds",
+    "Determined Iteration",
     "Espers to Magicite",
     "Feldon of the Third Path",
     "Fractured Identity",
@@ -3884,15 +4042,21 @@
     "Hofri Ghostforge",
     "Imperial Hullbreachers",
     "Jurati, Cordial Queen",
+    "Leitmotif Composer",
     "Living Laser",
     "Loki, the Deceiver",
+    "Muddle, the Ever-Changing",
     "Osgir, the Reconstructor",
     "Quantum Misalignment",
+    "Redoubled Stormsinger",
     "Reg Barclay, Fidgety Fantasist",
+    "Replication Technique",
+    "Rionya, Fire Dancer",
     "Rite of Replication",
     "Scute Swarm",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
+    "Twinflame",
     "Will of the Temur"
    ],
    "decks": [
@@ -3902,6 +4066,7 @@
     "Landing Party",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3995,6 +4160,8 @@
     "Living Laser",
     "Loki, the Deceiver",
     "Minion of the Mighty",
+    "Muddle, the Ever-Changing",
+    "Redoubled Stormsinger",
     "Rite of Ascension",
     "U.S.S. Stargazer, Here and There",
     "Yuffie, Materia Hunter"
@@ -4005,6 +4172,7 @@
     "Federation Fleet",
     "Klingon Fury",
     "Limit Break (FINAL FANTASY VII)",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)"
    ]
@@ -4062,6 +4230,7 @@
     "Lethal Scheme",
     "Magmaquake",
     "Marchesa's Decree",
+    "Muddle, the Ever-Changing",
     "Myr Battlesphere",
     "Promise of Loyalty",
     "Quintorius, History Chaser",
@@ -4073,7 +4242,9 @@
     "Spark Double",
     "Storm's Wrath",
     "The Immortal Sun",
-    "Tragic Arrogance"
+    "Tragic Arrogance",
+    "Volcanic Salvo",
+    "Volcanic Torrent"
    ],
    "decks": [
     "Avengers Assemble",
@@ -4085,6 +4256,7 @@
     "Keen Engineering",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4107,6 +4279,7 @@
     "Avengers Assemble",
     "Federation Fleet",
     "Keen Engineering",
+    "Prismari Artistry",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "We Are the Borg"
    ]
@@ -4147,6 +4320,7 @@
     "Study Hall",
     "T'Chaka, Venerable King",
     "Tangleweave Armor",
+    "Thunderclap Drake",
     "Tome of Legends",
     "Tyrant's Familiar",
     "Vanguard of the Restless",
@@ -4166,6 +4340,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4197,8 +4372,11 @@
     "Exotic Orchard",
     "Fellwar Stone",
     "Gadrak, the Crown-Scourge",
+    "Galazeth Prismari",
     "Gilded Lotus",
+    "Goldspan Dragon",
     "H.E.R.B.I.E., Lovable Robot",
+    "Hall of Oracles",
     "Haven of the Spirit Dragon",
     "Ilysian Caryatid",
     "Loki's Scepter",
@@ -4219,6 +4397,7 @@
     "Secluded Courtyard",
     "Seize the Spoils",
     "Spire of Industry",
+    "Storm-Kiln Artist",
     "Study Hall",
     "The Beacon of Kahless",
     "The Warring Triad",
@@ -4240,6 +4419,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4303,6 +4483,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -4339,10 +4520,13 @@
     "Power Pack",
     "Professional Face-Breaker",
     "Quintorius, Loremaster",
+    "Rousing Refrain",
     "Rout",
     "Strago and Relm",
     "Superior Foes of Spider-Man",
+    "Throes of Chaos",
     "Urianger Augurelt",
+    "Volcanic Torrent",
     "Worf, Defiant Commander",
     "Zenith Festival"
    ],
@@ -4354,6 +4538,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4375,6 +4560,7 @@
     "Cid, Freeflier Pilot",
     "Cyan, Vengeful Samurai",
     "Director Nick Fury",
+    "Dirgur Focusmage // Braingeyser",
     "Draconic Lore",
     "Dragonkin Berserker",
     "Dragonlord's Servant",
@@ -4382,6 +4568,7 @@
     "Emet-Selch of the Third Seat",
     "Etherium Sculptor",
     "Foundry Inspector",
+    "Furygale Flocking",
     "Gagh Slinger",
     "Goreclaw, Terror of Qal Sisma",
     "Hazoret's Monument",
@@ -4401,10 +4588,12 @@
     "Sarkhan, Soul Aflame",
     "Spire Golem",
     "Starnheim Aspirant",
+    "Stormcatch Mentor",
     "Tamiyo's Logbook",
     "The Immortal Sun",
     "Thought Monitor",
     "Thoughtcast",
+    "Thunderclap Drake",
     "Tombstone, Career Criminal",
     "Type-03 Borg Vessel",
     "Undead Warchief",
@@ -4423,6 +4612,7 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4538,6 +4728,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Lorehold Spirit",
+    "Prismari Artistry",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4694,12 +4885,14 @@
     "Metalwork Colossus",
     "Osgir, the Reconstructor",
     "Steel Hellkite",
+    "Volcanic Salvo",
     "Zenith Festival"
    ],
    "decks": [
     "Draconic Destruction",
     "Keen Engineering",
     "Lorehold Legacies",
+    "Prismari Artistry",
     "Temur Roar",
     "Tramplesaurus Rex",
     "Wakanda Forever"
@@ -4719,10 +4912,12 @@
   "Divided damage": {
    "cards": [
     "Dragonlord Atarka",
+    "Magma Opus",
     "Monstrous Onslaught",
     "Skarrgan Hellkite"
    ],
    "decks": [
+    "Prismari Artistry",
     "Temur Roar",
     "Tramplesaurus Rex"
    ]

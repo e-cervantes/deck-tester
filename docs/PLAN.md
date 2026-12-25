@@ -820,3 +820,14 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Bots** level up a Class, use encore, cast prepared spells, and don't wipe the board with Ceaseless Conflict or Wave of Reckoning unless it helps them.
 - Tests: `tests/engine/loreholdspirit.test.ts` (50) and 40 cases in `tests/e2e/choice-cases.ts`.
 - Still to do: the other eight Strixhaven decks, with 42 to 50 cards left each.
+
+## Round 65 – Strixhaven, third deck: Prismari Artistry (claude-todo.md item 14)
+
+- **Prismari Artistry** (Secrets of Strixhaven Commander, 2026) is the 22nd deck at 100%. Its commander is Rootha, Mastering the Moment.
+- **New mechanics:** retrace, strive, populate, spells with several targets of their own (`Ability.extraTargets`: "one or two targets", "up to two", "six target permanents", players too), triggers that read the mana value of the instant or sorcery cast, or the mana spent on it, "cast from your hand", the greatest one cast this turn, Shaman and Wizard triggers that happen twice (Harmonic Prodigy) and magecraft triggers that do (Veyran), "becomes the target of a spell" (Goldspan Dragon), "targets only this creature" (Mirrorwing Dragon), artifacts lent mana (Galazeth Prismari) and two-mana Treasures.
+- **Choices asked:** each further target, new targets for a copy with several targets, how long to go on with Dance with Calamity and which of its cards to cast, the opponent who chooses for Abstract Performance and for Plargg and Nassari, that opponent's pile or card, the spell cast from the pile that is left, the token to populate, the token Brudiclad's others become, what each of Redoubled Stormsinger's copies attacks, and the land discarded for retrace.
+- **Fixed for every deck:** a permanent chosen as a later target (Decimate, escalate) now sets off its ward. A goaded creature, or one told whom to attack, is named in the footer ("must attack: choose whom"); before, the attack step showed neither that nor a way to go on until you found the creature yourself.
+- **Known gap:** Magma Opus divides its damage as it resolves, not as it is cast.
+- **Bots** copy their own bigger spells with Rootha, Mercurial Artist, aim looting and Treasures at themselves, keep harmful spells off Mirrorwing Dragon, and hold Volcanic Salvo, Volcanic Torrent and Aether Gale until they are worth it.
+- Tests: `tests/engine/prismariartistry.test.ts` (44) and 46 cases in `tests/e2e/choice-cases.ts`.
+- Still to do: the other seven Strixhaven decks, with 33 to 50 cards left each.

@@ -99,7 +99,7 @@ export function mechanicsOf(kind: CardKind): Map<string, Row> {
     if (d.mana && kind === "artifact") add("cast", "mana", name);
     const sp = d.spell as Record<string, unknown> | undefined;
     if (sp?.modes) add("cast", "modes", name);
-    if (sp?.pick || sp?.escalate) add("cast", "extraTargets", name);
+    if (sp?.pick || sp?.escalate || JSON.stringify(sp ?? {}).includes('"extraTargets"')) add("cast", "extraTargets", name);
     if (sp?.escalate) add("cast", "escalate", name);
     for (const a of (d.activated as Record<string, unknown>[] | undefined) ?? [])
       // Options that share a name with an effect or card field (station, suspend, xCost) keep their own row.
@@ -139,7 +139,7 @@ const EXTRA: Record<string, string> = {
   "t:youDraw": "When you draw a card.",
   target: "A target chosen by the player.",
   modes: 'Modes: "choose one", "choose two" or "choose one or more".',
-  extraTargets: "Spells with more than one mode ask for each mode's target after casting.",
+  extraTargets: "Spells with several targets, or several modes with a target, ask for each further one after casting.",
   escalate: "Escalate: pay the extra cost for each mode beyond the first.",
   mana: "Taps for mana (mana rocks). Paid automatically, or tapped by hand.",
   "t:mayTarget": '"You may" on a targeted trigger.',

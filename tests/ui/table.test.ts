@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, zoneResults } from '../../src/ui/table';
+import { freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -58,6 +58,10 @@ describe('mobile choice instructions', () => {
     expect(wheel.text).toContain('draw 5');
     expect(wheel.text).toContain('5 damage');
     expect(mayPrompt({ goal: 'replicate', n: 0 }).yes).toBe('Pay and copy');
+    expect(mayPrompt({ goal: 'calamity', n: 9 })).toMatchObject({ yes: 'Exile another', no: 'Stop and cast' });
+    expect(mayPrompt({ goal: 'calamity', n: 14 }).no).toBe('Stop');
+    expect(freeCastPrompt({ no: 'exile', copy: true }, 'Zap').text).toContain('without paying its mana cost');
+    expect(freeCastPrompt({ no: 'graveyard', copy: true, pay: { generic: 3 } }, 'Zap').text).toContain('pay {3}');
     expect(namePrompt('chekov')).toContain('next upkeep');
   });
 });

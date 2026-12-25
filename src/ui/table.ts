@@ -1,5 +1,5 @@
 import { creatureStats, isCreature, namedCounters, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
-import { abilityText } from './describe';
+import { abilityText, costText } from './describe';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
 
@@ -124,6 +124,12 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   exilePlay: 'You may exile one of the discarded cards. You may cast it this turn.',
   costReturn: "Cost: choose the artifact to return to its owner's hand.",
   costTap: 'Cost: choose what to tap.',
+  costDiscard: 'Retrace: choose the land card to discard.',
+  populate: "Populate: choose the creature token to copy. The new token has haste, and you sacrifice it at the next end step.",
+  tokenModel: 'You may choose a token you control. Each other token you control becomes a copy of it.',
+  castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
+  plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
+  pileCast: 'You may cast a spell from this pile without paying its mana cost. The rest go to your hand.',
 };
 
 /** "You may" effects whose own words need more than the ability text. */
@@ -165,7 +171,7 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { t
 export function freeCastPrompt(free: FreeCast, name: string): { text: string; no: string } {
   const else_ = { exile: 'it stays in exile', hand: free.from === 'hand' ? 'it stays in your hand' : 'it goes to your hand', draw: 'you draw it', bottom: 'it goes to the bottom of the library', graveyard: 'it stays in your graveyard' }[free.no];
   const no = { exile: "Don't cast it", hand: free.from === 'hand' ? "Don't cast it" : 'Put it into my hand', draw: 'Draw it', bottom: 'Put it on the bottom', graveyard: "Don't cast it" }[free.no];
-  const what = free.copy ? `You may pay {3} to cast a copy of ${name}` : `You may cast ${name} without paying its mana cost`;
+  const what = free.copy ? (free.pay ? `You may pay {${costText(free.pay).split(' ').join('}{')}} to cast a copy of ${name}` : `You may cast a copy of ${name} without paying its mana cost`) : `You may cast ${name} without paying its mana cost`;
   return { text: `${what}. If you don't, ${else_}.${free.copier !== undefined ? ' If you do, an opponent copies it; if you don\'t, they draw a card.' : ''}${free.loseMv ? ' Its owner loses life equal to its mana value.' : ''}`, no };
 }
 
@@ -184,6 +190,8 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'graha': return { text: `Pay ${ask.n} life to create a 1/1 Hero token with ${ask.n} +1/+1 counters?`, yes: `Pay ${ask.n} life`, no: "Don't pay" };
     case 'revealLand': return { text: 'Reveal a card from your hand so this land enters untapped?', yes: 'Reveal', no: 'Enter tapped' };
     case 'echo': return { text: 'Pay the echo cost? If you don\'t, you sacrifice it.', yes: 'Pay echo', no: 'Sacrifice it' };
+    case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
+    case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
@@ -203,6 +211,9 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'giftTo': return 'Gift: choose the opponent who draws a card.';
     case 'drawUpTo': return 'You may draw up to two cards.';
     case 'myriad': return 'Myriad: choose what the token copy attacks, or make no token.';
+    case 'whichOpp': return 'Choose the opponent who makes the choice.';
+    case 'pilePick': return 'Choose the pile that goes to its owner\'s graveyard. They may cast a spell from the other pile for free, and the rest go to their hand.';
+    case 'stormsinger': return 'Choose what the copy of this token attacks.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';
     case 'counterKind': return 'Choose the kind of counter to remove.';
     case 'moveCount': return 'Choose how many counters to move.';

@@ -13,6 +13,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 24. ~~Auto-picks found by the v0.74.0 and v0.75.0 audits: 118 cards chose something for the player.~~ Done in v0.76.0: all of them ask now, and v0.77.0 added how many cards delve exiles.
 25. ~~The same audit for enchantments, planeswalkers and lands that are not artifacts or creatures.~~ Done in v0.78.0 (`docs/enchantments.md`, `docs/lands.md`): 20 of the 241 cards chose something or differed from the card, and all are fixed.
 26. ~~Rules that differ from the card, found by the same audit (`RULES_GAPS` in `scripts/card-type-notes.ts`).~~ Done in v0.76.0. Converge pays with as many colours as it can; tap mana by hand to pay with fewer.
+29. Magma Opus divides its 4 damage as it resolves. The rules divide it as it is cast, so an opponent would know the targets before responding.
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 
@@ -27,7 +28,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 11. ~~Level 3 lookahead bots.~~ Done in v0.73.0.
 12. ~~Transform and modal double-faced cards.~~ Done in v0.78.0 (`docs/PLAN.md` Round 61). Still flagged: meld, day and night, Rooms, prepare, and faces whose own text is not built.
 13. ~~General adventures (only the three adventure cards in the omen table work).~~ Done in v0.78.0, with split cards, aftermath and fuse.
-14. Raising coverage of the other precons. After v0.81.0: 1,965 of 6,586 cards are finished, 21 decks are 100%, and the 157 decks below 100% have 28-70% of their different nonbasic cards (median 46%). Now: the ten Strixhaven decks. Lorehold Legacies and Lorehold Spirit are done; cards left in the others: Prismari Artistry 42, Silverquill Statement 43, Witherbloom Witchcraft 44, Prismari Performance 45, Witherbloom Pestilence 46, Quantum Quandrix 47, Quandrix Unlimited 50, Silverquill Influence 50. `docs/PLAN.md` Rounds 61, 63 and 64.
+14. Raising coverage of the other precons. After v0.82.0: 2,012 of 6,586 cards are finished, 22 decks are 100%, and the 156 decks below 100% have 29-71% of their different nonbasic cards (median 46%). Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit and Prismari Artistry are done; cards left in the others: Prismari Performance 33, Silverquill Statement 43, Witherbloom Witchcraft 44, Quantum Quandrix 45, Witherbloom Pestilence 46, Quandrix Unlimited 50, Silverquill Influence 50. `docs/PLAN.md` Rounds 61 and 63–65.
 
 ## Engine: requests from Codex (`claude-handoff.md`)
 

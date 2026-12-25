@@ -18,6 +18,7 @@ export {
   sameAction,
   cloneState,
   hasKeyword,
+  mustAttackNow,
   creatureStats,
   creatureValue,
   enumTargets,
