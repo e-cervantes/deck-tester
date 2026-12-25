@@ -9,6 +9,7 @@
 import {
   COLORS,
   type Ability,
+  type Activated,
   type CardDef,
   type CardFilter,
   type CardType,
@@ -750,7 +751,7 @@ function parseTriggerHead(line: string): TriggerHead | null {
   }
   // Whenever a/another <Type> you control enters
   if ((m = new RegExp(`^[Ww]henever (an?|another) (nontoken )?${SUB} you control enters(?: the battlefield)?, ?`).exec(line))) {
-    return { trig: { on: 'creatureEtb', filter: { subtype: m[3] as string, ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
+    return { trig: { on: /^(?:Equipment|Aura|Forest|Plains|Island|Swamp|Mountain|Desert)$/.test(m[3] as string) ? 'permanentEtb' : 'creatureEtb', filter: { subtype: m[3] as string, ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
   }
   if ((m = /^[Ww]henever (an?|another) (nontoken )?creature you control with power (\d+) or greater enters(?: the battlefield)?, ?/.exec(line))) {
     return { trig: { on: 'creatureEtb', filter: { minPower: Number(m[3]), ...(m[2] ? { nontoken: true } : {}) }, ...(m[1] === 'another' ? {} : { includeSelf: true }) }, rest: line.slice(m[0].length) };
@@ -1129,6 +1130,110 @@ const ATTACH_SPEC: Record<string, TargetSpec> = {
   'enchant creature an opponent controls': 'opponentCreature',
   "enchant creature you don't control": 'opponentCreature',
 };
+
+/** Effects that are the whole of a "you may": the player is asked first (goal 'mayDo'), on any card whose text says so. */
+const MAY_KINDS: [kind: Effect['k'], text: RegExp][] = [
+  ['titanDraw', /you may draw/i],
+  ['exileDiscarded', /you may exile/i],
+  ['redrawHand', /you may/i],
+  ['animateSelf', /you may have/i],
+  ['fantasticar', /you may sacrifice/i],
+  ['attachToSubject', /you may attach/i],
+  ['returnAttacking', /you may return/i],
+  ['furiousRise', /you may exile/i],
+  ['beholdTreasure', /you may behold/i],
+  ['libraryThird', /you may put/i],
+  ['tutorName', /you may search/i],
+  ['topLandIn', /you may put/i],
+  ['topToHand', /you may reveal/i],
+  ['uriangerLook', /you may exile/i],
+  ['belanna', /you may reveal/i],
+];
+
+/** "You may draw a card" and "you may put a +1/+1 counter on ~" as a trigger of their own: cards whose only optional part that is. */
+const MAY_CARDS: Record<string, { k: Effect['k']; may: true | 'all' | 'target'; who?: 'target'; once?: true }> = {
+  Drumhunter: { k: 'draw', may: true },
+  'Fathom Mage': { k: 'draw', may: true },
+  "Garruk's Packleader": { k: 'draw', may: true },
+  'Puresteel Paladin': { k: 'draw', may: true },
+  'Solemn Simulacrum': { k: 'draw', may: true },
+  'Mister Fantastic, Reed Richards': { k: 'draw', may: true },
+  'Mask of Memory': { k: 'draw', may: 'all' },
+  'Tataru Taru': { k: 'draw', may: 'target', who: 'target' },
+  'Forgotten Ancient': { k: 'counters', may: true },
+  'Taurean Mauler': { k: 'counters', may: true },
+  'Captain Marvel, Apex Avenger': { k: 'countersSelfX', may: true },
+  'Baron Strucker, HYDRA Overlord': { k: 'connive', may: true, once: true },
+  "Tidus, Yuna's Guardian": { k: 'draw', may: 'all', once: true },
+};
+
+/** Printed choices and targets the text rules above simplify: "you may", optional targets, second targets, planeswalkers. */
+function playerChoices(name: string, text: string, def: Compiled['def'], triggers: Trigger[], activated: Activated[]): void {
+  const all = [...triggers, ...activated];
+  for (const ab of all) for (const e of ab.effects) if (MAY_KINDS.some(([k, re]) => e.k === k && re.test(text))) e.may = true;
+  // Partner with: target player may put the partner into their hand.
+  for (const ab of triggers) for (const e of ab.effects) if (e.k === 'partnerWith') {
+    e.may = 'target';
+    ab.target = 'player';
+  }
+  const own = MAY_CARDS[name];
+  if (own) {
+    for (const ab of triggers) {
+      const e = ab.effects.find((x) => x.k === own.k && (!own.who || ('who' in x && x.who === own.who)));
+      if (!e || (own.k === 'counters' && ab.on !== 'cast')) continue;
+      e.may = own.may;
+      if (own.once) {
+        e.once = true;
+        delete ab.oncePerTurn;
+      }
+    }
+  }
+  const trig = (on: Trigger['on'], change: (t: Trigger) => void) => triggers.filter((t) => t.on === on).forEach(change);
+  const alsoTarget = (t: Trigger) => {
+    const e = t.effects.find((x) => x.k === 'pump');
+    if (e?.k === 'pump') t.effects.push({ k: 'pumpAlso', power: e.power, toughness: e.toughness, ...(e.keywords ? { keywords: e.keywords } : {}), ...(t.targetFilter ? { filter: t.targetFilter } : {}), ...(t.target === 'ownCreature' ? { own: true } : {}) });
+  };
+  const walkers = () => {
+    if (def.spell) def.spell.target = 'creatureOrWalker';
+  };
+  switch (name) {
+    case 'Reya Dawnbringer': return trig('upkeep', (t) => (t.mayTarget = true));
+    case 'Emeria Shepherd': return trig('landfall', (t) => (t.mayTarget = true));
+    case 'Undead Butler': return trig('dies', (t) => (t.mayTarget = true));
+    case 'Cloud, Ex-SOLDIER': return trig('etb', (t) => (t.mayTarget = true));
+    case 'Sephiroth, Fallen Hero': return trig('attacks', (t) => Object.assign(t, { mayTarget: true, restOnDecline: 0 }));
+    case 'Jean-Luc Picard, Luminary': return trig('youDraw', (t) => Object.assign(t, { mayTarget: true, restOnDecline: 1 }));
+    case "K't'inga-Class Battle Cruiser": return triggers.forEach(alsoTarget);
+    case 'Vic Fontaine, One Night Only': return trig('youDraw', alsoTarget);
+    case 'Shuttlecraft Galileo': return trig('attacks', (t) => t.effects.forEach((e) => { if (e.k === 'pumpAll') e.upTo = 7; }));
+    case 'Helitrooper': return trig('attacks', (t) => (t.targetFilter = { ...t.targetFilter, notSelf: true }));
+    case 'Thancred Waters': return trig('etb', (t) => (t.targetFilter = { ...t.targetFilter, notSelf: true }));
+    case "Tyrant's Familiar": return trig('attacks', (t) => (t.target = 'defenderCreature'));
+    case 'Skysovereign, Consul Flagship': return triggers.forEach((t) => (t.target = 'opponentCreatureOrWalker'));
+    case 'The Warring Triad': activated.push({ tap: true, target: 'opponent', mill: 1, effects: [{ k: 'triadMana' }] }); return;
+    case 'Cmdr. Troi, Outgoing Empath': activated.forEach((a) => (a.effects = [{ k: 'troi' }])); return;
+    case 'Bitter Triumph':
+    case 'Consuming Corruption':
+    case 'Fateful Absence': return walkers();
+    case 'Disallow': if (def.spell) def.spell.target = 'stackItem'; return;
+    case 'Rip Apart': if (def.spell?.modes?.[0]) def.spell.modes[0].target = 'creatureOrWalker'; return;
+    case 'Painful Truths':
+      def.converge = true;
+      if (def.spell) def.spell.effects = [{ k: 'draw', n: 0, byX: 1 }, { k: 'lose', n: 0, who: 'you', byX: 1 }];
+      return;
+    case 'Hull Breach':
+      if (def.spell?.modes) def.spell.modes[2] = twoTargets('artifact', [{ k: 'destroy' }], 'enchantment', [{ k: 'destroy' }], 'enchantment (mode 2)');
+      return;
+    case 'Cryptic Command':
+      def.spell?.modes?.splice(0, 0, twoTargets('spell', [{ k: 'counter' }], 'permanent', [{ k: 'bounce' }], 'permanent (mode 2)'));
+      return;
+  }
+}
+
+/** A mode with two targets: the first is chosen with the cast, the second right after it. */
+function twoTargets(first: TargetSpec, does: Effect[], second: TargetSpec, then: Effect[], kind: `${string} (mode ${number})`): Ability {
+  return { target: first, effects: [{ k: 'modeTarget', pick: -1, n: does.length }, ...does, { k: 'modeTarget', pick: 0, n: then.length }, ...then], extraTargets: [{ target: second, kind, friendly: false }] };
+}
 
 export function compileCard(raw: RawCard): Compiled {
   const issues: string[] = [];
@@ -4817,7 +4922,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{1\}, \{T\}: Add two mana in any combination of colors\. Spend this mana only to cast Dragon spells or activate abilities of Dragons\.?$/i.test(line)) {
-      mana = { colors: [], any: true, amount: 1, only: { subtype: 'Dragon' } };
+      mana = { colors: [], any: true, amount: 1, only: { subtype: 'Dragon' }, filter: 'generic', anyForAbilities: true };
       continue;
     }
     if (/^\{R\}, \{T\}, Sacrifice ~: Look at the top seven cards of your library\. You may reveal a Dragon card from among them and put it into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.test(line)) {
@@ -5516,6 +5621,7 @@ export function compileCard(raw: RawCard): Compiled {
     for (const t of triggers.slice(mk.t, next?.t)) t.cond = { ...t.cond, charge: mk.n };
     for (const a of activated.slice(mk.a, next?.a)) a.cond = { ...a.cond, charge: mk.n };
   });
+  playerChoices(raw.name, raw.text ?? '', def, triggers, activated);
   if (keywords.size) def.keywords = [...keywords];
   if (triggers.length) def.triggers = triggers;
   if (activated.length) def.activated = activated;

@@ -168,7 +168,7 @@ describe('Doom Prevails, batch 2: cards from exile and free casts', () => {
     expect(s.players[0]!.suspended).toEqual([{ id: ogre, time: 2 }]);
     s = untilTurnOf(s, 0);
     expect(s.players[0]!.suspended).toEqual([{ id: ogre, time: 1 }]);
-    s = untilTurnOf(s, 0);
+    s = settle(untilTurnOf(s, 0));
     expect(s.players[0]!.battlefield).toContain(ogre);
     expect(s.objects[ogre]!.tempKeywords).toContain('haste');
   });

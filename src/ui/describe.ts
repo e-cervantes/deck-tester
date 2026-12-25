@@ -32,6 +32,11 @@ export function cyclingText(ab: Activated): string {
 const upToN = (e: Effect & { n?: number }) => (e.byX ? (e.n ? `${e.n} + X` : 'X') : `${e.n ?? 1}`);
 
 const EFFECT_TEXT = (e: Effect): string => {
+  const text = effectText(e);
+  return e.may && !/\bmay\b/.test(text) ? `${e.may === 'target' ? 'they' : 'you'} may ${text}` : text;
+};
+
+const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n} damage`;
     case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
@@ -103,12 +108,16 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'discover': return `discover ${e.castMv}`;
     case 'ignite': return 'the creature deals damage equal to its power to each other creature and each opponent';
     case 'chaosWarp': return 'shuffle it into its owner\'s library, then reveal the top card: a permanent enters';
-    case 'spread': return `${e.n} damage to each of up to ${e.count} other opponents`;
+    case 'spread': return `${e.n} damage to each of up to ${e.count} other targets`;
+    case 'pumpAlso': return 'the same for up to one other target';
+    case 'triadMana': return 'that player adds one mana of any color';
+    case 'troi': return 'the opponent whose turn it is may cast a spell from hand for free: you copy it, or draw a card if they do not';
+    case 'tokenOf': return `create a ${e.def.name} token`;
     case 'selfDragon': return `becomes a Dragon${e.power !== undefined ? ` ${e.power}/${e.toughness ?? e.power}` : ''} with flying until end of turn`;
     case 'untapAttackers': return 'untap all attacking creatures';
     case 'extraCombat': return 'an additional combat phase follows';
     case 'putDragonAttacking': return 'put a Dragon from your hand onto the battlefield tapped and attacking';
-    case 'myriad': return 'token copies attack each other opponent';
+    case 'myriad': return 'you may make a token copy attacking each other opponent';
     case 'destroyOppArtifact': return 'destroy an artifact that opponent controls';
     case 'burnOthers': return `${e.n} damage to each other opponent`;
     case 'dieBurn': return 'pay any amount of {R}: that much damage';
@@ -326,14 +335,14 @@ const EFFECT_TEXT = (e: Effect): string => {
     case 'palisade': return 'choose a creature type; return all other creatures to their hands';
     case 'hasteOnlyBlock': return "it can't be blocked this turn except by creatures with haste";
     case 'heroicSacrifice': return 'damage to you and your creatures goes to it this turn';
-    case 'passCounters': return 'its counters go to your best creature; draw a card';
-    case 'arcaneDenial': return 'counter it; its controller draws two and you draw one next upkeep';
+    case 'passCounters': return 'its counters go on up to one creature you control; draw a card';
+    case 'arcaneDenial': return 'counter it; its controller may draw up to two and you draw one next upkeep';
     case 'rescue': return 'return it to its owner\'s hand; a +1/+1 counter on this if it was an artifact';
     case 'poolAny': return `add ${e.n} mana in any combination of colours`;
     case 'upToIndestructible': return `up to ${e.n} permanents you control gain indestructible until end of turn`;
     case 'copyTrigger': return `copy a triggered ability you control ${e.n === 2 ? 'twice' : `${e.n} times`}`;
     case 'torch': return 'his combat damage to an opponent this turn is also dealt to each other opponent';
-    case 'doubleCountersAll': return 'double the counters on permanents you control';
+    case 'doubleCountersAll': return 'double the counters on any number of permanents you control';
     case 'tutorName': return `search your library for ${e.name} and put it into your hand`;
     case 'surferForce': return 'until the end of your next turn, it attacks that player each combat if able';
     case 'nullify': return 'exile all creatures and graveyards';

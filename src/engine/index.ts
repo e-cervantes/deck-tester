@@ -1,6 +1,8 @@
 export * from './types';
 export * from './rng';
 export {
+  mayCards,
+  convokeFits,
   createGame,
   legalActions,
   applyAction,

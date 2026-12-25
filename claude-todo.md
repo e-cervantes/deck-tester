@@ -10,9 +10,9 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 4. ~~Master Transmuter's and Sai's artifact costs, and the Myr that Myr Battlesphere taps.~~ Done in v0.69.0. Also the permanents tapped as a cost (Whirler Rogue, Relic of Legends, Captain Janeway, Endgame).
 5. ~~The remaining Sublime Epiphany modes (Codex waits on these, see `codex-handoff.md` "Open mobile work").~~ Done in v0.69.0. All five modes were built in v0.57.0; the caster now also picks the ability it counters.
 
-24. Auto-picks found by the v0.74.0 and v0.75.0 audits: 118 cards still choose something for the player. Section 1 of `docs/instant.md` (8 cards), `docs/sorcery.md` (14), `docs/artifacts.md` (31), `docs/creature.md` (28) and `docs/legendary.md` (46) lists each one; artifact creatures are in two files. When one is fixed, delete its line in `scripts/card-type-notes.ts`, add its phone test to `PHONE` there and run `npx tsx scripts/card-types.ts`.
+24. ~~Auto-picks found by the v0.74.0 and v0.75.0 audits: 118 cards chose something for the player.~~ Done in v0.76.0: all of them ask now, apart from how many cards delve exiles (always as many as the generic cost allows; you choose which).
 25. The same audit for enchantments, planeswalkers and lands that are not artifacts or creatures.
-26. Rules that differ from the card, found by the same audit (`RULES_GAPS` in `scripts/card-type-notes.ts`): Cryptic Command's counter and bounce pair, Disallow on abilities, planeswalkers as targets (Bitter Triumph, Consuming Corruption, Fateful Absence, Rip Apart, Skysovereign), converge, Orb of Dragonkind's mana, Cmdr. Troi's free spell, and the targets of Helitrooper, Thancred Waters and Tyrant's Familiar.
+26. ~~Rules that differ from the card, found by the same audit (`RULES_GAPS` in `scripts/card-type-notes.ts`).~~ Done in v0.76.0. Converge pays with as many colours as it can; tap mana by hand to pay with fewer.
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 
@@ -50,7 +50,8 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 17. ~~The phone tests "mobile drag handles attack and cancels off target" and "mobile drag handles controller and cancels off target" failed on the base at v0.66.0. Both passed in the full run at v0.68.0 (after PR #68); "attack" has been intermittent, so watch it.~~ Done in v0.70.0: Chromium drops a tap sent right after a drag, so the tests now pause first.
 18. ~~The soak (`tests/e2e/human.e2e.ts`) logs action types only. Logging mana colours and card names would show which changed cards a soak actually reached.~~ Done in v0.69.0. The soak names up-to kinds and goals, mana colours, and the cards cast, used or choosing.
 
-27. Seeded phone tests for the choices that have none (section 2 of the same five files), starting with the ones no soak reached.
+27. ~~Seeded phone tests for the choices that have none (section 2 of the same five files).~~ Done in v0.76.0 (`tests/e2e/choices.e2e.ts`, 176 cases) for every choice built in that version and most older up-to choices, except two that only an opponent is asked and bots never offer you: The Warring Triad's colour and Cmdr. Troi's free spell.
+28. Seeded phone tests for the older choices that still have none (section 2 of the five files): mostly discards, scry, X, kicker and other casting options that work through screens already tested with another card.
 
 ## UI (Codex, `codex-handoff.md`)
 

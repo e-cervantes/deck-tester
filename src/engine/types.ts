@@ -219,6 +219,10 @@ export type TargetSpec =
   | 'artifactCreatureOrWalker'
   /** A creature or planeswalker (Lethal Scheme). */
   | 'creatureOrWalker'
+  /** A spell, activated ability or triggered ability on the stack (Disallow). */
+  | 'stackItem'
+  /** A creature the player the source attacks controls (Tyrant's Familiar). */
+  | 'defenderCreature'
   /** A creature with flying / without flying. */
   | 'flyingCreature'
   | 'nonflyingCreature';
@@ -287,7 +291,7 @@ export type Effect = XScaled &
   /** Your creatures get +power/+toughness and keywords until end of turn. */
   /** Your creatures matching the filter gain protection from this colour until end of turn (Borg Incursion). */
   | { k: 'protectAll'; color: Color; filter?: CardFilter }
-  | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean; /** Not the source itself. */ others?: boolean }
+  | { k: 'pumpAll'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; all?: boolean; /** Not the source itself. */ others?: boolean; /** Only up to this many of them, chosen (Shuttlecraft Galileo). */ upTo?: number }
   /** Your strongest creature deals damage equal to its power to the target. */
   | { k: 'bite'; trampleExcess?: boolean }
   /** Create a 0/0 Germ and attach the source (living weapon). */
@@ -626,6 +630,14 @@ export type Effect = XScaled &
   | { k: 'grahaHero' }
   /** Partner with: the controller may put the named card from their library into their hand. */
   | { k: 'partnerWith'; name: string }
+  /** The target pump's "one or two targets": the same for up to one more, chosen (K't'inga, Vic Fontaine). */
+  | { k: 'pumpAlso'; power: number; toughness: number; keywords?: Keyword[]; filter?: CardFilter; own?: boolean }
+  /** The target player chooses a colour and adds one mana of it (The Warring Triad). */
+  | { k: 'triadMana' }
+  /** Create a token with this card definition (a copy of a permanent spell). */
+  | { k: 'tokenOf'; def: CardDef }
+  /** Cmdr. Troi: the opponent whose turn it is may cast a spell from hand free; you copy it, or draw a card. */
+  | { k: 'troi' }
   /** Job select: create a 1/1 colorless Hero creature token and attach the source to it. */
   | { k: 'jobSelect' }
   /** Good King Mog XII, II and III: noncreature spells you cast this turn copy a non-Saga token you control. */
@@ -1127,6 +1139,12 @@ export type Effect = XScaled &
 export interface XScaled {
   /** Happens only if the spell was cast from exile (foretold). */
   onlyFromExile?: boolean;
+  /**
+   * "You may": asked as it resolves. 'all': declining skips the rest of the ability too; 'target': the targeted player
+   * is asked (Tataru Taru). `once`: "do this only once each turn", counted when the answer is yes.
+   */
+  may?: true | 'all' | 'target';
+  once?: boolean;
   /** Happens only if the spell was cast from its owner's hand (Transpose). */
   onlyFromHand?: boolean;
   byX?: number;
@@ -1155,6 +1173,8 @@ export interface Ability {
   optional?: boolean;
   /** "You may ... target": the controller may choose no target (`DeclineTarget`). */
   mayTarget?: boolean;
+  /** Declining the target (or having none) skips only this many effects, from the first (Jean-Luc Picard: 1, Sephiroth: 0). */
+  restOnDecline?: number;
   /** Narrows the targets of `target` further. */
   targetFilter?: CardFilter;
   /** Tiered: this mode costs this much more mana. */
@@ -1347,6 +1367,8 @@ export interface Activated extends Ability {
   fromHand?: boolean;
   /** Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). */
   cycling?: boolean;
+  /** Cost: mill this many cards (The Warring Triad). */
+  mill?: number;
   /** Cost: tap this many untapped artifacts you control (summoning sickness does not matter). */
   tapArtifacts?: number;
   /** Cost: pay life equal to the number of colours in your commander's identity. */
@@ -1718,6 +1740,8 @@ export interface CardDef {
   /** The Immortal Sun: no loyalty abilities can be activated; you draw an extra card in your draw step. */
   immortalSun?: boolean;
   /** As an additional cost, discard a card or pay this much life: the caster chooses (`Cast.payLife`, else a discard of their choice). */
+  /** Converge: the spell's X is the number of colours of mana spent to cast it, as many as its caster can make. */
+  converge?: boolean;
   discardOrLife?: number;
   /** Pavel Chekov: draws may become "reveal until a land or nonland card" (the engine decides). */
   chekov?: boolean;
@@ -2051,7 +2075,7 @@ export interface Player {
   /** Heroic Sacrifice: damage to you and your creatures this turn goes to this creature. */
   redirect?: { turn: number; id: number };
   /** Arcane Denial: cards to draw at the next upkeep. */
-  upkeepDraws?: { turn: number; n: number };
+  upkeepDraws?: { turn: number; n: number; /** "May draw up to" this many of them. */ may?: number };
   id: number;
   /** The last turn this player put a counter on a creature. */
   counterTurn?: number;
@@ -2187,8 +2211,14 @@ export interface StackItem {
   x?: number;
   /** Cast with flashback: exiled afterwards. */
   flashback?: boolean;
-  /** The gift was promised. */
+  /** The gift was promised, and the opponent who gets it. */
   gift?: boolean;
+  giftTo?: number;
+  /** Effects (by index) whose "you may" was answered yes. */
+  ok?: number;
+  /** Cast free with suspend or by Strago and Relm: the creature has haste, and is sacrificed at the end step. */
+  haste?: boolean;
+  sacEnd?: boolean;
   /** Bite: the creature of yours that deals the damage. */
   with?: number;
   /** The target was chosen by its controller, so ward is paid then. */
@@ -2335,7 +2365,33 @@ export type UpToGoal =
   | 'uhura' | 'ponderOrder' | 'satyr' | 'botany' | 'botanyOwn' | 'gift' | 'sevenCharge'
   | 'wheel' | 'lumpkin' | 'spockLand' | 'spockCast' | 'ponderShuffle' | 'replicate' | 'payTrigger'
   | 'poolColor' | 'poolMix' | 'chosen' | 'chekov' | 'gearhulk' | 'graha'
-  | 'hideaway' | 'regrow' | 'myr' | 'costSac' | 'costReturn' | 'costTap' | 'readAhead' | 'counterAbility' | 'redirect';
+  | 'hideaway' | 'regrow' | 'myr' | 'costSac' | 'costReturn' | 'costTap' | 'readAhead' | 'counterAbility' | 'redirect'
+  | 'freeCast' | 'mayDo' | 'toField' | 'scholar' | 'drawUpTo' | 'giftTo' | 'myriad' | 'copyTrigger' | 'counterKind'
+  | 'proliferate' | 'double' | 'phaseOut' | 'flicker' | 'untapLands' | 'expressiveHand' | 'expressiveExile' | 'genesis'
+  | 'freePick' | 'meteor' | 'reattach' | 'take' | 'takeField' | 'grab' | 'shuriken' | 'unstash' | 'gyExile' | 'pumpPick'
+  | 'bontu' | 'attachTo' | 'dragonAttack' | 'destroyOne' | 'valigarmanda' | 'tokenCopy' | 'bounceOwn' | 'spread' | 'sacOne'
+  | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor';
+
+/** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
+export interface FreeCast {
+  /** The zone it is cast from when that isn't exile (miracle, Rishkar's Expertise, Commander Spock, Torrential Gearhulk). */
+  from?: 'hand' | 'library' | 'graveyard';
+  /** Where the card goes when it isn't cast ('draw': its player draws it). */
+  no: 'exile' | 'hand' | 'draw' | 'bottom' | 'graveyard';
+  /** A creature cast this way has haste (suspend), and is sacrificed at the end step (Strago and Relm). */
+  haste?: boolean;
+  sacEnd?: boolean;
+  /** Its owner loses life equal to its mana value (Kefka). */
+  loseMv?: boolean;
+  /** It is exiled when it leaves the stack (Torrential Gearhulk). */
+  flashback?: boolean;
+  /** Not free: this is paid (Blue Mage's Cane). */
+  pay?: Cost;
+  /** A copy of the card is cast; the card stays in exile. */
+  copy?: boolean;
+  /** Cmdr. Troi: this player copies the spell, or draws a card when nothing is cast. */
+  copier?: number;
+}
 
 export interface PendingUpTo {
   player: number;
@@ -2347,6 +2403,20 @@ export interface PendingUpTo {
    * question (`x: 1` = yes); 'name': what the named option (`x` = index into `names`) is for.
    */
   goal?: UpToGoal;
+  /** 'play' (freeCast): how the card is cast, and what happens when it isn't. */
+  free?: FreeCast;
+  /** 'name' (giftTo): the player behind each name. 'cards' (gyExile, spread, proliferate): a negative candidate -(seat+1) is a player. */
+  seats?: number[];
+  /** 'payX': the colour X is paid in (Leyline Tyrant). */
+  xColor?: Color;
+  /** 'cards' (convoke): the coloured mana the chosen creatures must be able to pay. */
+  pips?: Color[];
+  /** 'may': the effects skipped when the answer is no (default: only the one that asks). */
+  skipAll?: boolean;
+  /** 'may' and 'cards': power, toughness and keywords given (pumpPick). */
+  pump?: { power: number; toughness: number; keywords?: Keyword[] };
+  /** 'copy' until end of turn, as the permanent enters (Cursed Mirror): the copy's enter triggers happen. */
+  copyEnters?: boolean;
   /** 'cards': exactly `max` must be chosen (or every candidate when there are fewer): no stopping early. */
   exact?: boolean;
   /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. 'name' (counterAbility): the stack item behind each name. */

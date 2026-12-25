@@ -55,9 +55,8 @@ export const NOTES: Record<string, MechanicNote> = {
   cascade: {
     rules:
       "When you cast this, exile cards from the top until a nonland card with lower mana value; you may cast it free, then put the rest on the bottom in a random order.",
-    app: "Automatic: the engine casts the found card (no option to decline).",
+    app: "A sheet asks as the spell is found: cast it for free (choose its mode and target) or not (`play`, goal `freeCast`). A card you don't cast goes to the bottom.",
     engine: ["e:cascade"],
-    status: "partial",
   },
   changeling: {
     rules: "This card is every creature type.",
@@ -67,7 +66,7 @@ export const NOTES: Record<string, MechanicNote> = {
   convoke: {
     rules:
       "Your creatures can help cast this spell: each one tapped pays for {1} or one mana of its colour.",
-    app: "Automatic: the engine taps creatures to pay when lands are short.",
+    app: "Creatures are tapped when lands are short; a sheet then asks which ones, when you have more than it needs (goal `convoke`).",
     engine: ["f:convoke"],
   },
   crew: {
@@ -94,7 +93,7 @@ export const NOTES: Record<string, MechanicNote> = {
   delve: {
     rules:
       "Each card you exile from your graveyard while casting this spell pays for {1}.",
-    app: "Automatic: the engine exiles graveyard cards to pay.",
+    app: "As many cards as the generic cost allows are exiled; a sheet asks which ones (goal `delve`).",
     engine: ["f:delve"],
   },
   dethrone: {
@@ -162,7 +161,7 @@ export const NOTES: Record<string, MechanicNote> = {
   gift: {
     rules:
       "You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect.",
-    app: 'A separate "with gift" cast option; the gifted opponent is the spell\'s target player.',
+    app: 'A separate "with gift" cast option; a sheet then asks which opponent gets it (goal `giftTo`).',
     engine: ["f:gift"],
   },
   harmonize: {
@@ -191,7 +190,7 @@ export const NOTES: Record<string, MechanicNote> = {
   improvise: {
     rules:
       "Your artifacts can help cast this spell: each one tapped pays for {1}.",
-    app: "Automatic: the engine taps artifacts to pay.",
+    app: "Artifacts are tapped when lands are short; a sheet then asks which ones, when you have more than it needs (goal `improvise`).",
     engine: ["f:improvise"],
   },
   indestructible: {
@@ -266,7 +265,7 @@ export const NOTES: Record<string, MechanicNote> = {
   myriad: {
     rules:
       "Whenever this attacks, for each other opponent create a token copy attacking that player; exile the tokens at end of combat.",
-    app: AUTO,
+    app: "For each other opponent, a sheet asks what the token attacks: that player, one of their planeswalkers, or no token (goal `myriad`).",
     engine: ["e:myriad"],
   },
   ninjutsu: {
@@ -288,7 +287,7 @@ export const NOTES: Record<string, MechanicNote> = {
   "partner with": {
     rules:
       "When this enters, target player may put the named partner from their library into their hand.",
-    app: "Automatic: the named card goes to your hand when it is in your library.",
+    app: "Choose the target player; that player is asked whether to take the card from their library.",
     engine: ["e:partnerWith"],
   },
   plainscycling: {
@@ -323,7 +322,7 @@ export const NOTES: Record<string, MechanicNote> = {
   rebound: {
     rules:
       "If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it free from exile.",
-    app: "Automatic: it is cast again at your next upkeep.",
+    app: "At your next upkeep a sheet asks: cast it for free with a new mode and target, or not (`play`, goal `freeCast`).",
     engine: ["f:rebound"],
   },
   riot: {
@@ -346,7 +345,7 @@ export const NOTES: Record<string, MechanicNote> = {
   suspend: {
     rules:
       "Exile it from your hand with N time counters; remove one at each of your upkeeps; when the last is removed, cast it free.",
-    app: 'An Activate action on the card in hand ("Suspend").',
+    app: 'An Activate action on the card in hand ("Suspend"). With the last counter gone, a sheet asks to cast it for free with its mode and target.',
     engine: ["a:suspend", "e:resuspend"],
   },
   tiered: {
@@ -411,7 +410,7 @@ export const NOTES: Record<string, MechanicNote> = {
   behold: {
     rules:
       "Choose a card of the named kind you control, or reveal one from your hand.",
-    app: "Automatic: the engine checks for one on the battlefield or in hand.",
+    app: "Asked when you have one on the battlefield or in hand.",
     engine: ["e:beholdTreasure"],
   },
   connive: {
@@ -423,7 +422,7 @@ export const NOTES: Record<string, MechanicNote> = {
   discover: {
     rules:
       "Discover N: exile cards from the top until a nonland card with mana value N or less; cast it free or put it into your hand; the rest go to the bottom.",
-    app: "The engine casts it free when it can, otherwise it goes to your hand.",
+    app: "A sheet asks as the spell is found: cast it for free (choose its mode and target) or not (`play`, goal `freeCast`). A card you don't cast goes to your hand.",
     engine: ["e:discover"],
     status: "partial",
   },
@@ -483,7 +482,7 @@ export const NOTES: Record<string, MechanicNote> = {
   proliferate: {
     rules:
       "Choose any number of permanents and players with counters; give each another counter of each kind already there.",
-    app: "Automatic: the engine adds a counter to each of your permanents that has counters (opponents' are skipped).",
+    app: "A sheet lists every permanent with counters, opponents' too: choose any number (goal `proliferate`). Players have no counters in this app.",
     engine: ["e:proliferate"],
     status: "partial",
   },
@@ -521,9 +520,8 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   converge: {
     rules: "Scales with the number of colours of mana spent to cast it.",
-    app: "Automatic (Painful Truths counts your commander's colours).",
-    engine: ["e:draw"],
-    status: "partial",
+    app: "Automatic: the payment uses as many colours as your mana sources can make. Tap mana by hand to pay with fewer.",
+    engine: ["f:converge"],
   },
   "council's dilemma": {
     rules: "Each player votes, and the spell does something for each vote.",
@@ -869,7 +867,7 @@ export const CONCEPTS: Concept[] = [
     name: "Casting without paying the mana cost",
     test: /without paying (its|their) mana costs?/i,
     rules: "Cast a spell free; additional costs must still be paid.",
-    app: "A free Cast option, or automatic for cascade, discover and rebound.",
+    app: "A free Cast option, or a sheet with each way to cast it (cascade, discover, rebound, suspend, miracle and cards that exile one).",
   },
   {
     group: "Game concepts",

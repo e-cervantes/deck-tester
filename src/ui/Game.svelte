@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { chapterText, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
+  import { chapterText, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -25,6 +25,8 @@
     activationQuote,
     counterKind,
     modeOptions,
+    mayCards,
+    convokeFits,
     pickOneOf,
     explainUnavailable,
     hasKeyword,
@@ -776,8 +778,11 @@
     const ids = upToPicked.slice(0, max);
     upToPicked = [];
     try {
-      for (const id of ids) session.apply({ type: 'UpToChoice', id });
-      if (ids.length < max && gs.upToAsks.length) session.apply({ type: 'UpToChoice' });
+      const first = gs.upToAsks[0];
+      // A choice with only one answer left finishes by itself: stop when the next question is up.
+      const same = () => gs.upToAsks[0]?.sourceName === first?.sourceName && gs.upToAsks[0]?.goal === first?.goal;
+      for (const id of ids) if (same()) session.apply({ type: 'UpToChoice', id });
+      if (ids.length < max && same()) session.apply({ type: 'UpToChoice' });
     } catch {
       /* the choice changed under us */
     }
@@ -797,7 +802,16 @@
       const to = ask.attack?.to[k];
       if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
     }
-    if (ask.goal === 'counterAbility') {
+    if (ask.goal === 'giftTo') {
+      const seat = ask.seats?.[k];
+      if (seat !== undefined) return `${names[seat]} (${gs.players[seat]!.hand.length} in hand)`;
+    }
+    if (ask.goal === 'myriad') {
+      const to = ask.attack?.to[k];
+      if (to) return to.pw !== undefined ? `Attack ${gs.objects[to.pw]?.def.name} (${names[to.target]})` : `Attack ${names[to.target]}`;
+      return 'No token';
+    }
+    if (ask.goal === 'counterAbility' || ask.goal === 'copyTrigger') {
       const item = gs.stack.find((i) => i.id === ask.carry?.[k]);
       if (item) return `${stackName(item)} (${names[item.controller]}): ${abilityText(item.ability)}`;
     }
@@ -1679,6 +1693,12 @@
   {@const q = mayPrompt(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small" data-testid="may-prompt">{q.text}</p>
+    {#each mayCards(gs, myUpTo) as id (id)}
+      <div class="holdrow" data-testid="may-card">
+        <CardTile def={obj(id).def} size="sm" {showImages} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+        <span class="grow">{obj(id).def.name}</span>
+      </div>
+    {/each}
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="may-yes">{q.yes}</button>
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="may-no">{q.no}</button>
   </Sheet>
@@ -1697,8 +1717,9 @@
 {:else if myUpTo && myUpTo.what === 'play' && upToHidden !== upToKey(myUpTo)}
   {@const hidden = gs.objects[myUpTo.candidates[0] ?? -1]}
   {@const picked = playNow.length === 1 ? 0 : playPick}
-  <Sheet title={`${myUpTo.sourceName} — hidden card`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="play-prompt">You may play {hidden?.def.name ?? 'the hidden card'} without paying its mana cost. If you don't, it stays hidden.</p>
+  {@const freeText = myUpTo.free && hidden ? freeCastPrompt(myUpTo.free, hidden.def.name) : null}
+  <Sheet title={`${myUpTo.sourceName} — ${freeText ? 'cast for free' : 'hidden card'}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small" data-testid="play-prompt">{#if freeText}{freeText.text}{:else}You may play {hidden?.def.name ?? 'the hidden card'} without paying its mana cost. If you don't, it stays hidden.{/if}</p>
     {#if hidden}
       <CardTile def={hidden.def} tapped={false} size="sm" {showImages} onclick={() => preview(hidden.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
     {/if}
@@ -1710,7 +1731,7 @@
       {/each}
     </div>
     <button class="primary" disabled={picked === null || !playNow[picked]} onclick={() => { const a = playNow[picked ?? 0]!; playPick = null; void act(a); }} data-testid="play-done">{hidden?.def.type === 'land' ? 'Play it' : 'Cast it'}</button>
-    <button class="ghost" onclick={() => { playPick = null; void act({ type: 'UpToChoice' }); }} data-testid="play-none">Don't play it</button>
+    <button class="ghost" onclick={() => { playPick = null; void act({ type: 'UpToChoice' }); }} data-testid="play-none">{freeText?.no ?? "Don't play it"}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
   {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
@@ -1724,8 +1745,8 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
-  <Sheet title={`${myUpTo.sourceName} — pay {X}{R}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">You may pay {'{X}{R}'}. If you do, {myUpTo.sourceName} deals X damage to {myUpTo.resume?.item.target?.t === 'player' ? names[myUpTo.resume.item.target.id] : myUpTo.resume?.item.target?.t === 'object' && gs.objects[myUpTo.resume.item.target.id] ? gs.objects[myUpTo.resume.item.target.id]!.def.name : 'its target'}.</p>
+  <Sheet title={`${myUpTo.sourceName} — pay ${myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">You may pay {myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}. If you do, {myUpTo.sourceName} deals {myUpTo.xColor ? 'that much' : 'X'} damage to {myUpTo.resume?.item.target?.t === 'player' ? names[myUpTo.resume.item.target.id] : myUpTo.resume?.item.target?.t === 'object' && gs.objects[myUpTo.resume.item.target.id] ? gs.objects[myUpTo.resume.item.target.id]!.def.name : 'its target'}.</p>
     <div class="xpick" data-testid="payx-pick">
       <span>X =</span>
       <button aria-label="Lower X" disabled={xv <= 1} onclick={() => (payX = xv - 1)} data-testid="payx-minus">−</button>
@@ -1748,17 +1769,32 @@
     </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id (id)}
-        {@const c = obj(id)}
         {@const on = upToPicked.includes(id)}
+        {#if id < 0}
+          {@const q = gs.players[-id - 1]!}
+          <div class="holdrow">
+            <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
+              <span class="tick">{on ? '✓' : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : `life ${q.life}`})</span></span>
+            </button>
+          </div>
+        {:else}
+        {@const c = obj(id)}
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : [...upToPicked, id])} data-testid="upto-option">
             <span class="tick">{on ? '✓' : ''}</span><span>{c.def.name} <span class="small dim">({isCreatureObj(c) ? creatureStats(gs, c).join('/') : c.def.type}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}{#if !desktop && (myUpTo.what === 'copy' || myUpTo.what === 'assimilate')}{gs.players[c.owner]?.graveyard.includes(id) ? ' · Graveyard' : inExile(c) ? ' · Exile' : ''}{/if})</span></span>
           </button>
         </div>
+        {/if}
       {/each}
     </div>
-    <button class="primary" disabled={(((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
+    {#if !myUpTo.exact && myUpTo.left.length > 3 && myUpTo.max >= myUpTo.left.length}
+      <button class="ghost" onclick={() => (upToPicked = upToPicked.length === myUpTo.left.length ? [] : [...myUpTo.left])} data-testid="upto-all">{upToPicked.length === myUpTo.left.length ? 'Clear all' : `Choose all ${myUpTo.left.length}`}</button>
+    {/if}
+    {#if myUpTo.goal === 'convoke' && upToPicked.length === myUpTo.max && !convokeFits(gs, myUpTo, upToPicked)}
+      <p class="dim small" data-testid="convoke-short">These creatures can't pay the coloured mana this spell still needs ({(myUpTo.pips ?? []).map((c) => `{${c}}`).join('')}).</p>
+    {/if}
+    <button class="primary" disabled={(myUpTo.goal === 'convoke' && !convokeFits(gs, myUpTo, upToPicked)) || (((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>

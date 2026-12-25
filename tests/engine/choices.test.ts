@@ -309,6 +309,9 @@ describe('player choices', () => {
     const shooter = give(s, 0, card('Scrapshooter'), 'hand');
     giveLands(s, 0, ['G', 'G', 'G']);
     s = act(s, find(s, (x) => x.type === 'Cast' && x.id === shooter && x.gift === true));
+    // Gift: the opponent who draws is chosen first.
+    expect(s.upToAsks[0]).toMatchObject({ goal: 'giftTo', seats: [1, 2, 3] });
+    s = act(s, { type: 'UpToChoice', x: 0 });
     while (!s.targetAsks.length) s = act(s, { type: 'PassPriority' });
     const options = legalActions(s).filter((x): x is Extract<Action, { type: 'ChooseTarget' }> => x.type === 'ChooseTarget').map((x) => (x.target as { id: number }).id);
     expect(new Set(options)).toEqual(new Set([ring, ench]));

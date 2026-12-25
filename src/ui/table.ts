@@ -1,4 +1,5 @@
-import type { GameObject, PendingUpTo, UpToGoal } from '../engine';
+import type { Effect, FreeCast, GameObject, PendingUpTo, UpToGoal } from '../engine';
+import { abilityText } from './describe';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
 
@@ -77,20 +78,93 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   gift: 'Choose the creature card to assimilate. The others go to the bottom of their libraries.',
   sevenCharge: 'You may put two charge counters on the artifact you choose.',
   hideaway: 'Choose the card to exile face down. The rest go to the bottom of your library.',
-  regrow: 'Choose the creature card to return from your graveyard to your hand.',
+  regrow: 'Choose the card to return from your graveyard to your hand.',
   myr: 'Tap the untapped Myr you choose. This creature gets +X/+0 and deals X damage to what it attacks, where X is the number of Myr tapped.',
+  phaseOut: 'Any number of the nonland permanents you control phase out until your next turn.',
+  flicker: 'Choose the second target. It is exiled and returns at the next end step.',
+  untapLands: 'Untap the lands you choose.',
+  expressiveHand: 'Choose the card to put into your hand. Next you choose the one to exile; the last goes to the bottom.',
+  expressiveExile: 'Choose the card to exile. You may play it this turn. The other goes to the bottom of your library.',
+  genesis: 'Put any number of these permanent cards onto the battlefield. The rest go to your hand.',
+  freePick: 'You may cast the spell you choose from your hand without paying its mana cost.',
+  meteor: 'Choose the artifact or land to destroy.',
+  reattach: 'Choose the Aura and Equipment cards to return attached to that creature.',
+  take: 'You may put the card you choose into your hand. The rest go to the bottom of your library in a random order.',
+  takeField: 'You may put the creature card you choose onto the battlefield. The rest go to the bottom of your library in a random order.',
+  grab: 'Attach the Equipment you choose to this creature.',
+  attachTo: 'You may attach the Equipment you choose.',
+  shuriken: 'Choose the creature to tap. The equipped creature gets a +1/+1 counter for each point of power it is behind.',
+  unstash: 'Put an exiled card into its owner\'s graveyard. A land makes a Treasure; another card makes a 2/2 Rogue.',
+  gyExile: 'Exile the graveyards of the players you choose.',
+  pumpPick: 'Choose the creatures that get the bonus until end of turn.',
+  bontu: 'Sacrifice any number of other permanents. You draw that many cards.',
+  dragonAttack: 'You may put the Dragon you choose onto the battlefield tapped and attacking.',
+  destroyOne: 'Choose the artifact to destroy.',
+  valigarmanda: 'Exile an instant or sorcery card from this graveyard.',
+  tokenCopy: 'Choose the token to copy.',
+  bounceOwn: 'Your creatures tied for the greatest mana value: choose the one to return to its owner\'s hand.',
+  sacOne: 'Choose the artifact you sacrifice.',
+  krile: 'You may return the creature card you choose to your hand (once each turn).',
+  chargeShip: 'Put the charge counters on up to one Spacecraft.',
+  delve: 'Delve: choose the cards to exile from your graveyard. Each pays for {1}.',
+  convoke: 'Convoke: choose the creatures to tap for this spell.',
+  improvise: 'Improvise: choose the artifacts to tap for this spell.',
+  bottomOrder: 'These cards go to the bottom of your library. Choose them in the order you want: the first one ends lowest. Choose none to leave them as they are.',
+  passCounters: 'Put its counters on up to one creature you control.',
+  plusCost: 'Cost: choose the creature to remove a +1/+1 counter from.',
+  proliferate: 'Proliferate: each permanent you choose gets another counter of each kind already there.',
+  double: 'Double the number of each kind of counter on the permanents you choose.',
   costSac: 'Cost: choose what to sacrifice.',
   costReturn: "Cost: choose the artifact to return to its owner's hand.",
   costTap: 'Cost: choose what to tap.',
 };
 
+/** "You may" effects whose own words need more than the ability text. */
+const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
+  titanDraw: ['Draw a card for each creature you control that shares a creature type with this one? If you do, you discard a card.', 'Draw'],
+  exileDiscarded: ['Exile the card you discarded with this permanent?', 'Exile it'],
+  redrawHand: ['Put your hand on the bottom of your library, then draw as many cards?', 'Replace my hand'],
+  animateSelf: ['Make this an artifact creature until end of turn?', 'Animate it'],
+  fantasticar: ['Sacrifice this to create four 4/4 Constructs with flying and haste?', 'Sacrifice it'],
+  attachToSubject: ['Attach this to the legendary creature that entered?', 'Attach it'],
+  returnAttacking: ['Return this card from your graveyard to the battlefield tapped and attacking?', 'Return it'],
+  furiousRise: ['Exile the top card of your library? You may play it until you exile another card with this.', 'Exile it'],
+  beholdTreasure: ['Behold a Dragon (one you control or in your hand) to create a Treasure?', 'Behold'],
+  libraryThird: ["Put this into its owner's library third from the top?", 'Put it there'],
+  topLandIn: ['The top card of your library is a land. Put it onto the battlefield tapped?', 'Put it there'],
+  topToHand: ['The top card of your library is of the chosen type. Reveal it and put it into your hand?', 'Take it'],
+  uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
+  belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
+};
+
+function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { text: string; yes: string; no: string } {
+  const effects = ask.resume?.item.ability.effects ?? [];
+  const e = effects[ask.resume?.next ?? 0];
+  if (!e) return { text: 'Do it?', yes: 'Yes', no: 'No' };
+  const own = MAY_DO[e.k];
+  if (own) return { text: own[0], yes: own[1], no: "Don't" };
+  // The rest of the ability depends on it ("if you do"): say all of it.
+  const said = abilityText({ effects: (ask.skipAll ? effects.slice(ask.resume?.next ?? 0) : [e]).map((x) => ({ ...x, may: undefined })) as Effect[] });
+  return { text: `${said.charAt(0).toUpperCase()}${said.slice(1).replace(/\.$/, '')}?`, yes: 'Yes', no: "Don't" };
+}
+
+/** What a 'play' ask with a free cast says: where the card goes when it isn't cast. */
+export function freeCastPrompt(free: FreeCast, name: string): { text: string; no: string } {
+  const else_ = { exile: 'it stays in exile', hand: free.from === 'hand' ? 'it stays in your hand' : 'it goes to your hand', draw: 'you draw it', bottom: 'it goes to the bottom of the library', graveyard: 'it stays in your graveyard' }[free.no];
+  const no = { exile: "Don't cast it", hand: free.from === 'hand' ? "Don't cast it" : 'Put it into my hand', draw: 'Draw it', bottom: 'Put it on the bottom', graveyard: "Don't cast it" }[free.no];
+  const what = free.copy ? `You may pay {3} to cast a copy of ${name}` : `You may cast ${name} without paying its mana cost`;
+  return { text: `${what}. If you don't, ${else_}.${free.copier !== undefined ? ' If you do, an opponent copies it; if you don\'t, they draw a card.' : ''}${free.loseMv ? ' Its owner loses life equal to its mana value.' : ''}`, no };
+}
+
 /** The question a yes/no ('may') ask puts, by its goal. */
-export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'>): { text: string; yes: string; no: string } {
+export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Partial<Pick<PendingUpTo, 'resume' | 'zone' | 'skipAll'>>): { text: string; yes: string; no: string } {
   switch (ask.goal) {
+    case 'mayDo': return mayDoPrompt(ask);
+    case 'toField': return { text: `Put the card onto the battlefield? Otherwise it goes to your hand.`, yes: 'Onto the battlefield', no: 'Into my hand' };
+    case 'scholar': return { text: 'An opponent controls more lands than you. Put the Plains onto the battlefield tapped? Otherwise it goes to your hand.', yes: 'Onto the battlefield', no: 'Into my hand' };
     case 'wheel': return { text: `Discard your hand and draw ${ask.n} cards?${ask.damage ? ` If you do, you take ${ask.damage} damage (unless you cast it).` : ''}`, yes: 'Discard and draw', no: 'Keep my hand' };
     case 'lumpkin': return { text: "Draw a card? If you do, you can't attack this player during your next turn.", yes: 'Draw', no: "Don't draw" };
     case 'spockLand': return { text: 'Put the revealed land onto the battlefield tapped? Otherwise you draw it.', yes: 'Put it onto the battlefield', no: 'Draw it' };
-    case 'spockCast': return { text: 'Cast the revealed card without paying its mana cost? Otherwise you draw it.', yes: 'Cast it', no: 'Draw it' };
     case 'ponderShuffle': return { text: 'Shuffle your library? Otherwise you put the three cards back in any order.', yes: 'Shuffle', no: 'Put them back' };
     case 'replicate': return { text: 'Pay replicate {2}{U} to copy the spell?', yes: 'Pay and copy', no: "Don't pay" };
     case 'gearhulk': return { text: 'Let the caster draw three cards? If not, they mill three cards and you take damage equal to the total mana value of those cards.', yes: 'Let them draw', no: 'Take the damage' };
@@ -109,14 +183,20 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
     case 'redirect': return `Choose what ${subject ?? 'the creature'} attacks.`;
+    case 'giftTo': return 'Gift: choose the opponent who draws a card.';
+    case 'drawUpTo': return 'You may draw up to two cards.';
+    case 'myriad': return 'Myriad: choose what the token copy attacks, or make no token.';
+    case 'copyTrigger': return 'Choose the triggered ability to copy.';
+    case 'counterKind': return 'Choose the kind of counter to remove.';
+    case 'triadColor': return 'You add one mana. Choose its colour.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
 }
 
-export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal }): string {
+export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal; n?: number }): string {
   switch (ask.what) {
-    case 'cards': return (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
+    case 'cards': return ask.goal === 'spread' ? `${ask.n ?? 0} damage to each target you choose.` : (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
     case 'goad': return 'Goad the creatures you choose.';
     case 'exile': return 'Exile the cards you choose.';
     case 'tap': return 'Tap the permanents you choose.';
