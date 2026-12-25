@@ -127,7 +127,6 @@ const effectText = (e: Effect): string => {
     case 'dieBurn': return 'pay any amount of {R}: that much damage';
     case 'lookTake': return `look at the top ${e.n}; take a ${e.subtype}`;
     case 'topToHand': return 'if the top card matches, put it into your hand';
-    case 'mirror': return 'becomes a copy of a creature until end of turn, with haste';
     case 'ritual': return 'add mana';
     case 'toHandSelf': return 'return this card to your hand';
     case 'bounceSelf': return 'return this to its owner\'s hand';

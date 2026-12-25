@@ -848,4 +848,12 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **The screens hid it.** The legend question listed two rows that read the same and was titled "choose up to 1". It now says "keep one", and each row says what it is: your commander, the card, a token, or "Cursed Mirror as a copy until end of turn". Cursed Mirror's question said it keeps its name and becomes legendary, which is wrong: every copy question now lists the real exceptions of its card, and warns when you would keep only one.
 - **Engine fixes:** Gogo copying a nonlegendary creature is no longer legendary; a copy of a face-down creature is a nameless 2/2 instead of the hidden card; a copy that is legendary by its own text (Sarkhan, Ezri Dax) says so on its type line.
 - **Bots** no longer copy their own legend with a copy that would clash, unless nothing else is there to copy, and may copy one when the copy isn't legendary.
-- Tests: `tests/engine/copy.test.ts`, and in `tests/e2e/choices.e2e.ts` a phone test that copies your own legend and keeps each of the two in turn. Five seeded situations moved.
+- **All of rule 707** was then checked against the Comprehensive Rules (6 November 2026). Fixed:
+  - A permanent that enters as a copy entered as itself first. It now enters as the copy: counters, loyalty, tapped, its own type choice, and other cards see the copy (Garruk's Uprising and a 0/0 Altered Ego).
+  - Cursed Mirror's choice used the stack; it is now made as it enters.
+  - Spark Double can copy your planeswalkers, with one more loyalty.
+  - A copy of a kicked spell is kicked (Rite of Replication made one token instead of five). A copied permanent spell goes on the stack and keeps X and an Aura's target.
+  - Copies of spells can be countered, and "when you cast this, copy it" works after the original was countered.
+  - A lasting copy that becomes a copy until end of turn is the lasting copy again afterwards. "Except it's 4/4" beats a size from rules text. Army types and loyalty are no longer given to copies that shouldn't have them.
+- Not built, and on no supported card: tokens that copy a transforming double-faced card with both faces (707.8a).
+- Tests: `tests/engine/copy.test.ts`, and in `tests/e2e/choices.e2e.ts` a phone test that copies your own legend and keeps each of the two in turn. `tests/engine/copy-rules.test.ts` has one test for each other rule. 29 seeded situations moved.

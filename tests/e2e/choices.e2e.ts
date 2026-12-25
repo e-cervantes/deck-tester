@@ -371,7 +371,7 @@ describe('phone: other choices the player makes', () => {
 
 describe('phone: copying a legendary creature you control', () => {
   it('warns that only one can stay, then lets you choose the copy or the original (Cursed Mirror)', async () => {
-    const c = { deck: 'MultiverseReforged_FRC', seed: 775, actions: 151 };
+    const c = { deck: 'MultiverseReforged_FRC', seed: 35, actions: 830 };
     const session = seeded(c);
     const ask = session.state.upToAsks[0]!;
     const model = ask.candidates.find((id) => copyClash(session.state, ask, id));

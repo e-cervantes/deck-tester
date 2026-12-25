@@ -1228,7 +1228,6 @@ export type Effect = XScaled &
   /** If the top card matches the filter, put it into your hand. */
   | { k: 'topToHand'; filter: CardFilter }
   /** As this artifact enters it may become a copy of the best creature until end of turn, with haste. */
-  | { k: 'mirror' }
   /** Untap up to n of your lands (mana that is added and spent at once). */
   | { k: 'ritual'; n: number; perTappedOppLand?: boolean }
   /** Return this card from your graveyard to your hand. */
@@ -1998,7 +1997,7 @@ export interface CardDef {
   /** It can be cast as though it had flash for this much more (Rout). */
   flashExtra?: Cost;
   /** Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). */
-  copyOf?: { /** Any artifact on the battlefield (Sculpting Steel). */ artifact?: boolean; ownPower?: number; own?: boolean; mods?: CopyMods; /** Copy a creature card in your graveyard that died this turn (Ezri Dax). */ diedThisTurn?: boolean; /** Copy a creature card in any graveyard (Voq). */ anyGraveyard?: boolean };
+  copyOf?: { /** Only until end of turn (Cursed Mirror). */ temp?: boolean; /** Your planeswalkers too (Spark Double). */ walkers?: boolean; /** Any artifact on the battlefield (Sculpting Steel). */ artifact?: boolean; ownPower?: number; own?: boolean; mods?: CopyMods; /** Copy a creature card in your graveyard that died this turn (Ezri Dax). */ diedThisTurn?: boolean; /** Copy a creature card in any graveyard (Voq). */ anyGraveyard?: boolean };
   /** The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. */
   omen?: CardDef;
   /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
@@ -2276,6 +2275,8 @@ export interface GameObject {
   bonusCounters?: number;
   /** Waiting for its controller to choose what it enters as a copy of: state-based actions leave it alone. */
   copyPending?: boolean;
+  /** While it is a copy until end of turn: the lasting copy it already was, and is again afterwards. */
+  copyUnder?: CardDef;
   /** A noncreature permanent that is a creature until end of turn. */
   animated?: boolean;
   /** Territorial Hellkite: the player it attacked and the controller's turn count then; the player it must attack this turn. */
@@ -2332,8 +2333,6 @@ export interface GameObject {
   advGyUntil?: number;
   /** The Warring Triad: not a creature now (too few cards in the graveyard). */
   dormant?: boolean;
-  /** Gogo: a copy until end of turn (`baseDef` comes back at cleanup). */
-  copyEnd?: boolean;
   /** Sacrificed at the beginning of the next end step (blitz, Strago and Relm); `blitzDraw`: its controller draws when it dies. */
   sacEnd?: boolean;
   blitzDraw?: boolean;
@@ -2600,6 +2599,11 @@ export interface StackItem {
    * activated ability (Mister Fantastic); `from` is the id of the stack item it copied, which may already be gone.
    */
   copy?: { of: 'spell' | 'ability'; from: number };
+  /** A copy of a spell: the card face it copied, and whether that was kicked. */
+  face?: CardDef;
+  kicked?: boolean;
+  /** "When you cast this, copy it": the spell as it last was, when it left the stack first. */
+  copied?: StackItem;
   /** The color named for "add mana of any one color" (`Activate.color`). */
   color?: Color;
   /** Object that created the item (the card itself for spells). */
@@ -2853,8 +2857,8 @@ export interface PendingUpTo {
   skipAll?: boolean;
   /** 'may' and 'cards': power, toughness and keywords given (pumpPick). */
   pump?: { power: number; toughness: number; keywords?: Keyword[] };
-  /** 'copy' until end of turn, as the permanent enters (Cursed Mirror): the copy's enter triggers happen. */
-  copyEnters?: boolean;
+  /** 'copy' as the permanent enters, and where it came from: it enters once this is answered (rule 707.5). */
+  entering?: 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'command' | 'stack';
   /** 'cards': exactly `max` must be chosen (or every candidate when there are fewer): no stopping early. */
   exact?: boolean;
   /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. 'name' (counterAbility): the stack item behind each name. */

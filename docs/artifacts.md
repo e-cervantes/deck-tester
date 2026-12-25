@@ -7,10 +7,10 @@ Every unique mechanic on the 251 artifacts of the fully supported precons, who m
 | | |
 |---|---|
 | Cards | 251 |
-| Unique mechanics | 247 |
+| Unique mechanics | 246 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 75 |
-| … with a seeded phone test | 75 |
+| Mechanics with a player choice | 74 |
+| … with a seeded phone test | 74 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 81 |
 | Cards reached by the soaks | 79 |
@@ -50,12 +50,12 @@ None.
 | `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Door of Destinies; Herald's Horn; Heraldic Banner; Metallic Mimic; Patchwork Banner (+2) | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 3 of 7 cards |
 | `chosenIsType` | The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). | — | Metallic Mimic | — | — |
 | `colorlessBonus` | Whenever you tap a permanent for {C}, add this many additional {C}. | — | Forsaken Monument | — | — |
-| `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | — | Sculpting Steel | — | 1 of 1 cards |
+| `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | — | Cursed Mirror; Sculpting Steel | — | 2 of 2 cards |
 | `counterExile` | Exiled (and its controller gains life) once it has this many named counters (`GameObject.charge`). | — | Mazemind Tome | — | 1 of 1 cards |
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | — | The Warring Triad | — | — |
 | `dynamicPower` | Power equal to a count (toughness is printed). | — | Bronze Guardian; Dragon Man, Reformed Robot | — | 1 of 2 cards |
 | `dynamicPT` | Power and toughness equal to a count (characteristic-defining ability). | — | Darksteel Juggernaut; Master of Etherium; Psychosis Crawler | — | — |
-| `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | up-to choice (copy): what to copy, or nothing | Sculpting Steel | Altered Ego (copy), Chameleon, Master of Disguise (copy), Colossal Clone Master (copy), Deceptive Frostkite (copy), Spark Double (copy), Sculpting Steel (copy) | 1 of 1 cards |
+| `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | up-to choice (copy): what to copy, or nothing | Cursed Mirror; Sculpting Steel | Altered Ego (copy), Chameleon, Master of Disguise (copy), Colossal Clone Master (copy), Cursed Mirror (copy), Deceptive Frostkite (copy), Spark Double (copy), Sculpting Steel (copy) | 2 of 2 cards |
 | `enterBonus` | Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). | — | Dragonstorm Globe; Metallic Mimic | — | — |
 | `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | — | Astral Cornucopia; Everflowing Chalice; Reconnaissance Partition; Tome of Legends | — | 1 of 4 cards |
 | `entersTapped` | Enters tapped. | — | Charcoal Diamond; Command Chair; Fire Diamond; Marble Diamond; Nevinyrral's Disk | — | 2 of 5 cards |
@@ -90,7 +90,7 @@ None.
 | `xCounters` | Permanent enters with X +1/+1 counters. | — | Royal Talon Fighter Jet; Walking Ballista | — | — |
 | `xTimes` | {X}{X}: X is paid this many times (Walking Ballista). | — | Astral Cornucopia; Everflowing Chalice; Walking Ballista | — | — |
 
-### Effects (132)
+### Effects (131)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -170,7 +170,6 @@ None.
 | `lootCharge` | draw, then discard; a nonland discard puts two charge counters on an artifact. Draw a card, then discard one (the engine picks); a nonland discard puts two charge counters on your best artifact. | discard choice | Seven of Nine, Tertiary Adjunct | Seven of Nine, Tertiary Adjunct (lootCharge) | — |
 | `lose` | lose 3 life | — | Hive Mind Coprocessor; Infernal Idol; Psychosis Crawler; Scrawling Crawler | — | 1 of 4 cards |
 | `mill` | mill 3 | — | Perpetual Timepiece; The Warring Triad | — | — |
-| `mirror` | becomes a copy of a creature until end of turn, with haste. As this artifact enters it may become a copy of the best creature until end of turn, with haste. | up-to choice (copy) | Cursed Mirror | Cursed Mirror (copy) | 1 of 1 cards |
 | `mirrorTarget` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (Mirage Mirror). | target | Mirage Mirror | — | 1 of 1 cards |
 | `monarch` | become the monarch | — | Ginger, Queen of Sweets; King Solomon's Frogs; The Spear of Bashenga | — | 1 of 3 cards |
 | `oppDraw` | each opponent draws 1. Each other player draws n cards. | — | Scrawling Crawler | — | — |
@@ -244,7 +243,7 @@ None.
 | `equippedActivates` (trigger) | An ability of the creature this Equipment is attached to is activated, not a mana ability (X: its stack item; Battlemage's Bracers). | — | Battlemage's Bracers | Battlemage's Bracers (payTrigger) | 1 of 1 cards |
 | `equippedAttacks` (trigger) | The creature this Equipment is attached to attacks. | — | Adaptive Omnitool; Bitterthorn, Nissa's Animus; Blue Mage's Cane; Conformer Shuriken; Explorer's Scope (+5) | — | 3 of 10 cards |
 | `equippedDies` (trigger) | The creature this Equipment is attached to dies. | — | Skullclamp | — | — |
-| `etb` (trigger) | When it enters. | — | Angel of the Ruins; Archaeomancer's Map; Armory Automaton; Assimilation Assessor; Astrologian's Planisphere (+52) | Misleading Signpost | 19 of 57 cards |
+| `etb` (trigger) | When it enters. | — | Angel of the Ruins; Archaeomancer's Map; Armory Automaton; Assimilation Assessor; Astrologian's Planisphere (+51) | Misleading Signpost | 18 of 56 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Võx, Child of the Collective | — | — |
 | `landfall` (trigger) | When a land you control enters. | — | Shuttlecraft Galileo; Starship Enterprise; U.S.S. Farragut, Bold Explorer | — | — |
 | `leavesToGy` (trigger) | This permanent is put into a graveyard from the battlefield (any type). | — | Ichor Wellspring; Mycosynth Wellspring | — | 1 of 2 cards |
@@ -361,7 +360,7 @@ None.
 | Coveted Jewel | `draw`, `jewel`, `mana`, `etb` (trigger) | — | — | Yes |
 | Cultivator's Caravan | `crew`, `mana`, `vehicle` | — | — | — |
 | Currency Converter | `discard`, `draw`, `exileDiscarded`, `may` (trigger), `youDiscard` (trigger), `unstash` | — | Currency Converter (unstash), Currency Converter (mayDo), Currency Converter (discard) | Yes |
-| Cursed Mirror | `mana`, `mirror`, `etb` (trigger) | — | Cursed Mirror (copy) | Yes |
+| Cursed Mirror | `copyOf`, `enterAsCopy`, `mana` | — | Cursed Mirror (copy) | Yes |
 | Damocles Base, Sword of Kang | `crew`, `deathtouch`, `flying`, `combatDamage` (trigger), `vehicle`, `villainous` | — | Damocles Base, Sword of Kang (punish) | Yes |
 | Dancer's Chakrams | `attach`, `grants`, `jobSelect`, `etb` (trigger), `target` | — | — | — |
 | Darksteel Angel | `cantLose`, `flying`, `indestructible`, `noMinusCounters` | — | — | — |

@@ -4171,7 +4171,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^you may have ~ enter as a copy of a creature or planeswalker you control, except it enters with an additional \+1\/\+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary\.?$/i.test(line)) {
       def.enterAsCopy = true;
-      def.copyOf = { own: true, mods: { nonLegendary: true, plusCounter: true } };
+      def.copyOf = { own: true, walkers: true, mods: { nonLegendary: true, plusCounter: true } };
       continue;
     }
     if ((m = /^(when ~ enters|whenever ~ attacks), you may draw a card for each other creature you control that shares a creature type with it\. if you do, discard a card\.?$/i.exec(line))) {
@@ -5072,7 +5072,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^as ~ enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', effects: [{ k: 'mirror' }] });
+      def.enterAsCopy = true;
+      def.copyOf = { temp: true, mods: { addKeywords: ['haste'] } };
       continue;
     }
     if ((m = /^when ~ enters, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater\. you may play those cards until your next end step\. at the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled\.?$/i.exec(line)) || /^whenever ~ attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater\./i.test(line)) {

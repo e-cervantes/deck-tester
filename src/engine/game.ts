@@ -820,6 +820,20 @@ function queueTrigger(
     if (by.def.veyranDouble && magic) s.pending.push({ ...pending });
   }
 }
+/** A spell on the stack: a card, or a copy of one (a copy of a spell is a spell too, 707.10). */
+const isSpellItem = (i: StackItem): boolean => i.kind === 'spell' || i.copy?.of === 'spell';
+/** The card face a spell on the stack shows. */
+const spellFace = (s: GameState, i: StackItem): CardDef | undefined => i.face ?? s.objects[i.objectId ?? i.source]?.def;
+
+/** A spell leaves the stack without resolving: its "when you cast this, copy it" triggers still copy it as it last was. */
+function keepForCopies(s: GameState, gone: StackItem): void {
+  for (const it of s.stack) {
+    if (it.spell !== undefined && it.spell === gone.objectId && it.ability.effects.some((e) => e.k === 'copySpell' || e.k === 'demonstrate')) {
+      it.copied = { ...gone, kicked: s.objects[it.spell]?.kicked || undefined, face: spellFace(s, gone) };
+    }
+  }
+}
+
 
 const isInstantOrSorcery = (d: CardDef | undefined): boolean => d?.type === 'instant' || d?.type === 'sorcery';
 
@@ -827,14 +841,19 @@ const isInstantOrSorcery = (d: CardDef | undefined): boolean => d?.type === 'ins
 function copyStackSpell(s: GameState, it: StackItem, controller: number, aim?: { target?: Target; picks?: number[] }): void {
   const orig = it.objectId !== undefined ? s.objects[it.objectId] : undefined;
   if (!orig) return;
-  if (orig.def.type !== 'instant' && orig.def.type !== 'sorcery') {
-    // A copy of a permanent spell becomes a token.
-    s.stack.push({ id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: orig.def.name, controller, ability: { effects: [{ k: 'tokenOf', def: orig.def }] }, target: null });
-    log(s, `copies ${orig.def.name}`);
+  const face = it.face ?? orig.def;
+  // Kicked or not is copied with the other choices (707.10).
+  const cast = { face, ...(it.kicked || (it.kind === 'spell' && orig.kicked) ? { kicked: true } : {}) };
+  if (face.type !== 'instant' && face.type !== 'sorcery') {
+    // A copy of a permanent spell becomes a token as it resolves (707.10f), with the same X and, for an Aura, the same target or a new one.
+    const token: StackItem = { id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: face.name, controller, ability: { ...it.ability, effects: [{ k: 'tokenOf', def: face }] }, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...cast };
+    s.stack.push(token);
+    if (!askCopyTarget(s, token)) wardTargets(s, token);
+    log(s, `copies ${face.name}`);
     return;
   }
   // The copy is not a card: it goes on the stack as an ability with the spell's effects.
-  const copy: StackItem = { id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: orig.def.name, controller, ability: it.ability, target: it.target, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}), ...(aim ?? {}) };
+  const copy: StackItem = { id: s.nextItemId++, kind: 'trigger', copy: { of: 'spell', from: it.id }, source: orig.id, sourceName: face.name, controller, ability: it.ability, target: it.target, ...cast, ...(it.x !== undefined ? { x: it.x } : {}), ...(it.with !== undefined ? { with: it.with } : {}), ...(it.picks ? { picks: it.picks } : {}), ...(aim ?? {}) };
   s.stack.push(copy);
   // A copy aimed by the effect that makes it (Mirrorwing Dragon) keeps that target.
   if (aim || !askCopyTarget(s, copy)) wardTargets(s, copy);
@@ -855,7 +874,9 @@ function askCopyTarget(s: GameState, copy: StackItem): boolean {
     return true;
   }
   if (!spec || !copy.target) return false;
-  if (enumTargets(s, spec, copy.controller, copy.source, true, copy.ability.targetFilter).length <= 1) return false;
+  // It may keep a target that is no longer legal; it is asked only when there is another one to choose (707.10c).
+  const now = copy.target;
+  if (!enumTargets(s, spec, copy.controller, copy.source, true, copy.ability.targetFilter).some((x) => !sameTarget(x, now))) return false;
   s.targetAsks.push(copy.id);
   return true;
 }
@@ -1136,7 +1157,6 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     if (o.sacEnd) o.sacEnd = undefined;
     if (o.exileStep) o.exileStep = undefined;
     if (o.blitzDraw) o.blitzDraw = undefined;
-    if (o.copyEnd) o.copyEnd = undefined;
     const asleep = !!o.dormant;
     if (o.dormant) o.dormant = undefined;
     if (o.resolvedTurn !== undefined) o.resolvedTurn = undefined;
@@ -1216,6 +1236,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     o.exileEnd = false;
     o.tmpProtection = undefined;
     o.mirror = false;
+    if (o.copyUnder) o.copyUnder = undefined;
     o.crewed = false;
     o.grantTypes = undefined;
     o.blank = false;
@@ -1266,110 +1287,117 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   }
 
   if (to === 'battlefield') {
-    o.tapped = (o.def.entersTapped ?? false) || (!!o.def.entersTappedUnless && !tappedLandCondition(s, o));
-    // A land that enters untapped for a card revealed from the hand: its controller may keep the card secret.
-    if (o.tapped && !o.def.entersTapped && o.def.entersTappedUnless && canReveal(s, o)) askMay(s, o.owner, o.def.name, 'revealLand', true, { source: o.id });
-    if (typeof o.def.entersCharge === 'number') addCharge(s, o, o.def.entersCharge);
-    if (o.def.entersTappedOver !== undefined && p.battlefield.filter((x) => x !== o.id && obj(s, x).def.type === 'land').length > o.def.entersTappedOver) o.tapped = true;
-    o.summoningSick = true;
-    if (o.def.echo) o.echoDue = true;
-    o.enteredTurn = s.turn;
-    o.damage = 0;
-    o.loyalty = o.def.loyalty ?? 0;
-    o.loyaltyUsed = false;
-    if (o.def.chooseType && o.chosen === undefined) {
-      // Chosen as it enters (a land, or a permanent put onto the battlefield): the engine's pick now, which its controller can change.
-      o.chosen = chooseFor(s, o);
-      const names = o.def.chooseType === 'color' ? [...COLORS] : typeChoices(s, p);
-      if (o.chosen !== undefined && !names.includes(o.chosen)) names.unshift(o.chosen);
-      if (names.length > 1) askName(s, o.owner, o.def.name, 'chosen', names, Math.max(0, names.indexOf(o.chosen ?? '')), { source: o.id });
-    }
-    if (o.def.chooseMode && o.chosen === undefined) {
-      o.chosen = modeFor(s, p, o);
-      askName(s, o.owner, o.def.name, 'chosen', o.def.chooseMode, Math.max(0, o.def.chooseMode.indexOf(o.chosen)), { source: o.id });
-    }
-    if (o.def.type !== 'land') {
-      p.etbThisTurn++;
-      celebrate(s, p);
-    }
-    // Everything it enters with is put on it at once, so Hardened Scales adds to the total only once.
-    let enters = (o.def.entersCounters ? countOf(s, o.owner, o.def.entersCounters) : 0) + (o.def.entersWith ?? 0) + (o.bonusCounters ?? 0);
-    o.bonusCounters = undefined;
-    for (const sid of p.battlefield) {
-      if (sid === id) continue;
-      const src = obj(s, sid);
-      const eb = src.def.enterBonus;
-      if (!eb || !matches(s, o, eb.filter, src)) continue;
-      let n = eb.n;
-      if (eb.perMatching) {
-        n = 0;
-        for (const xid of p.battlefield) if (xid !== id && matches(s, obj(s, xid), eb.filter, src)) n++;
-        n *= eb.n;
-      }
-      enters += n;
-    }
-    addCounters(s, o, enters);
-    for (const t of o.def.triggers ?? []) {
-      if (t.on !== 'etb') continue;
-      if (t.cond?.kicked && !o.kicked) continue;
-      if (t.cond?.wasCast && !o.wasCast) continue;
-      if (t.cond?.untapped && o.tapped) continue;
-      if (t.cond && !condOk(s, o.owner, t.cond)) continue;
-      queueTrigger(s, o, o.owner, t);
-    }
-    // Entering without being cast (a cast one is asked as it resolves).
-    if (from !== 'stack' || o.isToken) askEnterCopy(s, o, o.owner);
-    if (o.def.saga && o.def.plainSaga) {
-      setLore(o, 1);
-      queueChapter(s, o);
-    } else if (o.def.saga) {
-      // Read ahead: its controller chooses the chapter; the engine's pick is the one that helps most right now.
-      const foes = s.players.filter((q) => !q.eliminated && q.id !== o.owner).reduce((n, q) => n + q.battlefield.filter((x) => isCreature(obj(s, x))).length, 0);
-      const mine = p.battlefield.filter((x) => isCreature(obj(s, x))).length;
-      const best = foes >= 2 && foes >= mine * 2 ? 0 : o.def.saga.length - 1;
-      // No lore counter until its controller has chosen (the ask comes before anything else happens).
-      askName(s, o.owner, o.def.name, 'readAhead', o.def.saga.map((_, k) => `Chapter ${ROMAN[k] ?? k + 1}`), best, { source: o.id });
-    }
-    // Impending: it enters without being a creature.
-    const awake = o.def.type === 'creature' && !o.dormant;
-    if (awake && s.players.some((q) => q.id !== o.owner && q.battlefield.some((x) => obj(s, x).def.oppCreaturesEnterTapped))) o.tapped = true;
-    if (awake) {
-      for (const gid of p.graveyard) {
-        const g = obj(s, gid);
-        for (const t of g.def.triggers ?? []) {
-          if (t.on !== 'creatureEtb' || !t.fromGraveyard) continue;
-          if (t.filter && !matches(s, o, t.filter, g)) continue;
-          queueTrigger(s, g, p.id, t, undefined, id);
-        }
-      }
-    }
-    if (awake) {
-      // "Whenever ~ or another Zombie enters": every player's permanents see every creature enter.
-      for (const q of s.players) {
-        if (q.eliminated) continue;
-        for (const pid of q.battlefield) {
-          const src = obj(s, pid);
-          for (const t of src.def.triggers ?? []) {
-            if (t.on !== 'anyEtb') continue;
-            if (pid === id && !t.includeSelf) continue;
-            if (t.filter && !matches(s, o, t.filter, src)) continue;
-            queueTrigger(s, src, q.id, t);
-          }
-        }
-      }
-    }
-    if (o.def.type === 'land') {
-      fireOn(s, o.owner, 'landfall', id, undefined, o);
-      const extra = player(s, o.owner).battlefield.filter((x) => obj(s, x).def.greenwarden).length;
-      for (let k = 0; k < extra; k++) fireOn(s, o.owner, 'landfall', id, undefined, o);
-    }
-    if (awake) fireOn(s, o.owner, 'creatureEtb', id, undefined, o);
-    if (o.isToken && from === 'stack' && o.def.type === 'creature') fireOn(s, o.owner, 'youCreateToken', undefined, undefined, o);
-    fireOn(s, o.owner, 'permanentEtb', id, undefined, o);
-    if (from === 'graveyard' && o.def.type === 'creature') fireOn(s, o.owner, 'gyEnter', id, undefined, o);
-    if (o.def.type === 'land') for (const q of s.players) if (q.id !== o.owner && !q.eliminated) fireOn(s, q.id, 'oppLandEtb', undefined, undefined, o);
+    // "Enter as a copy": it becomes the copy first and then enters, so everything below sees the copy (707.5).
+    if (askEnterCopy(s, o, o.owner, from)) o.summoningSick = true;
+    else entered(s, o, from);
   }
   if (zombieFor) zombieToken(s, zombieFor.id);
+}
+
+/** A permanent enters the battlefield: what it enters with, and every ability that sees it enter. */
+function entered(s: GameState, o: GameObject, from: ZoneName | 'stack'): void {
+  const id = o.id;
+  const p = player(s, o.owner);
+  o.tapped = (o.def.entersTapped ?? false) || (!!o.def.entersTappedUnless && !tappedLandCondition(s, o));
+  // A land that enters untapped for a card revealed from the hand: its controller may keep the card secret.
+  if (o.tapped && !o.def.entersTapped && o.def.entersTappedUnless && canReveal(s, o)) askMay(s, o.owner, o.def.name, 'revealLand', true, { source: o.id });
+  if (typeof o.def.entersCharge === 'number') addCharge(s, o, o.def.entersCharge);
+  if (o.def.entersTappedOver !== undefined && p.battlefield.filter((x) => x !== o.id && obj(s, x).def.type === 'land').length > o.def.entersTappedOver) o.tapped = true;
+  o.summoningSick = true;
+  if (o.def.echo) o.echoDue = true;
+  o.enteredTurn = s.turn;
+  o.damage = 0;
+  o.loyalty = o.def.loyalty ?? 0;
+  o.loyaltyUsed = false;
+  if (o.def.chooseType && o.chosen === undefined) {
+    // Chosen as it enters (a land, or a permanent put onto the battlefield): the engine's pick now, which its controller can change.
+    o.chosen = chooseFor(s, o);
+    const names = o.def.chooseType === 'color' ? [...COLORS] : typeChoices(s, p);
+    if (o.chosen !== undefined && !names.includes(o.chosen)) names.unshift(o.chosen);
+    if (names.length > 1) askName(s, o.owner, o.def.name, 'chosen', names, Math.max(0, names.indexOf(o.chosen ?? '')), { source: o.id });
+  }
+  if (o.def.chooseMode && o.chosen === undefined) {
+    o.chosen = modeFor(s, p, o);
+    askName(s, o.owner, o.def.name, 'chosen', o.def.chooseMode, Math.max(0, o.def.chooseMode.indexOf(o.chosen)), { source: o.id });
+  }
+  if (o.def.type !== 'land') {
+    p.etbThisTurn++;
+    celebrate(s, p);
+  }
+  // Everything it enters with is put on it at once, so Hardened Scales adds to the total only once.
+  let enters = (o.def.entersCounters ? countOf(s, o.owner, o.def.entersCounters) : 0) + (o.def.entersWith ?? 0) + (o.bonusCounters ?? 0);
+  o.bonusCounters = undefined;
+  for (const sid of p.battlefield) {
+    if (sid === id) continue;
+    const src = obj(s, sid);
+    const eb = src.def.enterBonus;
+    if (!eb || !matches(s, o, eb.filter, src)) continue;
+    let n = eb.n;
+    if (eb.perMatching) {
+      n = 0;
+      for (const xid of p.battlefield) if (xid !== id && matches(s, obj(s, xid), eb.filter, src)) n++;
+      n *= eb.n;
+    }
+    enters += n;
+  }
+  addCounters(s, o, enters);
+  for (const t of o.def.triggers ?? []) {
+    if (t.on !== 'etb') continue;
+    if (t.cond?.kicked && !o.kicked) continue;
+    if (t.cond?.wasCast && !o.wasCast) continue;
+    if (t.cond?.untapped && o.tapped) continue;
+    if (t.cond && !condOk(s, o.owner, t.cond)) continue;
+    queueTrigger(s, o, o.owner, t);
+  }
+  if (o.def.saga && o.def.plainSaga) {
+    setLore(o, 1);
+    queueChapter(s, o);
+  } else if (o.def.saga) {
+    // Read ahead: its controller chooses the chapter; the engine's pick is the one that helps most right now.
+    const foes = s.players.filter((q) => !q.eliminated && q.id !== o.owner).reduce((n, q) => n + q.battlefield.filter((x) => isCreature(obj(s, x))).length, 0);
+    const mine = p.battlefield.filter((x) => isCreature(obj(s, x))).length;
+    const best = foes >= 2 && foes >= mine * 2 ? 0 : o.def.saga.length - 1;
+    // No lore counter until its controller has chosen (the ask comes before anything else happens).
+    askName(s, o.owner, o.def.name, 'readAhead', o.def.saga.map((_, k) => `Chapter ${ROMAN[k] ?? k + 1}`), best, { source: o.id });
+  }
+  // Impending: it enters without being a creature.
+  const awake = o.def.type === 'creature' && !o.dormant;
+  if (awake && s.players.some((q) => q.id !== o.owner && q.battlefield.some((x) => obj(s, x).def.oppCreaturesEnterTapped))) o.tapped = true;
+  if (awake) {
+    for (const gid of p.graveyard) {
+      const g = obj(s, gid);
+      for (const t of g.def.triggers ?? []) {
+        if (t.on !== 'creatureEtb' || !t.fromGraveyard) continue;
+        if (t.filter && !matches(s, o, t.filter, g)) continue;
+        queueTrigger(s, g, p.id, t, undefined, id);
+      }
+    }
+  }
+  if (awake) {
+    // "Whenever ~ or another Zombie enters": every player's permanents see every creature enter.
+    for (const q of s.players) {
+      if (q.eliminated) continue;
+      for (const pid of q.battlefield) {
+        const src = obj(s, pid);
+        for (const t of src.def.triggers ?? []) {
+          if (t.on !== 'anyEtb') continue;
+          if (pid === id && !t.includeSelf) continue;
+          if (t.filter && !matches(s, o, t.filter, src)) continue;
+          queueTrigger(s, src, q.id, t);
+        }
+      }
+    }
+  }
+  if (o.def.type === 'land') {
+    fireOn(s, o.owner, 'landfall', id, undefined, o);
+    const extra = player(s, o.owner).battlefield.filter((x) => obj(s, x).def.greenwarden).length;
+    for (let k = 0; k < extra; k++) fireOn(s, o.owner, 'landfall', id, undefined, o);
+  }
+  if (awake) fireOn(s, o.owner, 'creatureEtb', id, undefined, o);
+  if (o.isToken && from === 'stack' && o.def.type === 'creature') fireOn(s, o.owner, 'youCreateToken', undefined, undefined, o);
+  fireOn(s, o.owner, 'permanentEtb', id, undefined, o);
+  if (from === 'graveyard' && o.def.type === 'creature') fireOn(s, o.owner, 'gyEnter', id, undefined, o);
+  if (o.def.type === 'land') for (const q of s.players) if (q.id !== o.owner && !q.eliminated) fireOn(s, q.id, 'oppLandEtb', undefined, undefined, o);
 }
 
 /** The engine's choice of a permanent's mode as it enters (the Siege enchantments, Serra's Emissary's card type). */
@@ -1483,7 +1511,11 @@ function mite(s: GameState, owner: number): void {
 /** Amass on this Army: counters, and it is this creature type too. */
 function amassOn(s: GameState, me: Player, army: GameObject, n: number, subtype: string): void {
   addCounters(s, army, n, me.id);
-  if (!subs(army).includes(subtype)) army.def = { ...army.def, typeLine: `${army.def.typeLine ?? 'Creature —'} ${subtype}` };
+  if (!subs(army).includes(subtype)) {
+    // Not part of what a copy copies (707.2).
+    army.baseDef ??= army.def;
+    army.def = { ...army.def, typeLine: `${army.def.typeLine ?? 'Creature —'} ${subtype}` };
+  }
 }
 
 /** Occult Epiphany: discard these cards, then a Spirit for each card type among them. */
@@ -1871,7 +1903,6 @@ function fight(s: GameState, a: GameObject, b: GameObject): void {
   log(s, `${a.def.name} fights ${b.def.name}`);
 }
 
-/** It becomes a copy of the model (its printed card); Kimahri keeps its name, vigilance and its own copy ability. */
 /** A card definition with a copy's changes applied (new name, legendary, extra types and keywords, set size, a creature). */
 function applyCopyMods(def: CardDef, m: CopyMods | undefined): CardDef {
   if (!m) return def;
@@ -1890,7 +1921,7 @@ function applyCopyMods(def: CardDef, m: CopyMods | undefined): CardDef {
     ...(m.legendary ? { legendary: true, typeLine: /\bLegendary\b/.test(typeLine) ? typeLine : `Legendary ${typeLine}`.trim() } : {}),
     ...(m.nonLegendary ? { legendary: false, typeLine: typeLine.replace(/^Legendary /, '') } : {}),
     ...(m.addKeywords ? { keywords: [...new Set([...(def.keywords ?? []), ...m.addKeywords])] } : {}),
-    ...(m.pt ? { power: m.pt[0], toughness: m.pt[1] } : {}),
+    ...(m.pt ? { power: m.pt[0], toughness: m.pt[1], dynamicPT: undefined, dynamicPower: undefined } : {}),
     ...(m.creature ? { type: 'creature' as const } : {}),
     ...(m.dynamicPT ? { dynamicPT: m.dynamicPT } : {}),
   };
@@ -1930,15 +1961,28 @@ export function copyClash(s: GameState, ask: Pick<PendingUpTo, 'player' | 'sourc
   });
 }
 
-function becomeCopy(s: GameState, self: GameObject, model: GameObject, keepName: boolean, mods?: CopyMods): void {
+/** It becomes a copy until end of turn: then it is again what it is now, which may be a copy too (707.4). */
+function copyUntilEnd(o: GameObject): void {
+  if (!o.mirror && o.baseDef) o.copyUnder = o.def;
+  o.mirror = true;
+}
+
+/** "Except its name is Gogo": the name it has apart from a copy until end of turn. */
+const nameOf = (o: GameObject): string => (o.copyUnder ?? (o.mirror && o.baseDef ? o.baseDef : o.def)).name;
+
+/** It becomes a copy of the model (its printed card); Kimahri keeps its name, vigilance and its own copy ability. */
+function becomeCopy(s: GameState, self: GameObject, model: GameObject, keepName: boolean, mods?: CopyMods, untilEnd = false): void {
   const own = self.baseDef ?? self.def;
+  if (untilEnd) copyUntilEnd(self);
+  // Its own name and ability: those of what it was so far (a Spark Double that is a Kimahri stays Kimahri).
+  const was = self.def;
   const printed = copiable(model);
   let def: CardDef = applyCopyMods({ ...printed }, mods);
   if (keepName) {
-    const mine = (own.triggers ?? []).filter((t) => t.effects.some((e) => e.k === 'kimahri'));
+    const mine = (was.triggers ?? []).filter((t) => t.effects.some((e) => e.k === 'kimahri'));
     def = {
       ...def,
-      name: own.name,
+      name: was.name,
       keywords: [...new Set([...(printed.keywords ?? []), 'vigilance' as Keyword])],
       triggers: [...(printed.triggers ?? []).filter((t) => !t.effects.some((e) => e.k === 'kimahri')), ...mine],
     };
@@ -2654,7 +2698,7 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
       }
       break;
     case 'detour':
-      for (const i of s.stack) if (i.kind === 'spell') out.push({ t: 'item', id: i.id });
+      for (const i of s.stack) if (isSpellItem(i)) out.push({ t: 'item', id: i.id });
       for (const q of s.players) {
         if (q.eliminated) continue;
         for (const id of q.battlefield) {
@@ -2681,19 +2725,18 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
       }
       break;
     case 'spell':
-      for (const i of s.stack) if (i.kind === 'spell') out.push({ t: 'item', id: i.id });
+      for (const i of s.stack) if (isSpellItem(i)) out.push({ t: 'item', id: i.id });
       break;
     case 'opponentInstantSpell':
-      for (const i of s.stack) if (i.kind === 'spell' && i.controller !== controller && isInstantOrSorcery(s.objects[i.objectId as number]?.def)) out.push({ t: 'item', id: i.id });
+      for (const i of s.stack) if (isSpellItem(i) && i.controller !== controller && isInstantOrSorcery(spellFace(s, i))) out.push({ t: 'item', id: i.id });
       break;
     case 'spellOrCreature':
-      for (const i of s.stack) if (i.kind === 'spell') out.push({ t: 'item', id: i.id });
+      for (const i of s.stack) if (isSpellItem(i)) out.push({ t: 'item', id: i.id });
       for (const o of battlefieldCreatures(s)) if (!shielded(o, controller)) out.push({ t: 'object', id: o.id });
       break;
     case 'ownInstantSpell':
       for (const i of s.stack) {
-        const copy = i.copy?.of === 'spell';
-        if ((i.kind === 'spell' || copy) && i.controller === controller && isInstantOrSorcery(s.objects[i.objectId ?? i.source]?.def)) out.push({ t: 'item', id: i.id });
+        if (isSpellItem(i) && i.controller === controller && isInstantOrSorcery(spellFace(s, i))) out.push({ t: 'item', id: i.id });
       }
       break;
     case 'stackItem':
@@ -2768,16 +2811,16 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
       break;
     case 'creatureOrPlaneswalkerSpell':
       for (const i of s.stack) {
-        if (i.kind !== 'spell') continue;
-        const t = obj(s, i.objectId as number).def.type;
+        if (!isSpellItem(i)) continue;
+        const t = spellFace(s, i)?.type;
         if (t === 'creature' || t === 'planeswalker') out.push({ t: 'item', id: i.id });
       }
       break;
     case 'creatureSpell':
     case 'noncreatureSpell':
       for (const i of s.stack) {
-        if (i.kind !== 'spell') continue;
-        const creature = obj(s, i.objectId as number).def.type === 'creature';
+        if (!isSpellItem(i)) continue;
+        const creature = spellFace(s, i)?.type === 'creature';
         if (creature === (spec === 'creatureSpell')) out.push({ t: 'item', id: i.id });
       }
       break;
@@ -2793,7 +2836,7 @@ function rawTargets(s: GameState, spec: TargetSpec, controller: number, source: 
       out.push(...rawTargets(s, 'opponentCreature', controller, source, checkWard));
       break;
     case 'opponentSpell':
-      for (const i of s.stack) if (i.kind === 'spell' && i.controller !== controller) out.push({ t: 'item', id: i.id });
+      for (const i of s.stack) if (isSpellItem(i) && i.controller !== controller) out.push({ t: 'item', id: i.id });
       break;
     default: {
       // Permanent targets on the battlefield, by kind.
@@ -2863,7 +2906,7 @@ function autoTarget(s: GameState, ability: Ability, controller: number, source?:
       const o = obj(s, t.id);
       const val = o.def.type === 'creature' ? creatureValue(s, o) : spec === 'ownGraveyardCard' || spec === 'linkedCard' || twice || ability.effects.some((e) => e.k === 'detour') ? 1 + manaValue(o.def.cost) : 1;
       const mine = o.owner === controller;
-      if (twice) score = o.def.name === own || o.def.triggers?.some((t) => t.on === 'etb' && t.effects.some((e) => e.k === 'mirror')) ? -2000 : val * (o.def.legendary ? 0.2 : 1);
+      if (twice) score = o.def.name === own || o.def.copyOf?.temp ? -2000 : val * (o.def.legendary ? 0.2 : 1);
       else if (hurts) {
         const kills = !dmg || dmg.k !== 'damage' || dmg.n >= creatureStats(s, o)[1] - o.damage;
         score = mine ? -1000 : kills ? val * 3 : -500;
@@ -3590,11 +3633,6 @@ function cleanupStep(s: GameState): void {
     if (o.zemoFrom !== undefined) o.zemoFrom = undefined;
     if (o.tempTriggers) o.tempTriggers = undefined;
     if (o.bottomAfter) o.bottomAfter = undefined;
-    if (o.copyEnd && o.baseDef) {
-      o.def = o.baseDef;
-      o.baseDef = undefined;
-      o.copyEnd = undefined;
-    }
   }
   for (const key in s.objects) {
     const o = s.objects[key] as GameObject;
@@ -3612,10 +3650,12 @@ function cleanupStep(s: GameState): void {
     if (o.tmpProtection) o.tmpProtection = undefined;
     if (o.mirror) {
       o.mirror = false;
-      if (o.baseDef) {
+      if (o.copyUnder) o.def = o.copyUnder;
+      else if (o.baseDef) {
         o.def = o.baseDef;
         o.baseDef = undefined;
       }
+      o.copyUnder = undefined;
     }
   }
   for (const q of s.players) q.damagedBy = [];
@@ -5703,6 +5743,7 @@ export function applyAction(
         }
         if (removed0(s, i).uncounterable) break;
         const [removed] = s.stack.splice(i, 1) as [StackItem];
+        keepForCopies(s, removed);
         if (removed.kind === 'spell') place(s, removed.objectId as number, 'graveyard', 'stack');
         log(s, `${name} is countered by ward (${a.sourceName})`);
         break;
@@ -5848,19 +5889,20 @@ export function applyAction(
         const model = a.chosen[0] !== undefined ? s.objects[a.chosen[0]] : undefined;
         if (self) self.copyPending = undefined;
         if (self && model && onBattlefield(s, self)) {
-          becomeCopy(s, self, model, !!a.keepName, a.copyMods);
-          if (a.copyMods?.plusCounter && isCreature(self)) addCounters(s, self, 1, a.player);
-          if (a.copyTemp) self.mirror = true;
+          becomeCopy(s, self, model, !!a.keepName, a.copyMods, a.copyTemp);
           log(s, `${a.sourceName} becomes a copy of ${model.def.name}${a.copyTemp ? ' until end of turn' : ''}`);
-          // Entering as a copy (Altered Ego): the copied creature's enter triggers happen.
-          if (!a.keepName && (!a.copyTemp || a.copyEnters)) {
-            for (const t of self.def.triggers ?? []) if (t.on === 'etb') queueTrigger(s, self, a.player, t);
-            if (self.def.saga && self.def.plainSaga) {
-              setLore(self, 1);
-              queueChapter(s, self);
-            }
+          if (a.entering) {
+            // X is 0 for the copied card, whatever was paid for this one.
+            self.xPaid = undefined;
+            if (a.copyMods?.plusCounter && isCreature(self)) self.bonusCounters = (self.bonusCounters ?? 0) + 1;
           }
         } else log(s, `${a.sourceName} copies nothing`);
+        if (a.entering && self && onBattlefield(s, self)) {
+          const { tapped } = self;
+          entered(s, self, a.entering);
+          if (tapped) self.tapped = true;
+          if (model && a.copyMods?.plusCounter && self.def.type === 'planeswalker') self.loyalty++;
+        }
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
@@ -6510,8 +6552,9 @@ function spellAway(s: GameState, item: StackItem, o: GameObject, resolved = fals
 }
 
 /** A permanent that may enter as a copy (Altered Ego, Sculpting Steel): its controller chooses what it copies, or nothing. */
-function askEnterCopy(s: GameState, o: GameObject, controller: number): void {
-  if (!o.def.enterAsCopy) return;
+function askEnterCopy(s: GameState, o: GameObject, controller: number, from: ZoneName | 'stack'): boolean {
+  o.copyPending = undefined;
+  if (!o.def.enterAsCopy) return false;
   const lim = o.def.copyOf;
   // A copy with the name of a legendary permanent you control would only trade with it.
   const dup = (c: GameObject) => Number(copyClash(s, { player: controller, source: o.id, copyMods: lim?.mods }, c.id));
@@ -6520,14 +6563,20 @@ function askEnterCopy(s: GameState, o: GameObject, controller: number): void {
     ? me0.graveyard.filter((id) => me0.diedIds?.turn === s.turn && me0.diedIds.ids.includes(id)).map((id) => obj(s, id))
     : lim?.anyGraveyard
       ? s.players.flatMap((q) => q.graveyard.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature'))
-      : lim?.artifact ? s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id)).filter((c) => isArtifact(c.def))) : battlefieldCreatures(s);
+      : lim?.artifact ? s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => obj(s, id)).filter((c) => isArtifact(c.def)))
+      : lim?.walkers ? me0.battlefield.map((id) => obj(s, id)).filter((c) => isCreature(c) || c.def.type === 'planeswalker')
+      : battlefieldCreatures(s);
   const cs = pool
     .filter((c) => c.id !== o.id && (!lim?.own || c.owner === controller) && (lim?.ownPower === undefined || (c.owner === controller && creatureStats(s, c)[0] >= lim.ownPower)))
     .sort((a, b) => dup(a) - dup(b) || cardWorth(b) - cardWorth(a) || a.id - b.id);
-  if (cs.length) {
+  if (!cs.length) return false;
+  {
     o.copyPending = true;
-    s.upToAsks.push({ player: controller, sourceName: o.def.name, what: 'copy', source: o.id, best: [cs[0]!.id], candidates: cs.map((c) => c.id), max: 1, n: 0, chosen: [], ...(lim?.mods ? { copyMods: lim.mods } : {}) });
+    // Until end of turn (Cursed Mirror): the engine copies something with real power that it wouldn't have to give up.
+    const best = lim?.temp ? cs.filter((c) => creatureStats(s, c)[0] >= 3 && !dup(c)).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id)[0] : cs[0];
+    s.upToAsks.push({ player: controller, sourceName: o.def.name, what: 'copy', source: o.id, best: best ? [best.id] : [], candidates: cs.map((c) => c.id), max: 1, n: 0, chosen: [], entering: from, ...(lim?.temp ? { copyTemp: true } : {}), ...(lim?.mods ? { copyMods: lim.mods } : {}) });
   }
+  return true;
 }
 
 function resolveTop(s: GameState): void {
@@ -6561,6 +6610,12 @@ function resolveTop(s: GameState): void {
       if (item.impending && onBattlefield(s, o)) o.charge = item.impending;
       if (theirs) {
         gainControl(s, o, item.controller);
+        // Its new controller chooses what it copies.
+        const at = s.upToAsks.findIndex((a) => a.what === 'copy' && a.source === id && a.entering);
+        if (at >= 0) {
+          s.upToAsks.splice(at, 1);
+          if (!askEnterCopy(s, o, item.controller, 'stack')) entered(s, o, 'stack');
+        }
         if (onBattlefield(s, o)) addCounters(s, o, extra, item.controller);
       }
       if (item.enterTapped) o.tapped = true;
@@ -6581,7 +6636,6 @@ function resolveTop(s: GameState): void {
       if (o.def.attach && item.target?.t === 'object') o.attachedTo = item.target.id;
       if (o.def.entersCharge === 'x' && item.x) addCharge(s, o, item.x);
       if (item.x) o.xPaid = item.x;
-      if (onBattlefield(s, o)) askEnterCopy(s, o, item.controller);
     }
     return;
   }
@@ -6591,7 +6645,7 @@ function resolveTop(s: GameState): void {
 /** The card definition behind a spell on the stack (for can't-be-countered). */
 function removed0(s: GameState, i: number): CardDef {
   const item = s.stack[i] as StackItem;
-  return item.kind === 'spell' ? obj(s, item.objectId as number).def : ({ uncounterable: false } as CardDef);
+  return (isSpellItem(item) ? spellFace(s, item) : undefined) ?? ({ uncounterable: false } as CardDef);
 }
 
 function onBattlefield(s: GameState, o: GameObject): boolean {
@@ -6967,7 +7021,7 @@ function mayMatters(s: GameState, item: StackItem, e: Effect, who: Player): bool
     }
     case 'enchantPlayer': return !!selfOnField(s, item) && s.active !== who.id && !player(s, s.active).eliminated && selfOnField(s, item)?.enchantedPlayer !== s.active;
     case 'demonstrate':
-    case 'copySpell': return item.spell !== undefined && s.stack.some((it) => it.kind === 'spell' && it.objectId === item.spell);
+    case 'copySpell': return item.spell !== undefined && (!!item.copied || s.stack.some((it) => it.kind === 'spell' && it.objectId === item.spell));
     case 'uriangerLook': return !!selfOnField(s, item) && who.library.length > 0;
     case 'payLifeDraw': return !!item.x && !who.sealed && who.life >= item.x;
     case 'furiousRise': return who.library.length > 0;
@@ -7222,7 +7276,16 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'tokenOf': {
         const printed = { ...e.def, id: `token:${e.def.name}` };
-        place(s, newObject(s, printed, me.id, true).id, 'battlefield', 'stack');
+        const tok = newObject(s, printed, me.id, true);
+        if (item.kicked) tok.kicked = true;
+        if (printed.xCounters && item.x) tok.bonusCounters = item.x;
+        if (item.x) tok.xPaid = item.x;
+        place(s, tok.id, 'battlefield', 'stack');
+        if (onBattlefield(s, tok)) {
+          if (printed.attach && tgt?.t === 'object') tok.attachedTo = tgt.id;
+          if (printed.enchantOpponent && tgt?.t === 'player') tok.enchantedPlayer = tgt.id;
+          if (printed.entersCharge === 'x' && item.x) addCharge(s, tok, item.x);
+        }
         log(s, `creates a copy of ${printed.name}`);
         break;
       }
@@ -7860,6 +7923,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           if (i >= 0) {
             if (removed0(s, i).uncounterable) break;
             const [removed] = s.stack.splice(i, 1) as [StackItem];
+            keepForCopies(s, removed);
             if (removed.kind === 'spell') place(s, removed.objectId as number, 'graveyard', 'stack');
           }
         }
@@ -7870,12 +7934,14 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (tObj && onBattlefield(s, tObj)) move(s, tObj.id, 'battlefield', 'hand');
         // Fatehold Charm: or a spell.
         if (tgt?.t === 'item') {
-          const k = s.stack.findIndex((x) => x.id === tgt.id && x.kind === 'spell');
+          const k = s.stack.findIndex((x) => x.id === tgt.id && isSpellItem(x));
           const sp = s.stack[k];
           if (sp) {
             s.stack.splice(k, 1);
+            keepForCopies(s, sp);
             log(s, `returns ${sp.sourceName} to its owner's hand`);
-            place(s, sp.objectId as number, 'hand', 'stack');
+            // A copy that leaves the stack ceases to exist (707.10a).
+            if (sp.kind === 'spell') place(s, sp.objectId as number, 'hand', 'stack');
           }
         }
         break;
@@ -8184,8 +8250,10 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (tgt?.t === 'item') {
           const k = s.stack.findIndex((x) => x.id === tgt.id);
           const it = s.stack[k];
-          if (!it || it.kind !== 'spell') break;
+          if (!it || !isSpellItem(it)) break;
           s.stack.splice(k, 1);
+          keepForCopies(s, it);
+          if (it.kind !== 'spell') break;
           card = obj(s, it.objectId as number);
           place(s, card.id, 'library', 'stack');
         } else if (tObj) {
@@ -8478,11 +8546,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'gogo': {
         const src = selfOnField(s, item);
         if (!src || !tObj || !onBattlefield(s, tObj) || tObj.id === src.id) break;
-        if (!src.copyEnd) {
-          // Only the name is its own: a copy of a nonlegendary creature isn't legendary.
-          becomeCopy(s, src, tObj, false, { name: (src.baseDef ?? src.def).name });
-          src.copyEnd = true;
-        }
+        // Only the name is its own: a copy of a nonlegendary creature isn't legendary.
+        becomeCopy(s, src, tObj, false, { name: nameOf(src) }, true);
         for (const c of [src, tObj]) {
           c.modPower += 2;
           c.tempKeywords = [...c.tempKeywords, 'haste', 'mustAttack'];
@@ -9210,6 +9275,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!src || !tObj || !onBattlefield(s, tObj)) break;
         const model = copiable(tObj);
+        copyUntilEnd(src);
         src.baseDef ??= src.def;
         src.def = { ...model, triggers: [...(model.triggers ?? []), { on: 'attacks', effects: [{ k: 'myriad' }] }] };
         src.mirror = true;
@@ -9397,9 +9463,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'mirrorTarget': {
         const src = selfOnField(s, item);
         if (!src || !tObj || !onBattlefield(s, tObj) || tObj.id === src.id) break;
+        copyUntilEnd(src);
         src.baseDef ??= src.def;
         src.def = copiable(tObj);
-        src.mirror = true;
         log(s, `${src.baseDef.name} becomes a copy of ${src.def.name}`);
         break;
       }
@@ -10213,9 +10279,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'shoreLeave': {
         const src = selfOnField(s, item);
         if (!src || !tObj || !onBattlefield(s, tObj) || !isCreature(tObj)) break;
-        becomeCopy(s, src, tObj, false, { nonLegendary: true, addTypes: ['Robot'] });
+        becomeCopy(s, src, tObj, false, { nonLegendary: true, addTypes: ['Robot'] }, true);
         src.def = { ...src.def, typeLine: /\bArtifact\b/.test(src.def.typeLine ?? '') ? src.def.typeLine : (src.def.typeLine ?? '').replace(/Creature/, 'Artifact Creature') };
-        src.mirror = true;
         log(s, `${item.sourceName} becomes a copy of ${tObj.def.name} until end of turn`);
         break;
       }
@@ -10820,7 +10885,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const printed = copiable(tObj);
         const def = applyCopyMods({ ...printed, id: `token:${printed.name}` }, e.mods);
         const exileAtEnd = !!e.mods.exileEnd;
-        const copies = e.onePlus ? 1 + countOf(s, me.id, e.onePlus) : e.kickedN && item.objectId !== undefined && s.objects[item.objectId]?.kicked ? e.kickedN : (e.copies ?? 1);
+        const copies = e.onePlus ? 1 + countOf(s, me.id, e.onePlus) : e.kickedN && (item.kicked || (item.objectId !== undefined && s.objects[item.objectId]?.kicked)) ? e.kickedN : (e.copies ?? 1);
         for (let k = 0; k < copies; k++) {
           const tok = newObject(s, def, me.id, true);
           place(s, tok.id, 'battlefield', 'stack');
@@ -10839,17 +10904,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'copySpell': {
-        const spell = item.spell !== undefined ? s.objects[item.spell] : undefined;
-        if (!spell || !s.stack.some((it) => it.kind === 'spell' && it.objectId === spell.id)) break;
-        if (spell.def.type === 'instant' || spell.def.type === 'sorcery') {
-          const it = s.stack.find((x) => x.kind === 'spell' && x.objectId === spell.id) as StackItem;
-          for (let k = e.perCommanderCast ? commanderCasts(s, me) : 1; k > 0; k--) copyStackSpell(s, it, me.id);
-          break;
-        }
-        // A copy of a permanent spell resolves as a token.
-        const t = newObject(s, spell.def, me.id, true);
-        place(s, t.id, 'battlefield', 'stack');
-        log(s, `copies ${spell.def.name}`);
+        const it = s.stack.find((x) => x.kind === 'spell' && x.objectId === item.spell) ?? item.copied;
+        if (it) for (let k = e.perCommanderCast ? commanderCasts(s, me) : 1; k > 0; k--) copyStackSpell(s, it, me.id);
         break;
       }
       case 'courser': {
@@ -10893,7 +10949,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const subj = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (!src || !subj || subj.id === src.id || !onBattlefield(s, subj)) break;
         const better = creatureValue(s, subj) > creatureValue(s, src);
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'copy', source: src.id, copyMods: { name: (src.baseDef ?? src.def).name, legendary: true }, copyTemp: true, best: better ? [subj.id] : [], candidates: [subj.id], max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
+        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'copy', source: src.id, copyMods: { name: nameOf(src), legendary: true }, copyTemp: true, best: better ? [subj.id] : [], candidates: [subj.id], max: 1, n: 0, chosen: [], resume: { item, next: i + 1 } });
         return;
       }
       case 'manifest': {
@@ -11458,15 +11514,6 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         }
         break;
       }
-      case 'mirror': {
-        const src = selfOnField(s, item);
-        if (!src) break;
-        const models = battlefieldCreatures(s).filter((c) => c.id !== src.id).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
-        if (!models.length) break;
-        const strong = models.filter((c) => creatureStats(s, c)[0] >= 3 && !copyClash(s, { player: me.id, source: src.id }, c.id)).slice(0, 1).map((c) => c.id);
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'copy', source: src.id, best: strong, candidates: models.map((c) => c.id), max: 1, n: 0, chosen: [], copyTemp: true, copyEnters: true, copyMods: { addKeywords: ['haste'] }, ...rest });
-        return;
-      }
       case 'ritual': {
         const n = e.perTappedOppLand
           ? s.players.filter((q) => q.id !== me.id).reduce((t, q) => t + q.battlefield.filter((id) => obj(s, id).def.type === 'land' && obj(s, id).tapped).length, 0)
@@ -11777,7 +11824,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'demonstrate': {
-        const it = s.stack.find((x) => x.kind === 'spell' && x.objectId === item.spell);
+        const it = s.stack.find((x) => x.kind === 'spell' && x.objectId === item.spell) ?? item.copied;
         if (!it) break;
         copyStackSpell(s, it, me.id);
         const opps = s.players.filter((q) => !q.eliminated && q.id !== me.id);
@@ -12001,8 +12048,7 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       const model = pick !== undefined ? s.objects[pick] : undefined;
       if (!self || !model || !onBattlefield(s, self)) break;
       const def = copiable(model);
-      becomeCopy(s, self, model, false);
-      self.mirror = true;
+      becomeCopy(s, self, model, false, undefined, true);
       log(s, `${a.sourceName} becomes a copy of ${def.name} until end of turn`);
       break;
     }
@@ -12454,7 +12500,6 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
         o.def = model;
         o.baseDef = undefined;
         o.mirror = false;
-        o.loyalty = Math.max(o.loyalty, model.loyalty ?? 0);
       }
       log(s, `turns each other token into ${model.name}`);
       break;
@@ -13608,7 +13653,7 @@ function legendRule(s: GameState): void {
     const byName = new Map<string, number[]>();
     for (const id of p.battlefield) {
       const o = obj(s, id);
-      if (!o.def.legendary || o.phasedUntil !== undefined) continue;
+      if (!o.def.legendary || o.copyPending || o.phasedUntil !== undefined) continue;
       if (legendExempt(s, p, o)) continue;
       byName.set(o.def.name, [...(byName.get(o.def.name) ?? []), id]);
     }

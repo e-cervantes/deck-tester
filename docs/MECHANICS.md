@@ -492,6 +492,16 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 - Copy a **nonlegendary** permanent: both stay.
 - A face-down creature is copied as a 2/2 with no name or abilities.
 
+**The other copy rules** (section 707, checked against the Comprehensive Rules of 6 November 2026; `tests/engine/copy-rules.test.ts`):
+
+- **Enters as a copy** (707.5): the choice comes first, then it enters as the copy (`PendingUpTo.entering`, `entered`). So it enters with the copied card's counters and loyalty, tapped if that card does, its enter triggers happen, and other cards see the copy enter. X of the copied card is 0 and it was not kicked.
+- **Choices** made for the original, such as a creature type, are not copied: the copy's controller chooses (707.6).
+- **Not copied** (707.2): counters, damage, pumps, being tapped, Auras, and types an effect added (Borg, Army).
+- **Exceptions** of the copying card are part of the copy (707.9). A set size, such as 4/4, replaces a size from the rules text.
+- **Until end of turn** (707.4): afterwards it is again what it was, also when that was a copy (`GameObject.copyUnder`). Becoming a copy is not entering: no enter triggers, and no loyalty.
+- **Copied spells** (707.10): a copy is a spell, so it can be countered or copied, and then it is gone. It is not cast. It keeps modes, X, kicker and targets, and may get new targets. A copied permanent spell goes on the stack and becomes a token; a copied Aura enters attached.
+- "When you cast this spell, copy it" still copies it when the original was countered first.
+
 **Free casts** (`play`, goal `freeCast`, `PendingUpTo.free`): a card may be cast without paying its mana cost while something resolves. The options are its `Cast` actions (one per mode and target); no id means it isn't cast, and `free.no` says where it then goes: it stays in exile (rebound, suspend, Kefka, Strago and Relm, Scarlet Witch, Lady Loki), into the hand (discover), to the bottom (cascade, Uhura), drawn (Commander Spock) or left in the graveyard (Torrential Gearhulk). `free.pay` is a cost to pay first and `free.copy` casts a copy (Blue Mage's Cane). `free.copier` is the player who copies the spell, or draws when it isn't cast (Cmdr. Troi). A card that can't be cast goes there without a question.
 
 **"You may"** (`may`, goal `mayDo`): the effect `resume.item.ability.effects[resume.next]` has `may`. Yes does it, no skips it; with `skipAll` ("if you do") the rest of the ability is skipped too. `may: 'target'` asks the target player (Tataru Taru, partner with). `once` effects count as used only after a yes (Baron Strucker, Tidus). `mayCards` lists the library or graveyard card the sheet shows.
@@ -577,7 +587,7 @@ Shown on cards as keywords. The engine applies them; most need no choice. Cards:
 | `unblockable` | Cannot be blocked (this turn, when it comes from a temporary effect). | Red Ghost, Intangible Genius, Willie Lumpkin, Postman, Invisible Stalker (+2) |
 | `vigilance` | — | Alexander, Ship's Fool, Alphinaud Leveilleur, Ambassador K'Ehleyr (+56) |
 
-## 9. Effects (553)
+## 9. Effects (552)
 
 What a spell or ability does when it resolves (`Effect.k`). "Player choice" is the choice the engine asks the controller while it resolves; the targets of spells and abilities are chosen earlier (section 4). The text is the one the card sheet and stack show (`src/ui/describe.ts`).
 
@@ -885,7 +895,6 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `millTake` | mill 4, then put one of the matching cards into your hand. Mill cards, then put one that matches into your hand (Free the Fae). | up-to choice | Picklock Prankster // Free the Fae |
 | `millTakeArtLand` | mill 3, then put an artifact or land from them into your hand. Mill N, then an artifact or land card from among them into your hand (T'Chaka). | up-to choice | T'Chaka, Venerable King |
 | `miracle` | Miracle {0}: cast the drawn card (the subject) free if it is still in hand. | up-to choice | — |
-| `mirror` | becomes a copy of a creature until end of turn, with haste. As this artifact enters it may become a copy of the best creature until end of turn, with haste. | up-to choice (copy) | Cursed Mirror |
 | `mirrorMyriad` | this becomes a copy of it with myriad until end of turn. The source becomes a copy of the target until end of turn, except it has myriad (Muddle). | — | Muddle, the Ever-Changing |
 | `mirrorSubject` | this may become a copy of it until end of turn, keeping its name. The source may become a copy of the subject until end of turn, keeping its name and becoming legendary (Sarkhan, Soul Aflame). | up-to choice (copy) | Sarkhan, Soul Aflame |
 | `mirrorTarget` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (Mirage Mirror). | — | Mirage Mirror |
@@ -1164,7 +1173,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `equippedActivates` | An ability of the creature this Equipment is attached to is activated, not a mana ability (X: its stack item; Battlemage's Bracers). | Battlemage's Bracers |
 | `equippedAttacks` | The creature this Equipment is attached to attacks. | Adaptive Omnitool, Bitterthorn, Nissa's Animus, Blue Mage's Cane (+9) |
 | `equippedDies` | The creature this Equipment is attached to dies. | Gift of Immortality, Skullclamp, Journey to Eternity // Atzal, Cave of Eternity |
-| `etb` | — | Alisaie Leveilleur, Alphinaud Leveilleur, Angel of Finality (+327) |
+| `etb` | — | Alisaie Leveilleur, Alphinaud Leveilleur, Angel of Finality (+326) |
 | `firstMain` | The beginning of your first (precombat) main phase only (Black Market Connections). | Advanced Reconstruction, Black Market Connections, Cosmic Crucible (+2) |
 | `goadedAttackOnce` | One or more goaded creatures attack (any controller's; once per combat). | Kang, Suspicious Captain |
 | `goadedAttacks` | A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). | Vengeful Ancestor |
@@ -1247,7 +1256,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `converge` | Converge: the spell's X is the number of colours of mana spent to cast it, as many as its caster can make. | Painful Truths |
 | `convoke` | Convoke: your untapped creatures can each pay for {1} or one mana of their colour. | Clever Concealment, Lethal Scheme, Conclave Tribunal (+11) |
 | `copyCounters` | Captain Marvel: copies the +1/+1 counters you put on another non-Kree creature. | Captain Marvel, Apex Avenger |
-| `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | Chameleon, Master of Disguise, Colossal Clone Master, Deceptive Frostkite (+4) |
+| `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | Chameleon, Master of Disguise, Colossal Clone Master, Cursed Mirror (+5) |
 | `counterExile` | Exiled (and its controller gains life) once it has this many named counters (`GameObject.charge`). | Mazemind Tome |
 | `counterMana` | Your creatures with a counter on them tap for {G}. | Rishkar, Peema Renegade |
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | The Warring Triad |
@@ -1260,7 +1269,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `echo` | Echo: at your next upkeep after it came under your control, pay this or sacrifice it. | Karmic Guide |
 | `eminence` | Eminence: other matching spells you cast cost less while this is in the command zone or on the battlefield. | The Ur-Sphinx |
 | `enchantOpponent` | Enchant opponent (Archnemesis): cast targeting an opponent, it enchants that player. | Archnemesis |
-| `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | Altered Ego, Chameleon, Master of Disguise, Colossal Clone Master (+5) |
+| `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | Altered Ego, Chameleon, Master of Disguise, Colossal Clone Master (+6) |
 | `enterBonus` | Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). | Dragonstorm Globe, Metallic Mimic, Tromell, Seymour's Butler (+1) |
 | `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | Astral Cornucopia, Everflowing Chalice, Reconnaissance Partition (+1) |
 | `entersCounters` | Enters with a +1/+1 counter for each thing counted. | Diregraf Colossus |

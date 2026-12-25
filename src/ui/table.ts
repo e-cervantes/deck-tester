@@ -256,7 +256,7 @@ export function copyPrompt(ask: Pick<PendingUpTo, 'sourceName' | 'copyMods' | 'k
 export function origin(c: GameObject): string {
   const theirs = c.realOwner !== undefined && c.realOwner !== c.owner;
   if (c.isCommander) return theirs ? "another player's commander" : 'your commander';
-  if (c.baseDef && c.def.id !== 'manifest' && !c.mutated && c.baseDef.id !== c.def.id) return `${c.baseDef.name} as a copy${c.mirror || c.copyEnd ? ' until end of turn' : ''}`;
+  if (c.baseDef && c.def.id !== 'manifest' && !c.mutated && c.baseDef.id !== c.def.id) return `${c.baseDef.name} as a copy${c.mirror ? ' until end of turn' : ''}`;
   return c.isToken ? 'token' : theirs ? "another player's card" : 'the card';
 }
 
