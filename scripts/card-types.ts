@@ -9,13 +9,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { deckCoverage, type CardLibrary, type DeckEntry } from "../src/data/library";
-import { CHOICE_CASES } from "../tests/e2e/choice-cases";
+import { ACTION_CASES, CHOICE_CASES } from "../tests/e2e/choice-cases";
 import { AUTO, FIELD_CHOICE, PHONE as PHONE_TESTS, RULES_GAPS } from "./card-type-notes";
 
 /** The hand-written list for phone.e2e.ts, and every case of choices.e2e.ts. */
 const PHONE = [
   ...PHONE_TESTS,
   ...CHOICE_CASES.map((c) => ({ title: c.title, card: c.doc ?? c.card, keys: c.keys, short: `${c.doc ?? c.card} (${c.goal ?? c.what})` })),
+  ...ACTION_CASES.map((c) => ({ title: c.title, card: c.card, keys: c.keys, short: `${c.card} (${c.keys[0]!.replace(/^[at]:/, "")})` })),
 ];
 import { DATA_FIELDS, choiceOf, describe, effectKinds, fields, literals } from "./mechanics";
 
@@ -223,8 +224,7 @@ export function generateType(kind: CardKind): string {
     "",
     "Choices printed on the card that you do not get. *Picks* means the app chooses for you; *Forced* means a \"may\" or \"up to\" is always taken.",
     "",
-    "| Card | | The card says | What happens now | Mechanic |",
-    "|---|---|---|---|---|",
+    ...(auto.length ? ["| Card | | The card says | What happens now | Mechanic |", "|---|---|---|---|---|"] : ["None."]),
     ...auto.map((a) => `| ${cell(a.card)} | ${a.kind === "auto" ? "Picks" : "Forced"} | ${cell(a.printed)} | ${cell(a.now)} | ${a.keys.map(label).join(", ")} |`),
     "",
   ];
@@ -236,8 +236,7 @@ export function generateType(kind: CardKind): string {
     "",
     "You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. \"Soaks\" lists cards with the mechanic that a soak used.",
     "",
-    "| Mechanic | Choice | Cards | Soaks |",
-    "|---|---|---|---|",
+    ...(gaps.length ? ["| Mechanic | Choice | Cards | Soaks |", "|---|---|---|---|"] : ["None."]),
     ...gaps.map((r) => `| ${label(r.key)} | ${cell(choice(r))} | ${cell(list([...r.cards], 4))} | ${cell(list([...r.cards].filter((c) => soaked.has(c)), 3)) || "Not reached"} |`),
     "",
     "## 3. All mechanics",

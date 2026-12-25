@@ -14,7 +14,6 @@ export interface AutoPick {
 }
 
 export const AUTO: AutoPick[] = [
-  { card: "Dig Through Time", keys: ["delve"], kind: "auto", printed: "Delve: exile any number of cards from your graveyard.", now: "You choose which cards; the number is always as many as the generic cost allows." },
 ];
 
 /** Rules that differ from the printed card but are not a choice taken from the player. */
@@ -76,7 +75,7 @@ export const FIELD_CHOICE: Record<string, string> = {
   convoke: "up-to choice (cards: convoke): the creatures to tap",
   improvise: "up-to choice (cards: improvise): the artifacts to tap",
   improviseOthers: "up-to choice (cards: improvise): the artifacts to tap",
-  delve: "up-to choice (cards: delve): the cards to exile",
+  delve: "up-to choice (cards: delve): which cards to exile, and how many",
   rebound: "cast it free again or not, with its mode and target",
   sacPermanent: "up-to choice (cards: costSac)",
   removePlus: "up-to choice (cards: plusCost)",

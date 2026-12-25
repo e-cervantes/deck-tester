@@ -93,7 +93,7 @@ export const NOTES: Record<string, MechanicNote> = {
   delve: {
     rules:
       "Each card you exile from your graveyard while casting this spell pays for {1}.",
-    app: "As many cards as the generic cost allows are exiled; a sheet asks which ones (goal `delve`).",
+    app: "A sheet asks which cards to exile and how many (goal `delve`); your lands pay for the rest, and the sheet says how much that is.",
     engine: ["f:delve"],
   },
   dethrone: {

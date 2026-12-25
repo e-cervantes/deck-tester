@@ -368,6 +368,14 @@ export function convokeFits(s: GameState, a: PendingUpTo, ids: number[]): boolea
   return go(0, new Set(), a.max - ids.length);
 }
 
+/** Delve: can the player stop after exiling this many cards, paying mana for the others? With `upTo`, any number between the two. */
+export function delveFits(s: GameState, a: Pick<PendingUpTo, 'player' | 'max' | 'costFor'>, exiled: number, upTo = exiled): boolean {
+  for (let k = upTo; k >= exiled; k--) {
+    if (k >= a.max || findPayment(s, a.player, { generic: a.max - k }, undefined, undefined, a.costFor === undefined ? undefined : s.objects[a.costFor])) return true;
+  }
+  return false;
+}
+
 /** Permanents of yours a counter can be removed from, for a cost (fewest-needed first: stun counters, then the least valuable). */
 function counterSources(s: GameState, p: Player, kind: 'nonland' | 'any' | 'oppCreature' | 'ownAll'): GameObject[] {
   if (kind === 'ownAll') {
@@ -2717,7 +2725,9 @@ function canActInWindow(s: GameState, p: Player): boolean {
   if (out.length) return true;
   addActivations(s, p, out, false);
   // Giving another player mana (The Warring Triad) is no reason to stop every step for: the mana would be gone at once.
-  return out.some((a) => a.type !== 'Activate' || !obj(s, a.id).def.activated?.[a.ability]?.effects.some((e) => e.k === 'triadMana'));
+  // Its milled card still counts toward the eight that make it a creature, so the end step before your own turn is a stop for it.
+  const lastChance = s.window === 'end' && nthAlive(s, 1) === p.id && p.graveyard.length < 8;
+  return out.some((a) => a.type !== 'Activate' || lastChance || !obj(s, a.id).def.activated?.[a.ability]?.effects.some((e) => e.k === 'triadMana'));
 }
 
 /** The k-th living player in turn order, counting from the active player (k = 0). */
@@ -4172,10 +4182,12 @@ export function legalActions(s: GameState): Action[] {
     const all = left.map((id): Action => ({ type: 'UpToChoice', id }));
     // The legend rule: one of them must be kept (no stopping), the engine's pick first.
     // The legend rule keeps one, and Brainstorm puts back exactly two: no stopping, the engine's picks first.
-    if (a.what === 'legend' || a.what === 'putBack' || (a.what === 'cards' && a.exact)) return [...all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!)), ...all.filter((x) => x.type === 'UpToChoice' && !a.best!.includes(x.id!))];
+    // Promise of Loyalty (a keep with a caster) keeps one creature too.
+    if (a.what === 'legend' || a.what === 'putBack' || (a.what === 'keep' && a.caster !== undefined) || (a.what === 'cards' && a.exact)) return [...all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!)), ...all.filter((x) => x.type === 'UpToChoice' && !a.best!.includes(x.id!))];
     // The engine's pick first; once those are taken, stopping comes before the rest.
     if (!a.best) return [...all, { type: 'UpToChoice' }];
     const good = all.filter((x) => x.type === 'UpToChoice' && a.best!.includes(x.id!));
+    if (a.goal === 'delve' && !delveFits(s, a, a.chosen.length)) return [...good, ...all.filter((x) => !good.includes(x))];
     return [...good, { type: 'UpToChoice' }, ...all.filter((x) => !good.includes(x))];
   }
   if (s.scryAsks.length) {
@@ -4452,6 +4464,8 @@ export function applyAction(
         o.def = o.def.omen;
       }
       let cost = spellCost(s, o, action);
+      // Delve: the generic mana the graveyard pays for (none when the spell is free).
+      const delved = o.def.delve ? Math.max(0, spellCost(s, { ...o, def: { ...o.def, delve: false } }, action).generic - cost.generic) : 0;
       const converge = o.def.converge && !free ? convergeCost(s, p, o, cost) : undefined;
       if (converge) cost = converge.cost;
       const pay = findPayment(s, p.id, cost, action.harmonize, o.def.improvise, o);
@@ -4540,11 +4554,12 @@ export function applyAction(
       lethalVoice(s, p.id, action.target);
       if (o.def.delve) {
         // Delve: exile graveyard cards for the generic mana it saved (least useful first: lands, then cheapest).
-        const full = spellCostBase(s, { ...o, def: { ...o.def, delve: false } }, action).generic;
-        const paid = castCost(s, o, action.x ?? 0).generic;
-        const n = Math.max(0, full - paid);
+        const n = delved;
         const pile = [...p.graveyard].sort((x, y) => Number(obj(s, y).def.type === 'land') - Number(obj(s, x).def.type === 'land') || manaValue(obj(s, x).def.cost) - manaValue(obj(s, y).def.cost) || x - y);
-        if (n > 0 && pile.length > n) askCards(s, p.id, o.def.name, 'delve', pile, pile.slice(0, n), n, { exact: true });
+        // Fewer cards may be exiled when other mana can pay for the rest.
+        const ask: Partial<PendingUpTo> = { costFor: o.id };
+        if (n > 0 && delveFits(s, { player: p.id, max: n, ...ask }, 0, n - 1)) askCards(s, p.id, o.def.name, 'delve', pile, pile.slice(0, n), n, ask);
+        else if (n > 0 && pile.length > n) askCards(s, p.id, o.def.name, 'delve', pile, pile.slice(0, n), n, { ...ask, exact: true });
         else for (const id of pile.slice(0, n)) move(s, id, 'graveyard', 'exile');
       }
       p.spellsTurn = { turn: s.turn, n: (p.spellsTurn?.turn === s.turn ? p.spellsTurn.n : 0) + 1 };
@@ -10575,9 +10590,14 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       if (c && onBattlefield(s, c)) addCharge(s, c, a.n);
       break;
     }
-    case 'delve':
+    case 'delve': {
+      // The mana first: a card that left the graveyard can no longer change what the lands make.
+      const rest = a.max - chosen.length;
+      const pay = rest > 0 ? findPayment(s, me.id, { generic: rest }, undefined, undefined, a.costFor === undefined ? undefined : s.objects[a.costFor]) : null;
+      if (pay) tapForMana(s, pay);
       for (const id of chosen) if (me.graveyard.includes(id)) move(s, id, 'graveyard', 'exile');
       break;
+    }
     case 'convoke':
     case 'improvise': {
       const [itemId, ...was] = a.carry ?? [];

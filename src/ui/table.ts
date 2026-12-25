@@ -106,7 +106,7 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   sacOne: 'Choose the artifact you sacrifice.',
   krile: 'You may return the creature card you choose to your hand (once each turn).',
   chargeShip: 'Put the charge counters on up to one Spacecraft.',
-  delve: 'Delve: choose the cards to exile from your graveyard. Each pays for {1}.',
+  delve: 'Delve: choose the cards to exile from your graveyard. Each pays for {1}, and your lands and other mana pay for the rest.',
   convoke: 'Convoke: choose the creatures to tap for this spell.',
   improvise: 'Improvise: choose the artifacts to tap for this spell.',
   bottomOrder: 'These cards go to the bottom of your library. Choose them in the order you want: the first one ends lowest. Choose none to leave them as they are.',

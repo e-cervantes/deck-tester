@@ -26,7 +26,7 @@
     counterKind,
     modeOptions,
     mayCards,
-    convokeFits,
+    convokeFits, delveFits,
     pickOneOf,
     explainUnavailable,
     hasKeyword,
@@ -575,7 +575,8 @@
           a.gift ? ' with the gift promised' :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
-        return `Cast${how}${x}${tax}${mode}${named}${paid}${t}${biter}`;
+        const given = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
+        return `Cast${how}${x}${tax}${mode}${named}${paid}${given}${t}${biter}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
@@ -602,7 +603,8 @@
         const sac = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
-        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${color}${sac}${t}`;
+        const x = a.x !== undefined ? ` · X=${a.x}` : '';
+        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${x}${color}${sac}${t}`;
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'DeclineTarget': return 'Choose no target';
@@ -891,6 +893,8 @@
         (o.impulse && (o.impulse.by ?? o.owner) === HUMAN && o.impulse.until >= gs.turn)))
         .map(o => ({ o, label: o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
       ...p.graveyard.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Graveyard', can: true })),
+      // The top card of the library, when a permanent lets you play it (Augur of Autumn, Summoning Materia).
+      ...p.library.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Top card', can: true })),
     ]);
   });
 
@@ -1461,7 +1465,7 @@
       <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
     {#if outside.length}
-      <div class="outside" data-testid="outside" aria-label="Exile and graveyard">
+      <div class="outside" data-testid="outside" aria-label="Playable from exile, graveyard and library">
         {#each outside as extra (extra.o.id)}
           <CardTile def={extra.o.def} size="xs" note={extra.label} selected={extra.can} {showImages} onclick={() => tapCard(extra.o.id)} />
         {/each}
@@ -1791,10 +1795,13 @@
     {#if !myUpTo.exact && myUpTo.left.length > 3 && myUpTo.max >= myUpTo.left.length}
       <button class="ghost" onclick={() => (upToPicked = upToPicked.length === myUpTo.left.length ? [] : [...myUpTo.left])} data-testid="upto-all">{upToPicked.length === myUpTo.left.length ? 'Clear all' : `Choose all ${myUpTo.left.length}`}</button>
     {/if}
+    {#if myUpTo.goal === 'delve' && !myUpTo.exact && upToPicked.length < myUpTo.max}
+      <p class="dim small" data-testid="delve-mana">{delveFits(gs, myUpTo, upToPicked.length) ? `You pay ${myUpTo.max - upToPicked.length} more mana.` : `You can't pay ${myUpTo.max - upToPicked.length} more mana: choose more cards.`}</p>
+    {/if}
     {#if myUpTo.goal === 'convoke' && upToPicked.length === myUpTo.max && !convokeFits(gs, myUpTo, upToPicked)}
       <p class="dim small" data-testid="convoke-short">These creatures can't pay the coloured mana this spell still needs ({(myUpTo.pips ?? []).map((c) => `{${c}}`).join('')}).</p>
     {/if}
-    <button class="primary" disabled={(myUpTo.goal === 'convoke' && !convokeFits(gs, myUpTo, upToPicked)) || (((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
+    <button class="primary" disabled={(myUpTo.goal === 'convoke' && !convokeFits(gs, myUpTo, upToPicked)) || (myUpTo.goal === 'delve' && !delveFits(gs, myUpTo, upToPicked.length)) || (((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>

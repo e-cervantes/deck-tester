@@ -22,7 +22,7 @@ Offline Commander (4-player) deck tester with AI opponents. Engine in TypeScript
   - A card's behaviour or data changes, or a new deck reaches 100%: `npm run data:build`, then regenerate.
   - The engine starts asking for a choice it made before: delete its line from `AUTO` (or `RULES_GAPS`) in `scripts/card-type-notes.ts`. A new choice made while casting or paying goes in `FIELD_CHOICE`.
   - The engine makes a choice for the player, or a card differs from its printed rules, and it can't be fixed in that PR: add a line to `AUTO` or `RULES_GAPS`, and to `claude-todo.md`.
-  - A phone test is added, renamed or removed: update `PHONE` (the test's title, card and the mechanics it checks). The cases of `tests/e2e/choices.e2e.ts` are read from `tests/e2e/choice-cases.ts`.
+  - A phone test is added, renamed or removed: update `PHONE` (the test's title, card and the mechanics it checks). The cases of `tests/e2e/choices.e2e.ts` are read from `tests/e2e/choice-cases.ts` (`CHOICE_CASES` for up-to questions, `ACTION_CASES` for ways to play a card, discards, scry and targets).
   - New soaks are run for a release: put the cards they print in `data/soak-cards.json`.
 
   Then run `npx tsx scripts/card-types.ts` and `npx tsx scripts/mechanics.ts`, and update sections 2–7 of `docs/MECHANICS.md` by hand when a choice, goal or screen changed. `tests/data/card-types.test.ts` and `tests/data/mechanics.test.ts` fail when a file is out of date.
