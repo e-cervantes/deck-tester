@@ -290,9 +290,9 @@ describe('Federation Fleet', () => {
     expect(named(s, 0, 'Treasure')).toHaveLength(2);
   });
 
-  it('Cryptic Command offers each pair of modes that has at most one target', () => {
+  it('Cryptic Command offers every pair of modes', () => {
     const d = card('Cryptic Command');
-    expect(d.spell?.modes?.length).toBe(5);
+    expect(d.spell?.modes?.length).toBe(6);
   });
 
   it('Võx gives undaunted to the next artifact creature spell', () => {

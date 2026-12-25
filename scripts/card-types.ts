@@ -9,7 +9,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { deckCoverage, type CardLibrary, type DeckEntry } from "../src/data/library";
-import { AUTO, FIELD_CHOICE, PHONE, RULES_GAPS } from "./card-type-notes";
+import { CHOICE_CASES } from "../tests/e2e/choice-cases";
+import { AUTO, FIELD_CHOICE, PHONE as PHONE_TESTS, RULES_GAPS } from "./card-type-notes";
+
+/** The hand-written list for phone.e2e.ts, and every case of choices.e2e.ts. */
+const PHONE = [
+  ...PHONE_TESTS,
+  ...CHOICE_CASES.map((c) => ({ title: c.title, card: c.doc ?? c.card, keys: c.keys, short: `${c.doc ?? c.card} (${c.goal ?? c.what})` })),
+];
 import { DATA_FIELDS, choiceOf, describe, effectKinds, fields, literals } from "./mechanics";
 
 const json = <T>(f: string): T => JSON.parse(readFileSync(f, "utf8")) as T;
@@ -76,6 +83,7 @@ export function mechanicsOf(kind: CardKind): Map<string, Row> {
       const t = Array.isArray(o.effects) ? !!o.target : targeted;
       if (Array.isArray(o.effects) && o.target) add("cast", "target", name);
       if (typeof o.k === "string") add("effect", o.k, name, targeted);
+      if (typeof o.k === "string" && o.may) add("trigger", "t:may", name);
       if (typeof o.on === "string" && Array.isArray(o.effects)) {
         add("trigger", `t:${o.on}`, name);
         for (const k of ["mayTarget", "perOpp", "pay"]) if (o[k]) add("trigger", `t:${k}`, name);
@@ -132,6 +140,7 @@ const EXTRA: Record<string, string> = {
   escalate: "Escalate: pay the extra cost for each mode beyond the first.",
   mana: "Taps for mana (mana rocks). Paid automatically, or tapped by hand.",
   "t:mayTarget": '"You may" on a targeted trigger.',
+  "t:may": '"You may" on an effect: the player is asked as it resolves.',
   "t:perOpp": '"For each opponent, up to one target".',
   "t:pay": '"You may pay". Asked when you can pay.',
 };
@@ -207,16 +216,16 @@ export function generateType(kind: CardKind): string {
     `| Cards in a seeded phone test | ${tested.length} |`,
     `| Cards reached by the soaks | ${reached.length} |`,
     "",
-    "- **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts` that taps through the choice and checks the result.",
-    `- **Soaks**: whole games played by tapping (\`npm run test:human\`). The runs counted here were on v${soak.version}, ${soak.turns} turns, seeds ${soak.seeds.expert!.join(", ")} against Expert bots and ${soak.seeds.normal!.join(", ")} against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.`,
+    "- **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.",
+    `- **Soaks**: whole games played by tapping (\`npm run test:human\`). The runs counted here were on v${soak.version}, ${soak.turns} turns, seeds ${[["Expert", soak.seeds.expert], ["Normal", soak.seeds.normal]].filter(([, s]) => s?.length).map(([n, s]) => `${(s as number[]).join(", ")} against ${n as string} bots`).join(" and ")}. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.`,
     "",
     "## 1. Still picked for you",
     "",
     "Choices printed on the card that you do not get. *Picks* means the app chooses for you; *Forced* means a \"may\" or \"up to\" is always taken.",
     "",
-    "| Card | | The card says | What happens now | Mechanic | Phone test of this choice |",
-    "|---|---|---|---|---|---|",
-    ...auto.map((a) => `| ${cell(a.card)} | ${a.kind === "auto" ? "Picks" : "Forced"} | ${cell(a.printed)} | ${cell(a.now)} | ${a.keys.map(label).join(", ")} | None |`),
+    "| Card | | The card says | What happens now | Mechanic |",
+    "|---|---|---|---|---|",
+    ...auto.map((a) => `| ${cell(a.card)} | ${a.kind === "auto" ? "Picks" : "Forced"} | ${cell(a.printed)} | ${cell(a.now)} | ${a.keys.map(label).join(", ")} |`),
     "",
   ];
   const rules = RULES_GAPS.filter((g) => names.includes(g.card));

@@ -64,6 +64,10 @@ describe('"with the greatest power" sacrifices', () => {
     const cheap = give(s, 0, creature('Cheap', 1, 1), 'graveyard');
     give(s, 0, creature('Dear', 6, 6, { cost: { generic: 6 } }), 'graveyard');
     s = castIt(s, give(s, 0, card('Consumed by Greed')), (a) => a.type === 'Cast' && !!a.gift);
+    expect(ask(s)).toMatchObject({ goal: 'giftTo', seats: [1, 2, 3] });
+    const hands = s.players.map((p) => p.hand.length);
+    s = until(act(s, { type: 'UpToChoice', x: 2 }));
+    expect(s.players.slice(1).map((p, k) => p.hand.length - hands[k + 1]!)).toEqual([0, 0, 1]);
     expect(ask(s)).toMatchObject({ goal: 'regrow', exact: true });
     s = choose(s, cheap);
     expect(s.players[0]!.hand).toContain(cheap);

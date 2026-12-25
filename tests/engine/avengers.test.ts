@@ -314,7 +314,7 @@ describe('Avengers Assemble: spells', () => {
     expect(s.players[0]!.battlefield).toContain(big);
   });
 
-  it('Arcane Denial counters; the caster draws two and you draw one at the next upkeep', () => {
+  it('Arcane Denial counters; its controller may draw up to two and you draw one at the next upkeep', () => {
     let s = blankGame();
     giveLands(s, 1, ['U', 'U']);
     const denial = give(s, 1, card('Arcane Denial'), 'hand');
@@ -324,11 +324,15 @@ describe('Avengers Assemble: spells', () => {
     for (let n = 0; n < 5 && s.decider !== 1; n++) s = act(s, { type: 'PassPriority' });
     s = settle(act(s, find(s, (a) => a.type === 'Cast' && a.id === denial)));
     expect(s.players[2]!.life).toBe(40);
-    expect(s.players[0]!.upkeepDraws?.n).toBe(2);
+    expect(s.players[0]!.upkeepDraws).toMatchObject({ n: 0, may: 2 });
     expect(s.players[1]!.upkeepDraws?.n).toBe(1);
     for (let k = 0; k < 3; k++) give(s, 0, creature(`L${k}`, 1, 1), 'library');
     const hand = s.players[0]!.hand.length;
     s = untilTurnOf(s, 1);
+    expect(s.upToAsks[0]).toMatchObject({ player: 0, goal: 'drawUpTo' });
+    // Drawing one of the two is allowed; the engine's pick is both.
+    expect(act(s, { type: 'UpToChoice', x: 1 }).players[0]!.hand.length).toBe(hand + 1);
+    s = settle(s);
     expect(s.players[0]!.hand.length).toBe(hand + 2);
     expect(s.players[0]!.upkeepDraws).toBeUndefined();
   });

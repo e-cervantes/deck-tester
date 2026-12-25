@@ -40,7 +40,8 @@ describe('Limit Break: Equipment', () => {
     giveLands(s, 0, ['R', 'G', 'W', 'W', 'W']);
     s = act(s, find(s, (a) => a.type === 'Cast' && a.id === cloud));
     while (!s.targetAsks.length) s = act(s, { type: 'PassPriority' });
-    const opts = legalActions(s).map((a) => (a as { target: { id: number } }).target.id);
+    expect(legalActions(s).some((a) => a.type === 'DeclineTarget')).toBe(true);
+    const opts = legalActions(s).flatMap((a) => (a.type === 'ChooseTarget' && a.target.t === 'object' ? [a.target.id] : []));
     expect(opts.sort()).toEqual([hammer, heirloom].sort());
     s = act(s, find(s, (a) => a.type === 'ChooseTarget' && a.target.t === 'object' && a.target.id === heirloom));
     s = resolveAll(s);

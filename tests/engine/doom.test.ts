@@ -20,7 +20,11 @@ const PASS = (s: GameState) => legalActions(s).find((a) => a.type === 'PassPrior
 
 /** Resolve everything, discarding the chosen card whenever a discard is asked and aiming trigger targets at `aim`. */
 function resolveDiscarding(s: GameState, pick: (s: GameState) => number | undefined, aim?: number): GameState {
-  for (let n = 0; n < 100 && (s.stack.length || s.discards.length || s.targetAsks.length); n++) {
+  for (let n = 0; n < 100 && (s.stack.length || s.discards.length || s.targetAsks.length || s.upToAsks.length); n++) {
+    if (s.upToAsks.length) {
+      s = act(s, legalActions(s)[0] as Action);
+      continue;
+    }
     if (s.discards.length) {
       const id = pick(s);
       s = act(s, id !== undefined ? { type: 'Discard', id } : (legalActions(s).find((a) => a.type === 'Discard') as Action));

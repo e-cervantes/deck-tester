@@ -28,17 +28,17 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 |---|---|---|---|---|---|---|
 | **Affinity** | This spell costs {1} less for each permanent of the named kind you control (affinity for artifacts, Spacecraft, …). | Automatic: the cost shown already includes the reduction. | Built | `f:selfReduce` | 4 decks | Amanda Grayson, Logic's Link, Broodstar, Memory Guardian, Panther Robot, Spire Golem, Thought Monitor (+1 more) |
 | **Basic landcycling** | {cost}, discard this card: search your library for a basic land card and put it into your hand. | The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing. | Built | `a:cycling` `e:ramp` | 5 decks | Ash Barrens, Cold-Blooded Crew |
-| **Battle Cry** | Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn. | Automatic: the engine applies it; no choice. | Built | `t:attacks` `e:pumpAll` | Klingon Fury | Imperial Hullbreachers |
+| **Battle Cry** | Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn. | Automatic: the engine applies it; no choice. Choice: up-to choice. | Built | `t:attacks` `e:pumpAll` | Klingon Fury | Imperial Hullbreachers |
 | **Blitz** | Cast it for its blitz cost: it gains haste and "when this dies, draw a card", and is sacrificed at the next end step. | A separate "Blitz" cast option in the card sheet. | Built | `f:blitz` | Revival Trance (FINAL FANTASY VI) | Sabin, Master Monk |
 | **Boast** | An activated ability usable only if this creature attacked this turn, once per turn. | Appears in the card sheet after it attacked. | Built | `a:boast` `f:boastDiscount` | Draconic Destruction | Dragonkin Berserker |
-| **Cascade** | When you cast this, exile cards from the top until a nonland card with lower mana value; you may cast it free, then put the rest on the bottom in a random order. | Automatic: the engine casts the found card (no option to decline). | Partly: the engine decides | `e:cascade` | The Fantastic Four | Into the Time Vortex |
+| **Cascade** | When you cast this, exile cards from the top until a nonland card with lower mana value; you may cast it free, then put the rest on the bottom in a random order. | A sheet asks as the spell is found: cast it for free (choose its mode and target) or not (`play`, goal `freeCast`). A card you don't cast goes to the bottom. | Built | `e:cascade` | The Fantastic Four | Into the Time Vortex |
 | **Changeling** | This card is every creature type. | Automatic: it counts as every creature type (lords, "choose a creature type", type checks), but not as an Equipment, land or other non-creature type. | Built | `k:changeling` | Reign of Dragons, Temur Roar | Taurean Mauler |
-| **Convoke** | Your creatures can help cast this spell: each one tapped pays for {1} or one mana of its colour. | Automatic: the engine taps creatures to pay when lands are short. | Built | `f:convoke` | 4 decks | Clever Concealment, Lethal Scheme |
+| **Convoke** | Your creatures can help cast this spell: each one tapped pays for {1} or one mana of its colour. | Creatures are tapped when lands are short; a sheet then asks which ones, when you have more than it needs (goal `convoke`). | Built | `f:convoke` | 4 decks | Clever Concealment, Lethal Scheme |
 | **Crew** | Crew N: tap any number of your other untapped creatures with total power N or more: this Vehicle becomes an artifact creature until end of turn. | An Activate action per set of creatures (`crew` field); the sheet lists the crews. | Built | `a:crew` `e:crew` | 5 decks | Avengers Quinjet, Cultivator's Caravan, Damocles Base, Sword of Kang, N'Yami-Class Mother Ship, Royal Talon Fighter Jet, Skysovereign, Consul Flagship (+3 more) |
 | **Cycling** | {cost}, discard this card: draw a card. | The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). A land with cycling can still be played as a land. | Built | `a:cycling` `e:draw` | 18 decks | Angel of the Ruins, Ash Barrens, Barren Moor, Bountiful Landscape, Canyon Slough, Coastal Peak (+23 more) |
 | **Deathtouch** | Any damage this deals to a creature is enough to destroy it. | Automatic: the engine applies it; no choice. | Built | `k:deathtouch` | 6 decks | Baleful Strix, Blood-Sport Champion, Damocles Base, Sword of Kang, Grave Titan, Klaw, Master of Sound, Kurn, Son of Mogh (+4 more) |
 | **Defender** | This creature can't attack. | Automatic: the engine applies it; no choice. | Built | `k:defender` | Landing Party | The Guardian of Forever |
-| **Delve** | Each card you exile from your graveyard while casting this spell pays for {1}. | Automatic: the engine exiles graveyard cards to pay. | Built | `f:delve` | Scions & Spellcraft (FINAL FANTASY XIV) | Dig Through Time |
+| **Delve** | Each card you exile from your graveyard while casting this spell pays for {1}. | As many cards as the generic cost allows are exiled; a sheet asks which ones (goal `delve`). | Built | `f:delve` | Scions & Spellcraft (FINAL FANTASY XIV) | Dig Through Time |
 | **Dethrone** | Whenever this attacks the player with the most life (or tied), put a +1/+1 counter on it. | Automatic: the engine applies it; no choice. | Built | `f:dethrone` | Reign of Dragons, Temur Roar | Scourge of the Throne |
 | **Double strike** | Deals both first-strike and regular combat damage. | Automatic: the engine applies it; no choice. | Built | `k:doubleStrike` | 5 decks | Bronze Guardian, Captain Marvel, Apex Avenger, Cyan, Vengeful Samurai, Ferocious Colonist, Quicksilver, Speedster, Sabin, Master Monk (+1 more) |
 | **Enchant** | An Aura: it enters attached to the kind of permanent or player it names. | The Cast action targets what it will enchant. | Built | `f:attach` `f:grants` | 6 decks | Angelic Destiny, Archnemesis, Eye of Nidhogg, Fall from Favor, Gift of Immortality, Kenrith's Transformation (+1 more) |
@@ -50,12 +50,12 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Flashback** | You may cast it from your graveyard for its flashback cost; then it is exiled. | A "Flashback" cast option on the card in your graveyard (graveyard sheet). | Built | `f:flashback` | 7 decks | Army of the Damned, Deep Analysis, Echo of Eons, Faithful Mending, Galvanic Iteration, Laughing Mad (+6 more) |
 | **Flying** | Can only be blocked by creatures with flying or reach. | Automatic: the engine applies it; no choice. | Built | `k:flying` | 16 decks | Akoum Hellkite, Angel of Finality, Angel of Vitality, Angel of the Ruins, Angelic Field Marshal, Angelic Sleuth (+139 more) |
 | **Foretell** | During your turn pay {2} to exile it face down; cast it on a later turn for its foretell cost. | A "Foretell" button in the card sheet (`Foretell` action), then a cast option from exile. | Built | `f:foretell` | Limit Break (FINAL FANTASY VII) | Lifestream's Blessing, Ultimate Magic: Holy, Ultimate Magic: Meteor |
-| **Gift** | You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect. | A separate "with gift" cast option; the gifted opponent is the spell's target player. | Built | `f:gift` | Tramplesaurus Rex, Wretched Ranks | Consumed by Greed, Scrapshooter |
+| **Gift** | You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect. | A separate "with gift" cast option; a sheet then asks which opponent gets it (goal `giftTo`). | Built | `f:gift` | Tramplesaurus Rex, Wretched Ranks | Consumed by Greed, Scrapshooter |
 | **Harmonize** | Cast it from your graveyard for its harmonize cost; you may tap a creature to reduce the cost by its power. Then it is exiled. | A cast option from the graveyard, one per creature that can be tapped. | Built | `f:harmonize` | Temur Roar | Zenith Festival |
 | **Haste** | Can attack and use {T} abilities the turn it comes under your control. | Automatic: the engine applies it; no choice. | Built | `k:haste` | 12 decks | Alexander, Ship's Fool, Anger, Cloud, Ex-SOLDIER, Commander William Riker, Glorybringer, Goddric, Cloaked Reveler (+17 more) |
 | **Hexproof** | Can't be the target of spells or abilities your opponents control. | Automatic: the engine applies it; no choice. | Built | `k:hexproof` | Tramplesaurus Rex | Carnage Tyrant, Dungrove Elder |
 | **Hideaway** | When it enters, look at the top N cards, exile one face down and put the rest on the bottom. A later condition lets you play the hidden card free. | Choose the card to hide on a sheet (`cards`, goal `hideaway`); only you can see it in exile. Activating the permanent then asks how to play the card (`play`): cast it with its targets, play it as your land for the turn, or leave it hidden. | Built | `e:hideaway` `e:playHidden` | 5 decks | Fight Rigging, Mosswort Bridge, Spinerock Knoll |
-| **Improvise** | Your artifacts can help cast this spell: each one tapped pays for {1}. | Automatic: the engine taps artifacts to pay. | Built | `f:improvise` | Keen Engineering | Kappa Cannoneer |
+| **Improvise** | Your artifacts can help cast this spell: each one tapped pays for {1}. | Artifacts are tapped when lands are short; a sheet then asks which ones, when you have more than it needs (goal `improvise`). | Built | `f:improvise` | Keen Engineering | Kappa Cannoneer |
 | **Indestructible** | Damage and "destroy" effects don't destroy it. | Automatic: the engine applies it; no choice. | Built | `k:indestructible` | 8 decks | Bast, Panther Goddess, Captain Marvel, Apex Avenger, Darksteel Citadel, Darksteel Juggernaut, Darksteel Plate, Galactus, Devourer of Worlds (+2 more) |
 | **Intimidate** | Can only be blocked by artifact creatures and creatures that share a colour with it. | Automatic: the engine applies it; no choice. | Built | `k:intimidate` | Revival Trance (FINAL FANTASY VI) | Sepulchral Primordial |
 | **Job select** | When this Equipment enters, create a 1/1 Hero creature token and attach this to it. | Automatic: the engine applies it; no choice. | Built | `e:jobSelect` | Scions & Spellcraft (FINAL FANTASY XIV) | Astrologian's Planisphere, Blue Mage's Cane, Dancer's Chakrams, Reaper's Scythe, Sage's Nouliths |
@@ -68,21 +68,21 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Menace** | Can't be blocked except by two or more creatures. | A single blocker can be declared, but it is removed when blocks are done (the attacker is then unblocked). The UI should warn about it. | Built | `k:menace` | 8 decks | Abomination, World Ravager, Avalanche of Sector 7, Black Widow, Agile Avenger, Galvanizing Tenor, God-Eternal Bontu, Interceptor, Shadow's Hound (+12 more) |
 | **Mountaincycling** | {cost}, discard this card: search your library for a Mountain card and put it into your hand. | The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing. | Built | `a:cycling` `e:ramp` | Revival Trance (FINAL FANTASY VI) | Ruin Grinder |
 | **Multikicker** | You may pay the multikicker cost any number of times as you cast it. | Like X: the largest count is offered, smaller ones with the X buttons in the card sheet. | Built | `f:xCost` | Counter Blitz (FINAL FANTASY X), Doom Prevails, We Are the Borg | Batroc the Leaper, Everflowing Chalice |
-| **Myriad** | Whenever this attacks, for each other opponent create a token copy attacking that player; exile the tokens at end of combat. | Automatic: the engine applies it; no choice. | Built | `e:myriad` | Reign of Dragons | Goldlust Triad |
+| **Myriad** | Whenever this attacks, for each other opponent create a token copy attacking that player; exile the tokens at end of combat. | For each other opponent, a sheet asks what the token attacks: that player, one of their planeswalkers, or no token (goal `myriad`). | Built | `e:myriad` | Reign of Dragons | Goldlust Triad |
 | **Ninjutsu** | {cost}, return an unblocked attacker you control to hand: put this card onto the battlefield tapped and attacking. | After blocks, a "Ninjutsu" option in the hand card's sheet (`Ninjutsu` action); the footer says "No ninjutsu" to skip. | Built | `f:ninjutsu` | Limit Break (FINAL FANTASY VII) | Yuffie, Materia Hunter |
 | **Overload** | Cast it for its overload cost to change "target" to "each". | A separate "Overload" cast option. | Built | `e:destroyOppArtifacts` | Doom Prevails, Draconic Destruction, Limit Break (FINAL FANTASY VII) | Vandalblast |
 | **Partner** | You can have two commanders if both have partner. | Partner pairs are handled by the deck builder. | Built | `e:partnerWith` | Scions & Spellcraft (FINAL FANTASY XIV) | Alisaie Leveilleur, Alphinaud Leveilleur |
-| **Partner with** | When this enters, target player may put the named partner from their library into their hand. | Automatic: the named card goes to your hand when it is in your library. | Built | `e:partnerWith` | Scions & Spellcraft (FINAL FANTASY XIV) | Alisaie Leveilleur, Alphinaud Leveilleur |
+| **Partner with** | When this enters, target player may put the named partner from their library into their hand. | Choose the target player; that player is asked whether to take the card from their library. | Built | `e:partnerWith` | Scions & Spellcraft (FINAL FANTASY XIV) | Alisaie Leveilleur, Alphinaud Leveilleur |
 | **Plainscycling** | {cost}, discard this card: search your library for a Plains card and put it into your hand. | The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing. | Built | `a:cycling` `e:ramp` | Calling All Angels, Revival Trance (FINAL FANTASY VI) | Angel of the Ruins |
 | **Protection** | Protection from X: can't be blocked, targeted, dealt damage or enchanted/equipped by anything X. | Automatic: spells and abilities of that colour can't target it, its creatures can't block it, their damage (combat, fights, sweepers, burn) is prevented, and an Aura or Equipment of that colour falls off. Borg Incursion asks the colour as a mode when cast. | Built | `f:protection` `e:protectAll` | Temur Roar | Stormbreath Dragon |
 | **Prowess** | Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn. | Automatic: the engine applies it; no choice. | Built | `t:cast` `e:pump` | Scions & Spellcraft (FINAL FANTASY XIV) | Lyse Hext |
 | **Reach** | Can block creatures with flying. | Automatic: the engine applies it; no choice. | Built | `k:reach` | 8 decks | Ancient Greenwarden, Arasta of the Endless Web, Barret Wallace, Barret, Avalanche Leader, Bast, Panther Goddess, Bugenhagen, Wise Elder (+13 more) |
 | **Read Ahead** | As this Saga enters, choose the chapter it starts on; earlier chapters don't trigger. | Choose the chapter from a list as the Saga enters (`name`, goal `readAhead`). | Built | `f:saga` | Reign of Dragons | The Elder Dragon War |
-| **Rebound** | If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it free from exile. | Automatic: it is cast again at your next upkeep. | Built | `f:rebound` | Klingon Fury, Scions & Spellcraft (FINAL FANTASY XIV), The Fantastic Four | Fantastic Elasticity, Flame On!, Into the Time Vortex, Invisible Force Field, It's Clobberin' Time!, Quantum Misalignment (+4 more) |
+| **Rebound** | If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it free from exile. | At your next upkeep a sheet asks: cast it for free with a new mode and target, or not (`play`, goal `freeCast`). | Built | `f:rebound` | Klingon Fury, Scions & Spellcraft (FINAL FANTASY XIV), The Fantastic Four | Fantastic Elasticity, Flame On!, Into the Time Vortex, Invisible Force Field, It's Clobberin' Time!, Quantum Misalignment (+4 more) |
 | **Riot** | It enters with your choice of a +1/+1 counter or haste. | A "choose one" mode sheet as it enters (`ChooseMode`). | Built | `e:pickOne` | Temur Roar | Skarrgan Hellkite |
 | **Squad** | As you cast it, pay the squad cost any number of times; when it enters, create that many token copies of it. | Like X: the largest count is offered, smaller ones with the X buttons. | Built | `e:squad` `f:xCost` | Klingon Fury | Imperial Hullbreachers |
 | **Station** | Tap another untapped creature you control: put charge counters equal to its power on this Spacecraft. Station only as a sorcery. At its threshold ("N+") the Spacecraft becomes an artifact creature and gains the listed abilities. | An Activate action per creature to tap (`crew` field; label "Station: tap …"). Charge counters show on the card. | Built | `a:station` `e:station` `f:station` | 4 decks | Borg Scout Sphere, Class-4 Tactical Cube, I.K.S. Negh'Var, Imperial Flagship, K'Vort-Class Raider, K't'inga-Class Battle Cruiser, Queen's Diamond (+12 more) |
-| **Suspend** | Exile it from your hand with N time counters; remove one at each of your upkeeps; when the last is removed, cast it free. | An Activate action on the card in hand ("Suspend"). | Built | `a:suspend` `e:resuspend` | Federation Fleet | Chronomantic Escape |
+| **Suspend** | Exile it from your hand with N time counters; remove one at each of your upkeeps; when the last is removed, cast it free. | An Activate action on the card in hand ("Suspend"). With the last counter gone, a sheet asks to cast it for free with its mode and target. | Built | `a:suspend` `e:resuspend` | Federation Fleet | Chronomantic Escape |
 | **Tiered** | Choose one tier as you cast it and pay its additional cost. | One cast option per tier in the card sheet. | Built | `e:destroyAll` | Limit Break (FINAL FANTASY VII) | Cloud's Limit Break |
 | **Trample** | Combat damage beyond lethal to its blockers is dealt to the player. | Automatic: the engine assigns lethal damage to blockers in order and the rest to the player. | Built | `k:trample` | 14 decks | Abomination, World Ravager, Atarka, World Render, Atsushi, the Blazing Sky, B'Elanna Torres, Scrapper, Bast, Panther Goddess, Carnage Tyrant (+28 more) |
 | **Typecycling** | {cost}, discard this card: search your library for a card of the named type (a land type here) and put it into your hand. | The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing. | Built | `a:cycling` `e:ramp` | 6 decks | Angel of the Ruins, Ash Barrens, Cold-Blooded Crew, Ruin Grinder |
@@ -97,9 +97,9 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 |---|---|---|---|---|---|---|
 | **Adapt** | Adapt N: if it has no +1/+1 counters, put N +1/+1 counters on it. | An Activate action. | Built | `e:adapt` | Counter Blitz (FINAL FANTASY X) | Incubation Druid |
 | **Assimilate** | Star Trek: put the card onto the battlefield under your control (from any zone) with a +1/+1 counter; it is a Borg artifact creature in addition to its other types. | Chosen through an up-to sheet (`assimilate`) when there is a choice; linked cards are tracked (`linked`). | Built | `e:assimilate` `e:borgReveal` `e:giftPerfection` `e:assimilateWounded` `e:assessorAssimilate` | We Are the Borg | Assimilate the Wounded, Assimilation Assessor, Gift of Perfection, The Best of Both Worlds, The Borg Queen |
-| **Behold** | Choose a card of the named kind you control, or reveal one from your hand. | Automatic: the engine checks for one on the battlefield or in hand. | Built | `e:beholdTreasure` | Reign of Dragons | Sarkhan, Dragon Ascendant |
+| **Behold** | Choose a card of the named kind you control, or reveal one from your hand. | Asked when you have one on the battlefield or in hand. | Built | `e:beholdTreasure` | Reign of Dragons | Sarkhan, Dragon Ascendant |
 | **Connive** | Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on the conniving creature. | Draw, then the discard prompt: tap a card in your hand (`Discard`). | Built | `e:connive` | Doom Prevails, Scions & Spellcraft (FINAL FANTASY XIV) | Baron Strucker, HYDRA Overlord, Doctor Doom, King of Latveria, Glorious Purpose, Iron Monger, Sadistic Tycoon, Kang, Temporal Tyrant, Lethal Scheme (+3 more) |
-| **Discover** | Discover N: exile cards from the top until a nonland card with mana value N or less; cast it free or put it into your hand; the rest go to the bottom. | The engine casts it free when it can, otherwise it goes to your hand. | Partly: the engine decides | `e:discover` | Federation Fleet, Reign of Dragons, The Fantastic Four | Data, Exploring Humanity, Franklin Richards, Ascendant, Hit the Mother Lode |
+| **Discover** | Discover N: exile cards from the top until a nonland card with mana value N or less; cast it free or put it into your hand; the rest go to the bottom. | A sheet asks as the spell is found: cast it for free (choose its mode and target) or not (`play`, goal `freeCast`). A card you don't cast goes to your hand. | Partly: the engine decides | `e:discover` | Federation Fleet, Reign of Dragons, The Fantastic Four | Data, Exploring Humanity, Franklin Richards, Ascendant, Hit the Mother Lode |
 | **Double** | Double a number: power, life, counters (put that many more counters). | Automatic: the engine applies it; no choice. | Built | `e:doubleOn` `e:doubleCounters` | 4 decks | Chief Miles O'Brien, The Thing, Unleash Fury, Unnatural Growth |
 | **Exert** | You may exert it as it attacks; it won't untap during your next untap step. | A "choose one" option on the attack trigger (exert or do nothing), or a "you may" target. | Built | `e:celebrant` `e:exertSelf` | Klingon Fury, Temur Roar | Combat Celebrant, Glorybringer |
 | **Explore** | Reveal the top card. A land goes to your hand; otherwise put a +1/+1 counter on the creature and you may put the card into your graveyard. | A nonland card asks the scry sheet: keep it on top or put it into the graveyard. | Built | `e:explore` | Counter Blitz (FINAL FANTASY X), Landing Party, The Fantastic Four | Lieutenant Hikaru Sulu, Path of Discovery |
@@ -109,7 +109,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Manifest** | Put the top card of a library onto the battlefield face down as a 2/2 creature; it can be turned face up if it is a creature card. | Automatic: the manifested card is a 2/2. | Partly: the engine decides | `e:manifest` | Landing Party, Temur Roar | Reality Shift |
 | **Mill** | Put the top N cards of a library into its owner's graveyard. | Automatic: the engine applies it; no choice. | Built | `e:mill` | 4 decks | Combustible Gearhulk, Locke, Treasure Hunter, Millikin, Mire Triton, Rejoin the Fight, Siegfried, Famed Swordsman (+6 more) |
 | **Monstrosity** | Monstrosity N: if it isn't monstrous, put N +1/+1 counters on it and it becomes monstrous. | An Activate action. | Built | `e:monstrosity` | Counter Blitz (FINAL FANTASY X), Temur Roar, Wakanda Forever | Fleecemane Lion, Maester Seymour, Stormbreath Dragon |
-| **Proliferate** | Choose any number of permanents and players with counters; give each another counter of each kind already there. | Automatic: the engine adds a counter to each of your permanents that has counters (opponents' are skipped). | Partly: the engine decides | `e:proliferate` | Calling All Angels, Counter Blitz (FINAL FANTASY X) | Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian, Norn's Choirmaster, Tidus, Yuna's Guardian, Tromell, Seymour's Butler |
+| **Proliferate** | Choose any number of permanents and players with counters; give each another counter of each kind already there. | A sheet lists every permanent with counters, opponents' too: choose any number (goal `proliferate`). Players have no counters in this app. | Partly: the engine decides | `e:proliferate` | Calling All Angels, Counter Blitz (FINAL FANTASY X) | Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian, Norn's Choirmaster, Tidus, Yuna's Guardian, Tromell, Seymour's Butler |
 | **Scry** | Look at the top N cards of your library; put any of them on the bottom and the rest on top in any order. | The scry sheet: each card goes on top or to the bottom (`scry-top`, `scry-bottom`). | Built | `e:scry` | 15 decks | Cait Sith, Fortune Teller, Champions from Beyond, Hermes, Overseer of Elpis, Mazemind Tome, Path of Ancestry, Temple of Abandon (+4 more) |
 | **Support** | Support N: put a +1/+1 counter on each of up to N other target creatures. | An up-to sheet: choose the creatures. | Built | `e:supportUpTo` | Counter Blitz (FINAL FANTASY X) | Blitzball Stadium, Generous Patron, Together Forever |
 | **Surveil** | Look at the top N cards; put any of them into your graveyard and the rest on top in any order. | The scry sheet in surveil mode: each card stays on top or goes to the graveyard. | Built | `e:surveil` | 5 decks | B'Elanna Torres, Scrapper, Coin of Fate, Fandaniel, Telophoroi Ascian, H.E.R.B.I.E., Lovable Robot, Vanguard Seraph |
@@ -120,7 +120,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 |---|---|---|---|---|---|---|
 | **Battlefront** | Star Trek: triggers that scale with the number of opponents you attacked this turn. | As each card says; "opponents attacked" counts the whole turn. | Built | `t:attacks` | Klingon Fury, We Are the Borg | Galvanizing Tenor, Korok, Liberated Rage, Kurn, Son of Mogh, Martok, Hero of the Empire, Own the Day, Rite of Ascension (+2 more) |
 | **Celebration** | A bonus while two or more nonland permanents entered under your control this turn. | Automatic: the engine applies it; no choice. | Built | `f:celebration` | Reign of Dragons | Goddric, Cloaked Reveler |
-| **Converge** | Scales with the number of colours of mana spent to cast it. | Automatic (Painful Truths counts your commander's colours). | Partly: the engine decides | `e:draw` | Klingon Fury | Painful Truths |
+| **Converge** | Scales with the number of colours of mana spent to cast it. | Automatic: the payment uses as many colours as your mana sources can make. Tap mana by hand to pay with fewer. | Built | `f:converge` | Klingon Fury | Painful Truths |
 | **Council's dilemma** | Each player votes, and the spell does something for each vote. | Your vote is an up-to sheet (`vote`); bots vote for themselves. | Built | `e:stampede` | Temur Roar | Selvala's Stampede |
 | **Coven** | A bonus while you control three or more creatures with different powers. | Automatic: the engine applies it; no choice. | Built | `f:topCastPowers` | Landing Party | Augur of Autumn |
 | **Enrage** | Triggers whenever this creature is dealt damage. | Automatic: the engine applies it; no choice. | Built | `t:dealtDamage` | Tramplesaurus Rex | Ripjaw Raptor |
@@ -186,7 +186,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Copying spells and permanents** | A copy has the original's copiable values; copies of spells go on the stack. | Spell copies are stack items named after the original; "enter as a copy" uses the up-to sheet (`copy`). | Built | `e:copySpell` `e:copyTrigger` | 12 decks | Altered Ego, Ancestral Communion, Archmage Emeritus, Blue Mage's Cane, Chameleon, Master of Disguise, Cmdr. Troi, Outgoing Empath (+35 more) |
 | **Extra combats** | An additional combat phase after this one (and often an extra main phase). | The footer offers "Extra combat". | Built | `e:extraCombat` | 5 decks | Combat Celebrant, Hellkite Charger, Own the Day, Scourge of the Throne, Seize the Day, Tifa, Martial Artist (+1 more) |
 | **Exile and play** | Cards exiled by an effect that you may play for a limited time. | Those cards show in your exile and can be played from its sheet. | Built | `e:impulse` | 11 decks | Atsushi, the Blazing Sky, Breaching Dragonstorm, Cait Sith, Fortune Teller, Chronomantic Escape, Commander Spock, Conduit of Worlds (+22 more) |
-| **Casting without paying the mana cost** | Cast a spell free; additional costs must still be paid. | A free Cast option, or automatic for cascade, discover and rebound. | Built |  | 12 decks | Breaching Dragonstorm, Chronomantic Escape, Cmdr. Troi, Outgoing Empath, Commander Spock, Data, Exploring Humanity, Doom's Time Platform (+27 more) |
+| **Casting without paying the mana cost** | Cast a spell free; additional costs must still be paid. | A free Cast option, or a sheet with each way to cast it (cascade, discover, rebound, suspend, miracle and cards that exile one). | Built |  | 12 decks | Breaching Dragonstorm, Chronomantic Escape, Cmdr. Troi, Outgoing Empath, Commander Spock, Data, Exploring Humanity, Doom's Time Platform (+27 more) |
 | **X costs** | You choose X as you cast it and pay that much more. | The largest X is offered; the X buttons choose a smaller one. Some effects ask to pay X (Pay X sheet). | Built | `f:xCost` | 5 decks | Flameblast Dragon, Ghalta, Primal Hunger, Kessig Wolf Run, Metalwork Colossus, Steel Hellkite, Zenith Festival |
 | **Voting** | Each player votes for an option. | Your vote: the vote sheet. | Built | `e:stampede` | Temur Roar | Selvala's Stampede |
 | **Mana of any colour** | Add one mana of a colour you choose. | Automatic: the engine picks the colour that pays (choose by tapping by hand). | Partly: the engine decides |  | all | An Offer You Can't Refuse, Arcane Signet, Avengers Tower, Big Score, Birds of Paradise, Bugenhagen, Wise Elder (+37 more) |
@@ -374,7 +374,7 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 ## 4. Targets
 
 - **Spells** choose their target in the `Cast` action. **Activated abilities** choose it in `Activate`.
-- **Triggered abilities** with a target ask their controller as they go on the stack (`GameState.targetAsks` → `ChooseTarget`). If the trigger says "you may" (`mayTarget`), `DeclineTarget` is also offered ("Don't choose").
+- **Triggered abilities** with a target ask their controller as they go on the stack (`GameState.targetAsks` → `ChooseTarget`). If the trigger says "you may" (`mayTarget`), `DeclineTarget` is also offered ("Don't choose"). `restOnDecline` keeps the effects after the first ones (Jean-Luc Picard's Spacecraft, Sephiroth's 7/5).
 - **Spells with several kinds of targets** (Decimate) ask for each target in turn (`pickAsks` → `PickTarget`). An optional pick offers `PickTarget` with no id.
 - **Several chosen modes with targets** ("choose one or more", escalate) ask for each other mode's target right after casting, with the kind "{target} (mode n)" (`pickAsks` → `PickTarget`). The same permanent may be the target of two modes. At resolution each mode checks its own target (`modeTarget`): a mode whose target is gone is skipped, and the spell fizzles only when every target is gone.
 - **"For each opponent, up to one target"** (`perOpp`) queues one optional trigger per opponent.
@@ -419,7 +419,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `copy` | Enter as, or become, a copy of the chosen creature (also creature cards in graveyards) | Altered Ego, Kimahri, Ezri Dax, Voq |
 | `drain` | Remove counters from the chosen permanents; the source gets twice as many | |
 | `punish` | Sacrifice, or take damage / lose life (`loseOnly`) | Fandaniel |
-| `payX` | Pay any X up to the maximum, or decline (`payx-minus`, `payx-plus`, `payx-pay`, `payx-decline`) | Flameblast Dragon |
+| `payX` | Pay any X up to the maximum (`xColor`: that much mana of one colour), or decline (`payx-minus`, `payx-plus`, `payx-pay`, `payx-decline`) | Flameblast Dragon; Leyline Tyrant |
 | `vote` | Vote (`vote-free`, `vote-wild`, `vote-tally`) | |
 | `courser` | Put the chosen commander onto the battlefield with haste until the end step | |
 | `shuffleIn` | Shuffle the chosen cards into the library | |
@@ -432,14 +432,30 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `endCombat` | End the combat phase (`x: 1`) or keep fighting: attackers and blockers leave combat and the stack is exiled | Merciful Mandate |
 | `putBack` | Exactly `max` (two) cards from your hand go back on top of your library, the second one chosen on top; no stopping early | Brainstorm |
 | `search` | One card from your library or graveyard (one of each name and zone) goes into your hand; the library is shuffled if it came from there | Captain Kirk, Boldly Going |
-| `cards` | Generic card pick for one effect (its `goal`): from hand, graveyard, library, exile or the battlefield, up to `max` (or exactly, with `exact`); chained asks pass earlier picks on in `carry` | Celes, Rune Knight; The Elder Dragon War; Shadow, Mysterious Assassin; Rejoin the Fight; Tragic Arrogance; Espers to Magicite; Coin of Fate; Blue Mage's Cane; Dig Through Time; Heart-Shaped Herb; Wakanda Forever!; T'Chaka; Communion; Avengers Quinjet; Scarlet Witch; West Coast Avengers; Invisible Force Field; Uhura; Ponder; Satyr Wayfinder; S.S. Botany Bay; Gift of Perfection; Seven of Nine; hideaway (`hideaway`); Consumed by Greed (`regrow`); Myr Battlesphere (`myr`); costs paid as an ability is activated: Sai (`costSac`), Master Transmuter (`costReturn`), Whirler Rogue and Captain Janeway, Endgame (`costTap`) |
+| `cards` | Generic card pick for one effect (its `goal`): from hand, graveyard, library, exile or the battlefield, up to `max` (or exactly, with `exact`); chained asks pass earlier picks on in `carry` | Celes, Rune Knight; The Elder Dragon War; Shadow, Mysterious Assassin; Rejoin the Fight; Tragic Arrogance; Espers to Magicite; Coin of Fate; Blue Mage's Cane; Dig Through Time; Heart-Shaped Herb; Wakanda Forever!; T'Chaka; Communion; Avengers Quinjet; Scarlet Witch; West Coast Avengers; Invisible Force Field; Uhura; Ponder; Satyr Wayfinder; S.S. Botany Bay; Gift of Perfection; Seven of Nine; hideaway (`hideaway`); Consumed by Greed (`regrow`); Myr Battlesphere (`myr`); costs paid as an ability is activated: Sai (`costSac`), Master Transmuter (`costReturn`), Whirler Rogue and Captain Janeway, Endgame (`costTap`). The goals added in v0.76.0 are listed below the table |
 | `may` | Yes or no (`x: 1` is yes): each player for a wheel, the damaged player for Lumpkin, Spock's revealed card, Ponder's shuffle, replicate (asked again while payable) and every "you may pay" trigger | Snort; Ruin Grinder; Willie Lumpkin; Commander Spock; Ponder; Hugh, First of Many; Speed, Young Avenger; Combustible Gearhulk; G'raha Tia |
-| `name` | One option from `names` (`x` is its index): Photon's mana colour, "any combination of colours" mana, the colour or creature type a permanent chooses as it enters without a cast choice, Chekov's draw mode, the chapter a read ahead Saga starts on (`readAhead`), the ability Sublime Epiphany counters (`counterAbility`; `carry` holds the stack items), what a reselected creature attacks (`redirect`; `attack.to` holds the player or planeswalker behind each name, the first is what it attacks now) | Photon; lands that choose a colour or type; Pavel Chekov; The Elder Dragon War; Sublime Epiphany; Misleading Signpost, Portal Mage, Tuvok |
-| `play` | Play the exiled card `candidates[0]` now, without its mana cost and whatever its timing: the options are its `Cast` and `PlayLand` actions, and no id leaves it hidden (`play-options`, `play-option`, `play-done`, `play-none`) | Mosswort Bridge; Spinerock Knoll; Fight Rigging |
+| `name` | One option from `names` (`x` is its index): Photon's mana colour, "any combination of colours" mana, the colour or creature type a permanent chooses as it enters without a cast choice, Chekov's draw mode, the chapter a read ahead Saga starts on (`readAhead`), the ability Sublime Epiphany counters (`counterAbility`; `carry` holds the stack items), what a reselected creature attacks (`redirect`; `attack.to` holds the player or planeswalker behind each name, the first is what it attacks now), and the v0.76.0 goals below the table | Photon; lands that choose a colour or type; Pavel Chekov; The Elder Dragon War; Sublime Epiphany; Misleading Signpost, Portal Mage, Tuvok |
+| `play` | Play the exiled card `candidates[0]` now, without its mana cost and whatever its timing: the options are its `Cast` and `PlayLand` actions, and no id leaves it hidden (`play-options`, `play-option`, `play-done`, `play-none`) | Mosswort Bridge; Spinerock Knoll; Fight Rigging; every free cast (goal `freeCast`, below) |
+
+**Free casts** (`play`, goal `freeCast`, `PendingUpTo.free`): a card may be cast without paying its mana cost while something resolves. The options are its `Cast` actions (one per mode and target); no id means it isn't cast, and `free.no` says where it then goes: it stays in exile (rebound, suspend, Kefka, Strago and Relm, Scarlet Witch, Lady Loki), into the hand (discover), to the bottom (cascade, Uhura), drawn (Commander Spock) or left in the graveyard (Torrential Gearhulk). `free.pay` is a cost to pay first and `free.copy` casts a copy (Blue Mage's Cane). `free.copier` is the player who copies the spell, or draws when it isn't cast (Cmdr. Troi). A card that can't be cast goes there without a question.
+
+**"You may"** (`may`, goal `mayDo`): the effect `resume.item.ability.effects[resume.next]` has `may`. Yes does it, no skips it; with `skipAll` ("if you do") the rest of the ability is skipped too. `may: 'target'` asks the target player (Tataru Taru, partner with). `once` effects count as used only after a yes (Baron Strucker, Tidus). `mayCards` lists the library or graveyard card the sheet shows.
+
+**Other goals added in v0.76.0:**
+
+| `what` | Goals |
+|---|---|
+| `cards`, costs | `convoke` and `improvise` (what to tap: exactly as many as the payment used; for convoke `pips` is the coloured mana they must cover, checked by `convokeFits`), `delve` (which cards to exile), `plusCost` (Harry Kim: one +1/+1 counter at a time), `costSac` (also which Treasure or Food) |
+| `cards`, any number or up to N | `proliferate`, `double` (The Thing), `phaseOut` (Clever Concealment), `untapLands` (Frantic Search), `genesis`, `grab` (Armory Automaton), `gyExile` (Stonespeaker Crystal: players are `-(seat + 1)`), `spread` (Drakuseth's other targets, Umaro: players and permanents), `bontu`, `pumpPick` (Shuttlecraft Galileo, the second target of K't'inga and Vic Fontaine), `reattach` (Unfinished Business) |
+| `cards`, one or none | `take` and `takeField` (top cards: Adaptive Omnitool, Ingenious Smith, Nick Fury, Orb of Dragonkind, Loot), `freePick` (Rishkar's Expertise, Cmdr. Troi), `attachTo` (Barret, Yuffie), `dragonAttack` (Minion of the Mighty), `krile`, `chargeShip` (Jean-Luc Picard), `passCounters` (Heroic Sacrifice) |
+| `cards`, exactly one | `flicker` (Temporal Tribulation's second target), `expressiveHand` then `expressiveExile`, `meteor` (one ask per opponent), `shuriken`, `unstash` (Currency Converter), `destroyOne` (Parapet Thrasher), `valigarmanda` (one per graveyard), `tokenCopy` (Good King Mog), `bounceOwn` (Valefor: each opponent, among ties), `sacOne` (Killmonger: the damaged player), `regrow` (also Avengers Quinjet) |
+| `cards`, an order | `bottomOrder` (Dig Through Time: the first card chosen ends lowest; none leaves the order as it is) |
+| `may` | `toField` (N'Yami-Class Mother Ship, Emeria Shepherd: battlefield or hand), `scholar` (Scholar of New Horizons) |
+| `name` | `giftTo` (the opponent who gets the gift, asked on casting; `seats`), `drawUpTo` (Arcane Denial), `myriad` (one ask per other opponent; `attack.to`), `copyTrigger` (Mister Fantastic; `carry` holds the stack items), `counterKind` (Rikku, O'aka, Scholar), `triadColor` (The Warring Triad's target names the colour) |
 
 ## 6. Combat
 
-- **Attack:** each creature gets an `Attack` action per player it may attack (not planeswalkers). "Attack with everything" applies them all.
+- **Attack:** each creature gets an `Attack` action per player it may attack, and per planeswalker (`pw`). "Attack with everything" applies them all.
 - **Restrictions:**
   - Must-attack creatures (`mustAttack`, goad) remove "Skip attack" until they have attacked. The footer then says "{creature} must attack: choose whom".
   - Attack taxes are paid on declaring (they can't be taken back).
@@ -453,13 +469,10 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 
 ## 7. Where the engine still decides for the player
 
-Some choices have no screen yet, and the engine picks for the human (and for bots). The full lists by card, from the v0.74.0 and v0.75.0 audits, are in section 1 of [instant.md](instant.md), [sorcery.md](sorcery.md), [artifacts.md](artifacts.md), [creature.md](creature.md) (nonlegendary) and [legendary.md](legendary.md) (legendary creatures) (notes in `scripts/card-type-notes.ts`). They also show which choices have no phone test. Enchantments, planeswalkers and lands that are not artifacts or creatures have not been audited this way. The common groups:
-- cards cast free by another card (cascade, discover, rebound, suspend, miracle, Torrential Gearhulk, Kefka, Lady Loki, Commander Spock): always cast, with the first mode and an automatic target. Hideaway asks;
-- costs: the creatures tapped for convoke, the artifacts tapped for improvise, delve's exiled cards, and harmonize offers only the most powerful creature;
-- "you may" that is always taken (Herald's Horn, Containment Construct, Fathom Mage, Reya Dawnbringer);
-- proliferate, which adds to all of your own permanents with +1/+1, charge or loyalty counters and never offers opponents';
-- "any number" and "up to" that take everything (Clever Concealment, Genesis Ultimatum, Armory Automaton), and cards taken from the top of the library (Expressive Iteration, Adaptive Omnitool, Director Nick Fury);
-- the opponent who gets a gift (the one with the fewest cards), and God-Eternal Bontu's lands (it sacrifices only those beyond six).
+The v0.74.0 and v0.75.0 audits of instants, sorceries, artifacts and creatures found 118 cards that chose something for the player. Since v0.76.0 those choices are asked. What is left, by card, is in section 1 of [instant.md](instant.md), [sorcery.md](sorcery.md), [artifacts.md](artifacts.md), [creature.md](creature.md) (nonlegendary) and [legendary.md](legendary.md) (legendary creatures) (notes in `scripts/card-type-notes.ts`). They also show which choices have no phone test. Enchantments, planeswalkers and lands that are not artifacts or creatures have not been audited this way.
+- Delve exiles as many cards as the generic cost allows (you choose which, not how many).
+- Choices with one possible answer are made for you: a single creature to sacrifice, exactly as many artifacts as improvise needs.
+- Bots answer every ask with the engine's pick, which is listed first in `legalActions`.
 
 If a card does something the player expected to choose, check there first. A missing choice screen is a UI follow-up, not a rules bug.
 
@@ -497,7 +510,7 @@ Shown on cards as keywords. The engine applies them; most need no choice. Cards:
 | `unblockable` | Cannot be blocked (this turn, when it comes from a temporary effect). | Red Ghost, Intangible Genius, Willie Lumpkin, Postman, Invisible Stalker (+2) |
 | `vigilance` | — | Alexander, Ship's Fool, Alphinaud Leveilleur, Ambassador K'Ehleyr (+42) |
 
-## 9. Effects (449)
+## 9. Effects (453)
 
 What a spell or ability does when it resolves (`Effect.k`). "Player choice" is the choice the engine asks the controller while it resolves; the targets of spells and abilities are chosen earlier (section 4). The text is the one the card sheet and stack show (`src/ui/describe.ts`).
 
@@ -512,29 +525,29 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `alexander` | each player reveals the top card and draws; damage to a random opponent equal to the greatest mana value. Alexander: each player reveals the top card and draws; damage equal to the greatest mana value revealed to a random opponent. | — | Alexander, Ship's Fool |
 | `allowCast` | you may cast the target card this turn. The target card in your graveyard may be cast this turn. | — | Zul Ashur, Lich Lord |
 | `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Atarka Monument, Mutavault, Sarkhan, the Dragonspeaker |
-| `animateSelf` | this becomes an artifact creature until end of turn. The source Vehicle becomes an artifact creature until end of turn. | — | The Fantasticar |
+| `animateSelf` | you may this becomes an artifact creature until end of turn. The source Vehicle becomes an artifact creature until end of turn. | — | The Fantasticar |
 | `animosity` | +1/+0 for each other attacker sharing a creature type. The subject gets +1/+0 for each other attacking creature that shares a creature type with it. | — | Shared Animosity |
-| `arcaneDenial` | counter it; its controller draws two and you draw one next upkeep. Counter the target spell; its controller draws two and you draw one at the next upkeep (Arcane Denial). | — | Arcane Denial |
+| `arcaneDenial` | counter it; its controller may draw up to two and you draw one next upkeep. Counter the target spell; its controller draws two and you draw one at the next upkeep (Arcane Denial). | — | Arcane Denial |
 | `assessorAssimilate` | you may assimilate a creature card exiled with this. You may assimilate a creature card exiled with the source. | up-to choice (assimilate) | Assimilation Assessor |
 | `assessorExile` | exile target opponent's graveyard. Exile the target opponent's graveyard (linked to the source). | — | Assimilation Assessor |
 | `assimilate` | assimilate it (yours, a Borg artifact creature with a +1/+1 counter). Assimilate: the target creature card (or permanent) comes under your control with a +1/+1 counter as a Borg artifact creature. | — | The Best of Both Worlds |
 | `assimilateWounded` | for each opponent, you may assimilate a creature card that died this turn. For each opponent, you may assimilate a creature card put into their graveyard from the battlefield this turn. | up-to choice (assimilate) | Assimilate the Wounded |
 | `attach` | attach to target creature. Attach the source (an Equipment) to the target creature. | — | Adaptive Omnitool, Astrologian's Planisphere, Basilisk Collar (+45) |
-| `attachBestTo` | attach an Equipment you control to target creature. Attach your best Equipment (unattached ones first) to the target creature. | — | Barret, Avalanche Leader, Yuffie, Materia Hunter |
+| `attachBestTo` | attach an Equipment you control to target creature. Attach your best Equipment (unattached ones first) to the target creature. | up-to choice | Barret, Avalanche Leader, Yuffie, Materia Hunter |
 | `attachSubjectTo` | attach that Equipment to it. Attach the subject Equipment to the target creature (Hammer of Nazahn). | — | Hammer of Nazahn |
 | `attachTargetToSelf` | attach the target Equipment to this creature. Attach the target Equipment (yours) to the source creature (Cloud, Ex-SOLDIER). | — | Cloud, Ex-SOLDIER |
 | `attachToken` | create a 1/1 Soldier token and attach this to it. Create a creature token and attach the source Equipment to it (Midnight Angel Armor). | — | Midnight Angel Armor |
-| `attachToSubject` | attach this to that creature. Attach the source (an Equipment) to the creature that set off the trigger. | — | Hero's Blade |
+| `attachToSubject` | you may attach this to that creature. Attach the source (an Equipment) to the creature that set off the trigger. | — | Hero's Blade |
 | `attackingToken` | create a tapped and attacking 4/3 Spacecraft Illusion, exiled at end of combat. A token that is tapped and attacking the source's defender; exiled at the next end step. | — | U.S.S. Stargazer, Here and There |
 | `avalanche` | draw a card per creature you control with power 4+, then your creatures get +X/+X (X = cards in hand). Draw a card per creature you control with power 4+, then your creatures get +X/+X, X = cards in hand (Become the Avalanche). | — | Become the Avalanche |
 | `beacon` | put your commander into your hand from the command zone. Put your commander from the command zone into your hand. | — | Command Beacon |
-| `beholdTreasure` | behold a Dragon: create a Treasure. Create a Treasure if you control a Dragon or hold one in hand (behold). | — | Sarkhan, Dragon Ascendant |
-| `belanna` | reveal the top card: an artifact draws a card, otherwise two +1/+1 counters here. B'Elanna Torres: reveal the top card; an artifact draws a card, otherwise two +1/+1 counters on the source. | — | B'Elanna Torres, Scrapper |
+| `beholdTreasure` | you may behold a Dragon: create a Treasure. Create a Treasure if you control a Dragon or hold one in hand (behold). | — | Sarkhan, Dragon Ascendant |
+| `belanna` | you may reveal the top card: an artifact draws a card, otherwise two +1/+1 counters here. B'Elanna Torres: reveal the top card; an artifact draws a card, otherwise two +1/+1 counters on the source. | — | B'Elanna Torres, Scrapper |
 | `bite` | your strongest creature deals damage to target. Your strongest creature deals damage equal to its power to the target. | — | Bite Down, It's Clobberin' Time!, Ram Through |
 | `blackjack` | create The Blackjack, a 3/3 flying Vehicle. Create The Blackjack, a legendary 3/3 flying Vehicle artifact token with crew 2. | — | Setzer, Wandering Gambler |
 | `blinkSelf` | exile this, then return it. Exile the source, then return it to the battlefield (Kimoyo Beads' Prime Bead). | — | Kimoyo Beads |
 | `blueMage` | exile an instant or sorcery from the defender's graveyard; pay {3} to cast a copy. Blue Mage's Cane: exile an instant or sorcery card from the defending player's graveyard; pay {3} to cast a copy. | up-to choice | Blue Mage's Cane |
-| `bontu` | sacrifice spare lands and draw that many cards. Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). | — | God-Eternal Bontu |
+| `bontu` | sacrifice spare lands and draw that many cards. Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). | up-to choice | God-Eternal Bontu |
 | `borgReveal` | target opponent exiles cards until a creature card; assimilate it. The target opponent exiles from the top until a creature card; you assimilate it; the rest go to the bottom (The Borg Queen). | — | The Borg Queen |
 | `borrow` | gain control of that permanent until end of turn. Gain control of the target until end of turn (`untilNext`: until the end of your next turn); untap it, haste, extra types. | — | Grilka, Widowed Warrior, Loki's Scepter, Stilt-Man, Towering Terror |
 | `botanyExile` | each opponent exiles a graveyard card; you may exile one of yours with this. S.S. Botany Bay: each opponent exiles a card from their graveyard; you may exile one of yours (linked to the source). | up-to choice | S.S. Botany Bay |
@@ -542,19 +555,19 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `bottomSelf` | put it on the bottom of its owner's library. Put the source (just died) on the bottom of its owner's library. | — | Murderous Rider // Swift End |
 | `bounce` | return to hand | — | Aether Spellbomb, Cryptic Command, Fantastic Elasticity (+6) |
 | `bounceAttackers` | return all attacking creatures to hand. Return all attacking creatures to their owners' hands. | — | Aetherize |
-| `bounceGreatestMv` | each opponent returns a creature with the greatest mana value among theirs to its owner's hand. Each opponent returns a creature with the greatest mana value among theirs to its owner's hand. | — | Summon: Valefor |
+| `bounceGreatestMv` | each opponent returns a creature with the greatest mana value among theirs to its owner's hand. Each opponent returns a creature with the greatest mana value among theirs to its owner's hand. | up-to choice | Summon: Valefor |
 | `bounceSelf` | return this to its owner's hand. Return this permanent to its owner's hand. | — | Breaching Dragonstorm, Encroaching Dragonstorm |
 | `brainstorm` | draw three, then put two cards from your hand on top. Brainstorm: draw three, then put two cards from your hand on top (the engine picks the worst). | up-to choice (putBack) | Brainstorm |
 | `broodmoth` | return it to the battlefield with a flying counter. The dead subject returns to the battlefield with a flying counter (Luminous Broodmoth). | — | Luminous Broodmoth |
 | `burnBest` | 3 damage to each of up to 2 opposing creatures. n damage to each of up to `count` opposing creatures, the engine's pick. | up-to choice | Summon: Kujata |
 | `burnOthers` | 2 damage to each other opponent. Damage to each opponent other than the player this trigger is about. | — | Circle of Power, Crackling Doom, Parapet Thrasher (+2) |
 | `caitSith` | exile the top card (playable this turn); the target gets +X/+0, X = its mana value. Scry 1, exile the top card (playable this turn); the target gets +X/+0, X = that card's mana value. | — | Cait Sith, Fortune Teller |
-| `cascade` | cascade. Cascade: exile until a nonland card with lower mana value, cast it for free, the rest to the bottom. | — | Into the Time Vortex, Bituminous Blast, Bloodbraid Elf (+4) |
-| `castFreeExile` | cast it free, then exile it. Cast the target instant card from your graveyard without paying its mana cost; exile it afterwards. | — | Torrential Gearhulk |
+| `cascade` | cascade. Cascade: exile until a nonland card with lower mana value, cast it for free, the rest to the bottom. | up-to choice | Into the Time Vortex, Bituminous Blast, Bloodbraid Elf (+4) |
+| `castFreeExile` | cast it free, then exile it. Cast the target instant card from your graveyard without paying its mana cost; exile it afterwards. | up-to choice | Torrential Gearhulk |
 | `celebrant` | exert it: untap your other creatures and take an extra combat. Exert the source: untap your other creatures and add a combat phase after this one. | — | Combat Celebrant |
 | `chamberTokens` | a 1/1 Borg for each charge counter here. A 1/1 Borg artifact token for each charge counter on the source. | — | Maturation Chamber |
 | `chaosWarp` | shuffle it into its owner's library, then reveal the top card: a permanent enters. The owner shuffles the target permanent into their library, then reveals the top card: a permanent goes onto the battlefield. | — | Chaos Warp |
-| `charge` | put 1 counter on this. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | — | Door of Destinies, Dragon's Hoard, Jefferies Tube (+4) |
+| `charge` | put 1 counter on this. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | up-to choice | Door of Destinies, Dragon's Hoard, Jefferies Tube (+4) |
 | `chekovAsk` | choose how your draws go until your next upkeep (reveal until a land, a nonland card, or draw normally). Pavel Chekov: ask how this player's draws go until their next upkeep (`Player.chekovMode`). | up-to choice | Pavel Chekov, First Posting |
 | `coinOfFate` | exile two creature cards from your graveyard: an opponent picks one for the bottom of your library, the other returns tapped; become the monarch. Coin of Fate: exile two creature cards from your graveyard; an opponent puts one on the bottom of your library, the other returns tapped; you become the monarch. | up-to choice | Coin of Fate |
 | `coinTreasure` | flip a coin: two tapped Treasures if you win. Flip a coin; win: two tapped Treasures (Setzer). | — | Setzer, Wandering Gambler |
@@ -571,10 +584,10 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `copySelfToken` | create a token copy of this. Create a token copy of the source. | — | Council of Reeds |
 | `copySpell` | copy that spell (a copy of a permanent spell becomes a token). A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). | — | Cosmic Crucible, Reflections of Littjara, Starfleet Communicator |
 | `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | — | Jurati, Cordial Queen, Quantum Misalignment, Reg Barclay, Fidgety Fantasist (+3) |
-| `copyTrigger` | copy a triggered ability you control twice. Copy the triggered ability you control nearest the top of the stack this many times (Mister Fantastic). | — | Mister Fantastic |
+| `copyTrigger` | copy a triggered ability you control twice. Copy the triggered ability you control nearest the top of the stack this many times (Mister Fantastic). | up-to choice | Mister Fantastic |
 | `counter` | counter spell | — | An Offer You Can't Refuse, Counterspell, Cryptic Command (+15) |
 | `counterAbility` | counter the top opposing activated or triggered ability. Counter an activated or triggered ability of the caster's choice (Sublime Epiphany). | up-to choice | Sublime Epiphany |
-| `counters` | +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+52) |
+| `counters` | you may +1 counter | — | Amanda Grayson, Logic's Link, Carrion Feeder, Champion of the Perished (+52) |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron, Ardbert, Warrior of Darkness, Celes, Rune Knight (+13) |
 | `countersByPower` | +1/+1 counters equal to this creature's power on it. +1/+1 counters equal to the source's power on the target (Maester Seymour). | — | Maester Seymour |
 | `countersHost` | put 1 +1/+1 counter on the equipped creature. Put +1/+1 counters on the creature the source is attached to. | — | Astrologian's Planisphere |
@@ -590,7 +603,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `crew` | becomes a creature until end of turn. A Vehicle becomes a creature until end of turn. | — | Avengers Quinjet, Cultivator's Caravan, Damocles Base, Sword of Kang (+9) |
 | `crystal` | deal damage to each opponent equal to the colours of that spell. Damage to each opponent equal to the number of colours of the cast spell (Crystal). | — | Crystal, Inhuman Princess |
 | `damage` | deal 1 damage | — | Abrade, Annie Joins Up, Avalanche of Sector 7 (+47) |
-| `damageBestAny` | 5 damage to any target. Deal this much damage to one target of the engine's choice: an opposing creature it kills, else the opponent with the least life. | — | Umaro, Raging Yeti |
+| `damageBestAny` | 5 damage to any target. Deal this much damage to one target of the engine's choice: an opposing creature it kills, else the opponent with the least life. | up-to choice | Umaro, Raging Yeti |
 | `damageByHand` | damage to each opponent equal to the cards in their hand. Damage to each opponent equal to the number of cards in their hand (Stormbreath Dragon). | — | Stormbreath Dragon |
 | `damageDefender` | deal 0 damage to the defending player. Damage to the player the source is attacking. | — | Barret Wallace |
 | `damageOtherOpps` | if its power is 0 or more, the same damage to each other opponent. The damage just dealt (X) is dealt to each other opponent too, if the source has this much power. | — | U.S.S. Prometheus, Prototype, Vincent, Vengeful Atoner, Hydra Omnivore |
@@ -606,9 +619,9 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `destroyAllExcept` | destroy all permanents except artifact and lands. Destroy all permanents except those of these types (Scourglass). | — | Scourglass |
 | `destroyAllTypes` | destroy all artifacts. Destroy every permanent of these types. | — | Austere Command, Bane of Progress, Cleansing Nova (+3) |
 | `destroyArtEnch` | destroy all artifacts and enchantments. Destroy all artifacts and enchantments. | — | Dismantling Wave |
-| `destroyBestEnchantment` | destroy an opponent's best enchantment. Destroy an opponent's best enchantment (Hull Breach's third mode, with the artifact as the target). | — | Hull Breach |
+| `destroyBestEnchantment` | Destroy an opponent's best enchantment (Hull Breach's third mode, with the artifact as the target). | — | — |
 | `destroyMvDamaged` | destroy permanents with mana value X. Destroy each nonland permanent with mana value X controlled by a player this source dealt combat damage to this turn. | — | Steel Hellkite |
-| `destroyOppArtifact` | destroy an artifact that opponent controls. Destroy the best artifact the damaged opponent controls. | — | Parapet Thrasher |
+| `destroyOppArtifact` | destroy an artifact that opponent controls. Destroy the best artifact the damaged opponent controls. | up-to choice | Parapet Thrasher |
 | `destroyOppArtifacts` | destroy each artifact you don't control. Destroy each artifact you don't control. | — | Vandalblast |
 | `destroyOppNonland` | destroy all nonland permanents your opponents control. Destroy all nonland permanents your opponents control (Ruinous Ultimatum). | — | Ruinous Ultimatum |
 | `destroyPermanents` | destroy all matching permanents. Destroy all permanents matching the filter. | — | Pest Control |
@@ -616,22 +629,22 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `destroyUpToArtifact` | destroy up to one artifact that player controls. Destroy up to one artifact the target player controls, chosen by the controller (Wakka). | up-to choice (destroy) | Wakka, Devoted Guardian |
 | `detour` | its owner puts it on the top or bottom of their library. The target's owner puts it on the top or bottom of their library. | scry / surveil | Endless Detour |
 | `diamond` | add one mana of a colour for each charge counter here. Add one mana of any one colour for each charge counter on the source. | — | Astral Cornucopia, Queen's Diamond |
-| `dieBurn` | pay any amount of {R}: that much damage. Pay as much {R} as you can: that much damage to the target. | — | Leyline Tyrant |
+| `dieBurn` | pay any amount of {R}: that much damage. Pay as much {R} as you can: that much damage to the target. | up-to choice (payX) | Leyline Tyrant |
 | `dig` | look at the top 7, put 2 into your hand. Look at the top `n` cards; `take` go to your hand, the rest to the bottom. | up-to choice | Dig Through Time |
-| `digArtifact` | look at the top 6, take an artifact. Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. | — | Adaptive Omnitool, Ingenious Smith |
-| `dilation` | that player exiles their top card; you may cast it for free. The casting opponent exiles their top card; you may cast it for free if it is a nonland card (Mind's Dilation). | — | Mind's Dilation |
+| `digArtifact` | look at the top 6, take an artifact. Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. | up-to choice | Adaptive Omnitool, Ingenious Smith |
+| `dilation` | that player exiles their top card; you may cast it for free. The casting opponent exiles their top card; you may cast it for free if it is a nonland card (Mind's Dilation). | up-to choice | Mind's Dilation |
 | `discard` | discard 1 | discard choice; up-to choice | Currency Converter, Desolate Lighthouse, Faithful Mending (+7) |
 | `discardHandDraw` | discard your hand, draw 4. Discard your hand, then draw this many cards. | — | Umaro, Raging Yeti |
-| `discover` | discover 4. Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. | — | Breaching Dragonstorm, Data, Exploring Humanity, Franklin Richards, Ascendant (+1) |
+| `discover` | discover 4. Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. | up-to choice | Breaching Dragonstorm, Data, Exploring Humanity, Franklin Richards, Ascendant (+1) |
 | `divide` | 2 damage divided as you choose among up to 2 targets. n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. | up-to choice | Dragonlord Atarka, Skarrgan Hellkite |
 | `divideDamage` | deal damage equal to your greatest power, divided as you choose. Deal damage equal to your greatest power as the spell was cast, divided as the caster chooses among creatures. | up-to choice | Monstrous Onslaught |
 | `doubleAll` | double the power and toughness of your creatures. Double the power and toughness of each of your creatures until end of turn. | — | Unnatural Growth |
 | `doubleCounters` | put counters on it equal to its power. Put counters on the target creature equal to its power. | — | Thickest in the Thicket |
-| `doubleCountersAll` | double the counters on permanents you control. Double the counters (not stun counters) on each permanent you control (The Thing). | — | The Thing |
+| `doubleCountersAll` | double the counters on any number of permanents you control. Double the counters (not stun counters) on each permanent you control (The Thing). | up-to choice | The Thing |
 | `doubleOn` | double each kind of counter on it. Double each kind of counter on the target. | — | Chief Miles O'Brien |
 | `doublePower` | double its power until end of turn. Double the target's power until end of turn. | — | Unleash Fury |
 | `drain` | drain 1 | — | Ayara, First of Locthwain, Bontu's Monument, Gray Merchant of Asphodel (+2) |
-| `draw` | draw 1 | — | Aether Spellbomb, Alphinaud Leveilleur, Ambition's Cost (+283) |
+| `draw` | draw 1 | — | Aether Spellbomb, Alphinaud Leveilleur, Ambition's Cost (+282) |
 | `drawGreatestMv` | draw cards equal to the greatest mana value among permanents you control. The target player (or you) draws cards equal to the greatest mana value among permanents you control. | — | Will of the Temur |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | — | Hunter's Insight, Hunter's Prowess |
 | `drawTargetHand` | draw cards equal to that player's hand size. Draw cards equal to the number of cards in the target player's hand (Recurring Insight). | — | Recurring Insight |
@@ -654,36 +667,36 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `exileGraveyard` | exile target player's graveyard | — | Angel of Finality, Bojuka Bog, Jund Charm (+3) |
 | `exileHeld` | exile it until this leaves the battlefield. Exile the target until the source leaves the battlefield (Summon: Ixion). | — | Malfunctioning Holodeck, Summon: Ixion, White Auracite (+5) |
 | `exileHeldWeaker` | exile it until this leaves the battlefield, if its power is less than this one's. Exile the target until the source leaves, if its power is still less than the source's (Auron). | — | Auron, Venerated Guardian |
-| `exileOppGraveyards` | exile each opponent's graveyard. Exile each opponent's graveyard. | — | Soul-Guide Lantern, Stonespeaker Crystal |
+| `exileOppGraveyards` | exile each opponent's graveyard. Exile each opponent's graveyard. | up-to choice | Soul-Guide Lantern, Stonespeaker Crystal |
 | `exileSameName` | exile it and its same-name tokens. Exile the target and all tokens its controller controls with the same name. | — | Legions to Ashes |
 | `exileSelfFromGy` | exile this card from your graveyard. Exile the source from the graveyard (Undead Butler's "you may exile it"). | — | Undead Butler |
 | `exileUpTo` | exile up to 1 target permanents. Exile up to N target permanents matching the filter. | up-to choice (exile) | Chancellor Gorkon, Return to Dust |
 | `explore` | it explores. The subject (or the source) explores. | scry / surveil | Lieutenant Hikaru Sulu, Path of Discovery |
-| `expressive` | top three: one to your hand, one exiled and playable this turn, one to the bottom. Top three: the best to your hand, one exiled and playable this turn, one on the bottom (Expressive Iteration). | — | Expressive Iteration |
+| `expressive` | top three: one to your hand, one exiled and playable this turn, one to the bottom. Top three: the best to your hand, one exiled and playable this turn, one on the bottom (Expressive Iteration). | up-to choice | Expressive Iteration |
 | `extraCombat` | an additional combat phase follows. After this combat there is an additional combat phase. | — | Hellkite Charger, Scourge of the Throne |
 | `extraCombatIfFirst` | if this is the first combat, an additional combat phase follows. An additional combat phase, only if this is the first combat phase of the turn. | — | Tifa, Martial Artist |
 | `extractPower` | exile the top card of each library; you may play them free while they stay exiled. Look at and exile the top card of each player's library; you may play them free for as long as they stay exiled. | — | Extract Power |
 | `faceUp` | Turn a manifested card face up. | — | — |
 | `fandaniel` | each opponent sacrifices a nontoken creature or loses 2 life per instant and sorcery in your graveyard. Fandaniel: each opponent sacrifices a nontoken creature or loses 2 life per instant and sorcery card in your graveyard. | up-to choice (punish) | Fandaniel, Telophoroi Ascian |
-| `fantasticar` | sacrifice this and create four 4/4 flying, haste Constructs. Sacrifice the source and create four 4/4 flying, haste Constructs (The Fantasticar). | — | The Fantasticar |
+| `fantasticar` | you may sacrifice this and create four 4/4 flying, haste Constructs. Sacrifice the source and create four 4/4 flying, haste Constructs (The Fantasticar). | — | The Fantasticar |
 | `feveredBurn` | that player draws; 2 damage if an opponent with four or more cards. Fevered Visions: that player draws (done by the turn's own trigger); 2 damage if it is an opponent with four or more cards. | — | Fevered Visions |
 | `fightTarget` | it fights target creature you don't control. The source (or the subject) fights the target. | — | Foe-Razer Regent, Frontier Siege |
 | `fightUpTo` | then it fights up to one creature you don't control. The target fights up to one creature you don't control, chosen (Primal Might). | up-to choice (fight) | Primal Might |
 | `firstFamily` | draw X and gain X life, X = colours among your permanents and spells cast this turn. Draw X and gain X life, X = colours among your permanents and spells you cast this turn (First Family). | — | First Family |
 | `flashNext` | your next spell of the chosen type this turn has flash. The next spell of the chosen type you cast this turn can be cast as though it had flash. | — | Progenitor's Icon |
-| `flicker` | exile two of your permanents; they return at the next end step. Exile the target permanent; it returns under its owner's control at the beginning of the next end step. | — | Balance of Terror, Chief Kyle, Transporter Tech, Temporal Tribulation |
+| `flicker` | exile two of your permanents; they return at the next end step. Exile the target permanent; it returns under its owner's control at the beginning of the next end step. | up-to choice | Balance of Terror, Chief Kyle, Transporter Tech, Temporal Tribulation |
 | `fogNon` | prevent combat damage from non-Spider creatures this turn. Prevent all combat damage this turn from creatures that are not of this subtype. | — | Arachnogenesis |
 | `food` | create a Food token. Create N Food tokens. | — | Spot, Felis catus |
 | `fracture` | exile it; each other player creates a token copy of it. Exile the target nonland permanent; each other player creates a token copy of it. | — | Fractured Identity |
-| `freeCast` | put a permanent with mana value 5 or less from hand onto the battlefield. Put the best permanent card with mana value up to n from your hand onto the battlefield. | — | Rishkar's Expertise |
+| `freeCast` | put a permanent with mana value 5 or less from hand onto the battlefield. Put the best permanent card with mana value up to n from your hand onto the battlefield. | up-to choice | Rishkar's Expertise |
 | `fromHandToField` | put a matching creature card from your hand onto the battlefield. Put a creature card that matches from your hand onto the battlefield (Avengers Quinjet). | up-to choice | Avengers Quinjet |
-| `furiousRise` | exile the top card; play it until this exiles another. Exile the top card; it is playable until this source exiles another card. | — | Furious Rise, Superior Foes of Spider-Man |
+| `furiousRise` | you may exile the top card; play it until this exiles another. Exile the top card; it is playable until this source exiles another card. | — | Furious Rise, Superior Foes of Spider-Man |
 | `gain` | gain 0 life | — | Archnemesis, Authority of the Consuls, Bastion of Remembrance (+76) |
 | `gainDamage` | gain that much life. Gain life equal to the damage that triggered this. | — | Metropolis Reformer |
 | `gainToughness` | gain life equal to its toughness. Gain life equal to the toughness of the creature that triggered this. | — | Righteous Valkyrie, Verdant Sun's Avatar, Ikra Shidiqi, the Usurper |
 | `galvanic` | copy the next instant or sorcery you cast this turn. The next instant or sorcery you cast this turn is copied (Galvanic Iteration). | — | Galvanic Iteration |
 | `gearhulk` | opponent lets you draw 3, or you mill 3 and deal their mana value. Combustible Gearhulk: the target opponent lets you draw three, or you mill three and it deals their total mana value to them. | up-to choice | Combustible Gearhulk |
-| `genesis` | top five: permanents onto the battlefield, the rest into your hand. Top five: permanents onto the battlefield, the rest into your hand (Genesis Ultimatum). | — | Genesis Ultimatum |
+| `genesis` | top five: permanents onto the battlefield, the rest into your hand. Top five: permanents onto the battlefield, the rest into your hand (Genesis Ultimatum). | up-to choice | Genesis Ultimatum |
 | `giftPerfection` | each opponent reveals until a creature card; assimilate one of them. Gift of Perfection: each opponent reveals until a creature card; you assimilate one of them (the engine's pick); the rest go to the bottom. | up-to choice | Gift of Perfection |
 | `giftReturn` | return that creature; this comes back attached at the next end step. Return the subject card to the battlefield; the source returns attached to it at the next end step (Gift of Immortality). | — | Gift of Immortality |
 | `goad` | goad it (it attacks each combat, someone other than you if able, until your next turn). Goad the target until your next turn. | — | Vengeful Ancestor |
@@ -693,7 +706,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `goadUpTo` | goad up to X target creatures. Goad up to N target creatures (chosen from creatures you don't control). | up-to choice (goad) | Galvanizing Tenor |
 | `goForGoal` | it can't be blocked this turn and draws a card per kind of counter on it when it deals combat damage to a player. Until end of turn the target can't be blocked and draws a card per kind of counter on it when it deals combat damage to a player. | — | Blitzball Stadium |
 | `gogo` | become a copy of another creature you control until end of turn; both get +2/+0, haste and attack. Gogo: becomes a copy of the target until end of turn (keeping its name); both get +2/+0 and haste and attack if able. | — | Gogo, Mysterious Mime |
-| `grabEquipment` | attach your unattached Equipment to it. Attach your best Equipment (unattached ones first) to the source; `all`: every unattached Equipment. | — | Armory Automaton |
+| `grabEquipment` | attach your unattached Equipment to it. Attach your best Equipment (unattached ones first) to the source; `all`: every unattached Equipment. | up-to choice | Armory Automaton |
 | `grahaHero` | pay life equal to its mana value for a Hero with that many +1/+1 counters. G'raha Tia: pay life equal to the spell's mana value for a 1/1 Hero with that many +1/+1 counters (once a turn). | up-to choice | G'raha Tia, Scion Reborn |
 | `grantAttackers` | other attacking modified creatures gain flying. Attacking creatures (you control) get keywords and/or +X/+0 where X is the source's power (Iron Man, War Machine, Firebird). | — | Firebird, Blazing Ranger, Iron Man, Armored Avenger, War Machine, Avenging Arsenal |
 | `grilkaHit` | its combat damage to players this turn makes tapped Treasures. Grilka: the target deals combat damage this turn makes that many tapped Treasures for you. | — | Grilka, Widowed Warrior |
@@ -715,28 +728,28 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `jobSelect` | create a 1/1 Hero and attach this to it. Job select: create a 1/1 colorless Hero creature token and attach the source to it. | — | Astrologian's Planisphere, Blue Mage's Cane, Dancer's Chakrams (+2) |
 | `joinCollective` | destroy all creatures; a 1/1 Borg for each nonartifact creature destroyed. Destroy all creatures; a 1/1 Borg artifact token for each nonartifact creature destroyed. | — | Join the Collective |
 | `keepTwo` | that player keeps two creatures and sacrifices the rest. Archfiend of Depravity: that player keeps up to two creatures and sacrifices the rest. | up-to choice (keep) | Archfiend of Depravity |
-| `kefka` | exile a random card from each opponent's graveyard and cast the spells free. Kefka: exile a card at random from each opponent's graveyard; cast the spells free; their owners lose life equal to their mana value. | — | Kefka, Dancing Mad |
+| `kefka` | exile a random card from each opponent's graveyard and cast the spells free. Kefka: exile a card at random from each opponent's graveyard; cast the spells free; their owners lose life equal to their mana value. | up-to choice | Kefka, Dancing Mad |
 | `kes` | a time counter here, draw that many; sacrifice at nine. Kes: a time counter on the source, draw that many; sacrifice it at nine. | — | Kes, Evolving Telepath |
 | `kimahri` | tap it; then you may have this become a copy of it (keeping its name, vigilance and this ability). Tap the target; then you may have the source become a copy of it, keeping its name, vigilance and this ability (Kimahri). | up-to choice (copy) | Kimahri, Valiant Guardian |
 | `kimGrow` | a +1/+1 counter here if it has greater power. A +1/+1 counter on the source if the subject has greater power (Ensign Kim). | — | Ensign Harry Kim, Operations |
 | `kirkSearch` | put a basic land or Starship Enterprise from your library or graveyard into your hand. Captain Kirk: put a basic land card or Starship Enterprise from your library or graveyard into your hand. | up-to choice (search) | Captain Kirk, Boldly Going |
 | `klaw` | exile the top card of that player's library; you may play it, spending any mana. Exile the top card of the damaged player's library; you may play it, spending any mana (Klaw). | — | Klaw, Master of Sound |
-| `krile` | return a creature card with the same mana value to hand. Krile: return a creature card with the cast spell's mana value from your graveyard to your hand (once a turn). | — | Krile Baldesion |
+| `krile` | return a creature card with the same mana value to hand. Krile: return a creature card with the cast spell's mana value from your graveyard to your hand (once a turn). | up-to choice | Krile Baldesion |
 | `kujataFire` | discard a card, draw two; each opponent takes damage equal to the discarded card's mana value. Discard a card, draw two; damage equal to the discarded card's mana value to each opponent. | discard choice; up-to choice | Summon: Kujata |
-| `ladyLoki` | exile that spell and cards until a nonland card; damage each opponent by the mana value difference; cast it free. Lady Loki: exile the spell, then cards until a nonland card; damage each opponent by the mana value difference; cast that card free. | — | Lady Loki, Agent of Chaos |
+| `ladyLoki` | exile that spell and cards until a nonland card; damage each opponent by the mana value difference; cast it free. Lady Loki: exile the spell, then cards until a nonland card; damage each opponent by the mana value difference; cast that card free. | up-to choice | Lady Loki, Agent of Chaos |
 | `landDig` | reveal until a land, put it onto the battlefield tapped. Reveal until a land: it enters tapped, the rest go to the bottom. | — | Clifftop Lookout |
 | `landfallDamage` | 1 damage to any target (2 if that land is a Mountain). n damage to any target, plus `bonus` if the subject land is a Mountain (Akoum Hellkite). | — | Akoum Hellkite |
-| `landFromHand` | put a land from your hand onto the battlefield. Put a land card from your hand onto the battlefield. | — | Archaeomancer's Map |
+| `landFromHand` | put a land from your hand onto the battlefield. Put a land card from your hand onto the battlefield. | up-to choice (toBattlefield) | Archaeomancer's Map |
 | `laserCopies` | an attacking token copy for each card you discarded this turn. Living Laser: a nonlegendary token copy, tapped and attacking, for each card you discarded this turn; exiled at the next end step. | — | Living Laser |
-| `libraryThird` | put this third from the top of your library. Put the source (from the graveyard or exile) third from the top of its owner's library. | — | God-Eternal Bontu |
+| `libraryThird` | you may put this third from the top of your library. Put the source (from the graveyard or exile) third from the top of its owner's library. | — | God-Eternal Bontu |
 | `livingWeapon` | make a Germ and attach. Create a 0/0 Germ and attach the source (living weapon). | — | Nettlecyst, Tangleweave Armor, Bitterthorn, Nissa's Animus |
 | `loam` | target player shuffles any number of cards from their graveyard into their library. The target player shuffles any number of cards from their graveyard into their library, chosen. | up-to choice (shuffleIn) | Loaming Shaman |
 | `lockjaw` | put a +1/+1 counter on this; it and up to one other creature you control can't be blocked. A +1/+1 counter on the source; it and the target can't be blocked this turn (Lockjaw). | — | Lockjaw, Slobbering Teleporter |
 | `lokiCopy` | an attacking Illusion token copy of that Villain. Loki: a nonlegendary Illusion token copy of the target, tapped and attacking; sacrificed (exiled) at the next end step. | — | Loki, the Deceiver |
 | `lookPut` | look at the top 5 cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order. Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). | up-to choice (fromTop) | The Sword of Kahless, Ureni of the Unwritten |
-| `lookTake` | look at the top 4; take a Hero. Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. | — | Avengers Tower, Director Nick Fury, Orb of Dragonkind |
+| `lookTake` | look at the top 4; take a Hero. Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. | up-to choice | Avengers Tower, Director Nick Fury, Orb of Dragonkind |
 | `lootCharge` | draw, then discard; a nonland discard puts two charge counters on an artifact. Draw a card, then discard one (the engine picks); a nonland discard puts two charge counters on your best artifact. | discard choice; up-to choice | Seven of Nine, Tertiary Adjunct |
-| `lootDig` | look at the top 6, put a creature onto the battlefield. Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. | — | Loot, Exuberant Explorer |
+| `lootDig` | look at the top 6, put a creature onto the battlefield. Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. | up-to choice | Loot, Exuberant Explorer |
 | `lose` | lose 3 life | — | Ambition's Cost, Anguished Unmaking, Archnemesis (+56) |
 | `loseSpellMv` | that player loses life equal to that spell's mana value. The player who cast the triggering spell loses life equal to its mana value. | — | The Frightful Four |
 | `loveBattle` | the two attackers gain first strike and grow when they hit a player; draw a card. The two attackers gain first strike and get a counter when they deal combat damage to a player (Love on the Battlefield). | — | Love on the Battlefield |
@@ -746,14 +759,14 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `markReturn` | if it dies this turn, return it to its owner's hand. When the target dies this turn, it returns to its owner's hand (Together Forever). | — | Together Forever |
 | `martialCoup` | create X 1/1 Soldiers; if X is 5 or more, destroy all other creatures. Martial Coup: X 1/1 Soldiers; with X 5 or more, destroy all other creatures first. | — | Martial Coup |
 | `mayEndCombat` | if it's a combat phase, you may end the combat phase. Merciful Mandate: in a combat phase, you may end it (attackers and blockers leave combat; every spell and ability on the stack, and this spell, is exiled). | up-to choice (endCombat) | Merciful Mandate |
-| `meteorDestroy` | for each opponent, destroy an artifact or land. For each opponent, destroy their best artifact or land. | — | Ultimate Magic: Meteor |
+| `meteorDestroy` | for each opponent, destroy an artifact or land. For each opponent, destroy their best artifact or land. | up-to choice | Ultimate Magic: Meteor |
 | `mill` | mill 3 | — | Mire Triton, Siegfried, Famed Swordsman, Stitcher's Supplier (+5) |
 | `millTakeArtLand` | mill 3, then put an artifact or land from them into your hand. Mill N, then an artifact or land card from among them into your hand (T'Chaka). | up-to choice | T'Chaka, Venerable King |
-| `miracle` | Miracle {0}: cast the drawn card (the subject) free if it is still in hand. | — | — |
-| `mirror` | becomes a copy of a creature until end of turn, with haste. As this artifact enters it may become a copy of the best creature until end of turn, with haste. | — | Cursed Mirror |
+| `miracle` | Miracle {0}: cast the drawn card (the subject) free if it is still in hand. | up-to choice | — |
+| `mirror` | becomes a copy of a creature until end of turn, with haste. As this artifact enters it may become a copy of the best creature until end of turn, with haste. | up-to choice (copy) | Cursed Mirror |
 | `mirrorSubject` | this may become a copy of it until end of turn, keeping its name. The source may become a copy of the subject until end of turn, keeping its name and becoming legendary (Sarkhan, Soul Aflame). | up-to choice (copy) | Sarkhan, Soul Aflame |
 | `mirrorTarget` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (Mirage Mirror). | — | Mirage Mirror |
-| `modeTarget` | One of several chosen modes starts: the next `n` effects use its own target (-1: the Cast's, else `picks[pick]`); skipped if that target is no longer legal. | — | — |
+| `modeTarget` | One of several chosen modes starts: the next `n` effects use its own target (-1: the Cast's, else `picks[pick]`); skipped if that target is no longer legal. | — | Cryptic Command, Hull Breach |
 | `mogCopyOn` | noncreature spells this turn copy a token you control. Good King Mog XII, II and III: noncreature spells you cast this turn copy a non-Saga token you control. | — | Summon: Good King Mog XII |
 | `mogDance` | each player may discard a card and draw; Moogles for creature cards. Mog: each player may discard a card, then draws; a creature card makes a Moogle, a noncreature card +1/+1 counters on your Moogles. | discard choice; up-to choice | Mog, Moogle Warrior |
 | `monarch` | become the monarch | — | Court of Grace, Fall from Favor, King Solomon's Frogs (+9) |
@@ -764,7 +777,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `moveCountersOut` | move +1/+1 counters from this onto other creatures. Move +1/+1 counters from the source onto other creatures, one each, chosen by its controller (Forgotten Ancient). | up-to choice (move) | Forgotten Ancient |
 | `moveOwnCounter` | you may move a counter from a creature you control onto another creature you control. You may move a counter from a creature you control onto another creature you control, both chosen (Tidus). | up-to choice (moveFrom) | Tidus, Yuna's Guardian |
 | `mug` | each player mills a card; Treasure for a land; cast one of them this turn. Locke: each player mills a card; a land makes a Treasure; you may cast one spell from among them this turn. | — | Locke, Treasure Hunter |
-| `myriad` | token copies attack each other opponent. For each opponent other than the defender, a token copy attacks that player; exiled at end of combat. | — | Goldlust Triad, Banshee of the Dread Choir, Broodbirth Viper (+4) |
+| `myriad` | you may make a token copy attacking each other opponent. For each opponent other than the defender, a token copy attacks that player; exiled at end of combat. | up-to choice | Goldlust Triad, Banshee of the Dread Choir, Broodbirth Viper (+4) |
 | `namor` | other creatures attacking that player get +2/+0 if they have more life than you. Other creatures you control attacking the same player get +2/+0 if that player has more life than you (Namor). | — | Namor, Atlantean King |
 | `noAttackYou` | creatures can't attack you until your next turn. Until your next turn, creatures can't attack you. | — | Chronomantic Escape |
 | `noBlockBest` | up to 3 opposing creatures can't block this turn. Up to `count` opposing creatures can't block this turn, the engine's pick. | up-to choice | Summon: Kujata |
@@ -776,12 +789,12 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `oxForTarget` | its controller creates a 2/2 Ox. The target's controller creates a 2/2 white Ox (Bovine Intervention). | — | Bovine Intervention |
 | `palisade` | choose a creature type; return all other creatures to their hands. Choose a creature type (the engine picks yours most common); return all other creatures to their owners' hands. | — | Raise the Palisade |
 | `parley` | each player reveals the top card and draws; a +1/+1 counter here for each nonland card. Parley: each player reveals their top card and draws; a +1/+1 counter on the source for each nonland card. | — | Ambassador K'Ehleyr |
-| `partnerWith` | put Ukkima, Stalking Shadow from your library into your hand. Partner with: the controller may put the named card from their library into their hand. | — | Alisaie Leveilleur, Alphinaud Leveilleur, Cazur, Ruthless Stalker (+1) |
+| `partnerWith` | they may put Ukkima, Stalking Shadow from your library into your hand. Partner with: the controller may put the named card from their library into their hand. | — | Alisaie Leveilleur, Alphinaud Leveilleur, Cazur, Ruthless Stalker (+1) |
 | `pass` | do nothing. Do nothing (the "no" option of a choice). | — | Combat Celebrant, Hive Mind Coprocessor |
-| `passCounters` | Its counters go to your best other creature and you draw a card (Heroic Sacrifice's dies trigger). | — | — |
+| `passCounters` | Its counters go to your best other creature and you draw a card (Heroic Sacrifice's dies trigger). | up-to choice | — |
 | `payXDamage` | you may pay {X}{R}: X damage to any target. You may pay {X}{R}: X damage to the target (Flameblast Dragon). | up-to choice (payX) | Flameblast Dragon |
 | `perOppDestroy` | for each opponent, destroy up to one target artifact or enchantment. For each opponent, up to one target permanent of theirs that matches is destroyed (Dismantling Wave). | — | Dismantling Wave |
-| `phaseOutAll` | your nonland permanents phase out. Your nonland permanents phase out until your next turn. | — | Clever Concealment |
+| `phaseOutAll` | your nonland permanents phase out. Your nonland permanents phase out until your next turn. | up-to choice | Clever Concealment |
 | `phaseOutSelf` | this phases out. The source phases out until your next turn (Vision). | — | U.S.S. Defiant, Mirror Migrant, Vision, Synthezoid Avenger |
 | `phaseOutTarget` | it phases out. The target phases out (until its controller's next untap step). | — | U.S.S. Defiant, Mirror Migrant |
 | `phoenixDown` | return a creature card tapped, or exile a Skeleton, Spirit or Zombie. Phoenix Down: return the target creature card (mana value 4 or less) tapped, or exile the target Skeleton, Spirit or Zombie. | — | Phoenix Down |
@@ -800,16 +813,17 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `powerToEachOpp` | damage equal to its power to each opponent. Deal damage equal to the source's power to each opponent. | — | Gau, Feral Youth |
 | `predation` | for each opposing creature, make a 4/4 Beast that fights it. For each creature your opponents control, make a 4/4 Beast that fights it. | — | Ezuri's Predation |
 | `preventDamageToYou` | prevent all damage to you this turn. Prevent all damage that would be dealt to you this turn. | — | Ultimate Magic: Holy |
-| `proliferate` | add a counter to each permanent you control that has one. Add a counter to each of your permanents that has one. | — | Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian (+9) |
-| `proliferateEntered` | proliferate once for each nontoken creature of yours that entered this turn. Proliferate once for each nontoken creature you control that entered this turn (Tromell). | — | Tromell, Seymour's Butler |
+| `proliferate` | add a counter to each permanent you control that has one. Add a counter to each of your permanents that has one. | up-to choice | Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian (+9) |
+| `proliferateEntered` | proliferate once for each nontoken creature of yours that entered this turn. Proliferate once for each nontoken creature you control that entered this turn (Tromell). | up-to choice | Tromell, Seymour's Butler |
 | `protectAll` | artifact creatures you control gain protection from white until end of turn. Your creatures matching the filter gain protection from this colour until end of turn (Borg Incursion). | — | Borg Incursion |
 | `pump` | +1/+0 until end of turn | — | Bast, Panther Goddess, Black Bolt, Inhuman King, Blossoming Defense (+79) |
-| `pumpAll` | your creatures gain haste until end of turn | — | Age of Ultron, Ardbert, Warrior of Darkness, Battle of Wolf 359 (+35) |
+| `pumpAll` | your creatures gain haste until end of turn | up-to choice | Age of Ultron, Ardbert, Warrior of Darkness, Battle of Wolf 359 (+35) |
+| `pumpAlso` | the same for up to one other target. The target pump's "one or two targets": the same for up to one more, chosen (K't'inga, Vic Fontaine). | up-to choice | K't'inga-Class Battle Cruiser, Vic Fontaine, One Night Only |
 | `pumpBySourcePower` | it gets +X/+0 and gains flying, X = this one's power. The target gets +X/+0 and these keywords, X = the source's power (Storm). | — | Storm, Queen of Wakanda |
 | `pumpPerDefenderArtifact` | gets +1/+0 for each artifact defending player controls. Killmonger: +1/+0 for each artifact the defending player controls. | — | Killmonger, Ruthless Usurper |
 | `punish` | 5 damage to target opponent unless they sacrifice a creature of their choice. The target opponent takes n damage unless they sacrifice a creature of their choice. | up-to choice (punish) | Demanding Dragon |
 | `putArtifact` | put an artifact from hand onto the battlefield. You may put an artifact card from your hand onto the battlefield (the player chooses). | up-to choice (toBattlefield) | Master Transmuter |
-| `putDragonAttacking` | put a Dragon from your hand onto the battlefield tapped and attacking. Put the best Dragon creature card from your hand onto the battlefield tapped and attacking. | — | Minion of the Mighty |
+| `putDragonAttacking` | put a Dragon from your hand onto the battlefield tapped and attacking. Put the best Dragon creature card from your hand onto the battlefield tapped and attacking. | up-to choice | Minion of the Mighty |
 | `putFromHand` | you may put a permanent card with mana value up to that damage from your hand onto the battlefield. You may put a permanent card with mana value up to the trigger's X from your hand onto the battlefield (Broodcaller Scourge). | up-to choice (toBattlefield) | Broodcaller Scourge |
 | `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Chief Montgomery Scott, Curzon Dax, Bound by Blood, Growth Spiral (+3) |
 | `putSpacecraft` | put a Spacecraft card from your hand or graveyard onto the battlefield. Put a Spacecraft card from your hand or graveyard onto the battlefield (the engine's pick). | — | Unification |
@@ -817,14 +831,14 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `reanimate` | reanimate | — | Defy Death, General Leo Cristophe, Heroic Return (+13) |
 | `reanimateAll` | return all other matching creature cards from your graveyard to the battlefield. Return all other matching creature cards from your graveyard to the battlefield. | — | The Promise of Kahless |
 | `reanimateFinal` | return it to the battlefield with a finality counter. Return the target artifact card from your graveyard to the battlefield with a finality counter. | — | Shuri's Fabricator |
-| `reattachGear` | return up to 2 Aura and/or Equipment cards attached to it. Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. | — | Unfinished Business |
+| `reattachGear` | return up to 2 Aura and/or Equipment cards attached to it. Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. | up-to choice | Unfinished Business |
 | `redirect` | you may choose another player or planeswalker for the creature to attack. The player chooses what the target attacking creature attacks instead: another player or planeswalker, or no change. | up-to choice | Misleading Signpost, Portal Mage |
-| `redrawHand` | discard your hand, then draw that many. Discard your hand, then draw that many cards. | — | U.S.S. Enterprise-C, Time-Tossed |
+| `redrawHand` | you may discard your hand, then draw that many. Discard your hand, then draw that many cards. | — | U.S.S. Enterprise-C, Time-Tossed |
 | `regrow` | return creature to hand | — | Buried Ruin, Cemetery Recruitment, Cid, Freeflier Pilot (+22) |
 | `regrowBest` | if the gift was promised, return a creature card to hand. If the gift was promised, return a creature card of your choice from your graveyard to hand. | up-to choice | Consumed by Greed |
 | `regrowExtra` | if you control your commander, also return another permanent card. Return the best other permanent card from your graveyard to your hand, if you control your commander (Ancestral Communion's copy). | up-to choice | Ancestral Communion |
-| `regrowFiltered` | return a matching card from your graveyard to your hand. Return the best matching card from your graveyard to your hand. | — | Avengers Quinjet |
-| `regrowPerm` | return a permanent card to hand (to the battlefield for a Plains). Return the target nonland permanent card to hand, or to the battlefield when the land that triggered this is a Plains. | — | Ancestral Communion, Emeria Shepherd |
+| `regrowFiltered` | return a matching card from your graveyard to your hand. Return the best matching card from your graveyard to your hand. | up-to choice | Avengers Quinjet |
+| `regrowPerm` | return a permanent card to hand (to the battlefield for a Plains). Return the target nonland permanent card to hand, or to the battlefield when the land that triggered this is a Plains. | up-to choice | Ancestral Communion, Emeria Shepherd |
 | `regrowPermUpTo` | return up to 2 permanent cards from your graveyard to your hand. Return up to n permanent cards from your graveyard to your hand (chosen). | up-to choice (toHand) | Yuna's Decision |
 | `regrowUpTo` | you may return a matching card from your graveyard to your hand. You may return up to one matching card from your graveyard to your hand. | up-to choice (toHand) | Sword of Light and Shadow |
 | `rejoin` | mill 3; each opponent picks a creature card in your graveyard to return under your control. Mill three, then each opponent chooses a creature card in your graveyard; return those under your control. | up-to choice | Rejoin the Fight |
@@ -832,7 +846,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `rescue` | return it to its owner's hand; a +1/+1 counter on this if it was an artifact. Return the target to its owner's hand; if it was an artifact, put a +1/+1 counter on the source (Rescue). | — | Rescue, Pepper Potts |
 | `reselect` | if it's the declare attackers step, choose up to 2 attacking creatures: you may choose what each attacks instead. Tuvok: during the declare attackers step, up to `n` attacking creatures, chosen; then the player says what each one attacks instead. | up-to choice (reselect) | Tuvok, Chief Tactical Officer |
 | `resuspend` | exile it with 3 time counters (suspended). The spell is exiled with this many time counters (suspended again: Chronomantic Escape). | — | Chronomantic Escape |
-| `returnAttacking` | return this from your graveyard tapped and attacking. Put the source back onto the battlefield from your graveyard, tapped and attacking (Jocasta). | — | Jocasta, Automaton Avenger |
+| `returnAttacking` | you may return this from your graveyard tapped and attacking. Put the source back onto the battlefield from your graveyard, tapped and attacking (Jocasta). | — | Jocasta, Automaton Avenger |
 | `returnControl` | each player gains control of the creatures they own. Each player gains control of the creatures they own (Alicia Masters). | — | Alicia Masters, Skilled Sculptor |
 | `returnSelf` | return this to the battlefield. Return the source from the graveyard to the battlefield with counters. | — | Interceptor, Shadow's Hound, Razorlash Transmogrant, Sephiroth, Fallen Hero (+4) |
 | `returnSubjectEnd` | it returns to the battlefield at the next end step. The subject (a sacrificed creature) returns to the battlefield at the beginning of the next end step. | — | The Guardian of Forever |
@@ -841,13 +855,13 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `ritual` | add mana. Untap up to n of your lands (mana that is added and spent at once). | — | Mana Geyser |
 | `rummage` | you may discard a card; if you do, draw 2. "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. | discard choice; up-to choice | Banon, the Returners' Leader, Bitter Reunion, Hazoret's Monument (+2) |
 | `rummageAny` | discard spare lands, then draw that many cards. Discard lands you have no use for, then draw that many cards. | up-to choice | Celes, Rune Knight, The Elder Dragon War |
-| `sacArtifact` | that player sacrifices an artifact and you create a Treasure. The damaged player sacrifices an artifact of their choice. | — | Killmonger, Ruthless Usurper |
+| `sacArtifact` | that player sacrifices an artifact and you create a Treasure. The damaged player sacrifices an artifact of their choice. | up-to choice | Killmonger, Ruthless Usurper |
 | `sacColored` | each player sacrifices all coloured permanents. Each player sacrifices every coloured permanent they control. | — | All Is Dust |
 | `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices their weakest creature. | sacrifice choice | Consumed by Greed, Crackling Doom, Fleshbag Marauder (+8) |
 | `sacSelf` | sacrifice it. Sacrifice the source. | — | The Falcon, Airship Restored |
 | `sacThen` | you may sacrifice another creature; if you do:. You may sacrifice another creature (matching the filter); the rest of the ability happens only if you do. | up-to choice (sacThen) | Kor, Cause of Vengeance, The Promise of Kahless |
 | `satyr` | reveal the top four: a land into your hand, the rest into your graveyard. Satyr Wayfinder: reveal the top four, a land into your hand, the rest into your graveyard. | up-to choice | Satyr Wayfinder |
-| `scholarPlains` | search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand. Search for a Plains card: onto the battlefield tapped if an opponent controls more lands, else into your hand (Scholar of New Horizons). | library search | Scholar of New Horizons |
+| `scholarPlains` | search for a Plains: onto the battlefield tapped if an opponent has more lands, else to your hand. Search for a Plains card: onto the battlefield tapped if an opponent controls more lands, else into your hand (Scholar of New Horizons). | up-to choice; library search | Scholar of New Horizons |
 | `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | scry / surveil | Cait Sith, Fortune Teller, Champions from Beyond, Hermes, Overseer of Elpis (+28) |
 | `scute` | create a 1/1 Insect, or a copy of this with six or more lands. Scute Swarm: a 1/1 Insect, or a copy of the source with six or more lands. | — | Scute Swarm |
 | `seizeDay` | untap it; an additional combat follows this main phase. Untap the target creature; an additional combat follows this main phase (Seize the Day). | — | Own the Day, Seize the Day, Relentless Assault |
@@ -860,14 +874,14 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `shoreLeave` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). | — | Shore Leave Planet |
 | `shrinkAll` | all creatures get -X/-X until end of turn. All creatures get -X/-X until end of turn (X from the spell). | — | Toxic Deluge |
 | `shuri` | draw a card with three or more artifacts; with six or more, your creatures get +2/+2. Shuri: draw with 3+ artifacts; then with 6+ artifacts, creatures you control get +2/+2. | — | Shuri, the Black Panther |
-| `shuriken` | tap the defender's strongest creature, +1/+1 counters for the power difference. Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. | — | Conformer Shuriken |
+| `shuriken` | tap the defender's strongest creature, +1/+1 counters for the power difference. Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. | up-to choice | Conformer Shuriken |
 | `sinDrain` | remove all counters from any number of artifacts, creatures and enchantments; twice that many +1/+1 counters on this. Remove all counters from any number of chosen artifacts, creatures and enchantments; twice that many +1/+1 counters on the source (Sin). | up-to choice (drain) | Sin, Unending Cataclysm |
 | `sinsExile` | exile target player's graveyard; each opponent loses 1 life per creature card exiled. Exile the target player's graveyard; each opponent loses 1 life per creature card exiled. | — | Sins of the Father |
 | `smelt` | destroy target artifact; this gets +X/+0, X is its mana value. Destroy the target artifact; the source gets +X/+0, X = its mana value (Hoard-Smelter Dragon). | — | Hoard-Smelter Dragon |
 | `soldiersPerCounters` | create a 1/1 Soldier for each +1/+1 counter on it. 1/1 white Soldiers, one for each +1/+1 counter on the source (Royal Talon Fighter Jet). | — | Royal Talon Fighter Jet |
 | `soulCounters` | a soul counter for each player who lost life this turn. Reaper's Scythe: a counter on the source for each player who lost life this turn. | — | Reaper's Scythe |
 | `spockReveal` | reveal the top card: cast it free or put a land tapped; if still on top, draw. Commander Spock: reveal the top card; cast it free if its mana value is at most your differently named lands, put a land onto the battlefield tapped; if it is still on top, draw. | up-to choice | Commander Spock |
-| `spread` | 3 damage to each of up to 2 other opponents. Damage to up to `count` opponents other than the target player (lowest life first). | — | Drakuseth, Maw of Flames |
+| `spread` | 3 damage to each of up to 2 other targets. Damage to up to `count` opponents other than the target player (lowest life first). | up-to choice | Drakuseth, Maw of Flames |
 | `squad` | a token copy of this for each time squad was paid. Squad: a token copy of the source for each time its squad cost was paid (X). | — | Imperial Hullbreachers, Sicarian Infiltrator, Ultramarines Honour Guard (+2) |
 | `stampede` | each player votes wild or free: creatures from your library for wild votes, permanents from your hand for free votes. Council's dilemma, wild or free (Selvala's Stampede). | up-to choice (vote) | Selvala's Stampede |
 | `stasis` | remove it from combat; draw per tapped creature its controller controls. Remove the enchanted creature from combat; draw a card per tapped creature its controller controls. | — | Observed Stasis |
@@ -876,7 +890,7 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `stealArtifacts` | gain control of all artifacts that player controls. Gain control of all artifacts the target player controls. | — | Hellkite Tyrant |
 | `stealHeld` | gain control of it for as long as you control this. Gain control of the target for as long as you control the source. | — | Yuffie, Materia Hunter |
 | `stealMuted` | gain control of it while this stays; it loses all abilities and can't attack or block. Gain control of the target while the source stays; it loses all abilities and can't attack or block (Opportunistic Dragon). | — | Opportunistic Dragon |
-| `strago` | exile from an opponent's library until an instant, sorcery or creature; cast it free. Strago and Relm: the target opponent exiles cards until an instant, sorcery or creature card; you may cast it free (a creature gets haste and is sacrificed at the next end step). | — | Strago and Relm |
+| `strago` | exile from an opponent's library until an instant, sorcery or creature; cast it free. Strago and Relm: the target opponent exiles cards until an instant, sorcery or creature card; you may cast it free (a creature gets haste and is sacrificed at the next end step). | up-to choice | Strago and Relm |
 | `stun` | put a stun counter on this. Put a stun counter on this. | — | Pugnacious Hammerskull |
 | `stunTarget` | put a stun counter on it. A stun counter on the target (Lulu). | — | Lulu, Stern Guardian, Summon: Valefor |
 | `subjectBoost` | boost the creature that entered. Counters and/or haste for the creature that set off the trigger. | — | Dragon Tempest, Sphere Grid, Surrak and Goreclaw (+2) |
@@ -897,15 +911,16 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `thirst` | draw three, then discard two unless you discard an artifact. Draw three cards, then discard two unless you discard an artifact. | discard choice; up-to choice | Thirst for Knowledge |
 | `throneFight` | put a +1/+1 counter on your creature, then it fights the target. Fight for the Throne: the subject creature fights the target; if the target dies and you control your commander, become the monarch. | up-to choice | Fight for the Throne |
 | `throw` | sacrifice another nonland permanent: draw 2, each opponent loses its mana value. Shadow: you may sacrifice another nonland permanent; if you do, draw two and each opponent loses life equal to its mana value. | up-to choice | Shadow, Mysterious Assassin |
-| `titanDraw` | draw a card for each other creature sharing a type with it, then discard a card. Draw a card for each other creature you control sharing a creature type with this; if you do, discard a card. | discard choice; up-to choice | Titan of Littjara |
+| `titanDraw` | you may draw a card for each other creature sharing a type with it, then discard a card. Draw a card for each other creature you control sharing a creature type with this; if you do, discard a card. | discard choice; up-to choice | Titan of Littjara |
 | `toHandSelf` | return this card to your hand. Return this card from your graveyard to your hand. | — | Endless Ranks of HYDRA, Eye of Nidhogg, Metalwork Colossus (+3) |
 | `token` | make 1 1/2 Spider | — | Age of Ultron, Arachnogenesis, Arasta of the Endless Web (+150) |
 | `tokenForTarget` | its controller creates a 3/3 Ape. The target's controller creates a token (Pongify's Ape, Bovine Intervention's Ox). | — | Pongify |
+| `tokenOf` | Create a token with this card definition (a copy of a permanent spell). | — | — |
 | `topdeck` | put the target card on top of your library. Put the target creature card from your graveyard on top of your library. | — | Witch's Cottage |
 | `topFromGy` | put it on top of your library. Put the target card from your graveyard on top of your library. | — | Academy Ruins |
-| `topLandIn` | look at the top card: a land goes onto the battlefield tapped. Look at the top card: a land goes onto the battlefield tapped. | — | Explorer's Scope |
-| `topToField` | put the top card of your library onto the battlefield if it is a permanent, otherwise into your hand. Look at the top card: a permanent may go onto the battlefield, otherwise into your hand (N'Yami-Class Mother Ship). | — | N'Yami-Class Mother Ship |
-| `topToHand` | if the top card matches, put it into your hand. If the top card matches the filter, put it into your hand. | — | Herald's Horn |
+| `topLandIn` | you may look at the top card: a land goes onto the battlefield tapped. Look at the top card: a land goes onto the battlefield tapped. | — | Explorer's Scope |
+| `topToField` | put the top card of your library onto the battlefield if it is a permanent, otherwise into your hand. Look at the top card: a permanent may go onto the battlefield, otherwise into your hand (N'Yami-Class Mother Ship). | up-to choice | N'Yami-Class Mother Ship |
+| `topToHand` | you may if the top card matches, put it into your hand. If the top card matches the filter, put it into your hand. | — | Herald's Horn |
 | `torch` | his combat damage to an opponent this turn is also dealt to each other opponent. Human Torch: his combat damage to an opponent this turn is also dealt to each other opponent. | — | Human Torch |
 | `tpring` | your creature may fight it; draw when either dies this turn. T'Pring: your strongest other creature may fight the target; you draw when either dies this turn. | up-to choice (fight) | T'Pring, Never Parted |
 | `tragic` | each player keeps one artifact, creature, enchantment and planeswalker; sacrifice the rest. Tragic Arrogance: you choose an artifact, creature, enchantment and planeswalker of each player; the other nonland permanents are sacrificed. | up-to choice | Tragic Arrogance |
@@ -913,25 +928,27 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `treasure` | make 1 Treasure | — | Alicia Masters, Skilled Sculptor, An Offer You Can't Refuse, Ant-Man, Elusive Avenger (+17) |
 | `treasurePerDeath` | a Treasure for each nontoken creature that died this turn. A Treasure for each nontoken creature that died this turn (Gadrak). | — | Gadrak, the Crown-Scourge |
 | `treasureTapped` | make a tapped Treasure. Create a tapped Treasure token. | — | Rom and Leeta, Unlikely Pair, Tataru Taru |
+| `triadMana` | that player adds one mana of any color. The target player chooses a colour and adds one mana of it (The Warring Triad). | up-to choice | The Warring Triad |
 | `tribbles` | each player creates two 1/1 Tribbles that can't block; all Tribbles are goaded. Koloth: each player creates two 1/1 white Tribbles that can't block; all Tribbles are goaded while you control the source. | — | Koloth, Tribble Hunter |
+| `troi` | the opponent whose turn it is may cast a spell from hand for free: you copy it, or draw a card if they do not. Cmdr. Troi: the opponent whose turn it is may cast a spell from hand free; you copy it, or draw a card. | up-to choice (cards) | Cmdr. Troi, Outgoing Empath |
 | `tuckDraw` | its owner draws two, then shuffles it into their library. The target's owner draws two cards, then shuffles it into their library. | — | Unification |
 | `tuckSelf` | shuffle this card into its owner's library. Shuffle the source card from its owner's graveyard into their library. | — | Sin, Unending Cataclysm |
-| `tutorName` | search your library for Galactus, Devourer of Worlds and put it into your hand. Search your library for a card with this name and put it into your hand. | — | Silver Surfer, Galactus's Herald |
+| `tutorName` | you may search your library for Galactus, Devourer of Worlds and put it into your hand. Search your library for a card with this name and put it into your hand. | — | Silver Surfer, Galactus's Herald |
 | `uhura` | target opponent exiles the top cards; you may cast an instant or sorcery among them free. Uhura: the target opponent exiles the top X cards; you may cast an instant or sorcery among them free; the rest go to the bottom. | up-to choice (cards) | Lieutenant Nyota Uhura |
 | `unblockableSubject` | that creature can't be blocked this turn. The subject can't be blocked this turn (Rikku). | — | Rikku, Resourceful Guardian |
 | `unearth` | return it from your graveyard with haste; exile it at the next end step. Unearth: return this from your graveyard with haste; exile it at the next end step or if it would leave. | — | Priest of Fell Rites, Tri-Sentinel, Act of Vengeance, First-Sphere Gargantua (+4) |
-| `unstash` | put a card exiled with it into the graveyard: a land makes a Treasure, a nonland a 2/2 Rogue. Currency Converter: put a stashed card into its owner's graveyard; a land makes a Treasure, a nonland a 2/2 black Rogue. | — | Currency Converter |
+| `unstash` | put a card exiled with it into the graveyard: a land makes a Treasure, a nonland a 2/2 Rogue. Currency Converter: put a stashed card into its owner's graveyard; a land makes a Treasure, a nonland a 2/2 black Rogue. | up-to choice | Currency Converter |
 | `untapAll` | untap all creatures you control. Untap all creatures you control. | — | Merciful Mandate, Tifa, Martial Artist |
 | `untapAttackedTurn` | untap all creatures that attacked this turn. Untap all creatures that attacked this turn. | — | Own the Day, Relentless Assault |
 | `untapAttackers` | untap all attacking creatures. Untap all attacking creatures. | — | Hellkite Charger, Scourge of the Throne |
-| `untapLands` | untap up to 3 lands. Untap up to N lands you control. | — | Frantic Search |
+| `untapLands` | untap up to 3 lands. Untap up to N lands you control. | up-to choice | Frantic Search |
 | `untapTarget` | untap it. Untap the target. | — | Sage's Nouliths |
 | `untapUpTo` | untap up to 2 other target creatures. Untap up to N other target creatures. | up-to choice (untap) | Fleet Captain Christopher Pike |
 | `upToIndestructible` | up to 4 permanents you control gain indestructible until end of turn. Up to N permanents you control gain indestructible until end of turn (the engine picks your most valuable). | up-to choice | Invisible Force Field |
-| `uriangerLook` | exile your top card face down with this. Urianger: look at the top card and exile it face down with the source. | — | Urianger Augurelt |
+| `uriangerLook` | you may exile your top card face down with this. Urianger: look at the top card and exile it face down with the source. | — | Urianger Augurelt |
 | `uriangerPlay` | play the cards exiled with this this turn, spells for {2} less. Urianger: cards exiled with the source can be played this turn, spells for {2} less. | — | Urianger Augurelt |
 | `valigarmandaCast` | add {R} per lore counter; cast the exiled cards with any mana. Esper Valigarmanda II-IV: add {R} per lore counter; the cards it exiled can be cast this turn with any mana. | — | Summon: Esper Valigarmanda |
-| `valigarmandaExile` | exile an instant or sorcery card from each graveyard. Esper Valigarmanda I: exile an instant or sorcery card from each graveyard (kept with the Saga). | — | Summon: Esper Valigarmanda |
+| `valigarmandaExile` | exile an instant or sorcery card from each graveyard. Esper Valigarmanda I: exile an instant or sorcery card from each graveyard (kept with the Saga). | up-to choice | Summon: Esper Valigarmanda |
 | `vengeance` | this turn, creatures that deal combat damage to you are destroyed and you get a 2/1 Klingon Warrior. Until end of turn, a creature that deals combat damage to you is destroyed and you create a 2/1 red Klingon Warrior with haste. | — | Right of Vengeance |
 | `vibranium` | create a tapped Vibranium token. Create tapped Vibranium tokens (indestructible artifacts: {T}: add {C}, not for nonartifact spells). | — | Dora Milaje Elite, Shuri's Fabricator, The Great Mound (+2) |
 | `villainous` | that player sacrifices a nontoken creature, or loses 2 life and you draw two cards. Villainous choice: the damaged player sacrifices a nontoken creature, or loses 2 life and you draw two cards. | up-to choice (punish) | Damocles Base, Sword of Kang |
@@ -972,7 +989,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `connives` | A creature you control connives (the subject is that creature). | Glorious Purpose, Iron Monger, Sadistic Tycoon, Ultron, Unlimited |
 | `countersAdded` | One or more +1/+1 counters are put on this permanent. | Exemplar of Light, Fathom Mage, Shang-Chi and the Ten Rings |
 | `creatureAttacks` | A creature you control (matching the filter) attacks. | Atarka, World Render, Endless Ranks of HYDRA, Glory to the Empire! (+8) |
-| `creatureEtb` | — | Ayara, First of Locthwain, Baron Strucker, HYDRA Overlord, Bishop of Wings (+48) |
+| `creatureEtb` | — | Ayara, First of Locthwain, Baron Strucker, HYDRA Overlord, Bishop of Wings (+46) |
 | `dealtDamage` | This permanent is dealt damage. | Hercules, Olympian Hero, Metropolis Reformer, Ripjaw Raptor |
 | `dies` | — | Atsushi, the Blazing Sky, Chancellor Gorkon, Chasm Skulker (+24) |
 | `endStep` | — | Aerith, Last Ancient, Alicia Masters, Skilled Sculptor, Archfiend of Depravity (+22) |
@@ -996,7 +1013,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `oppLoseLife` | One or more opponents lose life (once per batch of damage or loss). | Emet-Selch of the Third Seat |
 | `otherAttack2` | Another player attacks with two or more creatures. | Firemane Commando |
 | `ownCreatureTargeted` | One or more creatures you control become the target of an activated ability. | Black Bolt, Inhuman King, Professor Hojo |
-| `permanentEtb` | Any permanent (matching the filter) enters under your control. | Barret, Avalanche Leader, Conquest Mission, Ensign Harry Kim, Operations (+13) |
+| `permanentEtb` | Any permanent (matching the filter) enters under your control. | Barret, Avalanche Leader, Conquest Mission, Ensign Harry Kim, Operations (+15) |
 | `permLeaves` | Another permanent you control leaves the battlefield (filter: it had counters). | Angelic Sleuth, Outpost Siege, Resourceful Defense (+1) |
 | `playFromExile` | You play a card from exile (Klaw). | Klaw, Master of Sound, Urianger Augurelt |
 | `secondMain` | The beginning of your second main phase (after combat). | Estinien Varlineau |
@@ -1012,7 +1029,7 @@ When a triggered ability goes on the stack (`Trigger.on`). A trigger with a targ
 | `youGainLife` | You gain life. | Christine Chapel, Combat Medic, Exemplar of Light, Vanguard Seraph (+7) |
 | `youSacrifice` | You sacrifice a permanent (matching the filter). | Tireless Tracker, Captain Lannery Storm, Graf Mole (+1) |
 
-## 11. Static and card-level abilities (144)
+## 11. Static and card-level abilities (145)
 
 Fields of a card definition (`CardDef`) that give it a rule of its own: costs, replacement effects, restrictions, alternative ways to cast.
 
@@ -1044,6 +1061,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `chosenIsType` | The chosen creature type (`chooseType`) is one of its types too (Metallic Mimic). | Metallic Mimic, Titan of Littjara |
 | `cluesExalted` | Clues you control have exalted. | Merchant of Truth |
 | `colorlessBonus` | Whenever you tap a permanent for {C}, add this many additional {C}. | Forsaken Monument |
+| `converge` | Converge: the spell's X is the number of colours of mana spent to cast it, as many as its caster can make. | Painful Truths |
 | `convoke` | Convoke: your untapped creatures can each pay for {1} or one mana of their colour. | Clever Concealment, Lethal Scheme, Conclave Tribunal (+9) |
 | `copyCounters` | Captain Marvel: copies the +1/+1 counters you put on another non-Kree creature. | Captain Marvel, Apex Avenger |
 | `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | Chameleon, Master of Disguise, Colossal Clone Master, Deceptive Frostkite (+3) |
@@ -1052,7 +1070,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | The Warring Triad |
 | `delve` | Delve: each card exiled from your graveyard while casting pays for {1}. | Dig Through Time, Treasure Cruise |
 | `dethrone` | +1/+1 counter when attacking the player with the most life. | Scourge of the Throne |
-| `discardOrLife` | As an additional cost, discard a card or pay this much life: the caster chooses (`Cast.payLife`, else a discard of their choice). | Bitter Triumph |
+| `discardOrLife` | — | Bitter Triumph |
 | `divineVisitation` | Creature tokens its controller would create are 4/4 white Angels with flying and vigilance instead (Divine Visitation). | Divine Visitation |
 | `dynamicPower` | Power equal to a count (toughness is printed). | Avalanche of Sector 7, Bronze Guardian, Dragon Man, Reformed Robot (+2) |
 | `dynamicPT` | Power and toughness equal to a count (characteristic-defining ability). | Broodstar, Darksteel Juggernaut, Dungrove Elder (+9) |
@@ -1163,7 +1181,7 @@ Fields of a card definition (`CardDef`) that give it a rule of its own: costs, r
 | `xLife` | As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. | Toxic Deluge |
 | `xTimes` | {X}{X}: X is paid this many times (Walking Ballista). | Astral Cornucopia, Batroc the Leaper, Everflowing Chalice (+6) |
 
-## 12. Activated ability options (32)
+## 12. Activated ability options (33)
 
 Fields of an activated ability (`Activated`): costs, timing and limits. Each ability is one `Activate` action, labelled from its cost and effects.
 
@@ -1181,6 +1199,7 @@ Fields of an activated ability (`Activated`): costs, timing and limits. Each abi
 | `life` | Cost: pay this much life. | Priest of Fell Rites, Trading Post |
 | `loyalty` | Planeswalker ability: loyalty change (+1, -3...). Once per planeswalker per turn. | Sarkhan, the Dragonspeaker |
 | `mana` | — | Academy Ruins, Adaptive Omnitool, Aether Spellbomb (+315) |
+| `mill` | Cost: mill this many cards (The Warring Triad). | The Warring Triad |
 | `once` | Only once each turn. | Steel Hellkite |
 | `payLifeIdentity` | Cost: pay life equal to the number of colours in your commander's identity. | War Room |
 | `reduce` | The generic part of the cost is reduced by a count (excluding the source when `excludeSelf`). | Tamiyo's Logbook |
@@ -1197,7 +1216,7 @@ Fields of an activated ability (`Activated`): costs, timing and limits. Each abi
 | `sorcery` | Only at sorcery speed (main phase, empty stack): Equip, planeswalker abilities. | Adaptive Omnitool, Astrologian's Planisphere, Basilisk Collar (+84) |
 | `station` | Station: tap another creature you control (chosen in `crew`); its power is X. | Borg Scout Sphere, Class-4 Tactical Cube, I.K.S. Negh'Var, Imperial Flagship (+15) |
 | `suspend` | Suspend from hand: exile the card with this many time counters (sorcery speed). | Chronomantic Escape, Ancestral Vision, Search for Tomorrow |
-| `tap` | — | Academy Ruins, Adaptive Omnitool, Aether Spellbomb (+414) |
+| `tap` | — | Academy Ruins, Adaptive Omnitool, Aether Spellbomb (+415) |
 | `tapArtifacts` | Cost: tap this many untapped artifacts you control (summoning sickness does not matter). | Shimmer Dragon, Whirler Rogue, Ghirapur Aether Grid |
 | `tapFilter` | Cost: tap this many untapped creatures that match (summoning sickness does not matter). | Captain Janeway, Endgame, Cryptbreaker, Relic of Legends (+1) |
 | `xCost` | {X} in the cost: the activator chooses X. | Kessig Wolf Run, Steel Hellkite |

@@ -756,3 +756,15 @@ The engine's old pick stays first, so bots play as before except where noted.
 
 - `docs/creature.md` (nonlegendary) and `docs/legendary.md` (legendary creatures) do for the 511 creatures of the fully supported precons what Round 56 did for the other cards. They also have a table of the abilities found on one card only, and each creature's printed abilities.
 - With Round 56, 118 of 867 cards still pick something for the player. No engine behaviour changed; the fixes are items 24 to 27 in `claude-todo.md`.
+
+## Round 58 – The player makes the choices the audits found (claude-todo.md items 24, 26 and 27)
+
+- **Free casts** (cascade, discover, rebound, suspend, miracle, Commander Spock, Torrential Gearhulk, Kefka, Strago and Relm, Lady Loki, Uhura, Blue Mage's Cane, Cmdr. Troi, Rishkar's Expertise) ask: cast it, with the mode and target you choose, or not (`play`, goal `freeCast`). The card then goes where its text says.
+- **"You may"** effects ask yes or no (goal `mayDo`; `Effect.may`, set by the compiler for the effects in `MAY_KINDS` and the cards in `MAY_CARDS`).
+- **Costs:** the creatures tapped for convoke, the artifacts tapped for improvise, the cards exiled with delve, Harry Kim's counters, and harmonize with any untapped creature or none.
+- **Any number and up to:** proliferate (opponents' permanents too), Clever Concealment, Genesis Ultimatum, Frantic Search, Armory Automaton, Stonespeaker Crystal, Drakuseth and Umaro, God-Eternal Bontu, The Thing, the cards taken from the top of the library, and more. `docs/MECHANICS.md` section 5 lists every goal.
+- **Rules that differed from the card:** Cryptic Command's counter and bounce pair, Disallow on abilities, planeswalkers as targets of the spells that say so, converge, Orb of Dragonkind's mana, and the targets of Helitrooper, Thancred Waters and Tyrant's Familiar.
+- **Bugs found on the way:** "whenever an Equipment / Aura / Forest enters" never triggered (Puresteel Paladin). Bots always declined targeted "you may" triggers that take nothing from them (Sun Titan, Torrential Gearhulk); now declining comes first only when the effect takes away your own permanent (`LOSES_TARGET`).
+- Bots still take the engine's pick, which is the first action offered.
+- Tests: `tests/engine/choices2.test.ts`, and one phone test per kind of choice in `tests/e2e/choices.e2e.ts`, whose saved games are listed in `tests/e2e/choice-cases.ts` (accept, and decline where the rules allow it).
+- Not reachable on the phone: The Warring Triad's colour and Cmdr. Troi's free spell are asked of an opponent, and bots never use those abilities on you. Scenario tests cover them.
