@@ -12,12 +12,21 @@ export interface LineOut {
 
 const ARTIFACT = { artifact: true } as const;
 const golem = (keyword: 'flying' | 'vigilance' | 'trample'): Effect => ({ k: 'token', n: 1, power: 3, toughness: 3, name: 'Golem', artifact: true, colors: [], keywords: [keyword] });
+const SPIRIT32: Effect = { k: 'token', n: 1, power: 3, toughness: 2, name: 'Spirit', colors: ['R', 'W'] };
+/** A permanent card (lands too) with mana value `maxMv` or less; an Aura would have nothing to enchant. */
+const permanentCard = (maxMv: number): CardFilter => ({ maxMv, notSubtype: 'Aura', typeAny: ['land', 'creature', 'artifact', 'enchantment', 'planeswalker'] });
+/** Guardian Scalelord's attack trigger, which backup also gives to another creature. */
+const SCALELORD: Trigger = { on: 'attacks', mvUpToPower: true, target: 'graveyardPermanent', effects: [{ k: 'reanimate' }] };
 const cost = (generic: number, colors: Partial<Record<Color, number>> = {}): Cost => ({ generic, ...colors });
 
 /** Effect texts of the same decks that are used inside modes and triggers. */
 export function strixhavenEffect(text: string): { target?: TargetSpec; targetFilter?: CardFilter; effects: Effect[] } | null {
   const t = text.trim().replace(/\.$/, '');
   if (/^Permanents you control gain indestructible until end of turn$/i.test(t)) return { effects: [{ k: 'indestructibleAll' }] };
+  if (/^Each opponent sacrifices a nontoken artifact of their choice$/i.test(t)) return { effects: [{ k: 'oppsSacrifice', filter: { artifact: true, nontoken: true } }] };
+  if (/^Return target artifact or creature card with mana value 2 or less from your graveyard to the battlefield$/i.test(t)) return { target: 'ownGraveyardCard', targetFilter: { maxMv: 2, or: [ARTIFACT, { type: 'creature' }] }, effects: [{ k: 'reanimate' }] };
+  if (/^Creatures you control get \+1\/\+1 and gain trample until end of turn$/i.test(t)) return { effects: [{ k: 'pumpAll', power: 1, toughness: 1, keywords: ['trample'] }] };
+  if (/^Each player discards their hand, then draws seven cards$/i.test(t)) return { effects: [{ k: 'wheel' }] };
   return null;
 }
 
@@ -79,6 +88,62 @@ export function strixhavenLine(line: string, out: LineOut): boolean {
   } else if (/^You may activate abilities of creatures you control as though those creatures had haste$/.test(l)) def.abilityHaste = true;
   else if (/^\{1\}, \{T\}: Untap target creature$/.test(l)) activated.push({ tap: true, mana: cost(1), target: 'creature', effects: [{ k: 'untapTarget' }] });
   else if (/^Enchanted creature is an Insect artifact creature with base power and toughness 0\/1 and has indestructible, and it loses all other abilities, card types, and creature types$/.test(l)) def.grants = { mutate: [0, 1], keywords: ['indestructible'] };
+
+  // Lorehold Spirit
+  else if (/^Whenever one or more cards leave your graveyard, create a 3\/2 red and white Spirit creature token$/.test(l)) triggers.push({ on: 'gyLeave', effects: [SPIRIT32] });
+  else if (/^\[\+1\]: You may discard a card\. If you do, draw two cards, then mill a card$/.test(l)) activated.push({ tap: false, loyalty: 1, effects: [{ k: 'rummage', n: 2, mill: 1 }] });
+  else if (/^\[-4\]: Spirits you control gain double strike and vigilance until end of turn$/.test(l)) activated.push({ tap: false, loyalty: -4, effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['doubleStrike', 'vigilance'], filter: { subtype: 'Spirit' } }] });
+  else if (/^Whenever ~ attacks, return up to one target artifact, creature, or non-Aura enchantment card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it\. It's a 1\/1 Spirit creature with flying in addition to its other types$/.test(l)) triggers.push({ on: 'attacks', target: 'ownGraveyardCard', mayTarget: true, targetFilter: { maxMv: 3, or: [ARTIFACT, { type: 'creature' }, { type: 'enchantment', notSubtype: 'Aura' }] }, effects: [{ k: 'raiseSpirit' }] });
+  else if (/^At the beginning of your upkeep, if there are three or more artifact and\/or creature cards in your graveyard, ~ becomes prepared$/.test(l)) triggers.push({ on: 'upkeep', cond: { gyArtCreatures: 3 }, effects: [{ k: 'prepare' }] });
+  else if (/^At the beginning of your upkeep, if a player has one or fewer cards in hand, ~ becomes prepared$/.test(l)) triggers.push({ on: 'upkeep', cond: { anyHandAtMost: 1 }, effects: [{ k: 'prepare' }] });
+  else if (/^Whenever one or more cards leave your graveyard, ~ becomes prepared$/.test(l)) triggers.push({ on: 'gyLeave', effects: [{ k: 'prepare' }] });
+  else if (isSpell && /^Exile target artifact or creature card from your graveyard\. Create a token that's a copy of it$/.test(l)) spell([{ k: 'relic' }], 'ownGraveyardCard', { or: [ARTIFACT, { type: 'creature' }] });
+  else if (isSpell && /^Mill a card\. Put two \+1\/\+1 counters on target creature\. It gains trample until end of turn$/.test(l)) spell([{ k: 'mill', n: 1 }, { k: 'counters', n: 2 }, { k: 'pump', power: 0, toughness: 0, keywords: ['trample'] }], 'creature');
+  else if (/^Whenever ~ attacks, each player exiles a card from their graveyard\. When one or more nonland cards are exiled this way, put that many \+1\/\+1 counters on target attacking creature$/.test(l)) triggers.push({ on: 'attacks', effects: [{ k: 'eachExileGy' }] });
+  else if (isSpell && /^Destroy all creatures\. Then create a 3\/2 red and white Spirit creature token for each nontoken creature you controlled that was destroyed this way$/.test(l)) spell([{ k: 'conflict' }]);
+  else if (/^Spirits you control get \+1\/\+1 for each time you've cast your commander from the command zone this game$/.test(l)) (def.anthems ??= []).push({ power: 1, toughness: 1, filter: { subtype: 'Spirit' }, perCommanderCast: true });
+  else if (/^Whenever a Spirit you control enters, you may pay \{2\}\{W\}\. If you do, return ~ from your graveyard to the battlefield$/.test(l)) triggers.push({ on: 'creatureEtb', fromGraveyard: true, filter: { subtype: 'Spirit' }, pay: cost(2, { W: 1 }), effects: [{ k: 'returnSelf', counters: 0 }] });
+  else if (/^At the beginning of your first main phase, mill a card, then exile a card from your graveyard at random\. You may play the exiled card this turn$/.test(l)) triggers.push({ on: 'firstMain', effects: [{ k: 'millExileRandom' }] });
+  else if ((m = /^\{1\}\{R\}: Level ([23])$/.exec(l))) activated.push({ tap: false, sorcery: true, mana: cost(1, { R: 1 }), levelTo: Number(m[1]), effects: [{ k: 'level', n: Number(m[1]) }] });
+  else if (/^Whenever one or more cards leave your graveyard, this Class deals 2 damage to each opponent$/.test(l)) triggers.push({ on: 'gyLeave', cond: { level: 2 }, effects: [{ k: 'burnOthers', n: 2 }] });
+  else if (/^Spells you cast from anywhere other than your hand cost \{2\} less to cast$/.test(l)) def.notHandReduce = { n: 2, level: 3 };
+  else if (isSpell && /^Starting with you, each player votes for past or present\. You mill a card for each past vote, then ~ deals damage to each opponent equal to the total mana value of cards milled this way\. Exile the top card of your library for each present vote\. Until the end of your next turn, you may play the exiled cards$/.test(l)) spell([{ k: 'tempest' }]);
+  else if (/^At the beginning of each end step, if a card left your graveyard this turn, create a Treasure token$/.test(l)) triggers.push({ on: 'endStep', who: 'any', cond: { gyLeft: true }, effects: [{ k: 'treasure', n: 1 }] });
+  else if (/^Whenever one or more cards leave your graveyard, put a \+1\/\+1 counter on ~, then you may have ~ become a copy of an artifact or creature card from among those cards until end of turn$/.test(l)) triggers.push({ on: 'gyLeave', effects: [{ k: 'countersSelf', n: 1 }, { k: 'becomeLeft' }] });
+  else if (/^When ~ enters, creatures you control gain flying and get \+X\/\+X until end of turn, where X is the number of creatures you control$/.test(l)) triggers.push({ on: 'etb', effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['flying'], xFrom: { of: 'permanents', filter: { type: 'creature' } } }] });
+  else if (/^Whenever you create one or more creature tokens, put a story counter on ~$/.test(l)) triggers.push({ on: 'youCreateToken', batch: true, effects: [{ k: 'charge', n: 1, self: true }] });
+  else if (/^\{W\}, \{T\}, Remove a story counter from ~: Draw a card$/.test(l)) activated.push({ tap: true, mana: cost(0, { W: 1 }), removeCharge: 1, effects: [{ k: 'draw', n: 1 }] });
+  else if (isSpell && /^Each creature deals damage to itself equal to its power$/.test(l)) spell([{ k: 'reckoning' }]);
+  else if (/^When ~ enters, return target permanent card with mana value 4 or less from your graveyard to the battlefield$/.test(l)) triggers.push({ on: 'etb', target: 'ownGraveyardCard', targetFilter: permanentCard(4), effects: [{ k: 'reanimate' }] });
+  else if (/^Encore \{6\}\{W\}\{W\}$/.test(l)) activated.push({ tap: false, sorcery: true, fromGraveyard: true, exileSelf: true, mana: cost(6, { W: 2 }), effects: [{ k: 'encore' }] });
+  else if (/^When ~ enters, if an opponent controls more lands than you, you may search your library for a Plains card and put it onto the battlefield tapped\. Then if an opponent controls more lands than you, repeat this process once\. If you search your library this way, shuffle$/.test(l)) triggers.push({ on: 'etb', cond: { oppMoreLands: true }, effects: [{ k: 'catchUpPlains', may: true }, { k: 'catchUpPlains', may: true }] });
+  else if (/^Untap all creatures you control during each other player's untap step$/.test(l)) def.untapsOwnCreatures = true;
+  else if (/^When ~ enters, any number of other target creatures you control phase out$/.test(l)) triggers.push({ on: 'etb', effects: [{ k: 'phaseOutAll', creatures: true }] });
+  else if (/^Backup 1$/.test(l)) triggers.push({ on: 'etb', target: 'creature', effects: [{ k: 'backup', n: 1, keywords: ['flying'], triggers: [SCALELORD] }] });
+  else if (/^Whenever ~ attacks, return target nonland permanent card with mana value X or less from your graveyard to the battlefield, where X is ~'s power$/.test(l)) triggers.push(SCALELORD);
+  else if (/^Echo \{3\}\{W\}\{W\}$/.test(l)) def.echo = cost(3, { W: 2 });
+  else if (/^Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard\. If you do, it gains "When ~ is put into a graveyard from the battlefield, exile it and you gain 2 life\."$/.test(l)) def.pray = { filter: permanentCard(3), lands: true, paragon: true };
+  else if (isSpell && /^Return target permanent card with mana value 3 or less from your graveyard to the battlefield\. If ~ was cast from a graveyard, you may copy ~ and may choose a new target for the copy$/.test(l)) spell([{ k: 'reanimate' }, { k: 'copyIfGy', may: true }], 'ownGraveyardCard', permanentCard(3));
+  else if (/^When ~ enters, exile up to one target nonland, nontoken permanent you don't control with mana value 4 or less$/.test(l)) triggers.push({ on: 'etb', target: 'permanent', mayTarget: true, targetFilter: { notType: 'land', nontoken: true, notYours: true, maxMv: 4 }, effects: [{ k: 'exileLinked' }] });
+  else if (/^When ~ leaves the battlefield, the exiled card's owner creates an X\/X blue Illusion creature token, where X is the mana value of the exiled card$/.test(l)) triggers.push({ on: 'leaves', effects: [{ k: 'illusionsForExiled' }] });
+  else if (/^Whenever one or more creatures you control with mana value 3 or less enter, draw a card\. This ability triggers only once each turn$/.test(l)) triggers.push({ on: 'creatureEtb', filter: { maxMv: 3 }, oncePerTurn: true, effects: [{ k: 'draw', n: 1 }] });
+  else if (/^When ~ enters, destroy up to one target nonbasic land\. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle$/.test(l)) triggers.push({ on: 'etb', target: 'permanent', mayTarget: true, targetFilter: { nonbasic: true }, effects: [{ k: 'destroy' }, { k: 'ramp', n: 1, tapped: true, forTarget: true }] });
+  else if (/^Whenever ~ attacks, you may pay \{1\} and discard a card\. If you do, draw a card$/.test(l)) triggers.push({ on: 'attacks', pay: cost(1), effects: [{ k: 'rummage', n: 1, must: true }] });
+  else if (/^Whenever you discard one or more nonland cards, you may exile one of them from your graveyard\. If you do, you may cast it this turn$/.test(l)) triggers.push({ on: 'youDiscard', filter: { notType: 'land' }, effects: [{ k: 'exileOneDiscarded' }] });
+  else if (/^Whenever you cast a red spell, ~ deals 3 damage to target player or planeswalker$/.test(l)) triggers.push({ on: 'cast', filter: { color: 'R' }, target: 'playerOrWalker', effects: [{ k: 'damage', n: 3 }] });
+  else if (/^Whenever you cast a white spell, you gain 3 life$/.test(l)) triggers.push({ on: 'cast', filter: { color: 'W' }, effects: [{ k: 'gain', n: 3 }] });
+  else if (/^Whenever another nontoken creature you control dies, exile it\. If you do, create a token that's a copy of that creature, except it's a Spirit in addition to its other types and it has "When (?:~|this token) leaves the battlefield, return the exiled card to its owner's graveyard\."$/.test(l)) triggers.push({ on: 'anyDies', yours: true, notSelf: true, filter: { type: 'creature', nontoken: true }, effects: [{ k: 'ghostforge' }] });
+  else if (/^At the beginning of your end step, exile target noncreature, nonland card from your graveyard\. Create a 3\/2 red and white Spirit creature token$/.test(l)) triggers.push({ on: 'endStep', target: 'ownGraveyardCard', targetFilter: { typeAny: ['artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'] }, effects: [{ k: 'exileLinked' }, SPIRIT32] });
+  else if (/^\{1\}\{R\}\{W\}, \{T\}, Sacrifice a Spirit: Choose target card exiled with ~\. You may cast that card this turn without paying its mana cost\. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead$/.test(l)) activated.push({ tap: true, mana: cost(1, { R: 1, W: 1 }), sacCreature: { filter: { subtype: 'Spirit' }, other: false, permanent: true }, target: 'linkedCard', effects: [{ k: 'playLinkedFree' }] });
+  else if (/^Whenever ~ deals combat damage to a player, you may return target creature card with mana value X or less from your graveyard to the battlefield, where X is the amount of damage ~ dealt to that player$/.test(l)) triggers.push({ on: 'combatDamage', self: true, mvUpToDamage: true, mayTarget: true, target: 'graveyardCreature', effects: [{ k: 'reanimate' }] });
+  else if (/^At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield$/.test(l)) triggers.push({ on: 'upkeep', cond: { plains: 7 }, target: 'graveyardCreature', mayTarget: true, effects: [{ k: 'reanimate' }] });
+  else if (isLand && /^When ~ enters, sacrifice two lands$/.test(l)) triggers.push({ on: 'etb', effects: [{ k: 'sacOwn', n: 2, filter: { type: 'land' } }] });
+  else if (/^When ~ enters, return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield$/.test(l)) triggers.push({ on: 'etb', target: 'graveyardPermanent', targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }] });
+  else if (/^At the beginning of your end step, if a card left your graveyard this turn, draw a card$/.test(l)) triggers.push({ on: 'endStep', cond: { gyLeft: true }, effects: [{ k: 'draw', n: 1 }] });
+  else if (/^Whenever you cast a historic spell, return target creature card with mana value 3 or less from your graveyard to the battlefield$/.test(l)) triggers.push({ on: 'cast', filter: { historic: true }, target: 'graveyardCreature', targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }] });
+  else if (/^At the beginning of your upkeep, you may return ~ from your graveyard to your hand$/.test(l)) triggers.push({ on: 'upkeep', fromGraveyard: true, effects: [{ k: 'toHandSelf', may: true }] });
+  else if (/^\{2\}, Exile ~: Shuffle any number of target cards from your graveyard into your library$/.test(l)) activated.push({ tap: false, mana: cost(2), exileSelf: true, effects: [{ k: 'loamSelf' }] });
+  else if (isLand && /^\{W\}, \{T\}: Put target card from your graveyard on the bottom of your library\. Activate only if you control two or more white permanents$/.test(l)) activated.push({ tap: true, mana: cost(0, { W: 1 }), cond: { whitePermanents: 2 }, target: 'ownGraveyardCard', effects: [{ k: 'bottomCard' }] });
   else return false;
   return true;
 }

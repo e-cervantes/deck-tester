@@ -26,7 +26,7 @@
     counterKind,
     modeOptions,
     mayCards,
-    convokeFits, delveFits,
+    budgetFits, convokeFits, delveFits,
     pickOneOf,
     explainUnavailable,
     hasKeyword,
@@ -567,6 +567,7 @@
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)}${!desktop && o.def.flashbackLife ? ' + ' + o.def.flashbackLife + ' life' : ''})` :
           a.gy === 'mayhem' ? ` with mayhem (${costText(o.def.mayhem ?? o.def.cost)})` :
           a.gy === 'blitz' || a.gy === 'blitzGy' ? ` with blitz${a.gy === 'blitzGy' ? ' from graveyard' : ''} (${costText(o.def.blitz?.cost ?? o.def.cost)})` :
+          a.gy === 'exile' && o.preparedBy !== undefined ? ` a copy (${costText(o.def.cost)})` :
           a.gy === 'exile' ? ` from exile${o.impulse?.free ? ' without paying its mana cost' : ''}${o.impulse?.anyMana ? ' (any mana)' : ''}` :
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
@@ -602,6 +603,7 @@
         if (ab?.effects.some((e) => e.k === 'zackPass')) {
           return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
         }
+        if (ab?.levelTo !== undefined) return `Level ${ab.levelTo} · ${costText(ab.mana ?? { generic: 0 })}`;
         const sac = a.from !== undefined && ab?.exileGyX ? ` · exile ${obj(a.from).def.name}` : a.sac !== undefined ? ` · sacrifice ${sacLabel(a)}` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
@@ -904,7 +906,7 @@
     return gs.players.flatMap(p => [
       ...p.exile.map(obj).filter(o => o.foretold === undefined && canSee(o) && (choices.has(o.id) ||
         (o.impulse && (o.impulse.by ?? o.owner) === HUMAN && o.impulse.until >= gs.turn)))
-        .map(o => ({ o, label: o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
+        .map(o => ({ o, label: o.preparedBy !== undefined ? 'Prepared' : o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
       ...p.graveyard.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Graveyard', can: true })),
       // The top card of the library, when a permanent lets you play it (Augur of Autumn, Summoning Materia).
       ...p.library.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Top card', can: true })),
@@ -1842,14 +1844,17 @@
         {@const c = obj(id)}
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
-          <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
+          <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && ((myUpTo.max > 1 && upToPicked.length >= myUpTo.max) || !budgetFits(gs, myUpTo, [...upToPicked, id]))} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
             <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({choiceDetails(gs, c, HUMAN, names)})</span></span>
           </button>
         </div>
         {/if}
       {/each}
     </div>
-    {#if !myUpTo.exact && myUpTo.left.length > 3 && myUpTo.max >= myUpTo.left.length}
+    {#if myUpTo.budget !== undefined}
+      <p class="dim small" data-testid="upto-budget">Total mana value {upToPicked.reduce((n, id) => n + manaValue(obj(id).def.cost), 0)} of {myUpTo.budget}.</p>
+    {/if}
+    {#if !myUpTo.exact && myUpTo.left.length > 3 && budgetFits(gs, myUpTo, myUpTo.left) && myUpTo.max >= myUpTo.left.length}
       <button class="ghost" onclick={() => (upToPicked = upToPicked.length === myUpTo.left.length ? [] : [...myUpTo.left])} data-testid="upto-all">{upToPicked.length === myUpTo.left.length ? 'Clear all' : `Choose all ${myUpTo.left.length}`}</button>
     {/if}
     {#if myUpTo.goal === 'delve' && !myUpTo.exact && upToPicked.length < myUpTo.max}
@@ -2095,6 +2100,8 @@
         {#if o.def.name === 'Glorious Purpose'}<div>Plan counters · {o.charge ?? 0}/6</div>{/if}
         {#if o.def.name === "Reaper's Scythe"}<div>Soul counters · {o.counters}</div>{/if}
         {#if !desktop}
+          {#if o.def.notHandReduce}<div>Class level · {o.level ?? 1}</div>{/if}
+          {#if o.prepared !== undefined}<div>Prepared · You may cast a copy of its spell from exile</div>{/if}
           {#if o.finality}<div>Finality · Exile instead of putting this card into a graveyard</div>{/if}
           {#if o.forcedAt && o.forcedAt.until >= gs.turn}
             <div>Must attack {names[o.forcedAt.player]} if able through turn {o.forcedAt.until}</div>
@@ -2122,7 +2129,7 @@
         {#if st.flags.length}<div class="small dim">{st.flags.join(' · ')}</div>{/if}
         {#if host}<button class="ghost small linkish" onclick={() => tapCard(host.id)}>Attached to {host.def.name} ›</button>{/if}
         {#each att as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>{a.def.type === 'enchantment' ? 'Enchanted by' : 'Equipped with'} {a.def.name} ›</button>{/each}
-        {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>Exiled until it leaves: {h.def.name} ›</button>{/each}
+        {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>{h.imprintedOn === o.id ? 'Exiled with it' : 'Exiled until it leaves'}: {h.def.name} ›</button>{/each}
       </div>
     {/if}
     {#if xMax > 1}
@@ -2335,7 +2342,7 @@
         {const visible = $derived(canSee(o))}
         {const timer = $derived(suspended?.find(c => c.id === o.id))}
         <CardTile def={visible ? o.def : FACE_DOWN} size="sm" {showImages}
-          note={!visible ? '' : timer ? `Suspended · ${timer.time}` : o.rebound ? 'Rebound' : o.jailedBy !== undefined ? 'Jailed' : o.def.adventure && o.impulse ? 'Adventure' : ''}
+          note={!visible ? '' : timer ? `Suspended · ${timer.time}` : o.rebound ? 'Rebound' : o.jailedBy !== undefined ? 'Jailed' : o.preparedBy !== undefined ? 'Prepared' : o.def.adventure && o.impulse ? 'Adventure' : ''}
           onclick={() => { if (visible) tapCard(o.id); }} />
       {/each}
     </div>

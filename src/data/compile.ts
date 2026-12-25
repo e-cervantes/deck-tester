@@ -1397,6 +1397,10 @@ function compileTwoFaced(raw: RawCard & { back: Face }): Compiled {
     def.name = raw.name;
     def.omen = { ...back, id: `${omen ? 'omen' : 'adventure'}:${back.name}`, omenFace: true, ...(omen ? {} : { adventure: true }) };
     def.text = joined(omen ? 'Omen' : 'Adventure');
+  } else if (layout === 'prepare') {
+    def.name = raw.name;
+    def.prepare = { ...back, id: `prepare:${back.name}`, ...(def.scryfallId ? { scryfallId: def.scryfallId } : {}), ...(def.identity ? { identity: def.identity } : {}) };
+    def.text = joined('Prepare');
   } else if (layout === 'split' || layout === 'aftermath') {
     def.name = raw.name;
     def.omen = { ...back, id: `half:${back.name}`, omenFace: true, split: true, ...(layout === 'aftermath' ? { aftermath: true } : {}) };
@@ -1427,7 +1431,7 @@ function compileTwoFaced(raw: RawCard & { back: Face }): Compiled {
   return { def, issues };
 }
 
-const TWO_FACED = new Set(['adventure', 'modal_dfc', 'transform', 'split', 'aftermath', 'flip']);
+const TWO_FACED = new Set(['prepare', 'adventure', 'modal_dfc', 'transform', 'split', 'aftermath', 'flip']);
 
 /** Whole texts of adventure and split halves that are more than one sentence. */
 function halfText(text: string): Parsed | null {
@@ -1464,7 +1468,7 @@ export function compileCard(raw: RawCard): Compiled {
   }
   // Creature Sagas (no read ahead) start at chapter I; other Sagas are supported only with read ahead.
   const creatureSaga = subtypes.includes('Saga') && types.includes('Creature');
-  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name)))) {
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name))) && raw.name !== 'Advanced Reconstruction') {
     issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))}`);
   }
 
@@ -3734,7 +3738,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Whenever one or more creature cards leave your graveyard, put a \+1\/\+1 counter on ~\.?$/i.test(line)) {
-      triggers.push({ on: 'gyLeave', effects: [{ k: 'countersSelf', n: 1 }] });
+      triggers.push({ on: 'gyLeave', filter: { type: 'creature' }, effects: [{ k: 'countersSelf', n: 1 }] });
       continue;
     }
     if (/^When ~ enters, return up to one target creature card with mana value 3 or less from your graveyard to the battlefield\. Then put a \+1\/\+1 counter on ~ for each creature you control\.?$/i.test(line)) {
@@ -5033,6 +5037,13 @@ export function compileCard(raw: RawCard): Compiled {
       while (out.length < n && li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) out.push((allLines[++li] as string).replace(/^•\s*/, ''));
       return out;
     };
+    if (/^when ~ dies, choose one —$/i.test(line) && def.name === 'Ao, the Dawn Sky') {
+      const b = bullets(2);
+      if (/^Look at the top seven cards of your library\. Put any number of nonland permanent cards with total mana value 4 or less from among them onto the battlefield\. Put the rest on the bottom of your library in a random order\.$/.test(b[0] ?? '') && /^Put two \+1\/\+1 counters on each permanent you control that's a creature or Vehicle\.$/.test(b[1] ?? '')) {
+        triggers.push({ on: 'dies', effects: [{ k: 'pickOne', options: [[{ k: 'digField', n: 7, mv: 4 }], [{ k: 'countersEach', n: 2, filter: { type: 'creature' } }]] }] });
+      } else issues.push(line);
+      continue;
+    }
     if (/^when ~ dies, choose one —$/i.test(line) && def.name === 'Atsushi, the Blazing Sky') {
       const b = bullets(2);
       if (/^Exile the top two cards of your library\. Until the end of your next turn, you may play those cards\.$/.test(b[0] ?? '') && /^Create three Treasure tokens\.$/.test(b[1] ?? '')) {

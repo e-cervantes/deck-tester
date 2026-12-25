@@ -90,7 +90,7 @@ function kindOf(d: CardDef): Kind {
   const eff = d.spell?.effects ?? [];
   const has = (k: string) => eff.some((e) => e.k === k);
   if (d.type === 'instant' || d.type === 'sorcery') {
-    if (has('wrath') || has('destroyAll') || has('destroyAllTypes') || has('exileAllTypes')) return 'wrath';
+    if (has('conflict') || has('reckoning') || has('wrath') || has('destroyAll') || has('destroyAllTypes') || has('exileAllTypes')) return 'wrath';
     if (has('counter')) return 'counter';
     if (has('destroy') || has('exile') || has('bounce')) return 'removal';
     if (has('damage')) return 'burn';
@@ -336,7 +336,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       // Which creatures would die: everything for a wrath, the filtered ones for a partial sweep, none for artifact-only sweeps.
       const eff = d.spell?.effects ?? [];
       const hits = (o: GameObject): boolean =>
-        eff.some((e) => e.k === 'wrath' || (e.k === 'destroyAll' && matches(s, o, e.filter)) || ((e.k === 'destroyAllTypes' || e.k === 'exileAllTypes') && e.types.includes('creature')));
+        eff.some((e) => e.k === 'wrath' || e.k === 'conflict' || (e.k === 'reckoning' && power(s, o) >= toughness(s, o)) || (e.k === 'destroyAll' && matches(s, o, e.filter)) || ((e.k === 'destroyAllTypes' || e.k === 'exileAllTypes') && e.types.includes('creature')));
       let others = 0;
       let mine = 0;
       for (const q of s.players) {
@@ -385,6 +385,12 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
     case 'counter':
       return -1;
     default: {
+      // Restore Relic: the best card. Wheel of Fortune: with a small hand. Fateful Tempest: whenever there is mana for it.
+      const eff = d.spell?.effects ?? [];
+      const card = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+      if (eff.some((e) => e.k === 'relic') && card) return 5 + (card.def.type === 'creature' ? creatureValue(s, card) * 0.3 : mv(card.def) * 0.5);
+      if (eff.some((e) => e.k === 'wheel')) return p.hand.length <= 3 ? 7 : -1;
+      if (eff.some((e) => e.k === 'tempest')) return 5;
       // Flagged or unimplemented spells are not worth the mana.
       return d.spell ? 2 : -1;
     }
@@ -408,6 +414,11 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   }
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
+  if (ab.levelTo !== undefined) return 4.5;
+  if (eff.some((e) => e.k === 'encore')) return s.step === 'main1' ? 9 : -1;
+  // Quintorius, Loremaster: a spell worth more than the Spirit it costs.
+  if (eff.some((e) => e.k === 'playLinkedFree')) return a.target?.t === 'object' && a.sac !== undefined && a.sac !== a.id && mv(obj(s, a.target.id).def) >= 3 ? 4 : -1;
+  if (eff.some((e) => e.k === 'loamSelf')) return p.library.length < 12 && p.graveyard.length > 5 ? 6 : -1;
   if (ab.loyalty !== undefined) return scoreLoyalty(s, a, ab, o, me, level);
   if (ab.sacCreature?.permanent || eff.some((e) => ['tokensOfSubject', 'copyCard', 'revealUntil', 'untapTarget', 'pump'].includes(e.k))) {
     const own = scoreArtifactCost(s, a, ab, o, p, me);
@@ -491,6 +502,9 @@ function scoreLoyalty(
   if (eff.some((e) => e.k === 'draw' || e.k === 'ramp' || e.k === 'treasure' || e.k === 'token')) return 6 + (ab.loyalty ?? 0) * 0.2;
   if (eff.some((e) => e.k === 'counters' || e.k === 'pump')) return target && target.owner === me ? 4.5 : -1;
   if (eff.some((e) => e.k === 'regrow' || e.k === 'reanimate')) return 5;
+  // Quintorius, History Chaser: double strike before an attack with enough Spirits.
+  const all = eff.find((e) => e.k === 'pumpAll');
+  if (all?.k === 'pumpAll' && all.filter && s.step === 'main1') return creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick && matches(s, c, all.filter)).length >= 3 ? 6 : -1;
   // Anything else: use plus and zero abilities to build loyalty, but never spend loyalty on nothing.
   return (ab.loyalty ?? 0) >= 0 && o.loyalty < 8 ? 2 : -1;
 }

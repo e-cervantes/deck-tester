@@ -809,3 +809,14 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Bots** hold a bounce land until they have another land, and don't give up artifacts for small effects.
 - Tests: `tests/engine/strixhaven.test.ts`, 21 cases in `tests/e2e/choice-cases.ts`, and two tests of tapping these lands by hand in `tests/e2e/phone.e2e.ts`.
 - Still to do: the other nine Strixhaven decks, with 41 to 50 cards left each.
+
+## Round 64 – Strixhaven, second deck: Lorehold Spirit (claude-todo.md item 14)
+
+- **Lorehold Spirit** (Secrets of Strixhaven Commander, 2026) is the 21st deck at 100%. Its commander, Quintorius, History Chaser, is a planeswalker.
+- **New mechanics:** "whenever one or more cards leave your graveyard" (one trigger for cards that leave together, whatever moves them: `leftGraveyard`), prepared creatures (a copy of the prepare spell waits in exile), Class levels, encore, echo, backup, "cast from anywhere other than your hand" discounts, and triggers of a permanent that leaves the battlefield in any way with the cards it exiled (Skyclave Apparition, Hofri Ghostforge).
+- **Choices asked:** the graveyard card each player exiles for Augusta, the votes for Fateful Tempest, the permanents Ao puts onto the battlefield within a total mana value of 4, what Spirit of Resilience copies, the discarded card Conspiracy Theorist exiles, whether to pay echo, the lands given up to Lotus Field, the artifacts given up to Lorehold Charm, and each Claim Jumper search.
+- **Rules that were wrong for every deck:** casting a card from a graveyard did not count as a card leaving it, and neither did exiling a whole graveyard (Gau; Cyan, Vengeful Samurai). Creatures destroyed together were not counted as having died this turn, and "when this dies" abilities that use its last counters or power got none.
+- **Known gap:** effects that return a permanent card from your graveyard (Angel of Indemnity, Serra Paragon, Sevinne's Reclamation) don't offer Auras, which would have nothing to enchant.
+- **Bots** level up a Class, use encore, cast prepared spells, and don't wipe the board with Ceaseless Conflict or Wave of Reckoning unless it helps them.
+- Tests: `tests/engine/loreholdspirit.test.ts` (50) and 40 cases in `tests/e2e/choice-cases.ts`.
+- Still to do: the other eight Strixhaven decks, with 42 to 50 cards left each.

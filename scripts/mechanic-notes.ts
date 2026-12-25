@@ -34,11 +34,35 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "The mobile hand action shows the cost and discard effect in the card's sheet (`Activate`, instant speed). In the search sheet, choose a land by name or find nothing.",
     engine: ["a:cycling", "e:ramp"],
   },
+  backup: {
+    rules:
+      "When this creature enters, put that many +1/+1 counters on target creature. If that's another creature, it gains this creature's other printed abilities until end of turn.",
+    app: "Choose the target as the trigger goes on the stack; the creature itself is a legal target.",
+    engine: ["e:backup"],
+  },
   "battle cry": {
     rules:
       "Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.",
     app: AUTO,
     engine: ["t:attacks", "e:pumpAll"],
+  },
+  echo: {
+    rules:
+      "At the beginning of your upkeep, if it came under your control since your last upkeep, sacrifice it unless you pay its echo cost.",
+    app: "A sheet asks at that upkeep: pay the echo cost or sacrifice it (`may`, goal `echo`). It is sacrificed without a question when you can't pay.",
+    engine: ["f:echo", "e:echo"],
+  },
+  encore: {
+    rules:
+      "Pay the cost and exile this card from your graveyard: for each opponent, create a token copy that attacks that opponent this turn if able. They gain haste; sacrifice them at the next end step. Sorcery speed.",
+    app: "An ability of the card in your graveyard. Each token can attack only its own opponent, and has to.",
+    engine: ["e:encore", "a:exileSelf"],
+  },
+  prepared: {
+    rules:
+      "While a creature is prepared, you may cast a copy of its prepare spell, paying that spell's cost. Doing so unprepares it.",
+    app: "The copy waits in your exile zone, next to your other playable cards, until you cast it or the creature leaves. The creature's sheet says it is prepared.",
+    engine: ["e:prepare", "f:prepare"],
   },
   blitz: {
     rules:
@@ -531,8 +555,8 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   "council's dilemma": {
     rules: "Each player votes, and the spell does something for each vote.",
-    app: "Your vote is an up-to sheet (`vote`); bots vote for themselves.",
-    engine: ["e:stampede"],
+    app: "Your vote is an up-to sheet (`vote`, or `name` with goal `voteTime` for Fateful Tempest); every player votes, bots for themselves.",
+    engine: ["e:stampede", "e:tempest"],
   },
   coven: {
     rules:
@@ -788,6 +812,15 @@ export const CONCEPTS: Concept[] = [
       "Enchantments with chapters that trigger as lore counters are added; sacrificed after the last chapter.",
     app: "Automatic; a read ahead Saga asks which chapter it starts on.",
     engine: ["f:saga"],
+  },
+  {
+    group: "Card types",
+    name: "Classes",
+    test: /\bClass\b.*Level 2|Level 2/s,
+    rules:
+      "Enchantments that start at level 1. Pay the cost of the next level at sorcery speed to add its ability.",
+    app: "Each level is an ability in the card's sheet, offered only from the level before it; the sheet shows the current level.",
+    engine: ["a:levelTo", "e:level"],
   },
   {
     group: "Card types",

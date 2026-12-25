@@ -19,6 +19,9 @@ export const AUTO: AutoPick[] = [
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
+  { card: "Angel of Indemnity", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
+  { card: "Serra Paragon", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
+  { card: "Sevinne's Reclamation", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
 ];
 
 /**

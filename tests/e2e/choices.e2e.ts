@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { convokeFits, delveFits, type Action, type PendingUpTo } from '../../src/engine';
+import { budgetFits, convokeFits, delveFits, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
 import { ordered } from '../../src/ui/table';
 import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
@@ -121,6 +121,8 @@ function wanted(ask: PendingUpTo, left: number[], session: Session, pick?: numbe
   const n = pick ?? (ask.exact || ask.what === 'putBack' ? Math.min(ask.max, ids.length) : Math.min(ask.max, 2, ids.length));
   // Delve: as few cards as the mana allows.
   if (ask.goal === 'delve') return ids.slice(0, Math.max(1, ids.findIndex((_, k) => delveFits(session.state, ask, k)), 0));
+  // Ao: as many as the total mana value allows.
+  if (ask.budget !== undefined) return ids.reduce<number[]>((set, id) => (budgetFits(session.state, ask, [...set, id]) ? [...set, id] : set), []);
   if (ask.goal !== 'convoke') return ids.slice(0, n);
   // The creatures must be able to pay the coloured mana that is left.
   const sets = (from: number[], k: number): number[][] => (k === 0 ? [[]] : from.flatMap((id, i) => sets(from.slice(i + 1), k - 1).map((r) => [id, ...r])));
@@ -146,6 +148,11 @@ describe('phone: choices the player makes', () => {
         // Where the order matters, the cards are numbered as they are ticked.
         if (ordered(ask)) for (const [k, id] of want.entries()) expect(await options.nth(left.indexOf(id)).locator('.tick').innerText()).toBe(String(k + 1));
         if (ask.goal === 'delve' && !ask.exact) expect(await g.page.getByTestId('delve-mana').innerText()).toBe(`You pay ${ask.max - want.length} more mana.`);
+        if (ask.budget !== undefined) {
+          // Cards that would go over the total can't be ticked.
+          for (const id of left) if (!want.includes(id)) expect(await options.nth(left.indexOf(id)).isDisabled()).toBe(true);
+          expect(await g.page.getByTestId('upto-budget').innerText()).toContain(`of ${ask.budget}`);
+        }
         await g.page.getByTestId('upto-done').tap();
         // When only one answer is left, the question ends before every tick is sent.
         const sent: number[] = [];
