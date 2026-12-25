@@ -83,7 +83,7 @@ None.
 | `dig` | look at the top 7, put 2 into your hand. Look at the top `n` cards; `take` go to your hand, the rest to the bottom. | up-to choice | Dig Through Time | Dig Through Time, Dig Through Time (bottomOrder), Dig Through Time (copy) (bottomOrder) | — |
 | `discard` | discard 1 | discard choice | Faithful Mending; Frantic Search; Pull from Tomorrow | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | 3 of 3 cards |
 | `doublePower` | double its power until end of turn. Double the target's power until end of turn. | target | Unleash Fury | — | 1 of 1 cards |
-| `draw` | Draw cards. | target | Big Score; Collective Override; Cryptic Command; Draconic Lore; Faithful Mending (+11) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo) | 6 of 16 cards |
+| `draw` | Draw cards. | target | Big Score; Collective Override; Cryptic Command; Draconic Lore; Faithful Mending (+11) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo) | 6 of 16 cards |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | target | Hunter's Insight | — | 1 of 1 cards |
 | `espers` | exile each opponent's graveyard and make an artifact copy of a creature card exiled. Exile each opponent's graveyard; a token copy of the target creature card (now exiled) that is an artifact and no other card type. | up-to choice | Espers to Magicite | Espers to Magicite (espers) | — |
 | `exile` | exile | target | Anguished Unmaking; Dispatch; Path to Exile; Return to Dust; Swords to Plowshares | — | 1 of 5 cards |
@@ -136,7 +136,7 @@ None.
 |---|---|---|---|---|---|
 | `cast` (trigger) | When a matching spell is cast. | — | Transpose | — | 1 of 1 cards |
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Spit Flame | — | 1 of 1 cards |
-| `pay` (trigger) | "You may pay". Asked when you can pay. | up-to choice (may: payTrigger) | Spit Flame | Banon, the Returners' Leader (payTrigger), Terra, Herald of Hope (payTrigger), Spit Flame (payTrigger), Speed, Young Avenger (payTrigger) | 1 of 1 cards |
+| `pay` (trigger) | "You may pay". Asked when you can pay. | up-to choice (may: payTrigger) | Spit Flame | Banon, the Returners' Leader (payTrigger), Terra, Herald of Hope (payTrigger), Spit Flame (payTrigger), Speed, Young Avenger (payTrigger), Key to the City (payTrigger) | 1 of 1 cards |
 
 ## 4. Every instant (94)
 

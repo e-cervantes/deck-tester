@@ -1147,12 +1147,17 @@ const MAY_KINDS: [kind: Effect['k'], text: RegExp][] = [
   ['topLandIn', /you may put/i],
   ['topToHand', /you may reveal/i],
   ['uriangerLook', /you may exile/i],
+  ['enchantPlayer', /you may attach/i],
   ['belanna', /you may reveal/i],
 ];
 
 /** "You may draw a card" and "you may put a +1/+1 counter on ~" as a trigger of their own: cards whose only optional part that is. */
 const MAY_CARDS: Record<string, { k: Effect['k']; may: true | 'all' | 'target'; who?: 'target'; once?: true }> = {
   Drumhunter: { k: 'draw', may: true },
+  'Bred for the Hunt': { k: 'draw', may: true },
+  'Reconnaissance Mission': { k: 'draw', may: true },
+  'Temur Ascendancy': { k: 'draw', may: true },
+  'Cosmic Crucible': { k: 'copySpell', may: true, once: true },
   'Fathom Mage': { k: 'draw', may: true },
   "Garruk's Packleader": { k: 'draw', may: true },
   'Puresteel Paladin': { k: 'draw', may: true },
@@ -1198,6 +1203,14 @@ function playerChoices(name: string, text: string, def: Compiled['def'], trigger
   };
   switch (name) {
     case 'Reya Dawnbringer': return trig('upkeep', (t) => (t.mayTarget = true));
+    case 'Oversold Cemetery': return trig('upkeep', (t) => (t.mayTarget = true));
+    case "Witch's Cottage": return trig('etb', (t) => (t.mayTarget = true));
+    case 'Annie Joins Up': return trig('etb', (t) => (t.target = 'opponentCreatureOrWalker'));
+    case 'Scavenger Grounds': return activated.forEach((a) => {
+      if (!a.sacrifice) return;
+      delete a.sacrifice;
+      a.sacPermanent = { subtype: 'Desert' };
+    });
     case 'Emeria Shepherd': return trig('landfall', (t) => (t.mayTarget = true));
     case 'Undead Butler': return trig('dies', (t) => (t.mayTarget = true));
     case 'Cloud, Ex-SOLDIER': return trig('etb', (t) => (t.mayTarget = true));
@@ -2825,7 +2838,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if ((m = /^\{4\}, \{T\}: Look at the top three cards of your library\. You may reveal a ([A-Z][a-z]+) card from among them and put it into your hand\. Put the rest on the bottom of your library in any order\.?$/i.exec(line))) {
-      activated.push({ mana: { generic: 4 }, tap: true, effects: [{ k: 'lookTake', n: 3, subtype: m[1] as string }] });
+      activated.push({ mana: { generic: 4 }, tap: true, effects: [{ k: 'lookTake', n: 3, subtype: m[1] as string, anyOrder: true }] });
       continue;
     }
     if (/^Whenever a creature an opponent controls dies, if ~ dealt damage to it this turn, draw a card\.?$/i.test(line)) {
@@ -4504,7 +4517,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{T\}: Choose target commander that entered this turn\. Put a \+1\/\+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker\.?$/i.test(line)) {
-      activated.push({ tap: true, target: 'commanderCreature', targetFilter: { enteredThisTurn: true }, effects: [{ k: 'commanderCounter' }] });
+      activated.push({ tap: true, target: 'commander', targetFilter: { enteredThisTurn: true }, effects: [{ k: 'commanderCounter' }] });
       continue;
     }
     if (/^\{1\}: Choose target creature with a counter on it\. When that creature dies this turn, return that card to its owner's hand\.?$/i.test(line)) {

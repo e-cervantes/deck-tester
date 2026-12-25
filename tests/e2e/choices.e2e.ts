@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeBot } from '../../src/ai';
 import { convokeFits, delveFits, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
+import { ordered } from '../../src/ui/table';
 import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -141,6 +142,8 @@ describe('phone: choices the player makes', () => {
         expect(await options.count()).toBe(left.length);
         if (ask.exact || ask.what === 'putBack' || (ask.goal === 'delve' && !delveFits(session.state, ask, 0))) expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
         for (const id of want) await options.nth(left.indexOf(id)).tap();
+        // Where the order matters, the cards are numbered as they are ticked.
+        if (ordered(ask)) for (const [k, id] of want.entries()) expect(await options.nth(left.indexOf(id)).locator('.tick').innerText()).toBe(String(k + 1));
         if (ask.goal === 'delve' && !ask.exact) expect(await g.page.getByTestId('delve-mana').innerText()).toBe(`You pay ${ask.max - want.length} more mana.`);
         await g.page.getByTestId('upto-done').tap();
         // When only one answer is left, the question ends before every tick is sent.
@@ -155,8 +158,17 @@ describe('phone: choices the player makes', () => {
       } else if (ask.what === 'may') {
         await g.page.getByTestId('may-yes').tap();
         await g.saved([{ type: 'UpToChoice', x: 1 }]);
+      } else if (ask.goal === 'moveCount') {
+        // One fewer than all of them.
+        const all = ask.names!.length - 1;
+        expect(await g.page.getByTestId('move-value').innerText()).toBe(String(all));
+        await g.page.getByTestId('move-minus').tap();
+        expect(await g.page.getByTestId('move-value').innerText()).toBe(String(all - 1));
+        await g.page.getByTestId('move-done').tap();
+        await g.saved([{ type: 'UpToChoice', x: 1 }]);
       } else if (ask.what === 'name') {
         const x = ask.names!.length - 1;
+        if (ask.attack) expect(await g.page.getByTestId('name-attacker').innerText()).toContain(session.state.objects[ask.attack.id]!.def.name);
         expect(await g.page.getByTestId('name-option').count()).toBe(ask.names!.length);
         await g.page.getByTestId('name-option').nth(x).tap();
         await g.page.getByTestId('name-done').tap();
@@ -255,6 +267,16 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       await page.getByTestId('pick-options').locator('button.primary').last().tap();
       return { type: 'PickTarget', id: a.id };
     }
+    case 'HoldChoice': {
+      const a = of('HoldChoice').filter((x) => x.id !== undefined).at(-1)!;
+      await page.getByTestId('hold-options').locator('button.primary').last().tap();
+      return { type: 'HoldChoice', id: a.id };
+    }
+    case 'SearchChoice': {
+      const a = of('SearchChoice').filter((x) => x.name !== undefined).at(-1)!;
+      await page.getByTestId('search-options').locator('button.primary').filter({ hasText: a.name }).first().tap();
+      return { type: 'SearchChoice', name: a.name };
+    }
     default: {
       const id = c.want.id as number;
       await tapCard(page, session, id);
@@ -289,7 +311,7 @@ describe('phone: other choices the player makes', () => {
       await g.done();
 
       // Not doing it, where the rules allow that.
-      const no = ({ ChooseTarget: ['decline-target', { type: 'DeclineTarget' }], PickTarget: ['pick-none', { type: 'PickTarget' }], Discard: ['decline-discard', { type: 'DeclineDiscard' }] } as Record<string, [string, Record<string, unknown>]>)[c.want.type as string];
+      const no = ({ ChooseTarget: ['decline-target', { type: 'DeclineTarget' }], PickTarget: ['pick-none', { type: 'PickTarget' }], Discard: ['decline-discard', { type: 'DeclineDiscard' }], HoldChoice: ['hold-none', { type: 'HoldChoice' }], SearchChoice: ['search-none', { type: 'SearchChoice' }] } as Record<string, [string, Record<string, unknown>]>)[c.want.type as string];
       if (c.no && no) {
         const n = await open(save);
         await n.page.getByTestId(no[0]).tap();

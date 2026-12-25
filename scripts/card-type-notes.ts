@@ -1,5 +1,5 @@
 /**
- * Hand-written part of docs/instant.md, docs/sorcery.md, docs/artifacts.md, docs/creature.md and docs/legendary.md (scripts/card-types.ts writes them).
+ * Hand-written part of docs/instant.md, docs/sorcery.md, docs/artifacts.md, docs/creature.md, docs/legendary.md, docs/enchantments.md and docs/lands.md (scripts/card-types.ts writes them).
  * Keep it current: when an auto-pick below becomes a player choice, delete its line; when a phone test is added, list it in PHONE.
  */
 

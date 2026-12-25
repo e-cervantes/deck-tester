@@ -194,6 +194,8 @@ export type TargetSpec =
   | 'otherCreature'
   /** A commander on the battlefield. */
   | 'commanderCreature'
+  /** A commander on the battlefield, creature or planeswalker (Forge of Heroes). */
+  | 'commander'
   /** A permanent you control. */
   | 'ownPermanent'
   /** Any card in your own graveyard (narrow it with targetFilter). */
@@ -1053,7 +1055,8 @@ export type Effect = XScaled &
   /** Pay as much {R} as you can: that much damage to the target. */
   | { k: 'dieBurn' }
   /** Look at the top n cards: a card of this subtype goes to hand, the rest to the bottom. */
-  | { k: 'lookTake'; n: number; subtype: string }
+  /** `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). */
+  | { k: 'lookTake'; n: number; subtype: string; anyOrder?: boolean }
   /** If the top card matches the filter, put it into your hand. */
   | { k: 'topToHand'; filter: CardFilter }
   /** As this artifact enters it may become a copy of the best creature until end of turn, with haste. */
@@ -2370,7 +2373,8 @@ export type UpToGoal =
   | 'proliferate' | 'double' | 'phaseOut' | 'flicker' | 'untapLands' | 'expressiveHand' | 'expressiveExile' | 'genesis'
   | 'freePick' | 'meteor' | 'reattach' | 'take' | 'takeField' | 'grab' | 'shuriken' | 'unstash' | 'gyExile' | 'pumpPick'
   | 'bontu' | 'attachTo' | 'dragonAttack' | 'destroyOne' | 'valigarmanda' | 'tokenCopy' | 'bounceOwn' | 'spread' | 'sacOne'
-  | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor';
+  | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor'
+  | 'spacecraft' | 'commander' | 'moveCount' | 'revealLand';
 
 /** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
 export interface FreeCast {
@@ -2411,6 +2415,10 @@ export interface PendingUpTo {
   xColor?: Color;
   /** 'cards' (delve): the spell being paid for (mana with a spending limit may still pay for it). */
   costFor?: number;
+  /** 'name' (moveCount): the kind of counter moved (`carry`: from, to and how many there are). */
+  counter?: CounterKind;
+  /** 'cards' (take): the rest go to the bottom in an order the player chooses. */
+  anyOrder?: boolean;
   /** 'cards' (convoke): the coloured mana the chosen creatures must be able to pay. */
   pips?: Color[];
   /** 'may': the effects skipped when the answer is no (default: only the one that asks). */

@@ -1,5 +1,5 @@
 /**
- * Writes docs/instant.md, docs/sorcery.md, docs/artifacts.md, docs/creature.md (nonlegendary) and docs/legendary.md
+ * Writes docs/instant.md, docs/sorcery.md, docs/artifacts.md, docs/creature.md (nonlegendary), docs/legendary.md, docs/enchantments.md and docs/lands.md
  * (legendary creatures): every unique mechanic on those cards of the fully supported precons, who makes its choice, and the human-like tests that reach it.
  *
  *   npx tsx scripts/card-types.ts
@@ -32,6 +32,8 @@ const FILES = {
   artifact: { file: "docs/artifacts.md", title: "Artifacts", one: "artifact", is: /\bArtifact\b/ },
   creature: { file: "docs/creature.md", title: "Creatures", one: "creature", is: /^(?!.*\bLegendary\b).*\bCreature\b/ },
   legendary: { file: "docs/legendary.md", title: "Legendary creatures", one: "legendary creature", is: /\bLegendary\b.*\bCreature\b/ },
+  enchantment: { file: "docs/enchantments.md", title: "Enchantments and planeswalkers", one: "enchantment or planeswalker", is: /^(?!.*\b(?:Creature|Artifact)\b).*\b(?:Enchantment|Planeswalker)\b/ },
+  land: { file: "docs/lands.md", title: "Lands", one: "land", is: /^(?!.*\b(?:Creature|Artifact)\b).*\bLand\b/ },
 } as const;
 export type CardKind = keyof typeof FILES;
 export const DOCS = FILES;
@@ -183,6 +185,8 @@ const NOTE: Record<CardKind, string> = {
   artifact: " Artifact creatures, Equipment, Vehicles, Spacecraft and artifact lands are included.",
   creature: " Legendary creatures are in [legendary.md](legendary.md). Artifact creatures are here and in [artifacts.md](artifacts.md).",
   legendary: " Other creatures are in [creature.md](creature.md). Legendary artifact creatures are here and in [artifacts.md](artifacts.md).",
+  enchantment: " Enchantments that are creatures or artifacts are in those files.",
+  land: " Basic lands are included. Artifact lands are in [artifacts.md](artifacts.md).",
 };
 /** Creatures also get their one-of-a-kind abilities as a table of their own, and their printed text in the card list. */
 const isCreatureDoc = (k: CardKind) => k === "creature" || k === "legendary";
