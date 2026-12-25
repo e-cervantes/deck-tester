@@ -9,9 +9,9 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { convokeFits, type PendingUpTo } from '../../src/engine';
+import { convokeFits, delveFits, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
-import { CHOICE_CASES, type ChoiceCase } from './choice-cases';
+import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { chromium } = createRequire(import.meta.url)('playwright') as { chromium: { launch: () => Promise<any> } };
@@ -38,22 +38,36 @@ afterAll(async () => {
   server?.kill();
 });
 
-/** Four copies of the deck, played by bots up to the question. */
-function seeded(c: ChoiceCase): { save: string; ask: PendingUpTo; left: number[]; session: Session } {
+/** Four copies of the deck, played by bots up to a decision of seat 0. */
+function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold' | 'late' | 'attack'>): Session {
   const session = Session.resume({ v: 1, seed: c.seed, level: 1, decks: Array(4).fill(c.deck), actions: [] }, cards, decks);
   const human = makeBot(1, 31);
   while (session.actions.length < c.actions) {
     if (session.state.decider === 0) {
-      const legal = session.legal();
-      const mine = legal.filter((a) => (a.type === 'Cast' || a.type === 'Activate' || (c.attack && a.type === 'Attack')) && session.state.objects[a.id]?.def.name === c.play);
+      const name = (a: Action) => ('id' in a && a.id !== undefined ? session.state.objects[a.id]?.def.name : undefined);
+      let legal = session.legal().filter((a) => !(c.hold && a.type === 'Cast' && name(a) === c.hold));
+      let mine = legal.filter((a) => (a.type === 'Cast' || a.type === 'Activate' || (c.attack && a.type === 'Attack')) && !!c.play && name(a) === c.play);
+      if (c.late) {
+        // Its first ability late in one turn, its last ability in the next.
+        const now = session.state;
+        const last = Math.max(...mine.map((a) => (a.type === 'Activate' ? a.ability : 0)));
+        mine = mine.filter((a) => a.type !== 'Activate' || (now.active === 0 && (a.ability > 0 || now.step === 'main2') && a.ability === (now.turn % 8 < 4 ? 0 : last)));
+        legal = legal.filter((a) => a.type !== 'Activate' || name(a) !== c.play);
+      }
       const gifts = mine.filter((a) => a.type === 'Cast' && a.gift);
       const wish = mine.length ? (human(session.state, gifts.length ? gifts : mine) ?? mine[mine.length - 1]) : undefined;
       session.apply(session.autoAction() ?? wish ?? human(session.state, legal));
     } else session.botStep();
   }
+  return session;
+}
+
+/** The seeded game at an up-to question. */
+function question(c: ChoiceCase): { save: string; ask: PendingUpTo; left: number[]; session: Session } {
+  const session = seeded(c);
   const ask = session.state.upToAsks[0];
-  // An engine or data change can move the game: find a new seed and action count for the same question.
   const legal = session.legal();
+  // An engine or data change can move the game: find a new seed and action count for the same question.
   if (!ask || ask.player !== 0 || ask.goal !== c.goal || (c.what && c.what !== (ask.what ?? 'counters')) || ask.sourceName !== c.card || !legal.some((a) => a.type === 'UpToChoice')) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} is not at ${c.card}'s ${c.goal ?? c.what} question`);
   const left = legal.flatMap((a) => (a.type === 'UpToChoice' && a.id !== undefined ? [a.id] : []));
   return { save: JSON.stringify(session.toShared()), ask, left, session };
@@ -91,13 +105,20 @@ async function open(save: string) {
     expect(errors).toEqual([]);
     await ctx.close();
   };
-  return { page, saved, done };
+  const first = () =>
+    page.evaluate((from: number) => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      return JSON.parse(localStorage.getItem('deck-tester:current-game')!).actions.slice(from, from + 1);
+    }, start);
+  return { page, saved, first, done };
 }
 
 /** The last options, so a tap that did nothing (or the engine's own pick) can't pass for the player's. */
 function wanted(ask: PendingUpTo, left: number[], session: Session, pick?: number): number[] {
   const ids = [...left].reverse();
   const n = pick ?? (ask.exact || ask.what === 'putBack' ? Math.min(ask.max, ids.length) : Math.min(ask.max, 2, ids.length));
+  // Delve: as few cards as the mana allows.
+  if (ask.goal === 'delve') return ids.slice(0, Math.max(1, ids.findIndex((_, k) => delveFits(session.state, ask, k)), 0));
   if (ask.goal !== 'convoke') return ids.slice(0, n);
   // The creatures must be able to pay the coloured mana that is left.
   const sets = (from: number[], k: number): number[][] => (k === 0 ? [[]] : from.flatMap((id, i) => sets(from.slice(i + 1), k - 1).map((r) => [id, ...r])));
@@ -107,19 +128,20 @@ function wanted(ask: PendingUpTo, left: number[], session: Session, pick?: numbe
 describe('phone: choices the player makes', () => {
   for (const c of CHOICE_CASES) {
     it(c.title, async () => {
-      const { save, ask, left, session } = seeded(c);
+      const { save, ask, left, session } = question(c);
       const legal = session.legal();
       const g = await open(save);
       const sheet = g.page.getByRole('dialog');
       await sheet.waitFor();
       expect(await sheet.innerText()).toContain(c.shows ?? c.card);
-      const lists = !['may', 'name', 'payX', 'play'].includes(ask.what ?? 'counters');
+      const lists = !['may', 'name', 'payX', 'play', 'divide', 'vote', 'endCombat'].includes(ask.what ?? 'counters');
       if (lists) {
         const want = wanted(ask, left, session, c.pick);
         const options = g.page.getByTestId('upto-option');
         expect(await options.count()).toBe(left.length);
-        if (ask.exact || ask.what === 'putBack') expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
+        if (ask.exact || ask.what === 'putBack' || (ask.goal === 'delve' && !delveFits(session.state, ask, 0))) expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
         for (const id of want) await options.nth(left.indexOf(id)).tap();
+        if (ask.goal === 'delve' && !ask.exact) expect(await g.page.getByTestId('delve-mana').innerText()).toBe(`You pay ${ask.max - want.length} more mana.`);
         await g.page.getByTestId('upto-done').tap();
         // When only one answer is left, the question ends before every tick is sent.
         const sent: number[] = [];
@@ -142,6 +164,18 @@ describe('phone: choices the player makes', () => {
       } else if (ask.what === 'payX') {
         await g.page.getByTestId('payx-pay').tap();
         await g.saved([{ type: 'UpToChoice', x: ask.xBest ?? 1 }]);
+      } else if (ask.what === 'endCombat') {
+        await g.page.getByTestId('endcombat-yes').tap();
+        await g.saved([{ type: 'UpToChoice', x: 1 }]);
+      } else if (ask.what === 'vote') {
+        await g.page.getByTestId('vote-free').tap();
+        await g.saved([{ type: 'UpToChoice', x: 1 }]);
+      } else if (ask.what === 'divide') {
+        // All of it on the last target offered.
+        const id = left[left.length - 1];
+        for (let k = 0; k < ask.n; k++) await g.page.getByTestId('divide-plus').last().tap();
+        await g.page.getByTestId('divide-done').tap();
+        await g.saved([{ type: 'UpToChoice', id }]);
       } else {
         const ways = legal.filter((a) => a.type === 'Cast');
         const options = g.page.getByTestId('play-option');
@@ -156,10 +190,126 @@ describe('phone: choices the player makes', () => {
       expect(canDecline).toBe(!c.must);
       if (c.must) return;
       const no = await open(save);
-      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : 'play-none';
+      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : ask.what === 'endCombat' ? 'endcombat-no' : 'play-none';
       await no.page.getByTestId(button).tap();
       await no.saved([{ type: 'UpToChoice' }]);
       await no.done();
+    });
+  }
+});
+
+/** Tap the card with this id where a person finds it: hand, playable cards beside it, or the battlefield. */
+async function tapCard(page: any, session: Session, id: number) {
+  const name = session.state.objects[id]!.def.name;
+  const named = `[data-name="${name.replace(/"/g, '\\"')}"]`;
+  const spots: [string, object?][] = [
+    [`.hand [data-hid="${id}"]`, { position: { x: 12, y: 32 } }],
+    [`[data-testid=outside] ${named}`],
+    [`.my-half [data-oids~="${id}"] ${named}`],
+    [`.my-half [data-peek="${id}"]`],
+  ];
+  for (const [selector, how] of spots) {
+    if (!(await page.locator(selector).count())) continue;
+    await page.locator(selector).last().tap({ timeout: 5000, ...how });
+    break;
+  }
+  if (session.state.players[0]!.graveyard.includes(id) && !(await page.getByRole('dialog').count())) {
+    // A card that works from the graveyard: open it from the graveyard list.
+    await page.getByTestId('my-graveyard').tap({ timeout: 5000 });
+    await page.getByTestId('zone-results').getByRole('button').filter({ hasText: name }).first().tap({ timeout: 5000 });
+    await page.getByTestId('zone-results').waitFor({ state: 'detached', timeout: 5000 });
+  }
+  const sheet = page.getByRole('dialog').first();
+  if (await sheet.waitFor({ timeout: 2000 }).then(() => false, () => true)) {
+    // Not on the table: a commander is in our seat's sheet.
+    await page.locator('.me-avatar').tap({ timeout: 5000 });
+    await page.getByRole('dialog').getByRole('button').filter({ hasText: name }).first().tap({ timeout: 5000 });
+  }
+  if (await page.getByTestId('land-view').count()) await page.getByTestId('land-view').locator(named).first().tap({ timeout: 5000 });
+}
+
+/** Do what the case says through the card's sheet or the open question, and return the action that must be saved. */
+async function answer(page: any, session: Session, c: ActionCase): Promise<Record<string, unknown>> {
+  const legal = session.legal();
+  const of = <T extends Action['type']>(type: T) => legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
+  switch (c.want.type) {
+    case 'Discard': {
+      const a = of('Discard').at(-1)!;
+      await tapCard(page, session, a.id);
+      await page.getByRole('button', { name: 'Discard this card' }).tap();
+      return { type: 'Discard', id: a.id };
+    }
+    case 'ScryChoice': {
+      const top = session.state.scryAsks[0]!.cards;
+      await page.getByTestId('scry-bottom').last().tap();
+      return { type: 'ScryChoice', id: top[top.length - 1], top: false };
+    }
+    case 'ChooseTarget': {
+      const button = page.getByTestId('target-choice').locator('button.primary').last();
+      expect(await page.getByTestId('target-choice').locator('button.primary').count()).toBe(of('ChooseTarget').length);
+      await button.tap();
+      return { type: 'ChooseTarget' };
+    }
+    case 'PickTarget': {
+      const a = of('PickTarget').filter((x) => x.id !== undefined).at(-1)!;
+      await page.getByTestId('pick-options').locator('button.primary').last().tap();
+      return { type: 'PickTarget', id: a.id };
+    }
+    default: {
+      const id = c.want.id as number;
+      await tapCard(page, session, id);
+      const sheet = page.getByRole('dialog').first();
+      if (c.x !== undefined) {
+        // The sheet starts at the largest X: lower it.
+        for (let k = 0; k < 30 && Number(await sheet.getByTestId('x-value').innerText()) > c.x; k++) await sheet.getByTestId('x-minus').tap();
+        expect(await sheet.getByTestId('x-value').innerText()).toBe(String(c.x));
+      }
+      const button = sheet.locator('button.primary:enabled').filter({ hasText: new RegExp(c.tap ?? '.') });
+      if (await button.count()) await button.first().tap({ timeout: 5000 });
+      else {
+        // An ability with several targets: tick one, then confirm.
+        await sheet.getByTestId('target-option').last().tap({ timeout: 5000 });
+        await sheet.getByTestId('confirm-target').tap({ timeout: 5000 });
+      }
+      return c.want;
+    }
+  }
+}
+
+describe('phone: other choices the player makes', () => {
+  for (const c of ACTION_CASES) {
+    it(c.title, async () => {
+      const session = seeded(c);
+      const legal = session.legal();
+      const fits = (a: Action) => Object.entries(c.want).every(([k, v]) => JSON.stringify((a as unknown as Record<string, unknown>)[k]) === JSON.stringify(v));
+      if (session.state.decider !== 0 || (c.x === undefined && !legal.some(fits))) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);
+      const save = JSON.stringify(session.toShared());
+      const g = await open(save);
+      await g.saved([await answer(g.page, session, c)]);
+      await g.done();
+
+      // Not doing it, where the rules allow that.
+      const no = ({ ChooseTarget: ['decline-target', { type: 'DeclineTarget' }], PickTarget: ['pick-none', { type: 'PickTarget' }], Discard: ['decline-discard', { type: 'DeclineDiscard' }] } as Record<string, [string, Record<string, unknown>]>)[c.want.type as string];
+      if (c.no && no) {
+        const n = await open(save);
+        await n.page.getByTestId(no[0]).tap();
+        await n.saved([no[1]]);
+        await n.done();
+      } else if (c.want.type === 'ScryChoice') {
+        const n = await open(save);
+        await n.page.getByTestId('scry-top').first().tap();
+        await n.saved([{ type: 'ScryChoice', top: true }]);
+        await n.done();
+      } else if (c.plain) {
+        // The same card without the extra cost or special way.
+        const n = await open(save);
+        await tapCard(n.page, session, c.want.id as number);
+        await n.page.getByRole('dialog').first().locator('button.primary:enabled').filter({ hasText: new RegExp(c.plain) }).first().tap({ timeout: 5000 });
+        await n.saved([{ type: 'Cast', id: c.want.id }]);
+        const [first] = await n.first();
+        for (const k of Object.keys(c.want)) if (k !== 'type' && k !== 'id') expect(first[k]).toBeUndefined();
+        await n.done();
+      }
     });
   }
 });

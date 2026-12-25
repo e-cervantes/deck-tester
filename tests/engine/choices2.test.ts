@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardLibrary } from '../../src/data/library';
 import { creatureStats, legalActions, manaActions, modeOptions, type Action, type CardDef, type GameState, type UpToGoal } from '../../src/engine';
 import { act, attack, blankGame, creature, find, give, giveLands, resolveAll, spell } from '../helpers/scenario';
+import { makeBot } from '../../src/ai';
 
 // The choices docs/instant.md, sorcery.md, artifacts.md, creature.md and legendary.md used to list as made for the player.
 const lib: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
@@ -414,7 +415,7 @@ describe('payments', () => {
     const dig = give(s, 0, card('Dig Through Time'));
     s = act(s, find(s, (a) => a.type === 'Cast' && a.id === dig));
     const n = ask(s).max;
-    expect(ask(s)).toMatchObject({ goal: 'delve', exact: true });
+    expect(ask(s)).toMatchObject({ goal: 'delve', max: 6 });
     s = pick(s, ...gy.slice(-n));
     expect(s.players[0]!.exile.sort()).toEqual(gy.slice(-n).sort());
     expect(ask(s).goal).toBe('dig');
@@ -425,6 +426,61 @@ describe('payments', () => {
     s = act(s, { type: 'UpToChoice', id: b });
     s = none(s);
     expect(s.players[0]!.library.slice(0, 2)).toEqual([a, b]);
+  });
+
+  it('delve: how many cards to exile, with mana for the rest', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U', 'U', 'U', 'U']);
+    // Six cards: exactly what the generic cost allows, but three lands are left to pay with instead.
+    const gy = Array.from({ length: 6 }, (_, k) => give(s, 0, creature(`G${k}`, 1, 1), 'graveyard'));
+    const dig = give(s, 0, card('Dig Through Time'));
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === dig));
+    const stop = () => legalActions(s).some((a) => a.type === 'UpToChoice' && a.id === undefined);
+    for (const id of gy.slice(3)) {
+      expect(stop()).toBe(false);
+      s = act(s, { type: 'UpToChoice', id });
+    }
+    // Three exiled: the three untapped lands pay for the others.
+    expect(stop()).toBe(true);
+    s = none(s);
+    expect(s.players[0]!.exile.sort()).toEqual(gy.slice(3).sort());
+    expect(s.players[0]!.graveyard.filter((id) => id !== dig)).toEqual(gy.slice(0, 3));
+    expect(s.players[0]!.battlefield.every((id) => s.objects[id]!.tapped)).toBe(true);
+    // Without spare mana there is nothing to decide.
+    let t = blankGame();
+    giveLands(t, 0, ['U', 'U']);
+    const all = Array.from({ length: 6 }, (_, k) => give(t, 0, creature(`G${k}`, 1, 1), 'graveyard'));
+    const dig2 = give(t, 0, card('Dig Through Time'));
+    t = act(t, find(t, (a) => a.type === 'Cast' && a.id === dig2));
+    expect(t.players[0]!.exile.sort()).toEqual(all.sort());
+  });
+
+  it('delve: a spell cast for free exiles nothing', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U', 'U', 'U', 'U', 'U', 'U', 'U']);
+    const gy = Array.from({ length: 6 }, (_, k) => give(s, 0, creature(`G${k}`, 1, 1), 'graveyard'));
+    const dig = give(s, 0, card('Dig Through Time'), 'graveyard');
+    s = castIt(s, give(s, 0, free('Torrential Gearhulk')));
+    if (s.targetAsks.length) s = until(act(s, legalActions(s)[0]!));
+    expect(ask(s).goal).toBe('freeCast');
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === dig));
+    expect(s.upToAsks.some((a) => a.goal === 'delve')).toBe(false);
+    expect(s.players[0]!.graveyard).toEqual(gy);
+    expect(s.players[0]!.battlefield.some((id) => s.objects[id]!.tapped)).toBe(false);
+  });
+
+  it('bots use The Warring Triad and Cmdr. Troi in the end step before their turn', () => {
+    for (const name of ['The Warring Triad', 'Cmdr. Troi, Outgoing Empath']) {
+      let s = blankGame();
+      const id = give(s, 1, card(name), 'battlefield', { ready: true });
+      const bolt = give(s, 0, card('Lightning Bolt'));
+      const bot = makeBot(1, 5);
+      for (let i = 0; i < 60 && !s.upToAsks.length && s.active === 0; i++) s = act(s, bot(s, legalActions(s).filter((a) => !(a.type === 'Cast' && a.id === bolt))));
+      expect(s.window).toBe('end');
+      expect(s.objects[id]!.tapped).toBe(true);
+      // Seat 0 (the first with the weakest board, or the active player) answers.
+      expect(ask(s)).toMatchObject({ player: name.startsWith('Cmdr') ? 0 : ask(s).player, goal: name.startsWith('Cmdr') ? 'freePick' : 'triadColor' });
+    }
   });
 
   it('gift: the opponent who draws', () => {

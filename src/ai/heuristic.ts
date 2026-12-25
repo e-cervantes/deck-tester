@@ -170,7 +170,9 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
 
 /**
  * A priority window with an empty stack: pass, except at the end step of the player just before this bot,
- * where it casts a flash creature or an instant that draws cards (mana it would otherwise not use this round).
+ * where it casts a flash creature or an instant that draws cards (mana it would otherwise not use this round), or
+ * uses an ability that would go to waste: Cmdr. Troi's offer (a spell to copy or a card), or The Warring Triad's
+ * milled card while it needs eight in the graveyard (the mana goes to the opponent with the weakest board).
  */
 function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const pass = actions.find((a) => a.type === 'PassPriority') as Action;
@@ -181,6 +183,14 @@ function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel):
   let best: Action = pass;
   let bestScore = 0;
   for (const a of actions) {
+    if (a.type === 'Activate') {
+      const score = scoreWindowAbility(s, a, me);
+      if (score > bestScore) {
+        bestScore = score;
+        best = a;
+      }
+      continue;
+    }
     if (a.type !== 'Cast') continue;
     const k = kindOf(obj(s, a.id).def);
     if (k !== 'creature' && k !== 'draw') continue;
@@ -191,6 +201,16 @@ function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel):
     }
   }
   return best;
+}
+
+function scoreWindowAbility(s: GameState, a: Extract<Action, { type: 'Activate' }>, me: number): number {
+  const eff = obj(s, a.id).def.activated?.[a.ability]?.effects ?? [];
+  if (eff.some((e) => e.k === 'troi')) return 3;
+  if (!eff.some((e) => e.k === 'triadMana') || a.target?.t !== 'player') return -1;
+  const p = s.players[me] as Player;
+  if (p.graveyard.length >= 8 || p.library.length <= 20) return -1;
+  // Less than any spell worth casting, more than passing.
+  return 0.5 / (1 + creaturesOf(s, a.target.id).reduce((n, c) => n + Math.max(0, creatureValue(s, c)), 0));
 }
 
 // ---------------------------------------------------------------------------

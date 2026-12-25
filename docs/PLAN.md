@@ -767,4 +767,11 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Bugs found on the way:** "whenever an Equipment / Aura / Forest enters" never triggered (Puresteel Paladin). Bots always declined targeted "you may" triggers that take nothing from them (Sun Titan, Torrential Gearhulk); now declining comes first only when the effect takes away your own permanent (`LOSES_TARGET`).
 - Bots still take the engine's pick, which is the first action offered.
 - Tests: `tests/engine/choices2.test.ts`, and one phone test per kind of choice in `tests/e2e/choices.e2e.ts`, whose saved games are listed in `tests/e2e/choice-cases.ts` (accept, and decline where the rules allow it).
-- Not reachable on the phone: The Warring Triad's colour and Cmdr. Troi's free spell are asked of an opponent, and bots never use those abilities on you. Scenario tests cover them.
+- The Warring Triad's colour and Cmdr. Troi's free spell are asked of an opponent. Bots use both since Round 59.
+
+## Round 59 – Delve's number, bots that ask you, and phone tests for the older choices (claude-todo.md item 28)
+
+- **Delve:** you choose how many cards to exile as well as which. The sheet says how much mana you pay for the rest and stays closed to a number your lands can't cover (`PendingUpTo.costFor`, `delveFits`). A spell cast for free no longer exiles cards for delve.
+- **Bots** use Cmdr. Troi and, while their graveyard has fewer than eight cards, The Warring Triad in the end step before their own turn (`scoreWindowAbility` in `src/ai/heuristic.ts`), so you answer their questions.
+- **Screens fixed:** the top card of your library is shown beside your hand when you may play it, and the cast button names the creature you sacrifice (Rite of Oblivion).
+- **Tests:** `ACTION_CASES` in `tests/e2e/choice-cases.ts` holds saved games for the ways to play a card (kicker, X, flashback, foretell, omens, crew and more), discards, scry and surveil, and optional targets.

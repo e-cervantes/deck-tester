@@ -857,6 +857,8 @@ describe('Counter Blitz batch 4', () => {
     s = castIt(s, pl);
     for (let n = 0; n < 10 && !s.upToAsks.length; n++) s = act(s, { type: 'PassPriority' });
     expect(s.upToAsks.map((a) => a.player)).toEqual([0, 1]);
+    // Keeping none isn't an option.
+    expect(legalActions(s)).toEqual([{ type: 'UpToChoice', id: mine }]);
     s = resolveAll(s);
     expect(s.players[0]!.battlefield).toContain(mine);
     expect(s.players[1]!.battlefield).toContain(foeBig);

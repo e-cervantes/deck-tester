@@ -2409,6 +2409,8 @@ export interface PendingUpTo {
   seats?: number[];
   /** 'payX': the colour X is paid in (Leyline Tyrant). */
   xColor?: Color;
+  /** 'cards' (delve): the spell being paid for (mana with a spending limit may still pay for it). */
+  costFor?: number;
   /** 'cards' (convoke): the coloured mana the chosen creatures must be able to pay. */
   pips?: Color[];
   /** 'may': the effects skipped when the answer is no (default: only the one that asks). */
