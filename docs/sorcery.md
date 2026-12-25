@@ -9,14 +9,14 @@ Every unique mechanic on the 140 sorceries of the fully supported precons, who m
 | Cards | 140 |
 | Unique mechanics | 140 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 63 |
-| … with a seeded phone test | 63 |
+| Mechanics with a player choice | 62 |
+| … with a seeded phone test | 62 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 54 |
-| Cards reached by the soaks | 40 |
+| Cards reached by the soaks | 42 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.83.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.84.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -27,7 +27,6 @@ None.
 Other differences from the printed card found on the way (rules, not choices):
 
 - **Painful Truths**: Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first.
-- **Sevinne's Reclamation**: Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants.
 
 ## 2. Choices with no seeded phone test
 
@@ -63,7 +62,7 @@ None.
 | `sacToCast` | An additional cost: sacrifice a creature that matches (Ultimate Nullification). | creature to sacrifice on the cast screen | Rite of Oblivion; Ultimate Nullification | Rite of Oblivion (sacToCast), Ultimate Nullification (sacToCast) | — |
 | `selfReduce` | This spell costs {n} less for each thing counted. | — | Blasphemous Act; Furygale Flocking; Own the Day; Thoughtcast; Vanquish the Horde (+1) | — | 2 of 6 cards |
 | `strive` | Strive: this much more mana for each target beyond the first; X is the number of targets (Twinflame). | how many targets on the cast screen, then each further target | Twinflame | Twinflame (strive) | 1 of 1 cards |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Aether Gale; Ancestral Communion; Cemetery Recruitment; Chandra's Ignition; Clan Defiance (+33) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 12 of 38 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Aether Gale; Ancestral Communion; Cemetery Recruitment; Chandra's Ignition; Clan Defiance (+33) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 13 of 38 cards |
 | `uncounterable` | Can't be countered. | — | Supreme Verdict | — | — |
 | `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Clan Defiance; Exsanguinate; Martial Coup; Nova Flame; Primal Might (+4) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 5 of 9 cards |
 | `xLife` | As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. | X, paid as life, on the cast screen | Toxic Deluge | Toxic Deluge (xLife) | 1 of 1 cards |
@@ -96,7 +95,7 @@ None.
 | `destroyPermanents` | destroy all matching permanents. Destroy all permanents matching the filter. | — | Pest Control | — | — |
 | `discard` | discard 2 | discard choice | Faithless Looting | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | 1 of 1 cards |
 | `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Hit the Mother Lode | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | — |
-| `divideDamage` | deal damage equal to your greatest power, divided as you choose. Deal damage equal to your greatest power as the spell was cast, divided as the caster chooses among creatures. | up-to choice | Monstrous Onslaught | Monstrous Onslaught | — |
+| `divideDamage` | deal damage equal to your greatest power, divided as you choose. Deal damage equal to your greatest power as the spell was cast, divided as the caster chooses among creatures. | — | Monstrous Onslaught | Monstrous Onslaught | — |
 | `draw` | Draw cards. | target | Ambition's Cost; Circle of Power; Cut a Deal; Deep Analysis; Dismantling Wave (+15) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 8 of 20 cards |
 | `drawGreatestMv` | draw cards equal to the greatest mana value among permanents you control. The target player (or you) draws cards equal to the greatest mana value among permanents you control. | target | Will of the Temur | — | — |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | target | Hunter's Prowess | — | — |
@@ -137,8 +136,8 @@ None.
 | `predation` | for each opposing creature, make a 4/4 Beast that fights it. For each creature your opponents control, make a 4/4 Beast that fights it. | — | Ezuri's Predation | — | — |
 | `pump` | +1/+0 until end of turn | target | Flame On!; Hunter's Prowess; Primal Might | — | — |
 | `pumpAll` | your creatures gain haste until end of turn | up-to choice | Battle of Wolf 359; Circle of Power; Mutilate; Overwhelming Stampede | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 2 of 4 cards |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Cultivate; Farseek; Kodama's Reach; Migration Path; Nature's Lore (+3) | Ash Barrens landcycling | 3 of 8 cards |
-| `reanimate` | reanimate | target | Defy Death; Reanimate; Sevinne's Reclamation; Unfinished Business | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | 1 of 4 cards |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Cultivate; Farseek; Kodama's Reach; Migration Path; Nature's Lore (+3) | Ash Barrens landcycling | 4 of 8 cards |
+| `reanimate` | reanimate | target | Defy Death; Reanimate; Sevinne's Reclamation; Unfinished Business | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | 2 of 4 cards |
 | `reanimateAll` | return all other matching creature cards from your graveyard to the battlefield. Return all other matching creature cards from your graveyard to the battlefield. | — | The Promise of Kahless | — | — |
 | `reattachGear` | return up to 2 Aura and/or Equipment cards attached to it. Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. | target; up-to choice | Unfinished Business | Unfinished Business (reattach) | — |
 | `reckoning` | each creature deals damage to itself equal to its power. Wave of Reckoning: each creature deals damage to itself equal to its power. | — | Wave of Reckoning | — | — |
@@ -231,8 +230,8 @@ None.
 | Dance with Calamity | `calamity` | — | Dance with Calamity (calamity), Dance with Calamity (castAmong) | — |
 | Day of Judgment | `wrath` | — | — | — |
 | Decimate | `decimate` | — | Decimate (decimate) | — |
-| Deep Analysis | `draw`, `flashback`, `flashbackLife`, `target` | — | Deep Analysis copy badge | Yes |
-| Defy Death | `reanimate`, `target` | — | — | — |
+| Deep Analysis | `draw`, `flashback`, `flashbackLife`, `target` | — | — | Yes |
+| Defy Death | `reanimate`, `target` | — | — | Yes |
 | Dismantling Wave | `cycling`, `destroyArtEnch`, `draw`, `fromHand`, `perOppDestroy` | — | Dismantling Wave (perOppDestroy) | — |
 | Disrupt Decorum | `goadAll` | — | — | — |
 | Echo of Eons | `echoOfEons`, `flashback` | — | — | — |
@@ -262,7 +261,7 @@ None.
 | It's Clobberin' Time! | `bite`, `destroy`, `modes`, `rebound`, `target` | — | It's Clobberin' Time! (freeCast) | Yes |
 | Join the Collective | `joinCollective` | — | — | — |
 | Kindred Dominance | `chooseType`, `destroyAll` | — | — | Yes |
-| Kodama's Reach | `ramp` | — | — | — |
+| Kodama's Reach | `ramp` | — | — | Yes |
 | Legions to Ashes | `exileSameName`, `target` | — | — | Yes |
 | Lingering Souls | `flashback`, `token` | — | Lingering Souls (flashback) | Yes |
 | Mana Geyser | `ritual` | — | — | — |
@@ -283,7 +282,7 @@ None.
 | Ponder | `draw`, `ponder` | — | Ponder's order | Yes |
 | Primal Might | `fightUpTo`, `pump`, `target`, `xCost` | — | Primal Might (fight), Primal Might (xCost) | — |
 | Promise of Loyalty | `vow` | — | Promise of Loyalty (keep) | — |
-| Quantum Misalignment | `copyToken`, `rebound`, `target` | — | — | — |
+| Quantum Misalignment | `copyToken`, `rebound`, `target` | — | Quantum Misalignment copy badge | — |
 | Raise the Palisade | `palisade` | — | Raise the Palisade (palisade) | — |
 | Rampant Growth | `ramp` | — | — | — |
 | Reanimate | `reanimate`, `target` | — | — | — |

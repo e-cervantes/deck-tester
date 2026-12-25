@@ -275,6 +275,7 @@ function* think(s: GameState, actions: Action[]): Thinking {
   }
   if (s.step === 'main1' || s.step === 'main2') return first.type === 'PlayLand' ? first : yield* pickBest(s, me, mainOptions(s, actions, me, first), T.main);
   if (s.step === 'attackers') return yield* pickBest(s, me, attackOptions(s, actions, me, first), T.attack);
+  if (s.step === 'blockers' && actions.some((a) => a.type === 'Unblock')) return first;
   if (s.step === 'blockers') return yield* pickBest(s, me, options(first, actions.filter((a) => a.type === 'Block' || a.type === 'DoneBlocking')), T.block);
   return first;
 }

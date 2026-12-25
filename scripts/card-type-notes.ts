@@ -19,10 +19,6 @@ export const AUTO: AutoPick[] = [
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
-  { card: "Magma Opus", gap: "You divide the 4 damage as it resolves, not as you cast it." },
-  { card: "Angel of Indemnity", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
-  { card: "Serra Paragon", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
-  { card: "Sevinne's Reclamation", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
 ];
 
 /**
@@ -40,7 +36,7 @@ export const PHONE: { title: string; card: string; keys: string[]; short: string
   { title: "quotes a single free Equip", card: "Hero's Heirloom", keys: ["attach", "target"], short: "Hero's Heirloom Equip" },
   { title: "quotes a single free Equip", card: "Helitrooper", keys: ["equipDiscount"], short: "Helitrooper's free Equip" },
   { title: "distinguishes two ability copies", card: "Mister Fantastic", keys: ["copyTrigger"], short: "Mister Fantastic's copies" },
-  { title: 'confirms the mode of a "choose one" trigger', card: "Parapet Thrasher", keys: ["pickOne", "t:combatDamage"], short: "Parapet Thrasher's mode" },
+  { title: 'confirms the mode of a "choose one" trigger', card: "Atsushi, the Blazing Sky", keys: ["pickOne", "t:dies"], short: "Atsushi's mode" },
   { title: "pays the X the player chose", card: "Flameblast Dragon", keys: ["payXDamage", "t:attacks"], short: "Flameblast Dragon's X" },
   { title: "both Typhoid Mary attack conditions", card: "Typhoid Mary, Fractured", keys: [], short: "Typhoid Mary's text" },
   { title: "pays Sai's cost with the two chosen artifacts", card: "Sai, Master Thopterist", keys: ["sacArtifacts"], short: "Sai's cost" },
@@ -48,9 +44,9 @@ export const PHONE: { title: string; card: string; keys: string[]; short: string
   { title: "sets Pavel Chekov's draws", card: "Pavel Chekov, First Posting", keys: ["chekovAsk"], short: "Chekov's draws" },
   { title: "Tuvok sends a creature attacking you", card: "Tuvok, Chief Tactical Officer", keys: ["reselect"], short: "Tuvok's redirect" },
   { title: "confirms Equip on the selected creature", card: "Behemoth Sledge", keys: ["attach", "target"], short: "Behemoth Sledge Equip" },
-  { title: "marks a spell copy on the stack", card: "Deep Analysis", keys: [], short: "Deep Analysis copy badge" },
+  { title: "marks a spell copy on the stack", card: "Quantum Misalignment", keys: [], short: "Quantum Misalignment copy badge" },
   { title: "its original target", card: "Recurring Insight", keys: [], short: "Recurring Insight copy target" },
-  { title: "hides the chosen card with hideaway", card: "Ram Through", keys: [], short: "Ram Through hidden" },
+  { title: "hides the chosen card with hideaway", card: "Whisperer of the Wilds", keys: [], short: "Whisperer of the Wilds hidden" },
   { title: "sacrifices the chosen one of two creatures tied", card: "Crackling Doom", keys: ["sacrifice"], short: "greatest-power sacrifice" },
   { title: "taps only the chosen Myr", card: "Myr Battlesphere", keys: ["tapMyr", "t:attacks"], short: "Myr Battlesphere" },
   { title: "returns the chosen artifact for Master Transmuter", card: "Master Transmuter", keys: ["returnArtifact"], short: "Master Transmuter cost" },

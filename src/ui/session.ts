@@ -26,7 +26,7 @@ export function configFor(game: Pick<SharedGame, 'seed' | 'decks' | 'mulligan'>,
   return {
     seed: game.seed,
     decks: built.map((b) => b.cards),
-    commanders: built.map((b) => b.commander),
+    commanders: built.map((b) => b.commanders),
     ...(game.mulligan ? { chooseMulligan: [HUMAN] } : {}),
     log: true,
   };
@@ -116,8 +116,9 @@ export class Session {
     // another player's end step, or a combat you attack or defend in, and only with a spell you could cast now.
     if (s.stack.length === 0 && s.window) {
       const inCombat = !!s.combat && (s.active === HUMAN || s.combat.attackers.some((a) => a.target === HUMAN));
-      const stop = (s.window === 'end' && s.active !== HUMAN) || ((s.window === 'attack' || s.window === 'block') && inCombat);
-      if (!stop || !legal.some((a) => a.type === 'Cast')) return legal.find((a) => a.type === 'PassPriority') ?? null;
+      const stop = (s.window === 'end' && s.active !== HUMAN) || ((s.window === 'attack' || s.window === 'block' || s.window === 'firstStrike') && inCombat);
+      // Ninjutsu can be used after blocks; anywhere else the player can set a stop.
+      if (!(stop && legal.some((a) => a.type === 'Cast')) && !(s.window === 'block' && legal.some((a) => a.type === 'Ninjutsu'))) return legal.find((a) => a.type === 'PassPriority') ?? null;
     }
     if (s.stack.length === 0 && s.step === 'blockers' && only(['DoneBlocking'])) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'attackers' && only(['DoneAttacking'])) return legal[0] as Action;

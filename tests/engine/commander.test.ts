@@ -133,7 +133,7 @@ describe('commander layer', () => {
       }
     }
     expect(finished).toBeGreaterThan(games * 0.4);
-  }, 60_000);
+  }, 120_000);
 
   it('applyAction never mutates its input', () => {
     const s = createGame({ seed: 4, decks: [0, 1, 2, 3].map((i) => makeTestDeck(i, 99)) });

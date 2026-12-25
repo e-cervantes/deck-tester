@@ -44,7 +44,8 @@ const effectText = (e: Effect): string => {
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
     case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
     case 'gain': return `gain ${e.n} life`;
-    case 'drain': return `drain ${e.n}`;
+    case 'rule': return e.text;
+    case 'drain': return e.lost ? `each opponent loses ${e.n} life; you gain life equal to the life lost` : `each opponent loses ${e.n} life and you gain ${e.n} life`;
     case 'draw': return `draw ${e.n}`;
     case 'destroy': return 'destroy';
     case 'exile': return 'exile';
@@ -223,6 +224,8 @@ const effectText = (e: Effect): string => {
     case 'mirrorSubject': return 'this may become a copy of it until end of turn, keeping its name';
     case 'manifest': return 'exile it; its controller manifests the top card of their library';
     case 'faceUp': return 'turn it face up';
+    case 'unlock': return `unlock ${e.name}`;
+    case 'meld': return `meld with ${e.with} into ${e.into.name}`;
         case 'goad': return 'goad it (it attacks each combat, someone other than you if able, until your next turn)';
     case 'supportUpTo': return `a +1/+1 counter on each of up to ${e.count} ${e.other ? 'other ' : ''}${e.own ? 'creatures you control' : 'creatures'}`;
     case 'shieldUpTo': return `a shield counter on each of up to ${e.count} creatures`;

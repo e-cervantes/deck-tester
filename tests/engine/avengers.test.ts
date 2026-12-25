@@ -329,6 +329,9 @@ describe('Avengers Assemble: spells', () => {
     for (let k = 0; k < 3; k++) give(s, 0, creature(`L${k}`, 1, 1), 'library');
     const hand = s.players[0]!.hand.length;
     s = untilTurnOf(s, 1);
+    // Both are triggered abilities of that upkeep.
+    expect(s.stack.map((i) => i.sourceName)).toEqual(['Arcane Denial', 'Arcane Denial']);
+    while (!s.upToAsks.length) s = act(s, { type: 'PassPriority' });
     expect(s.upToAsks[0]).toMatchObject({ player: 0, goal: 'drawUpTo' });
     // Drawing one of the two is allowed; the engine's pick is both.
     expect(act(s, { type: 'UpToChoice', x: 1 }).players[0]!.hand.length).toBe(hand + 1);

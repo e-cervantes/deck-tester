@@ -195,6 +195,7 @@ describe('Klingon Fury', () => {
     const wall = give(s, 1, creature('Wall', 1, 1), 'battlefield');
     const helper = give(s, 1, creature('Wall Two', 1, 1), 'battlefield');
     s = attack(s, [drone], 1, [[wall, drone], [helper, drone]]);
+    s = resolveAll(s);
     // Each blocker got -1/-1 and died before damage.
     expect(s.players[1]!.graveyard).toContain(wall);
   });
@@ -258,18 +259,20 @@ describe('Landing Party', () => {
     let s = blankGame();
     const sulu = give(s, 0, card('Lieutenant Hikaru Sulu'), 'battlefield');
     s = act(s, { type: 'PassMain' });
-    s = settle(act(s, { type: 'Attack', id: sulu, target: 1 }));
+    s = act(s, { type: 'Attack', id: sulu, target: 1 });
+    expect(s.stack).toHaveLength(0);
+    s = settle(act(s, { type: 'DoneAttacking' }));
     // The top card was a land (filler library): it went to the hand.
     expect(s.players[0]!.hand.length).toBe(1);
   });
 
-  it('Scute Swarm stops copying itself at 32', () => {
+  it('Scute Swarm stops copying itself at 100', () => {
     let s = blankGame();
     giveLands(s, 0, ['G', 'G', 'G', 'G', 'G', 'G']);
-    for (let k = 0; k < 32; k++) give(s, 0, card('Scute Swarm'), 'battlefield');
+    for (let k = 0; k < 100; k++) give(s, 0, card('Scute Swarm'), 'battlefield');
     const land = give(s, 0, lib['Forest'] ?? creature('x', 0, 0), 'hand');
     s = settle(act(s, find(s, (a) => a.type === 'PlayLand' && a.id === land)));
-    expect(named(s, 0, 'Scute Swarm')).toHaveLength(32);
+    expect(named(s, 0, 'Scute Swarm')).toHaveLength(100);
   });
 });
 

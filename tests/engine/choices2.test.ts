@@ -158,6 +158,10 @@ describe('"you may" is asked', () => {
     for (let k = 0; k < 4; k++) {
       s = castIt(s, give(s, 0, artifact(`Rock${k}`, 0)));
       while (s.upToAsks.length) {
+        if (ask(s).goal === 'triggerOrder') {
+          s = yes(s);
+          continue;
+        }
         const e = ask(s).resume!.item.ability.effects[0]!.k;
         if (e === 'fantasticar') {
           expect(yes(s).players[0]!.battlefield).not.toContain(car);

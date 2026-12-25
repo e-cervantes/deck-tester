@@ -4,7 +4,7 @@ import { makeTestCommander, makeTestDeck, runGame, type CardDef, type GameConfig
 
 export interface PodDeck {
   name: string;
-  commander: CardDef;
+  commander: CardDef | CardDef[];
   cards: CardDef[];
   /** Bot level driving this deck: 0 random, 1 heuristic, 2 threat-aware, 3 lookahead. */
   level: BotLevel;
@@ -84,7 +84,7 @@ export function podFromData(ids: string[], levels: BotLevel[], lib: CardLibrary,
     const entry = decks.find((d) => d.id === id);
     if (!entry) throw new Error(`Unknown deck "${id}". Use --list to see ids.`);
     const b = buildDeck(entry, lib);
-    return { name: entry.name, commander: b.commander, cards: b.cards, level: levels[i % levels.length] as BotLevel };
+    return { name: entry.name, commander: b.commanders, cards: b.cards, level: levels[i % levels.length] as BotLevel };
   });
 }
 

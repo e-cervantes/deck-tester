@@ -198,6 +198,27 @@ describe('phone: choices the player makes', () => {
       } else if (ask.what === 'vote') {
         await g.page.getByTestId('vote-free').tap();
         await g.saved([{ type: 'UpToChoice', x: 1 }]);
+      } else if (ask.goal === 'combatDamage') {
+        // The sheet starts from the engine's division: move all of it to one blocker.
+        const rows = ask.candidates.length;
+        const values = g.page.getByTestId('divide-value');
+        expect(await values.count()).toBe(rows);
+        const plus = g.page.getByTestId('divide-plus');
+        const minus = g.page.getByTestId('divide-minus');
+        const all = async () => (await values.allInnerTexts()).map(Number);
+        expect((await all()).reduce((a: number, b: number) => a + b, 0)).toBe(ask.n);
+        const to = ask.trampleTo === undefined ? rows - 1 : 0;
+        if (ask.trampleTo !== undefined) {
+          // One less than lethal on a blocker: nothing may trample over.
+          await minus.first().tap();
+          expect(await plus.last().isDisabled()).toBe(true);
+          expect(await g.page.getByTestId('divide-done').isDisabled()).toBe(true);
+          await plus.first().tap();
+        }
+        for (let k = 0; k < rows; k++) while (k !== to && (await all())[k]! > 0) await minus.nth(k).tap();
+        while ((await all())[to]! < ask.n) await plus.nth(to).tap();
+        await g.page.getByTestId('divide-done').tap();
+        await g.saved([{ type: 'UpToChoice', id: ask.candidates[to], x: ask.n }]);
       } else if (ask.what === 'divide') {
         // All of it on the last target offered.
         const id = left[left.length - 1];
@@ -371,7 +392,7 @@ describe('phone: other choices the player makes', () => {
 
 describe('phone: copying a legendary creature you control', () => {
   it('warns that only one can stay, then lets you choose the copy or the original (Cursed Mirror)', async () => {
-    const c = { deck: 'MultiverseReforged_FRC', seed: 35, actions: 830 };
+    const c = { deck: 'MultiverseReforged_FRC', seed: 3003, actions: 341 };
     const session = seeded(c);
     const ask = session.state.upToAsks[0]!;
     const model = ask.candidates.find((id) => copyClash(session.state, ask, id));
@@ -403,5 +424,39 @@ describe('phone: copying a legendary creature you control', () => {
       await g.saved([{ type: 'UpToChoice', id: model }, { type: 'UpToChoice', id: keep }]);
       await g.done();
     }
+  });
+});
+
+describe('phone: combat steps', () => {
+  it('asks for a second blocker for menace, or takes the block back', async () => {
+    const c = { deck: 'WretchedRanks_FDC', seed: 10, actions: 264 };
+    const session = seeded(c);
+    const legal = session.legal();
+    const back = legal.find((a) => a.type === 'Unblock');
+    const join = legal.find((a) => a.type === 'Block');
+    if (!back || !join || legal.some((a) => a.type === 'DoneBlocking')) throw new Error(`seed ${c.seed}, action ${c.actions} has no lone blocker on an attacker with menace`);
+    const save = JSON.stringify(session.toShared());
+    const g = await open(save);
+    expect(await g.page.getByTestId('lone-block').innerText()).toContain('has menace: add a second blocker');
+    await g.page.getByTestId('primary-unblock').tap();
+    await g.saved([back as unknown as Record<string, unknown>]);
+    await g.done();
+    const two = await open(save);
+    await tapCard(two.page, session, join.type === 'Block' ? join.blocker : -1);
+    await two.page.getByRole('dialog').getByRole('button', { name: /^Block / }).first().tap();
+    await two.saved([{ type: 'Block', blocker: join.type === 'Block' ? join.blocker : -1 }]);
+    await two.page.getByTestId('lone-block').waitFor({ state: 'detached' });
+    await two.done();
+  });
+
+  it('stops after first-strike damage, before regular damage', async () => {
+    const c = { deck: 'CallingAllAngels_FDC', seed: 27, actions: 404 };
+    const session = seeded(c);
+    if (session.state.window !== 'firstStrike' || session.state.decider !== 0 || session.autoAction()) throw new Error(`seed ${c.seed}, action ${c.actions} is not after first-strike damage`);
+    const g = await open(JSON.stringify(session.toShared()));
+    expect(await g.page.getByTestId('priority-window').innerText()).toContain('First-strike damage');
+    await g.page.getByTestId('primary').tap();
+    await g.saved([{ type: 'PassPriority' }]);
+    await g.done();
   });
 });

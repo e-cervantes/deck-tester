@@ -1,4 +1,4 @@
-import { creatureStats, isCreature, namedCounters, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
+import { creatureStats, isCreature, namedCounters, type CardDef, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
 import { abilityText, costText } from './describe';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
@@ -129,6 +129,7 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   tokenModel: 'You may choose a token you control. Each other token you control becomes a copy of it.',
   castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
   plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
+  auraHost: 'This Aura enters the battlefield without being cast: choose what it enchants.',
   handBottom: 'Choose a card from your hand to put on the bottom of your library.',
   urPick: 'You may cast one of the cards this player milled without paying its mana cost.',
   fofSplit: 'Choose the cards of the first pile. The others are the second pile. The caster puts one pile into their hand and the other into their graveyard.',
@@ -203,9 +204,16 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
     case 'jacePay': return { text: "Pay {2}? If you don't, your creatures can't attack that player's Jaces this turn.", yes: 'Pay {2}', no: "Don't pay" };
+    case 'commandZone': return { text: `Put your commander into the command zone? Otherwise it stays in ${ask.zone === 'exile' ? 'exile' : `your ${ask.zone ?? 'graveyard'}`}.`, yes: 'Command zone', no: 'Leave it there' };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
+}
+
+/** A seat's commanders: two for a deck with partners. */
+export function commandersOf(commanders: (CardDef | CardDef[] | undefined)[] | undefined, seat: number): CardDef[] {
+  const c = commanders?.[seat];
+  return c ? (Array.isArray(c) ? c : [c]) : [];
 }
 
 /** The question a 'name' ask puts, by its goal. */
@@ -231,6 +239,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'counterKind': return 'Choose the kind of counter to remove.';
     case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';
+    case 'triggerOrder': return 'These abilities of yours triggered at the same time. Choose the order in which they resolve.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }

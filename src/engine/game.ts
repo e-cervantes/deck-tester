@@ -31,6 +31,7 @@ import {
   type UpToGoal,
   type PickKind,
   type PendingTrigger,
+  type RuleTrigger,
   type Player,
   type StackItem,
   type Target,
@@ -536,7 +537,7 @@ function condOk(s: GameState, controller: number, c: NonNullable<Trigger['cond']
   if (c.attackers !== undefined && (s.combat?.attackers.length ?? 0) < c.attackers) return false;
   if (c.attackerSubtype && !s.combat?.attackers.some((a) => subs(obj(s, a.id)).includes(c.attackerSubtype as string))) return false;
   if (c.attackerMatch && !s.combat?.attackers.some((a) => obj(s, a.id).owner === p.id && matches(s, obj(s, a.id), c.attackerMatch))) return false;
-  if (c.attackersStep && (s.step !== 'attackers' || !s.combat)) return false;
+  if (c.attackersStep && (s.step !== 'attackers' || !s.combat || s.window === 'combat')) return false;
   if (c.thirdDraw && p.drawsThisTurn !== 3) return false;
   if (c.legendaryAttacker && !s.combat?.attackers.some((a) => obj(s, a.id).def.legendary)) return false;
   if (c.oppMoreLands) {
@@ -617,6 +618,12 @@ export function creatureStats(s: GameState, o: GameObject): [power: number, toug
   return [power, toughness];
 }
 
+/** Until end of turn, its base power and toughness are these; the timestamp orders it against Auras and Equipment (613.7). */
+function setTmpBase(s: GameState, o: GameObject, pt: [number, number]): void {
+  o.tmpBase = pt;
+  o.tmpBaseAt = s.nextItemId++;
+}
+
 /** Rough worth of a creature, shared by targeting heuristics and bots. */
 export function creatureValue(s: GameState, o: GameObject): number {
   const [p, t] = creatureStats(s, o);
@@ -660,7 +667,7 @@ export function cloneState(s: GameState): GameState {
     })),
     objects,
     stack: s.stack.map((i) => ({ ...i, target: i.target && { ...i.target } })),
-    pending: s.pending.slice(),
+    pending: s.pending.map((t) => ({ ...t })),
     discards: s.discards.map((d) => ({ ...d })),
     modeAsks: s.modeAsks.slice(),
     sacrifices: s.sacrifices.map((d) => ({ ...d })),
@@ -670,7 +677,7 @@ export function cloneState(s: GameState): GameState {
     searchAsks: s.searchAsks.map((d) => ({ ...d, ...(d.found ? { found: d.found.slice() } : {}) })),
     scryAsks: s.scryAsks.map((d) => ({ ...d, top: d.top.slice(), bottom: d.bottom.slice() })),
     upToAsks: s.upToAsks.map((d) => ({ ...d, chosen: d.chosen.slice() })),
-    mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice() },
+    mulligan: s.mulligan && { ...s.mulligan, seats: s.mulligan.seats.slice(), going: s.mulligan.going.slice() },
     targetAsks: s.targetAsks.slice(),
     combat: s.combat && {
       ...s.combat,
@@ -762,6 +769,33 @@ function hasPlayerHexproof(s: GameState, id: number): boolean {
 }
 
 /** Triggers that a creature attacking causes. */
+/** "If" conditions about how things are now: they must still be true as the ability resolves (603.4). What already happened can't change. */
+const RECHECK = [
+  'anyHandAtMost', 'artifactMv', 'artifactsAtLeast', 'attackMostLife', 'greatestArtifact', 'greatestPower', 'gyArtCreatures', 'gyCreatures', 'hasArtifact', 'hasCreatureWithPower',
+  'lands', 'monarch', 'noMonarch', 'oppMoreCreatures', 'oppMoreLands', 'oppMoreLife', 'plains', 'portalFour', 'subtypeCount', 'totalPower',
+] as const satisfies readonly (keyof NonNullable<Trigger['cond']>)[];
+
+function recheckOf(t: Trigger): NonNullable<Trigger['cond']> | undefined {
+  if (!t.cond) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const k of RECHECK) if (t.cond[k] !== undefined) out[k] = t.cond[k];
+  // Lieutenant ("At the beginning of combat, if you control your commander"); "as long as you control your commander, has ..." is not a condition.
+  if (t.on === 'combatStart' && t.cond.commander) out.commander = true;
+  return Object.keys(out).length ? (out as NonNullable<Trigger['cond']>) : undefined;
+}
+
+/** Whether a trigger's "if" condition still holds as it resolves. */
+function stillTrue(s: GameState, item: StackItem): boolean {
+  const c = item.ability.recheck;
+  if (!c) return true;
+  const src = s.objects[item.source];
+  // The attacker left combat: what it attacked is remembered as it was.
+  if (c.attackMostLife && !s.combat?.attackers.some((a) => a.id === item.source)) return true;
+  return condOk(s, item.controller, c, src);
+}
+
+const KLINGON: CardDef = { id: 'token:Klingon Warrior', name: 'Klingon Warrior', type: 'creature', typeLine: 'Token Creature — Klingon Warrior', cost: { generic: 0 }, power: 2, toughness: 1, colors: ['R'], keywords: ['haste'] };
+
 const ATTACK_TRIGGERS = new Set<TriggerOn>(['attacks', 'attackedYou', 'equippedAttacks', 'creatureAttacks', 'youAttack2', 'otherAttack2', 'youAttack', 'oppAttacksYou', 'goadedAttacks', 'goadedAttackOnce', 'anyAttack', 'attackEnchanted']);
 
 type ZoneName = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'command';
@@ -793,11 +827,12 @@ function queueTrigger(
     source.trigTurn = s.turn;
   }
   if (t.batch && s.pending.some((pt) => pt.source === source.id && pt.ability.effects === t.effects)) return;
+  const recheck = recheckOf(t);
   const pending: PendingTrigger = {
     source: source.id,
     sourceName: source.def.name,
     controller,
-    ability: { target: t.target, effects: t.effects, ...(t.pay ? { pay: t.pay } : {}), ...(t.optional ? { optional: true } : {}), ...(t.mayTarget ? { mayTarget: true } : {}), ...(t.restOnDecline !== undefined ? { restOnDecline: t.restOnDecline } : {}), ...(t.targetFilter ? { targetFilter: t.targetFilter } : {}) },
+    ability: { target: t.target, effects: t.effects, ...(t.pay ? { pay: t.pay } : {}), ...(t.optional ? { optional: true } : {}), ...(t.mayTarget ? { mayTarget: true } : {}), ...(t.restOnDecline !== undefined ? { restOnDecline: t.restOnDecline } : {}), ...(t.targetFilter ? { targetFilter: t.targetFilter } : {}), ...(recheck ? { recheck } : {}) },
   };
   if (preTarget) pending.preTarget = preTarget;
   if (subject !== undefined) pending.subject = subject;
@@ -820,6 +855,16 @@ function queueTrigger(
     if (by.def.veyranDouble && magic) s.pending.push({ ...pending });
   }
 }
+/**
+ * Queue a triggered ability of the rules or of an earlier effect (`runRule`): it uses the stack like any other trigger.
+ * `src` is the card it comes from, if it is still known.
+ */
+function queueRule(s: GameState, controller: number, src: GameObject | undefined, name: string, act: RuleTrigger, text: string, extra: { ids?: number[]; n?: number; seat?: number; kw?: Keyword[] } = {}): void {
+  if (player(s, controller).eliminated) return;
+  const e: Effect = { k: 'rule', do: act, text, ...extra, ...(extra.ids ? { at: extra.ids.map((id) => s.objects[id]?.moves ?? 0) } : {}) };
+  s.pending.push({ source: src?.id ?? -1, sourceName: name, controller, ability: { effects: [e] } });
+}
+
 /** A spell on the stack: a card, or a copy of one (a copy of a spell is a spell too, 707.10). */
 const isSpellItem = (i: StackItem): boolean => i.kind === 'spell' || i.copy?.of === 'spell';
 /** The card face a spell on the stack shows. */
@@ -989,8 +1034,11 @@ function fireOn(
   subject?: GameObject,
   /** The amount the event is about (life gained). */
   amount?: number,
+  /** Only this permanent's triggers (it entered at the same time as the subject). */
+  only?: number,
 ): void {
   for (const id of player(s, controller).battlefield) {
+    if (only !== undefined && id !== only) continue;
     const o = obj(s, id);
     for (const t of o.def.triggers ?? []) {
       if (t.on !== on) continue;
@@ -1062,6 +1110,7 @@ function queueDies(s: GameState, dying: GameObject): void {
       queueTrigger(s, dying, dying.owner, t, undefined, t.effects.some((e) => e.k === 'comeback') ? dying.id : undefined, x);
     }
   }
+  for (const gear of attachmentsOf(s, dying)) for (const t of gear.def.triggers ?? []) if (t.on === 'equippedDies') queueTrigger(s, gear, gear.owner, t, undefined, dying.id);
   for (const p of s.players) {
     if (p.eliminated) continue;
     for (const id of p.battlefield) {
@@ -1087,6 +1136,7 @@ function queueDies(s: GameState, dying: GameObject): void {
  */
 function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack', quietDeath = false): void {
   const o = obj(s, id);
+  o.moves = (o.moves ?? 0) + 1;
   // Cast through Quintorius, Loremaster: the bottom of the library instead of the graveyard.
   const toBottom = !!o.bottomAfter && from === 'stack' && to === 'graveyard';
   if (toBottom) to = 'library';
@@ -1098,8 +1148,13 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   if (to === 'battlefield' && from === 'stack' && o.isToken && o.def.type === 'creature' && o.def.name !== 'Angel' && player(s, o.owner).battlefield.some((x) => obj(s, x).def.divineVisitation)) {
     o.def = { id: 'token:Angel', name: 'Angel', type: 'creature', typeLine: 'Token Creature — Angel', cost: { generic: 0 }, power: 4, toughness: 4, colors: ['W'], keywords: ['flying', 'vigilance'] };
   }
+  if (to === 'battlefield' && o.isToken && o.def.copyFront) {
+    o.frontDef = o.def.copyFront;
+    o.def = { ...o.def, copyFront: undefined };
+  }
   // A modal double-faced spell that doesn't become a permanent: the card has its front face again.
   if (from === 'stack' && to !== 'battlefield' && o.frontDef) frontUp(o);
+  const rightHalf = from === 'stack' && !!o.def.split;
   if (from === 'stack' && o.baseDef && (o.def.omenFace || (o.def.id === 'manifest' && to !== 'battlefield'))) {
     o.def = o.baseDef;
     o.baseDef = undefined;
@@ -1163,7 +1218,6 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     if (o.guarding !== undefined) o.guarding = undefined;
     if (to === 'graveyard' && o.def.type === 'creature' && !quietDeath && !asleep) {
       queueDies(s, o);
-      for (const gear of attachmentsOf(s, o)) for (const t of gear.def.triggers ?? []) if (t.on === 'equippedDies') queueTrigger(s, gear, gear.owner, t, undefined, o.id);
     }
     if (to === 'graveyard' && isArtifact(o.def)) {
       for (const sid of p.battlefield) {
@@ -1184,6 +1238,7 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
     }
     if (o.frontDef) frontUp(o);
     if (o.turnOver) o.turnOver = undefined;
+    if (o.doors) o.doors = undefined;
     o.tapped = false;
     o.damage = 0;
     o.summoningSick = false;
@@ -1270,14 +1325,18 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
       }
     }
   }
+  if (from === 'battlefield' && o.melded !== undefined) {
+    const other = o.melded;
+    o.melded = undefined;
+    const q = s.objects[other] && player(s, obj(s, other).owner);
+    if (q && to !== 'battlefield' && removeIfIn(q.exile, other)) place(s, other, to, 'exile');
+  }
   if (o.isToken && to !== 'battlefield') {
     delete s.objects[id];
     return;
   }
-  // Commanders go to the command zone instead (Command Beacon's move out of it to hand is not replaced).
-  if (o.isCommander && from !== 'command' && (to === 'graveyard' || to === 'exile' || to === 'hand' || to === 'library')) {
-    to = 'command';
-  }
+  // A commander put into a graveyard, exile, hand or library: its owner may put it into the command zone instead (903.9). Asked in sba.
+  if (o.isCommander && from !== 'command' && (to === 'graveyard' || to === 'exile' || to === 'hand' || to === 'library')) s.cmdMoved = [...(s.cmdMoved ?? []).filter((x) => x.id !== id), { id, zone: to }];
   if (toBottom && to === 'library') p.library.unshift(id);
   else p[to].push(id);
   if (to !== 'battlefield') o.bonusCounters = undefined;
@@ -1289,9 +1348,32 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   if (to === 'battlefield') {
     // "Enter as a copy": it becomes the copy first and then enters, so everything below sees the copy (707.5).
     if (askEnterCopy(s, o, o.owner, from)) o.summoningSick = true;
-    else entered(s, o, from);
+    else {
+      if (o.def.room) setDoors(s, o, [from === 'stack' && !!o.wasCast && !rightHalf, from === 'stack' && !!o.wasCast && rightHalf]);
+      if (o.def.daybound && s.dayNight === 'night' && o.def.back && !o.frontDef) backUp(o);
+      entered(s, o, from);
+    }
+    if (from !== 'stack' && (o.def.attach || o.def.enchantOpponent) && o.attachedTo === undefined && o.enchantedPlayer === undefined && onBattlefield(s, o)) auraHost(s, o);
   }
   if (zombieFor) zombieToken(s, zombieFor.id);
+}
+
+/** An Aura put onto the battlefield without being cast enters attached to what its controller chooses (303.4f); the engine's pick is on it at once. */
+function auraHost(s: GameState, o: GameObject): void {
+  const mine = o.owner;
+  const good = !o.def.grants?.cantAttack && !o.def.grants?.cantBlock && !o.def.grants?.loseAll && !o.def.grants?.blank && !o.def.grants?.frozenUnlessMonarch;
+  if (o.def.enchantOpponent) {
+    const foes = s.players.filter((q) => !q.eliminated && q.id !== mine).sort((a, b) => a.life - b.life || a.id - b.id).map((q) => -(q.id + 1));
+    if (!foes.length) return;
+    o.enchantedPlayer = -(foes[0] as number) - 1;
+    if (foes.length > 1) askCards(s, mine, o.def.name, 'auraHost', foes, foes.slice(0, 1), 1, { source: o.id, exact: true });
+    return;
+  }
+  const hosts = battlefieldCreatures(s).filter((c) => c.id !== o.id && !protectedFrom(c, o, s) && (o.def.attach === 'creature' || (o.def.attach === 'ownCreature') === (c.owner === mine)));
+  const order = hosts.sort((a, b) => Number(b.owner === mine) * (good ? 1 : -1) - Number(a.owner === mine) * (good ? 1 : -1) || creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
+  if (!order.length) return;
+  o.attachedTo = (order[0] as GameObject).id;
+  if (order.length > 1) askCards(s, mine, o.def.name, 'auraHost', order.map((c) => c.id), [o.attachedTo], 1, { source: o.id, exact: true });
 }
 
 /** A permanent enters the battlefield: what it enters with, and every ability that sees it enter. */
@@ -1306,6 +1388,7 @@ function entered(s: GameState, o: GameObject, from: ZoneName | 'stack'): void {
   o.summoningSick = true;
   if (o.def.echo) o.echoDue = true;
   o.enteredTurn = s.turn;
+  o.stamp = s.nextItemId++;
   o.damage = 0;
   o.loyalty = o.def.loyalty ?? 0;
   o.loyaltyUsed = false;
@@ -1373,11 +1456,22 @@ function entered(s: GameState, o: GameObject, from: ZoneName | 'stack'): void {
       }
     }
   }
+  tellEntered(s, o, from);
+  // What entered at the same time sees this one enter too (603.6a).
+  for (const x of enteredNow) if (x !== id && s.objects[x] && onBattlefield(s, obj(s, x))) tellEntered(s, o, from, x);
+  enteredNow.push(id);
+}
+
+/** Every permanent's (or only one's) "whenever a ... enters" triggers see `o` enter. */
+function tellEntered(s: GameState, o: GameObject, from: ZoneName | 'stack', only?: number): void {
+  const id = o.id;
+  const awake = o.def.type === 'creature' && !o.dormant;
   if (awake) {
     // "Whenever ~ or another Zombie enters": every player's permanents see every creature enter.
     for (const q of s.players) {
       if (q.eliminated) continue;
       for (const pid of q.battlefield) {
+        if (only !== undefined && pid !== only) continue;
         const src = obj(s, pid);
         for (const t of src.def.triggers ?? []) {
           if (t.on !== 'anyEtb') continue;
@@ -1388,16 +1482,17 @@ function entered(s: GameState, o: GameObject, from: ZoneName | 'stack'): void {
       }
     }
   }
+  const fire = (who: number, on: TriggerOn, exclude?: number) => fireOn(s, who, on, exclude, undefined, o, undefined, only);
   if (o.def.type === 'land') {
-    fireOn(s, o.owner, 'landfall', id, undefined, o);
-    const extra = player(s, o.owner).battlefield.filter((x) => obj(s, x).def.greenwarden).length;
-    for (let k = 0; k < extra; k++) fireOn(s, o.owner, 'landfall', id, undefined, o);
+    fire(o.owner, 'landfall', id);
+    const extra = only !== undefined ? 0 : player(s, o.owner).battlefield.filter((x) => obj(s, x).def.greenwarden).length;
+    for (let k = 0; k < extra; k++) fire(o.owner, 'landfall', id);
   }
-  if (awake) fireOn(s, o.owner, 'creatureEtb', id, undefined, o);
-  if (o.isToken && from === 'stack' && o.def.type === 'creature') fireOn(s, o.owner, 'youCreateToken', undefined, undefined, o);
-  fireOn(s, o.owner, 'permanentEtb', id, undefined, o);
-  if (from === 'graveyard' && o.def.type === 'creature') fireOn(s, o.owner, 'gyEnter', id, undefined, o);
-  if (o.def.type === 'land') for (const q of s.players) if (q.id !== o.owner && !q.eliminated) fireOn(s, q.id, 'oppLandEtb', undefined, undefined, o);
+  if (awake) fire(o.owner, 'creatureEtb', id);
+  if (o.isToken && from === 'stack' && o.def.type === 'creature') fire(o.owner, 'youCreateToken');
+  fire(o.owner, 'permanentEtb', id);
+  if (from === 'graveyard' && o.def.type === 'creature') fire(o.owner, 'gyEnter', id);
+  if (o.def.type === 'land') for (const q of s.players) if (q.id !== o.owner && !q.eliminated) fire(q.id, 'oppLandEtb');
 }
 
 /** The engine's choice of a permanent's mode as it enters (the Siege enchantments, Serra's Emissary's card type). */
@@ -1620,7 +1715,7 @@ function newObject(s: GameState, def: CardDef, owner: number, token = false): Ga
 const LASTING = 1_000_000;
 
 /** Scute Swarm stops copying itself at this many (its copies double on every land). */
-const SCUTE_CAP = 32;
+const SCUTE_CAP = 100;
 
 /**
  * Pavel Chekov: instead of drawing, reveal until a land or nonland card (the engine picks the kind it needs) and take it; the
@@ -1816,6 +1911,16 @@ export function manaAvailable(s: GameState, playerId: number): { total: number; 
 function divideBest(s: GameState, a: PendingUpTo, left: number[], rest: number): Extract<Action, { type: 'UpToChoice' }> {
   const assigned = (id: number) => a.chosen.filter((x) => x === id).length;
   // Never the chooser's own creatures or the chooser, unless nothing else is left.
+  if (a.goal === 'combatDamage') {
+    // Lethal damage to as many blockers as it reaches, the best first; the rest tramples over or goes on the best blocker.
+    const src = obj(s, a.source as number);
+    const all = left.filter((id) => id !== a.trampleTo).map((id) => obj(s, id)).sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id);
+    const due = all.map((o) => ({ o, n: lethalTo(s, o, src) - assigned(o.id) })).filter((x) => x.n > 0);
+    const hit = due.find((x) => x.n <= rest);
+    if (hit) return { type: 'UpToChoice', id: hit.o.id, x: hit.n };
+    if (due[0]) return { type: 'UpToChoice', id: due[0].o.id, x: rest };
+    return { type: 'UpToChoice', id: a.trampleTo ?? (all[0] as GameObject).id, x: rest };
+  }
   const objs = left.filter((id) => id >= 0).map((id) => obj(s, id)).filter((o) => o.owner !== a.player);
   const need = (o: GameObject) => (o.def.type === 'planeswalker' && !o.animated ? o.loyalty : creatureStats(s, o)[1] - o.damage) - assigned(o.id);
   // Those with lethal damage already assigned need no more.
@@ -1825,6 +1930,25 @@ function divideBest(s: GameState, a: PendingUpTo, left: number[], rest: number):
   if (players[0] !== undefined) return { type: 'UpToChoice', id: players[0], x: rest };
   const top = objs.sort((x, y) => creatureValue(s, y) - creatureValue(s, x) || x.id - y.id)[0];
   return { type: 'UpToChoice', id: top ? top.id : (left[0] as number), x: rest };
+}
+
+/** The engine's whole division for a 'divide' ask, target by target: what the sheet starts from. */
+export function suggestDivision(s: GameState, ask: PendingUpTo): Record<number, number> {
+  const out: Record<number, number> = {};
+  const a = { ...ask, chosen: [...ask.chosen] };
+  for (let left = a.n - a.chosen.length; left > 0; ) {
+    const pick = divideBest(s, a, upToLeft(s, a), left);
+    const n = Math.min(left, pick.x ?? 1);
+    out[pick.id as number] = (out[pick.id as number] ?? 0) + n;
+    a.chosen.push(...Array.from({ length: n }, () => pick.id as number));
+    left -= n;
+  }
+  return out;
+}
+
+/** Damage that is still lethal to this creature from that source, for the combat damage sheet. */
+export function lethalDamage(s: GameState, target: number, src: number): number {
+  return lethalTo(s, obj(s, target), obj(s, src));
 }
 
 /** Lands this player may play each turn. */
@@ -1889,13 +2013,8 @@ export function attackedThisTurn(s: GameState, o: GameObject): boolean {
 function fight(s: GameState, a: GameObject, b: GameObject): void {
   const ap = Math.max(0, creatureStats(s, a)[0]);
   const bp = Math.max(0, creatureStats(s, b)[0]);
-  // Protection prevents the damage from a creature of the protected colour.
-  const toB = protectedFrom(b, a, s) ? 0 : ap;
-  const toA = protectedFrom(a, b, s) ? 0 : bp;
-  b.damage += toB;
-  a.damage += toA;
-  if (toB > 0 && hasKeyword(a, 'deathtouch')) b.deathtouched = true;
-  if (toA > 0 && hasKeyword(b, 'deathtouch')) a.deathtouched = true;
+  hurtObject(s, b, ap, a.id, a.owner);
+  hurtObject(s, a, bp, b.id, b.owner);
   for (const c of [a, b]) {
     const bonus = player(s, c.owner).battlefield.filter((id) => obj(s, id).def.fightBonus).length;
     if (bonus) c.endCounters = (c.endCounters ?? 0) + 2 * bonus;
@@ -1934,6 +2053,9 @@ function applyCopyMods(def: CardDef, m: CopyMods | undefined): CardDef {
  */
 function copiable(o: GameObject): CardDef {
   if (o.mutated) return o.mutated.def;
+  // A Room is copied with both halves; a double-faced card with both faces, the same one up (707.8a).
+  if (o.doors) return o.baseDef ?? o.def;
+  if (o.frontDef && !o.baseDef) return { ...o.def, copyFront: o.frontDef };
   if (o.def.id === 'manifest') return { ...o.def, id: 'face-down-copy', activated: undefined };
   return o.baseDef && o.def.id !== o.baseDef.id ? o.def : (o.baseDef ?? o.def);
 }
@@ -2107,7 +2229,7 @@ export function undoActions(s: GameState, playerId: number): Action[] {
   if (s.step === 'attackers' && !s.window && s.active === playerId) return c.attackers.filter((a) => !a.taxed).map((a): Action => ({ type: 'Unattack', id: a.id }));
   if (s.step === 'blockers' && s.active !== playerId && c.pendingDefenders[0] === playerId) {
     return c.blocks
-      .filter((b) => !b.taxed && player(s, playerId).battlefield.includes(b.blocker) && !(obj(s, b.blocker).def.triggers ?? []).some((t) => t.on === 'blocks'))
+      .filter((b) => !b.taxed && player(s, playerId).battlefield.includes(b.blocker))
       .map((b): Action => ({ type: 'Unblock', blocker: b.blocker }));
   }
   return [];
@@ -2469,6 +2591,36 @@ function ninjutsuOptions(s: GameState, p: Player): Action[] {
   return out;
 }
 
+/** Phyrexian mana symbols being paid with 2 life each (107.4f), while costs of one action are worked out. */
+let lifePips = 0;
+
+const phyrexianPips = (c: Cost | undefined): number => (c?.phyrexian ? COLORS.reduce((n, x) => n + (c.phyrexian?.[x] ?? 0), 0) : 0);
+
+/** The cost without the Phyrexian symbols paid with life. */
+function lessPhyrexian(cost: Cost): Cost {
+  if (!lifePips || !cost.phyrexian) return cost;
+  const out: Cost = { ...cost };
+  let left = lifePips;
+  for (const c of COLORS) {
+    const n = Math.min(left, cost.phyrexian[c] ?? 0);
+    if (!n) continue;
+    out[c] = (out[c] ?? 0) - n;
+    left -= n;
+  }
+  return out;
+}
+
+/** The same casts or activations with one, two ... Phyrexian symbols paid with life, for the cards that have them. */
+function withLife(s: GameState, p: Player, out: Action[], pips: (a: Action) => number, most: number, list: (to: Action[]) => void): void {
+  for (let k = 1; k <= most && p.life >= 2 * k && !p.sealed; k++) {
+    const more: Action[] = [];
+    lifePips = k;
+    list(more);
+    lifePips = 0;
+    for (const a of more) if ((a.type === 'Cast' || a.type === 'Activate') && pips(a) >= k) out.push({ ...a, phy: k });
+  }
+}
+
 /** Total cost to cast an object, including commander tax. */
 export function castCost(s: GameState, o: GameObject, x = 0): Cost {
   const tax = o.isCommander && player(s, o.owner).command.includes(o.id) ? 2 * o.castCount : 0;
@@ -2496,8 +2648,9 @@ export function castCost(s: GameState, o: GameObject, x = 0): Cost {
   const rs = o.def.reduceIfSubtype;
   if (rs && player(s, o.owner).battlefield.some((id) => subs(obj(s, id)).includes(rs.subtype))) reduce += rs.n;
   if (me.vox?.turn === s.turn && ((me.vox.creature && o.def.type === 'creature' && isArtifact(o.def)) || (me.vox.craft && subtypesOf(o.def).includes('Spacecraft')))) reduce += s.players.filter((q) => !q.eliminated && q.id !== me.id).length;
+  const printed = lessPhyrexian(o.def.cost);
   const generic = Math.max(0, o.def.cost.generic + tax + (o.def.xLife || o.def.strive ? 0 : x * (o.def.xTimes ?? 1)) - reduce);
-  return generic === o.def.cost.generic ? o.def.cost : { ...o.def.cost, generic };
+  return generic === printed.generic ? printed : { ...printed, generic };
 }
 
 /** Largest X the player can pay for right now (0 when the base cost is not payable). */
@@ -2549,12 +2702,12 @@ const typeWarded = (p: Player, src: GameObject | undefined): boolean => !!p.type
 function protectedFrom(o: GameObject, src: GameObject | undefined, s?: GameState): boolean {
   if (!src) return false;
   const pr = [...(o.def.protection ?? []), ...(o.tmpProtection ?? [])];
-  if (pr.length && (src.def.colors ?? []).some((c) => pr.includes(c))) return true;
+  if (pr.length && colorsOf(src.def).some((c) => pr.includes(c))) return true;
   if (!s || !isCreature(o)) return false;
   if (typeWarded(player(s, o.owner), src)) return true;
   for (const a of attachmentsOf(s, o)) {
     const g = a.def.grants?.protection;
-    if (g && (src.def.colors ?? []).some((c) => g.includes(c))) return true;
+    if (g && colorsOf(src.def).some((c) => g.includes(c))) return true;
   }
   return false;
 }
@@ -2612,7 +2765,7 @@ export function enumTargets(s: GameState, spec: TargetSpec, controller: number, 
   // Warded permanents are legal targets (ward is a trigger); with `checkWard`, the ones the controller can't pay for come last.
   let out = rawTargets(s, spec, controller, source, false);
   const src = source !== undefined ? s.objects[source] : undefined;
-  if (src?.def.colors?.length || (src && s.players.some((p) => p.typeWards))) out = out.filter((t) => (t.t === 'object' ? !protectedFrom(obj(s, t.id), src, s) : t.t !== 'player' || !typeWarded(player(s, t.id), src)));
+  if ((src && colorsOf(src.def).length) || (src && s.players.some((p) => p.typeWards))) out = out.filter((t) => (t.t === 'object' ? !protectedFrom(obj(s, t.id), src, s) : t.t !== 'player' || !typeWarded(player(s, t.id), src)));
   if (filter) out = out.filter((t) => t.t !== 'object' || matches(s, obj(s, t.id), filter, src));
   if (!checkWard) return out;
   const payable = (t: Target) => t.t !== 'object' || wardOk(s, obj(s, t.id), controller);
@@ -2972,7 +3125,8 @@ export function createGame(cfg: GameConfig): GameState {
   };
 
   cfg.decks.forEach((deck, owner) => {
-    const commanderDef = cfg.commanders?.[owner];
+    const given = cfg.commanders?.[owner];
+    const leaders = given ? (Array.isArray(given) ? given : [given]) : [];
     const p: Player = {
       id: owner,
       life: startingLife,
@@ -2993,14 +3147,14 @@ export function createGame(cfg: GameConfig): GameState {
       preventDamageTurn: -1,
       turns: 0,
       damagedBy: [],
-      identity: commanderDef ? identityOf(commanderDef) : [...COLORS],
+      identity: leaders.length ? COLORS.filter((c) => leaders.some((d) => identityOf(d).includes(c))) : [...COLORS],
       commanderDamage: {},
       etbThisTurn: 0,
       dmgTaken: 0,
     };
     for (const def of deck) p.library.push(newObject(s, def, owner).id);
-    if (commanderDef) {
-      const c = newObject(s, commanderDef, owner);
+    for (const def of leaders) {
+      const c = newObject(s, def, owner);
       c.isCommander = true;
       p.command.push(c.id);
     }
@@ -3026,11 +3180,12 @@ export function createGame(cfg: GameConfig): GameState {
   const choosers = s.players.map((p) => p.id).filter((id) => cfg.chooseMulligan?.includes(id));
   if (choosers.length) {
     // The first turn starts once every choosing seat has kept a hand.
-    s.mulligan = { seats: choosers, taken: 0, putBack: 0 };
+    choosers.sort((a, b) => ((a - s.active + s.players.length) % s.players.length) - ((b - s.active + s.players.length) % s.players.length));
+    s.mulligan = { seats: choosers, going: [], taken: 0, putBack: 0 };
     s.decider = choosers[0] as number;
     return s;
   }
-  beginTurn(s, true);
+  beginTurn(s);
   settle(s);
   return s;
 }
@@ -3048,43 +3203,49 @@ function mulliganActions(s: GameState): Action[] {
 function applyMulligan(s: GameState, action: Action): void {
   const m = s.mulligan as NonNullable<GameState['mulligan']>;
   const p = player(s, m.seats[0] as number);
-  const done = () => {
+  // Everyone decides in turn order; then all who take a mulligan take it together, and decide again (103.5).
+  const next = () => {
     m.seats.shift();
-    m.taken = 0;
-    m.putBack = 0;
+    if (!m.seats.length && m.going.length) {
+      m.taken++;
+      for (const id of m.going) {
+        const q = player(s, id);
+        q.library.push(...q.hand);
+        q.hand = [];
+        shuffleInPlace(q.library, () => rand(s));
+        for (let i = 0; i < 7; i++) draw(s, q);
+      }
+      s.pending = [];
+      m.seats = m.going;
+      m.going = [];
+    }
     if (m.seats.length) {
       s.decider = m.seats[0] as number;
       return;
     }
     s.mulligan = null;
-    beginTurn(s, true);
+    beginTurn(s);
     settle(s);
   };
   if (action.type === 'Mulligan') {
-    m.taken++;
-    p.library.push(...p.hand);
-    p.hand = [];
-    shuffleInPlace(p.library, () => rand(s));
-    for (let i = 0; i < 7; i++) draw(s, p);
-    s.pending = [];
-    log(s, `P${p.id} mulligans (${m.taken})`);
+    m.going = [...m.going, p.id];
+    log(s, `P${p.id} mulligans (${m.taken + 1})`);
+    next();
   } else if (action.type === 'Keep') {
     // One free mulligan; after that, one card goes back for each further mulligan.
     m.putBack = Math.max(0, m.taken - 1);
-    log(s, `P${p.id} keeps${m.putBack ? `, putting ${m.putBack} back` : ''}`);
-    if (m.putBack === 0) done();
+    log(s, `P${p.id} keeps${m.putBack ? `, putting ${m.putBack} on the bottom` : ''}`);
+    if (m.putBack === 0) next();
   } else if (action.type === 'PutBack') {
+    // To the bottom of the library, in the order they are put there.
     removeFrom(p.hand, action.id);
-    p.library.push(action.id);
+    p.library.unshift(action.id);
     m.putBack--;
-    if (m.putBack === 0) {
-      shuffleInPlace(p.library, () => rand(s));
-      done();
-    }
+    if (m.putBack === 0) next();
   }
 }
 
-function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
+function beginTurn(s: GameState): void {
   const p = player(s, s.active);
   s.step = 'main1';
   s.decider = s.active;
@@ -3093,16 +3254,19 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
   p.landsPlayed = 0;
   for (const q of s.players) q.moreLands = undefined;
   phaseIn(s, p);
+  // Day and night check what the last turn's player cast (731.2a), before the untap step's untapping.
+  if (s.dayNight === 'day' && s.castLastTurn === 0) setDayNight(s, 'night');
+  else if (s.dayNight === 'night' && (s.castLastTurn ?? 0) >= 2) setDayNight(s, 'day');
   if (p.sealed) p.sealed = undefined;
   // Unwinding Clock: other players' artifacts untap during this untap step too.
   for (const q of s.players) {
     if (q.eliminated || q.id === p.id || !q.battlefield.some((id) => obj(s, id).def.unwinding)) continue;
-    for (const id of q.battlefield) if (isArtifact(obj(s, id).def)) obj(s, id).tapped = false;
+    for (const id of q.battlefield) if (isArtifact(obj(s, id).def)) untap(s, obj(s, id));
   }
   // Drumbellower: your creatures untap during each other player's untap step.
   for (const q of s.players) {
     if (q.eliminated || q.id === p.id || !q.battlefield.some((id) => obj(s, id).def.untapsOwnCreatures && !obj(s, id).blank)) continue;
-    for (const id of q.battlefield) if (isCreature(obj(s, id))) obj(s, id).tapped = false;
+    for (const id of q.battlefield) if (isCreature(obj(s, id))) untap(s, obj(s, id));
   }
   if (p.attackedSince !== undefined) p.attackedSince = undefined;
   if (p.lumpkin?.turn !== undefined && p.lumpkin.turn < s.turn) p.lumpkin = undefined;
@@ -3129,45 +3293,38 @@ function beginTurn(s: GameState, firstTurnOfGame: boolean): void {
   }
   for (const id of p.battlefield) {
     const o = obj(s, id);
-    const wasTapped = o.tapped;
     if (o.exerted) o.exerted = undefined;
-    else if (o.stun > 0 && o.tapped) o.stun--;
-    else if (!frozen.has(id)) o.tapped = false;
-    if (wasTapped && !o.tapped) for (const t of o.def.triggers ?? []) if (t.on === 'untaps') queueTrigger(s, o, p.id, t);
+    else if (!frozen.has(id)) untap(s, o);
     o.summoningSick = false;
     o.loyaltyUsed = false;
   }
-  s.firstTurn = firstTurnOfGame || undefined;
   log(s, 'begins turn');
   // Upkeep: suspend, rebound and "at the beginning of your upkeep" triggers, then a priority window.
   // Suspend: a time counter comes off each suspended card; with the last one, it is cast free.
-  if (p.suspended?.length) {
-    const ready: number[] = [];
-    p.suspended = p.suspended.filter((x) => p.exile.includes(x.id)).map((x) => ({ id: x.id, time: x.time - 1 }));
-    for (const x of p.suspended) if (x.time <= 0) ready.push(x.id);
-    p.suspended = p.suspended.filter((x) => x.time > 0);
-    if (!p.suspended.length) p.suspended = undefined;
-    for (const id of ready) askFreeCast(s, p, id, 'Last time counter removed', { no: 'exile', haste: true });
-  }
+  p.suspended = p.suspended?.filter((x) => p.exile.includes(x.id));
+  if (!p.suspended?.length) p.suspended = undefined;
+  for (const x of p.suspended ?? []) queueRule(s, p.id, obj(s, x.id), obj(s, x.id).def.name, 'suspendTick', 'suspend: remove a time counter', { ids: [x.id] });
   // Rebound: cast again from exile, free.
-  {
-    const ap = player(s, s.active);
-    for (const id of [...ap.exile]) {
-      const c = obj(s, id);
-      if (!c.rebound) continue;
-      c.rebound = undefined;
-      askFreeCast(s, ap, id, 'Rebound', { no: 'exile' });
-    }
+  for (const id of p.exile) {
+    const c = obj(s, id);
+    if (!c.rebound) continue;
+    c.rebound = undefined;
+    queueRule(s, p.id, c, c.def.name, 'rebound', 'rebound: you may cast it without paying its mana cost', { ids: [id] });
   }
   // Arcane Denial: the cards promised at this upkeep.
   for (const q of s.players) {
     if (q.eliminated || !q.upkeepDraws || q.upkeepDraws.turn > s.turn) continue;
     const { n, may } = q.upkeepDraws;
     q.upkeepDraws = undefined;
-    for (let k = 0; k < n; k++) draw(s, q);
-    if (may) askName(s, q.id, 'Arcane Denial', 'drawUpTo', Array.from({ length: may + 1 }, (_, k) => (k ? `draw ${k} card${k === 1 ? '' : 's'}` : 'draw nothing')), may);
+    if (n) queueRule(s, q.id, undefined, 'Arcane Denial', 'draw', `draw ${n === 1 ? 'a card' : `${n} cards`}`, { n });
+    if (may) queueRule(s, q.id, undefined, 'Arcane Denial', 'upkeepDraws', `draw up to ${may} cards`, { n: may });
   }
-  for (const q of s.players) for (const id of [...q.battlefield]) if (obj(s, id).turnOver) turnOver(s, obj(s, id));
+  for (const q of s.players) for (const id of q.battlefield) {
+    const o = obj(s, id);
+    if (!o.turnOver) continue;
+    o.turnOver = undefined;
+    queueRule(s, q.id, o, o.def.name, 'turnOver', 'transform it', { ids: [id] });
+  }
   // Echo, once, at the first upkeep after it came under your control.
   for (const id of p.battlefield) {
     const o = obj(s, id);
@@ -3220,20 +3377,19 @@ function openWindow(s: GameState, w: NonNullable<GameState['window']>): void {
   s.decider = s.active;
 }
 
-/** The draw step: the turn's draw (none on the first turn of the game), then a priority window. */
+/** The draw step: the turn's draw (nobody skips the first one in a multiplayer game, 103.8c), then a priority window. */
 function drawStep(s: GameState): void {
   const p = player(s, s.active);
-  if (!s.firstTurn) {
+  if (!p.eliminated) {
     drawStepFirst = true;
     draw(s, p);
     drawStepFirst = false;
     // Howling Mine: one more card for each untapped one.
-    for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.howling && !obj(s, id).tapped) draw(s, p);
-    for (const id of p.battlefield) if (obj(s, id).def.immortalSun) draw(s, p);
+    for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.howling && !obj(s, id).tapped) queueRule(s, q.id, obj(s, id), obj(s, id).def.name, 'seatDraws', 'if it is untapped, that player draws a card', { ids: [id], n: 1, seat: p.id });
+    for (const id of p.battlefield) if (obj(s, id).def.immortalSun) queueRule(s, p.id, obj(s, id), obj(s, id).def.name, 'draw', 'draw a card', { n: 1 });
     // Sarkhan's emblem: two more cards each draw step.
-    for (const em of p.emblems ?? []) if (em === 'sarkhan') for (let k = 0; k < 2; k++) draw(s, p);
+    for (const em of p.emblems ?? []) if (em === 'sarkhan') queueRule(s, p.id, undefined, "Sarkhan's emblem", 'draw', 'draw two cards', { n: 2 });
   }
-  s.firstTurn = undefined;
   openWindow(s, 'draw');
 }
 
@@ -3250,6 +3406,23 @@ function firstMainStep(s: GameState): void {
   fireOn(s, s.active, 'firstMain');
 }
 
+/** Every player passed in a main phase with an empty stack: combat, or the end step. */
+function leaveMain(s: GameState): void {
+  if (s.step === 'main1') {
+    beginCombat(s);
+  } else if (s.combatAfterMain === s.turn) {
+    s.combatAfterMain = undefined;
+    if (s.warUntap === s.turn) {
+      s.warUntap = undefined;
+      const ap = player(s, s.active);
+      if (ap.attacked?.turn === s.turn) for (const id of ap.attacked.ids) if (s.objects[id] && onBattlefield(s, obj(s, id))) untap(s, obj(s, id));
+    }
+    beginCombat(s);
+  } else {
+    endTurn(s);
+  }
+}
+
 /** All players passed in a row in an open window: the game moves on to what comes next. */
 function closeWindow(s: GameState): void {
   const w = s.window;
@@ -3259,9 +3432,14 @@ function closeWindow(s: GameState): void {
   if (w === 'upkeep') drawStep(s);
   else if (w === 'draw') firstMainStep(s);
   else if (w === 'attack') toBlockers(s);
-  else if (w === 'end') cleanupStep(s);
-  // 'block': combat damage follows in settle.
+  else if (w === 'end' || w === 'cleanup') cleanupStep(s);
+  else if (w === 'main') leaveMain(s);
+  else if (w === 'endCombat') endCombatPhase(s);
+  // 'combat': attackers are declared; 'block', 'firstStrike' and 'damage': combat goes on in settle.
 }
+
+/** Ninjutsu can be used once blockers are declared, while an unblocked creature attacks. */
+const ninjutsuNow = (s: GameState, p: Player): boolean => p.id === s.active && s.step === 'blockers' && !!s.combat?.blocksDone && ninjutsuOptions(s, p).length > 0;
 
 /** Whether a player could do anything in an open window (cast an instant, use an ability). */
 function canActInWindow(s: GameState, p: Player): boolean {
@@ -3269,6 +3447,7 @@ function canActInWindow(s: GameState, p: Player): boolean {
   addSpells(s, p, out, false);
   if (out.length) return true;
   addActivations(s, p, out, false);
+  if (ninjutsuNow(s, p)) return true;
   // Giving another player mana (The Warring Triad) is no reason to stop every step for: the mana would be gone at once.
   // Its milled card still counts toward the eight that make it a creature, so the end step before your own turn is a stop for it.
   const lastChance = s.window === 'end' && nthAlive(s, 1) === p.id && p.graveyard.length < 8;
@@ -3282,6 +3461,16 @@ function nthAlive(s: GameState, k: number): number {
   return id;
 }
 
+/** No attacking creatures: the declare blockers and combat damage steps are skipped (508.8). */
+function skipToCombatEnd(s: GameState): void {
+  const c = s.combat;
+  if (!c) return;
+  s.step = 'blockers';
+  c.pendingDefenders = [];
+  c.blocksDone = c.blockWindow = c.damageDone = true;
+  c.struck = [];
+}
+
 /** Attackers are declared and their window is over: the defending players block, in turn order. */
 function toBlockers(s: GameState): void {
   const combat = s.combat;
@@ -3293,7 +3482,7 @@ function toBlockers(s: GameState): void {
     idx = (idx + 1) % s.players.length;
     if (targets.has(idx) && !player(s, idx).eliminated) order.push(idx);
   }
-  if (order.length === 0) endCombatPhase(s);
+  if (order.length === 0) skipToCombatEnd(s);
   else {
     combat.pendingDefenders = order;
     s.step = 'blockers';
@@ -3307,7 +3496,7 @@ function celebrate(s: GameState, p: Player): void {
     const o = obj(s, id);
     const c = o.def.celebration;
     if (!c || o.blank || o.tmpBase) continue;
-    o.tmpBase = [c.power, c.toughness];
+    setTmpBase(s, o, [c.power, c.toughness]);
     o.tmpTypes = [c.subtype];
     o.tempKeywords = [...o.tempKeywords, ...c.keywords];
   }
@@ -3449,15 +3638,12 @@ function beginCombat(s: GameState): void {
       }
     }
   }
+  openWindow(s, 'combat');
 }
 
-/** Combat is over: exile Myriad tokens, then an additional combat phase or the second main phase. */
+/** Combat is over: an additional combat phase or the second main phase. */
 function endCombatPhase(s: GameState): void {
   s.combat = null;
-  for (const key in s.objects) {
-    const o = s.objects[key] as GameObject;
-    if (o.exileEnd && player(s, o.owner).battlefield.includes(o.id)) move(s, o.id, 'battlefield', 'exile');
-  }
   if (s.extraCombats > 0 && !player(s, s.active).eliminated) {
     s.extraCombats--;
     beginCombat(s);
@@ -3470,7 +3656,7 @@ function endCombatPhase(s: GameState): void {
 
 function endTurn(s: GameState): void {
   const p = player(s, s.active);
-  if (p.monarch) draw(s, p);
+  if (p.monarch) queueRule(s, p.id, undefined, 'The monarch', 'draw', 'draw a card', { n: 1 });
   // Foe-Razer Regent: counters promised "at the beginning of the next end step".
   for (const q of s.players) {
     for (const id of q.battlefield) {
@@ -3478,62 +3664,29 @@ function endTurn(s: GameState): void {
       if (!o.endCounters) continue;
       const n = o.endCounters;
       o.endCounters = undefined;
-      addCounters(s, o, n, q.id);
+      queueRule(s, q.id, o, o.def.name, 'counters', `put ${n} +1/+1 counters on it`, { ids: [id], n });
     }
   }
-  // "Sacrifice it at the beginning of the next end step" (blitz, Feldon of the Third Path) and "exile it ..." (Reg Barclay).
-  for (const q of s.players) {
-    for (const id of [...q.battlefield]) {
-      const o = obj(s, id);
-      if (o.sacEnd) {
-        fireOn(s, q.id, 'youSacrifice', undefined, undefined, o);
-        log(s, `sacrifices ${o.def.name}`);
-        move(s, id, 'battlefield', 'graveyard');
-      } else if (o.exileStep) move(s, id, 'battlefield', 'exile');
-    }
-  }
+  // "Sacrifice it at the beginning of the next end step" (blitz, Feldon of the Third Path) and "exile it ..." (Reg Barclay);
   // Hellkite Courser: the commander goes back to the command zone.
   for (const q of s.players) {
-    for (const id of [...q.battlefield]) {
+    for (const id of q.battlefield) {
       const o = obj(s, id);
-      if (!o.commandEnd) continue;
-      o.commandEnd = undefined;
-      move(s, id, 'battlefield', 'command');
-      log(s, `${o.def.name} returns to the command zone`);
+      if (o.sacEnd) queueRule(s, q.id, o, o.def.name, 'sacrifice', 'sacrifice it', { ids: [id] });
+      else if (o.exileStep) queueRule(s, q.id, o, o.def.name, 'exile', 'exile it', { ids: [id] });
+      if (o.commandEnd) queueRule(s, q.id, o, o.def.name, 'toCommand', 'return it to the command zone', { ids: [id] });
+      o.sacEnd = o.exileStep = o.commandEnd = undefined;
     }
   }
   // Sarkhan's emblem: discard your hand at your end step.
-  if (p.emblems?.includes('sarkhan') && p.hand.length) {
-    const n = p.hand.length;
-    const tossed = [...p.hand];
-    for (const id of tossed) {
-      removeFrom(p.hand, id);
-      place(s, id, 'graveyard', 'hand');
-    }
-    log(s, `discards ${n} card${n === 1 ? '' : 's'} (Sarkhan's emblem)`);
-    discarded(s, p, tossed);
-  }
+  if (p.emblems?.includes('sarkhan')) queueRule(s, p.id, undefined, "Sarkhan's emblem", 'discardHand', 'discard your hand');
   fireOn(s, p.id, 'endStep');
   // U.S.S. Farragut: the creature goes to the bottom of its owner's library, and its controller draws.
-  if (s.bottoms?.length) {
-    const down = s.bottoms;
-    s.bottoms = undefined;
-    for (const id of down) {
-      const o = s.objects[id];
-      if (!o || !onBattlefield(s, o)) continue;
-      const ctl = player(s, o.owner);
-      const tok = o.isToken;
-      move(s, id, 'battlefield', 'library');
-      if (!tok && s.objects[id]) {
-        const q = player(s, obj(s, id).owner);
-        if (q.library[q.library.length - 1] === id) {
-          q.library.pop();
-          q.library.unshift(id);
-        }
-      }
-      draw(s, ctl);
-    }
+  for (const id of s.bottoms ?? []) {
+    const o = s.objects[id];
+    if (o && onBattlefield(s, o)) queueRule(s, o.owner, o, o.def.name, 'toBottom', "put it on the bottom of its owner's library; its controller draws a card", { ids: [id] });
   }
+  s.bottoms = undefined;
   // Synthetic Destiny: "at the beginning of the next end step, reveal cards ...".
   for (const q of s.players) {
     if (!q.polymorphs) continue;
@@ -3545,41 +3698,22 @@ function endTurn(s: GameState): void {
     q.polymorphs = undefined;
   }
   // Avacyn, Angel of Horror: her player's dead creatures come back under their control.
-  if (s.comebacks?.length) {
-    const back = s.comebacks;
-    s.comebacks = undefined;
-    for (const { id, to } of back) {
-      const o = s.objects[id];
-      if (o && !player(s, to).eliminated && player(s, o.owner).graveyard.includes(id)) putUnder(s, id, 'graveyard', to);
-    }
-  }
-  // Flickered cards come back (Temporal Tribulation, Chief Kyle, Balance of Terror, The Guardian of Forever).
-  if (s.returns?.length) {
-    const back = s.returns;
+  for (const { id, to } of s.comebacks ?? []) if (s.objects[id]) queueRule(s, to, obj(s, id), obj(s, id).def.name, 'returnTo', 'return it to the battlefield under your control', { ids: [id] });
+  s.comebacks = undefined;
+  // Flickered cards come back (Temporal Tribulation, Chief Kyle, Balance of Terror, The Guardian of Forever), all at once.
+  {
+    const back = (s.returns ?? []).filter((id) => s.objects[id]);
     s.returns = undefined;
-    for (const id of back) {
-      const o = s.objects[id];
-      if (!o) continue;
-      const q = player(s, o.realOwner ?? o.owner);
-      if (o.owner !== q.id && player(s, o.owner).exile.includes(id)) {
-        removeFrom(player(s, o.owner).exile, id);
-        o.owner = q.id;
-        o.realOwner = undefined;
-        q.exile.push(id);
-      }
-      for (const z of ['exile', 'graveyard'] as ZoneName[]) if (q[z].includes(id)) { move(s, id, z, 'battlefield'); break; }
-    }
+    const names = [...new Set(back.map((id) => obj(s, id).def.name))];
+    if (back.length) queueRule(s, p.eliminated ? nthAlive(s, 0) : p.id, obj(s, back[0] as number), names.length === 1 ? (names[0] as string) : `${names.length} cards`, 'returns', 'return to the battlefield', { ids: back });
   }
   // Gift of Immortality: the Aura comes back attached to the creature it returned.
   for (const q of s.players) {
-    for (const id of [...q.graveyard]) {
+    for (const id of q.graveyard) {
       const g = obj(s, id);
       if (g.giftFor === undefined) continue;
-      const host = s.objects[g.giftFor];
+      if (s.objects[g.giftFor]) queueRule(s, q.id, g, g.def.name, 'giftBack', 'return it to the battlefield attached to that creature', { ids: [id, g.giftFor] });
       g.giftFor = undefined;
-      if (!host || !onBattlefield(s, host)) continue;
-      move(s, id, 'graveyard', 'battlefield');
-      if (onBattlefield(s, g)) g.attachedTo = host.id;
     }
   }
   // Gadrak: count this turn's deaths now (end step triggers resolve after the turn number moves on).
@@ -3601,29 +3735,27 @@ function endTurn(s: GameState): void {
       }
     }
   }
-  let burn = 0;
-  for (const id of p.exile) {
-    const x = obj(s, id);
-    if (x.impulse?.burn && x.impulse.until === s.turn) burn += x.impulse.burn;
-  }
-  if (burn > 0) for (const q of s.players) if (q.id !== p.id && !q.eliminated) damagePlayer(s, q.id, burn);
+  const burning = p.exile.filter((id) => { const x = obj(s, id).impulse; return !!x?.burn && x.until === s.turn; });
+  if (burning.length) queueRule(s, p.id, obj(s, burning[0] as number), 'Cards still exiled', 'burnExiled', 'damage to each opponent for each card still exiled', { ids: burning });
   for (const q of s.players) {
-    for (const id of [...q.exile]) {
-      const x = obj(s, id);
-      if (x.impulse?.handAfter && x.impulse.until <= s.turn) {
-        x.impulse = undefined;
-        move(s, id, 'exile', 'hand');
-      }
-    }
+    const back = q.exile.filter((id) => { const x = obj(s, id).impulse; return !!x?.handAfter && x.until <= s.turn; });
+    if (back.length) queueRule(s, q.id, obj(s, back[0] as number), obj(s, back[0] as number).def.name, 'toHand', 'put the exiled cards into your hand', { ids: back });
   }
   // The end step's triggers resolve and players get priority before the cleanup step.
-  if (p.eliminated) cleanupStep(s);
-  else openWindow(s, 'end');
+  openWindow(s, 'end');
 }
 
-/** The cleanup step: "until end of turn" effects end, damage wears off, the active player discards to hand size. */
+/** The cleanup step: the active player discards to hand size (514.1), then damage wears off and "until end of turn" effects end. */
 function cleanupStep(s: GameState): void {
   const p = player(s, s.active);
+  const noMaxHand = p.battlefield.some((id) => obj(s, id).def.noMaxHand);
+  // The player chooses what to discard; the step goes on once they have.
+  if (!p.eliminated && !noMaxHand && p.hand.length > MAX_HAND) askDiscard(s, p, p.hand.length - MAX_HAND, { endTurn: true });
+  else wearOff(s);
+}
+
+/** The second part of the cleanup step (514.2); players get priority only if something happens in it, and then it is done again (514.3a). */
+function wearOff(s: GameState): void {
   for (const key in s.objects) {
     const o = s.objects[key] as GameObject;
     if (o.returnTurn2 !== undefined && o.returnTurn2 <= s.turn) {
@@ -3660,22 +3792,21 @@ function cleanupStep(s: GameState): void {
   }
   for (const q of s.players) q.damagedBy = [];
   s.fogSubtype = null;
-  const noMaxHand = p.battlefield.some((id) => obj(s, id).def.noMaxHand);
-  if (!noMaxHand && p.hand.length > MAX_HAND) {
-    if (p.eliminated) while (p.hand.length > MAX_HAND) move(s, pickDiscard(s, p), 'hand', 'graveyard');
-    else {
-      // The player chooses what to discard; the turn ends once they have.
-      askDiscard(s, p, p.hand.length - MAX_HAND, { endTurn: true });
-      return;
-    }
+  if (sba(s) || s.pending.length || s.stack.length) {
+    if (s.status === 'playing') openWindow(s, 'cleanup');
+    return;
   }
   finishTurn(s);
 }
 
 function finishTurn(s: GameState): void {
+  {
+    const p = player(s, s.active);
+    s.castLastTurn = p.spellsTurn?.turn === s.turn ? p.spellsTurn.n : 0;
+  }
   s.active = nextAlive(s, s.active);
   s.turn++;
-  beginTurn(s, false);
+  beginTurn(s);
 }
 
 /**
@@ -3685,7 +3816,7 @@ function finishTurn(s: GameState): void {
  */
 function burnEachOpp(s: GameState, me: number, n: number): void {
   if (n <= 0) return;
-  for (const q of s.players) if (!q.eliminated && q.id !== me) damagePlayer(s, q.id, n);
+  for (const q of s.players) if (!q.eliminated && q.id !== me) damagePlayer(s, q.id, n, me);
 }
 
 /** A player's creatures, least valuable first (tokens first): the engine's own sacrifice order. */
@@ -3844,7 +3975,7 @@ function askDiscard(s: GameState, p: Player, n: number, extra: { draw?: number; 
   discarded(s, p, gone, extra.connive);
   for (let i = 0; i < (extra.draw ?? 0); i++) draw(s, p);
   if (extra.mill) millCards(s, p, extra.mill);
-  if (extra.endTurn) finishTurn(s);
+  if (extra.endTurn) wearOff(s);
 }
 
 /** Seven of Nine: a discarded nonland card puts `n` charge counters on your best Spacecraft or artifact. */
@@ -4135,6 +4266,12 @@ export function modeOptions(spell: Ability | undefined): Ability[] {
 function addSpells(s: GameState, p: Player, out: Action[], sorceryOk: boolean, only?: number): void {
   const from = out.length;
   addSpellCasts(s, p, out, sorceryOk, only);
+  {
+    // Phyrexian mana: each symbol can be paid with 2 life instead.
+    const pips = (id: number) => phyrexianPips(obj(s, id).def.cost);
+    const most = Math.max(0, ...(only !== undefined ? [only] : [...p.hand, ...p.command, ...p.graveyard, ...p.exile, ...p.library.slice(-1)]).map(pips));
+    if (most) withLife(s, p, out, (a) => (a.type === 'Cast' && !a.alt && !a.morph && !a.omen && !a.back && !a.fuse && a.gy !== 'flashback' && a.gy !== 'foretell' && a.gy !== 'mayhem' && a.gy !== 'blitz' && a.gy !== 'blitzGy' && !(a.gy === 'exile' && (obj(s, a.id).impulse?.free || obj(s, a.id).impulse?.anyMana)) ? pips(a.id) : 0), most, (to) => addSpellCasts(s, p, to, sorceryOk, only));
+  }
   // "Discard a card or pay N life" (Bitter Triumph): each cast comes as a discard and as a life payment, the engine's pick first.
   for (let k = out.length - 1; k >= from; k--) {
     const a = out[k] as Action;
@@ -4167,6 +4304,8 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
   if (p.noSpellsTurn === s.turn) return;
   // Conqueror's Flail: while attached, its controller's opponents can't cast spells during that player's turn.
   if (s.active !== p.id && player(s, s.active).battlefield.some((id) => obj(s, id).def.silenceOpps && obj(s, id).attachedTo !== undefined)) return;
+  // Brisela: her opponents can't cast cheap spells.
+  const cheap = s.players.flatMap((q) => (q.id === p.id ? [] : q.battlefield.map((id) => obj(s, id)).filter((o) => !o.blank).map((o) => o.def.oppsNoCheap))).reduce((a, b) => (b === undefined ? a : Math.max(a ?? 0, b)), undefined);
   const entries: { id: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; omen?: true; back?: true; fuse?: true }[] = [...p.hand, ...p.command].map((id) => ({ id }));
   for (const id of p.hand) if (obj(s, id).def.omen && !obj(s, id).def.omen?.aftermath) entries.push({ id, omen: true });
   for (const id of p.hand) if (obj(s, id).def.fuse) entries.push({ id, fuse: true });
@@ -4243,6 +4382,7 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
     if (stc && !p.battlefield.some((b) => (isCreature(obj(s, b)) || stc.notType === 'land') && matches(s, obj(s, b), stc))) continue;
     if (gy === 'flashback' && def.flashbackLife && (p.sealed || p.life <= def.flashbackLife)) continue;
     if (def.noCastBefore && p.turns < def.noCastBefore) continue;
+    if (cheap !== undefined && manaValue(def.cost) <= cheap && !def.xCost) continue;
     if (def.spell?.effects.some((e) => e.k === 'decimate') && !decimateOk(s)) continue;
     let x0: number | undefined;
     // Only the largest affordable X is offered.
@@ -4511,7 +4651,7 @@ const isEquip = (a: Activated): boolean => !!a.sorcery && a.effects.some((e) => 
 
 /** The mana an activated ability costs right now (X and cost reductions applied). */
 function activationCost(s: GameState, p: Player, o: GameObject, a: NonNullable<CardDef['activated']>[number], x: number, target?: Target | null): Cost {
-  const base = a.mana ?? { generic: 0 };
+  const base = lessPhyrexian(a.mana ?? { generic: 0 });
   let generic = base.generic + (a.xCost ? x : 0);
   const tObj = target && target.t === 'object' ? s.objects[target.id] : undefined;
   if (isEquip(a)) {
@@ -4665,6 +4805,13 @@ function activationXs(s: GameState, p: Player, o: GameObject, a: NonNullable<Car
 }
 
 function addActivations(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
+  addActivationsPaid(s, p, out, sorceryOk);
+  const pips = (id: number, k?: number) => Math.max(0, ...(obj(s, id).def.activated ?? []).filter((_, i) => k === undefined || i === k).map((a) => phyrexianPips(a.mana)));
+  const most = Math.max(0, ...[...p.battlefield, ...p.graveyard, ...p.hand].map((id) => (obj(s, id).def.activated ? pips(id) : 0)));
+  if (most) withLife(s, p, out, (a) => (a.type === 'Activate' ? pips(a.id, a.ability) : 0), most, (to) => addActivationsPaid(s, p, to, sorceryOk));
+}
+
+function addActivationsPaid(s: GameState, p: Player, out: Action[], sorceryOk: boolean): void {
   for (const id of [...p.battlefield, ...p.graveyard, ...p.hand]) {
     const o = obj(s, id);
     const abilities = o.def.activated;
@@ -4811,7 +4958,7 @@ function wardTrigger(s: GameState, item: StackItem): void {
   if (o && o.owner !== controller && subs(o).includes('Dragon') && isCreature(o)) {
     for (const sid of player(s, o.owner).battlefield) {
       const n = obj(s, sid).def.onDragonTargeted;
-      if (n) damagePlayer(s, controller, n);
+      if (n) damagePlayer(s, controller, n, o.owner, sid);
     }
   }
   if (!o || o.owner === controller || !onBattlefield(s, o)) return;
@@ -5007,6 +5154,7 @@ export function legalActions(s: GameState): Action[] {
     out.push({ type: 'PassPriority' });
     addSpells(s, p, out, false);
     addActivations(s, p, out, false);
+    if (ninjutsuNow(s, p)) out.push(...ninjutsuOptions(s, p));
     return out;
   }
 
@@ -5068,30 +5216,14 @@ export function legalActions(s: GameState): Action[] {
           if (mustAttackNow(s, o)) forced = true;
         }
       }
-      // Instant-speed plays are possible once attackers are declared (Misleading Signpost needs this).
-      if (already.size > 0) {
-        addSpells(s, p, out, false);
-        addActivations(s, p, out, false);
-      }
       if (!forced) out.push({ type: 'DoneAttacking' });
       break;
     }
     case 'blockers': {
       const combat = s.combat;
       if (!combat) break;
-      if (p.id === s.active) {
-        // After blocks, the attacking player may use ninjutsu.
-        addSpells(s, p, out, false);
-        addActivations(s, p, out, false);
-        out.push(...ninjutsuOptions(s, p));
-        out.push({ type: 'DoneBlocking' });
-        break;
-      }
       const attackers = combat.attackers.filter((a) => a.target === p.id);
       const busy = new Set(combat.blocks.map((b) => b.blocker));
-      // The defender may cast instants and use abilities before blocking (Aetherize).
-      addSpells(s, p, out, false);
-      addActivations(s, p, out, false);
       const blockTax = blockTaxOf(s, combat);
       const canPayTax = blockTax === 0 || findPayment(s, p.id, { generic: blockTax }) !== null;
       for (const id of p.battlefield) {
@@ -5119,7 +5251,17 @@ export function legalActions(s: GameState): Action[] {
           out.push({ type: 'Block', blocker: id, attacker: a.id });
         }
       }
-      out.push({ type: 'DoneBlocking' });
+      // Menace: blocking with one creature is not a legal block (702.111b). It is offered when a second one can join,
+      // and the blocks can't be finished until one has, or until the lone blocker is taken back.
+      const menacing = attackers.filter((a) => hasKeyword(obj(s, a.id), 'menace')).map((a) => a.id);
+      const on = (id: number) => combat.blocks.filter((b) => b.attacker === id).length;
+      const could = (id: number) => new Set(out.flatMap((x) => (x.type === 'Block' && x.attacker === id ? [x.blocker] : []))).size;
+      const few = new Set(menacing.filter((id) => on(id) === 0 && could(id) < 2));
+      if (few.size) out.splice(0, out.length, ...out.filter((x) => x.type !== 'Block' || !few.has(x.attacker)));
+      const lone = menacing.filter((id) => on(id) === 1);
+      const takeBack = lone.length ? undoActions(s, p.id).filter((x) => x.type === 'Unblock' && lone.includes(combat.blocks.find((b) => b.blocker === x.blocker)?.attacker ?? -1)) : [];
+      if (takeBack.length) out.push(...takeBack);
+      else out.push({ type: 'DoneBlocking' });
       break;
     }
   }
@@ -5148,6 +5290,7 @@ export function applyAction(
   if (opts.validate !== false && !ok()) {
     throw new Error(`Illegal action: ${JSON.stringify(action)}`);
   }
+  lifePips = 0;
   const s = cloneState(state);
   const p = player(s, s.decider);
   if (s.mulligan) {
@@ -5155,7 +5298,11 @@ export function applyAction(
     return s;
   }
 
+  if (s.window === 'main' && action.type !== 'PassPriority' && action.type !== 'TapMana') s.window = undefined;
   const searching = action.type === 'SearchChoice' ? s.searchAsks[0] : undefined;
+  // Phyrexian mana symbols paid with life: the costs below leave them out.
+  lifePips = action.type === 'Cast' || action.type === 'Activate' ? (action.phy ?? 0) : 0;
+  if (lifePips) loseLife(s, p.id, 2 * lifePips);
   switch (action.type) {
     case 'PlayLand': {
       endPlayAsk(s);
@@ -5383,6 +5530,7 @@ export function applyAction(
       // Convoke and improvise: the caster chooses what to tap when there is more than the payment needs.
       if (helpers) askCards(s, p.id, o.def.name, helpers.goal, helpers.pool, helpers.used, helpers.used.length, { exact: true, carry: [(s.stack[s.stack.length - 1] as StackItem).id, ...helpers.used], pips: helpers.pips });
       if (zemo !== undefined && s.objects[zemo] && onBattlefield(s, s.objects[zemo] as GameObject) && (s.objects[zemo] as GameObject).def.triggers?.some((t) => t.mvCapPower)) addCounters(s, s.objects[zemo] as GameObject, 1, p.id);
+      if (action.phy) (s.stack[s.stack.length - 1] as StackItem).phy = action.phy;
       wardTrigger(s, s.stack[s.stack.length - 1] as StackItem);
       // "One or more" modes: escalate by tapping creatures, and the other modes' targets, chosen now.
       {
@@ -5535,6 +5683,21 @@ export function applyAction(
         fireOn(s, p.id, 'youSacrifice', undefined, undefined, o);
         move(s, o.id, 'battlefield', 'graveyard');
       }
+      // Unlocking a door and turning a face-down creature face up are special actions: they don't use the stack (116.2b, 116.2m, 702.37e).
+      if (a.effects[0]?.k === 'unlock' && o.doors) {
+        const door = a.effects[0].door;
+        setDoors(s, o, [o.doors[0] || door === 0, o.doors[1] || door === 1]);
+        log(s, `unlocks ${a.effects[0].name}`);
+        break;
+      }
+      if (a.effects[0]?.k === 'faceUp') {
+        if (o.baseDef) {
+          o.def = o.baseDef;
+          o.baseDef = undefined;
+        }
+        log(s, `turns ${o.def.name} face up`);
+        break;
+      }
       const item: StackItem = {
         id: s.nextItemId++,
         kind: 'ability',
@@ -5589,7 +5752,7 @@ export function applyAction(
         s.discards.shift();
         for (let i = 0; i < (d.draw ?? 0); i++) draw(s, p);
         if (d.mill) millCards(s, p, d.mill);
-        if (d.endTurn) finishTurn(s);
+        if (d.endTurn) wearOff(s);
       }
       break;
     }
@@ -5698,7 +5861,7 @@ export function applyAction(
           log(s, `pays X=${x} for ${a.sourceName}`);
           const it = a.resume.item;
           const tgt = it.target;
-          if (tgt?.t === 'player') damagePlayer(s, tgt.id, x);
+          if (tgt?.t === 'player') damagePlayer(s, tgt.id, x, it.controller, it.source);
           else if (tgt?.t === 'object') {
             const o = s.objects[tgt.id];
             if (o && onBattlefield(s, o)) hurtObject(s, o, x, it.source, it.controller);
@@ -5754,17 +5917,14 @@ export function applyAction(
         s.upToAsks.shift();
         const per = new Map<number, number>();
         for (const id of a.chosen) per.set(id, (per.get(id) ?? 0) + 1);
-        for (const [id, n] of per) {
-          if (id < 0) damagePlayer(s, -id - 1, n);
-          else {
-            const o = s.objects[id];
-            if (!o || !onBattlefield(s, o)) continue;
-            if (o.def.type === 'planeswalker' && !o.animated) o.loyalty -= n;
-            else o.damage += n;
-          }
+        if (a.goal === 'combatDamage') {
+          if (s.combat) s.combat.split = { ...s.combat.split, [a.source as number]: [...per] };
+          break;
         }
+        // Divided as it goes on the stack (601.2d); the damage is dealt when it resolves.
+        const it = s.stack.find((x) => x.id === a.carry?.[0]);
+        if (it) it.divided = [...per].map(([id, n]) => [id, n, id >= 0 ? (s.objects[id]?.moves ?? 0) : 0]);
         log(s, `divides ${a.chosen.length} damage (${a.sourceName})`);
-        if (a.resume) runAbility(s, a.resume.item, a.resume.next);
         break;
       }
       if (action.id !== undefined) a.chosen = [...a.chosen, action.id];
@@ -5846,7 +6006,7 @@ export function applyAction(
           const drawer = player(s, a.loseDrawFor);
           if (!drawer.eliminated) for (let k = 0; k < 2; k++) draw(s, drawer);
         } else {
-          damagePlayer(s, asker.id, a.n);
+          damagePlayer(s, asker.id, a.n, a.resume?.item.controller, a.resume?.item.source);
           log(s, `takes ${a.n} damage (${a.sourceName})`);
         }
         if (a.resume) runAbility(s, a.resume.item, a.resume.next);
@@ -6042,10 +6202,11 @@ export function applyAction(
           continue;
         }
         if (a.what === 'untap' || a.what === 'tap') {
-          c.tapped = a.what === 'tap';
+          if (a.what === 'untap') untap(s, c);
+          else c.tapped = true;
           continue;
         }
-        if (a.what === 'damage') c.damage += a.n;
+        if (a.what === 'damage') hurtObject(s, c, a.n, a.source ?? a.resume?.item.source, a.player);
         else if (a.what === 'noBlock') c.tempKeywords = [...c.tempKeywords, 'cantBlock'];
         else if (a.what === 'shield') c.shield = (c.shield ?? 0) + 1;
         else addCounters(s, c, a.n, a.player);
@@ -6212,19 +6373,9 @@ export function applyAction(
       break;
     }
     case 'PassMain': {
-      if (s.step === 'main1') {
-        beginCombat(s);
-      } else if (s.combatAfterMain === s.turn) {
-        s.combatAfterMain = undefined;
-        if (s.warUntap === s.turn) {
-          s.warUntap = undefined;
-          const ap = player(s, s.active);
-          if (ap.attacked?.turn === s.turn) for (const id of ap.attacked.ids) if (s.objects[id] && onBattlefield(s, obj(s, id))) obj(s, id).tapped = false;
-        }
-        beginCombat(s);
-      } else {
-        endTurn(s);
-      }
+      // The other players get priority before the phase ends (500.2); if one of them acts, the main phase goes on.
+      openWindow(s, 'main');
+      s.passes = 1;
       break;
     }
     case 'Attack': {
@@ -6239,10 +6390,8 @@ export function applyAction(
       const tax = attackTaxOn(s, action.target);
       if (tax > 0) tapForMana(s, findPayment(s, p.id, { generic: tax }) as number[]);
       const tapped = !hasKeyword(o, 'vigilance') && !o.tapped;
+      // Abilities trigger once every attacker is declared (508.1m), in DoneAttacking.
       if (tapped) o.tapped = true;
-      if (tapped) becameTapped(s, o);
-      if (tapped) firstTapUntap(s, o);
-      player(s, action.target).attackedSince = true;
       (s.combat as NonNullable<typeof s.combat>).attackers.push({ id: action.id, target: action.target, ...(action.pw !== undefined ? { pw: action.pw } : {}), ...(tapped ? { tapped: true } : {}), ...(tax > 0 ? { taxed: true } : {}) });
       break;
     }
@@ -6264,12 +6413,11 @@ export function applyAction(
     }
     case 'DoneAttacking': {
       const combat = s.combat as NonNullable<typeof s.combat>;
-      const targets = new Set(combat.attackers.map((a) => a.target));
-      const order: number[] = [];
-      let idx = s.active;
-      for (let i = 0; i < s.players.length; i++) {
-        idx = (idx + 1) % s.players.length;
-        if (targets.has(idx)) order.push(idx);
+      for (const a of combat.attackers) {
+        player(s, a.target).attackedSince = true;
+        if (!a.tapped) continue;
+        becameTapped(s, obj(s, a.id));
+        firstTapUntap(s, obj(s, a.id));
       }
       if (combat.attackers.length === 1) {
         // Exalted: each Clue gives the lone attacker +1/+1 for each source that gives Clues exalted.
@@ -6278,8 +6426,7 @@ export function applyAction(
         const sources = mine.filter((x) => x.def.cluesExalted).length;
         if (sources > 0) {
           const clues = mine.filter((x) => /\bClue\b/.test(x.def.typeLine ?? '')).length;
-          lone.modPower += clues * sources;
-          lone.modToughness += clues * sources;
+          if (clues) queueRule(s, lone.owner, lone, lone.def.name, 'pump', `exalted: it gets +${clues * sources}/+${clues * sources} until end of turn`, { ids: [lone.id], n: clues * sources });
         }
       }
       if (combat.attackers.length >= 1) fireOn(s, s.active, 'youAttack');
@@ -6324,16 +6471,14 @@ export function applyAction(
             if (q.eliminated || q.id === a.target) continue;
             for (const id of q.battlefield) {
               if (!obj(s, id).def.monarchPump) continue;
-              o.modPower += 1;
-              o.modToughness += 1;
-              o.tempKeywords = [...o.tempKeywords, 'trample'];
+              queueRule(s, q.id, obj(s, id), obj(s, id).def.name, 'pump', `${o.def.name} gets +1/+1 and gains trample until end of turn`, { ids: [o.id], n: 1, kw: ['trample'] });
             }
           }
-          if (o.okoyeTurn === s.turn) o.tempKeywords = [...o.tempKeywords, 'doubleStrike', 'trample'];
+          if (o.okoyeTurn === s.turn) queueRule(s, o.owner, o, o.def.name, 'pump', 'it gains double strike and trample until end of turn', { ids: [o.id], n: 0, kw: ['doubleStrike', 'trample'] });
         }
         if (o.def.dethrone) {
           const target = s.players[a.target];
-          if (target && !s.players.some((q) => !q.eliminated && q.life > target.life)) addCounters(s, o, 1);
+          if (target && !s.players.some((q) => !q.eliminated && q.life > target.life)) queueRule(s, o.owner, o, o.def.name, 'counters', 'dethrone: put a +1/+1 counter on it', { ids: [o.id], n: 1 });
         }
         for (const t of o.def.triggers ?? []) {
           if (t.on !== 'attacks' || t.defenderTarget || t.mvUpToPower || (t.cond && !condOk(s, o.owner, t.cond, o))) continue;
@@ -6389,8 +6534,8 @@ export function applyAction(
         }
       }
       // Attackers are declared: everyone gets priority (attack triggers first), then the defenders block.
-      if (order.length === 0) endCombatPhase(s);
-      else openWindow(s, 'attack');
+      if (combat.attackers.length) openWindow(s, 'attack');
+      else skipToCombatEnd(s);
       break;
     }
     case 'Block': {
@@ -6398,7 +6543,6 @@ export function applyAction(
       const bt = blockTaxOf(s, combat);
       if (bt > 0) tapForMana(s, findPayment(s, p.id, { generic: bt }) as number[]);
       combat.blocks.push({ blocker: action.blocker, attacker: action.attacker, ...(bt > 0 ? { taxed: true } : {}) });
-      for (const t of obj(s, action.blocker).def.triggers ?? []) if (t.on === 'blocks') queueTrigger(s, obj(s, action.blocker), p.id, t);
       if (!combat.blocked.includes(action.attacker)) combat.blocked.push(action.attacker);
       break;
     }
@@ -6409,17 +6553,15 @@ export function applyAction(
       tapForMana(s, findPayment(s, p.id, ninja.def.ninjutsu as Cost) as Payment);
       combat.attackers = combat.attackers.filter((a) => a.id !== att.id);
       move(s, att.id, 'battlefield', 'hand');
-      move(s, ninja.id, 'hand', 'battlefield');
-      ninja.tapped = true;
-      // The Ninja attacks what the returned creature attacked, a planeswalker included.
-      combat.attackers.push({ id: ninja.id, target: att.target, ...(att.pw !== undefined ? { pw: att.pw } : {}) });
-      log(s, `ninjutsu: ${ninja.def.name} attacks P${att.target}`);
+      // The ability uses the stack; the Ninja will attack what the returned creature attacked, a planeswalker included (702.49c).
+      s.stack.push({ id: s.nextItemId++, kind: 'ability', source: ninja.id, sourceName: ninja.def.name, controller: p.id, target: null, ability: { effects: [{ k: 'rule', do: 'ninjutsu', text: 'ninjutsu: put it onto the battlefield tapped and attacking', ids: [ninja.id], at: [ninja.moves ?? 0], seat: att.target, ...(att.pw !== undefined ? { n: att.pw } : {}) }] } });
+      s.passes = 0;
       break;
     }
     case 'DoneBlocking': {
       const combat = s.combat as NonNullable<typeof s.combat>;
       const defender = combat.pendingDefenders.shift();
-      // Menace: a single blocker is not a legal block, so it is removed.
+      // Menace: a lone blocker that can't be taken back (its block tax was paid) is not a legal block, so it is removed.
       for (const a of combat.attackers) {
         if (a.target !== defender || !hasKeyword(obj(s, a.id), 'menace')) continue;
         const blockers = combat.blocks.filter((b) => b.attacker === a.id);
@@ -6428,41 +6570,13 @@ export function applyAction(
           combat.blocked = combat.blocked.filter((id) => id !== a.id);
         }
       }
-      // Extraction Integrant: a creature blocking an artifact creature of its controller's gets -1/-1 for each.
-      for (const b of combat.blocks) {
-        const atk = obj(s, b.attacker);
-        if (!isArtifact(atk.def) || b.shrunk) continue;
-        const n = player(s, atk.owner).battlefield.filter((id) => obj(s, id).def.blockShrink).length;
-        if (!n) continue;
-        const bl = obj(s, b.blocker);
-        bl.modPower -= n;
-        bl.modToughness -= n;
-        b.shrunk = true;
-      }
-      // Coveted Jewel: unblocked attackers take it (and three cards) for their controller.
-      if (defender !== undefined && defender !== s.active && combat.attackers.some((a) => a.target === defender && !combat.blocks.some((b) => b.attacker === a.id))) {
-        const dp = player(s, defender);
-        for (const jid of [...dp.battlefield]) {
-          const j = obj(s, jid);
-          if (!j.def.jewel) continue;
-          const ap = player(s, s.active);
-          for (let k = 0; k < 3; k++) draw(s, ap);
-          gainControl(s, j, ap.id);
-          j.tapped = false;
-          log(s, `takes ${j.def.name}`);
-        }
-      }
-      // Blocks are done: the attacking player gets one window for ninjutsu, if they could use it.
-      if (combat.pendingDefenders.length === 0 && !combat.ninjaAsked) {
-        combat.ninjaAsked = true;
-        if (ninjutsuOptions(s, player(s, s.active)).length) combat.pendingDefenders.push(s.active);
-      }
       break;
     }
   }
 
   // Claim Jumper: the ability goes on once its search is over.
   if (searching?.then && !s.searchAsks.includes(searching)) runAbility(s, searching.then.item, searching.then.next);
+  lifePips = 0;
   settle(s);
   return s;
 }
@@ -6489,9 +6603,55 @@ function backUp(o: GameObject): void {
   o.def = o.def.back as CardDef;
 }
 
+/** A Room with these doors unlocked: only those halves have their name and abilities, and a locked door can be unlocked for its cost (709.5). */
+function setDoors(s: GameState, o: GameObject, doors: [boolean, boolean]): void {
+  const base = o.baseDef ?? o.def;
+  const halves = base.room as [CardDef, CardDef];
+  const was = o.doors ?? [false, false];
+  const open = halves.filter((_, i) => doors[i]);
+  o.baseDef = base;
+  o.doors = doors;
+  o.def = {
+    ...(Object.assign({}, ...open) as Partial<CardDef>),
+    id: `room:${base.id}:${doors.map(Number).join('')}`,
+    name: open.length ? open.map((h) => h.name).join(' // ') : base.name,
+    type: 'enchantment',
+    typeLine: base.typeLine,
+    cost: base.cost,
+    power: 0,
+    toughness: 0,
+    text: base.text,
+    scryfallId: base.scryfallId,
+    identity: base.identity,
+    room: base.room,
+    triggers: open.flatMap((h) => h.triggers ?? []),
+    activated: [
+      ...open.flatMap((h) => h.activated ?? []),
+      ...halves.flatMap((h, i) => (doors[i] ? [] : [{ tap: false, sorcery: true, mana: h.cost, effects: [{ k: 'unlock' as const, door: i as 0 | 1, name: h.name }] }])),
+    ],
+  };
+  halves.forEach((h, i) => {
+    if (doors[i] && !was[i]) for (const t of h.triggers ?? []) if (t.on === 'unlock') queueTrigger(s, o, o.owner, t);
+  });
+}
+
+/** It becomes day or night: daybound and nightbound permanents turn over (702.145). */
+function setDayNight(s: GameState, to: 'day' | 'night'): void {
+  if (s.dayNight === to) return;
+  s.dayNight = to;
+  log(s, `it becomes ${to}`);
+  for (const q of s.players) for (const id of q.battlefield) {
+    const o = obj(s, id);
+    if (o.baseDef) continue;
+    if (to === 'night' ? o.def.daybound && !o.frontDef : o.frontDef?.daybound) turnOver(s, o, true);
+  }
+}
+
 /** Transform a permanent: its other face goes up. A copy of a double-faced card has no other face here. */
-function turnOver(s: GameState, o: GameObject): boolean {
+function turnOver(s: GameState, o: GameObject, byDay = false): boolean {
   o.turnOver = undefined;
+  // Daybound and nightbound permanents turn over only with day and night.
+  if (!byDay && (o.def.daybound || o.frontDef?.daybound)) return false;
   if (!onBattlefield(s, o) || o.baseDef || o.def.mdfc || (!o.frontDef && !o.def.back)) return false;
   const was = o.def.name;
   if (o.frontDef) frontUp(o);
@@ -6582,7 +6742,7 @@ function askEnterCopy(s: GameState, o: GameObject, controller: number, from: Zon
 function resolveTop(s: GameState): void {
   const item = s.stack.pop() as StackItem;
   const spec = item.ability.target;
-  const legalTarget = (sp: TargetSpec, t: Target | null | undefined, f?: CardFilter) => !!t && enumTargets(s, sp, item.controller, item.source, false, f).some((x) => sameTarget(x, t));
+  const legalTarget = (sp: TargetSpec, t: Target | null | undefined, f?: CardFilter) => !!t && (t.t !== 'object' || sameObject(s, item, t.id)) && enumTargets(s, sp, item.controller, item.source, false, f).some((x) => sameTarget(x, t));
   // Several modes with their own targets: it fizzles only when none of them is legal any more.
   const extra = item.ability.extraTargets;
   const legal =
@@ -6636,7 +6796,15 @@ function resolveTop(s: GameState): void {
       if (o.def.attach && item.target?.t === 'object') o.attachedTo = item.target.id;
       if (o.def.entersCharge === 'x' && item.x) addCharge(s, o, item.x);
       if (item.x) o.xPaid = item.x;
+      if (item.phy && o.def.compleated) o.loyalty -= 2 * item.phy;
     }
+    return;
+  }
+  if (legal && !stillTrue(s, item)) {
+    // Court of Grace: "If you're the monarch, ... instead": the other half applies when the crown changed hands in response.
+    const other = item.ability.recheck?.monarch !== undefined ? s.objects[item.source]?.def.triggers?.find((t) => t.on === 'upkeep' && t.cond?.monarch === !item.ability.recheck?.monarch) : undefined;
+    if (other) runAbility(s, { ...item, ability: { effects: other.effects } });
+    else log(s, `${item.sourceName}: the condition is no longer true`);
     return;
   }
   if (legal) runAbility(s, item);
@@ -6655,7 +6823,8 @@ function onBattlefield(s: GameState, o: GameObject): boolean {
 /** Simultaneous deaths: every dying creature (and every other permanent) sees every death. */
 function destroyCreatures(s: GameState, dying: GameObject[]): void {
   for (const d of dying) queueDies(s, d);
-  for (const d of dying) {
+  // A permanent that replaces the others' deaths (Kalitas) still does so while it dies with them: it goes last.
+  for (const d of [...dying].sort((a, b) => Number(!!a.def.exileOppDying) - Number(!!b.def.exileOppDying))) {
     removeFrom(player(s, d.owner).battlefield, d.id);
     place(s, d.id, 'graveyard', 'battlefield', true);
   }
@@ -6915,11 +7084,62 @@ function damagePlayer(s: GameState, id: number, n: number, from?: number, srcId?
   if (from !== undefined && from !== id) n = Math.max(0, n + thorOf(s, from, srcId) - herbOf(s, player(s, id)));
   const r = redirectOf(s, id);
   if (r) {
-    r.damage += n;
+    markDamage(s, r, n, srcId);
     return;
   }
-  if (n > 0 && !player(s, id).eliminated) player(s, id).dmgTaken += n;
+  if (player(s, id).eliminated) return;
+  if (n > 0) player(s, id).dmgTaken += n;
   loseLife(s, id, n);
+  lifelinked(s, srcId, n);
+}
+
+/** Lifelink works on all damage its source deals, not only combat damage (120.3f). */
+function lifelinked(s: GameState, srcId: number | undefined, n: number): void {
+  const src = srcId !== undefined ? s.objects[srcId] : undefined;
+  if (src && n > 0 && hasKeyword(src, 'lifelink')) gainLife(s, src.owner, n);
+}
+
+/** Permanents whose shield counter already stopped damage in the event under way: one counter prevents all of it (122.1c). */
+let shieldedNow = new Set<number>();
+/** Objects that entered in the event under way: they all see each other enter (603.6a). */
+let enteredNow: number[] = [];
+
+/** A new event begins: what happened before it was not simultaneous with what comes next. */
+function newEvent(): void {
+  if (shieldedNow.size) shieldedNow = new Set();
+  if (enteredNow.length) enteredNow = [];
+}
+
+/**
+ * Damage is dealt to a permanent (120.3): a shield counter prevents it, a creature is marked with it, a planeswalker loses
+ * that much loyalty (both, if it is both), and the source's deathtouch and lifelink apply. Returns the damage dealt.
+ */
+function markDamage(s: GameState, t: GameObject, n: number, srcId?: number): number {
+  if (n <= 0) return 0;
+  if (shieldedNow.has(t.id)) return 0;
+  // Several effects could prevent it: the permanent's controller chooses which applies first (616.1), so the shield counter is kept when another one does it.
+  // Gatta and Luzzu: prevented, and that many +1/+1 counters instead.
+  if (t.dmgToCounters === s.turn && isCreature(t)) {
+    addCounters(s, t, n);
+    return 0;
+  }
+  if (habitOn(s, t)) {
+    addCounters(s, t, n, t.owner);
+    return 0;
+  }
+  if ((t.shield ?? 0) > 0) {
+    t.shield = (t.shield as number) - 1;
+    shieldedNow.add(t.id);
+    return 0;
+  }
+  const src = srcId !== undefined ? s.objects[srcId] : undefined;
+  if (t.def.type === 'planeswalker') t.loyalty -= n;
+  if (isCreature(t)) {
+    t.damage += n;
+    if (src && hasKeyword(src, 'deathtouch')) t.deathtouched = true;
+  }
+  lifelinked(s, srcId, n);
+  return n;
 }
 
 /** Thor: +1 damage for each Thor the source's controller has (not counting the Thor dealing it). */
@@ -6945,9 +7165,7 @@ function hurtObject(s: GameState, t: GameObject, n: number, srcId: number | unde
   const r = redirectOf(s, t.owner);
   if (r && r.id !== t.id && isCreature(t)) t = r;
   if (srcId !== undefined && n > 0) t.hitBy = { turn: s.turn, ids: [...(t.hitBy?.turn === s.turn ? t.hitBy.ids : []), srcId] };
-  if (t.def.type === 'planeswalker' && !t.animated) t.loyalty -= n;
-  else if (habitOn(s, t)) addCounters(s, t, n, t.owner);
-  else t.damage += n;
+  markDamage(s, t, n, srcId);
 }
 
 /** Photon's colour: the coloured mana your hand's spells need most, else your first identity colour. */
@@ -6960,6 +7178,18 @@ function bestPoolColor(s: GameState, p: Player): Color {
 
 /** Captain America, Living Legend: during your turn a creature you control untaps the first time it becomes tapped. */
 /** "Whenever ~ becomes tapped" (Lieutenant Sulu). */
+/** Untap a permanent (122.1d): a stun counter comes off instead, and "becomes untapped" triggers see it. Returns whether it untapped. */
+function untap(s: GameState, o: GameObject): boolean {
+  if (!o.tapped) return false;
+  if (o.stun > 0) {
+    o.stun--;
+    return false;
+  }
+  o.tapped = false;
+  if (onBattlefield(s, o)) for (const t of o.def.triggers ?? []) if (t.on === 'untaps') queueTrigger(s, o, o.owner, t);
+  return true;
+}
+
 function becameTapped(s: GameState, o: GameObject): void {
   for (const t of o.def.triggers ?? []) if (t.on === 'selfTapped') queueTrigger(s, o, o.owner, t);
 }
@@ -6968,7 +7198,7 @@ function firstTapUntap(s: GameState, o: GameObject): void {
   if (s.active !== o.owner || o.firstTapTurn === s.turn || !isCreature(o)) return;
   if (!player(s, o.owner).battlefield.some((id) => obj(s, id).def.untapFirst)) return;
   o.firstTapTurn = s.turn;
-  o.tapped = false;
+  untap(s, o);
 }
 
 /** Heart-Shaped Herb: damage prevented from each source an opponent controls. */
@@ -7055,6 +7285,187 @@ export function mayCards(s: GameState, a: PendingUpTo): number[] {
   return [];
 }
 
+/** What a triggered ability without card text does (`queueRule`). */
+function runRule(s: GameState, me: Player, item: StackItem, e: Extract<Effect, { k: 'rule' }>): void {
+  // A card that changed zones since the ability triggered is a new object (400.7).
+  const same = (e.ids ?? []).filter((id, k) => s.objects[id] && (s.objects[id]?.moves ?? 0) === (e.at?.[k] ?? 0));
+  const field = same.map((id) => obj(s, id)).filter((o) => onBattlefield(s, o));
+  const first = same.length ? obj(s, same[0] as number) : undefined;
+  const n = e.n ?? 0;
+  switch (e.do) {
+    case 'draw':
+      for (let k = 0; k < n; k++) draw(s, me);
+      break;
+    case 'seatDraws': {
+      // Howling Mine: only while it is still untapped.
+      const src = first && field.includes(first) ? first : undefined;
+      if (src?.tapped) break;
+      const q = player(s, e.seat as number);
+      if (!q.eliminated) for (let k = 0; k < n; k++) draw(s, q);
+      break;
+    }
+    case 'crown':
+      if (!player(s, e.seat as number).eliminated) {
+        setMonarch(s, e.seat as number);
+        log(s, `P${e.seat} becomes the monarch`);
+      }
+      break;
+    case 'suspendTick': {
+      const x = me.suspended?.find((y) => y.id === first?.id);
+      if (!x || !first || !me.exile.includes(first.id)) break;
+      if (x.time > 1) {
+        me.suspended = me.suspended?.map((y) => (y === x ? { ...y, time: y.time - 1 } : y));
+        break;
+      }
+      me.suspended = me.suspended?.filter((y) => y !== x);
+      if (!me.suspended?.length) me.suspended = undefined;
+      queueRule(s, me.id, first, first.def.name, 'suspendCast', 'the last time counter was removed: cast it without paying its mana cost', { ids: [first.id] });
+      break;
+    }
+    case 'suspendCast':
+      if (first && me.exile.includes(first.id)) askFreeCast(s, me, first.id, 'Last time counter removed', { no: 'exile', haste: true });
+      break;
+    case 'rebound':
+      if (first && me.exile.includes(first.id)) askFreeCast(s, me, first.id, 'Rebound', { no: 'exile' });
+      break;
+    case 'upkeepDraws':
+      askName(s, me.id, item.sourceName, 'drawUpTo', Array.from({ length: n + 1 }, (_, k) => (k ? `draw ${k} card${k === 1 ? '' : 's'}` : 'draw nothing')), n);
+      break;
+    case 'turnOver':
+      for (const o of field) turnOver(s, o);
+      break;
+    case 'counters':
+      for (const o of field) addCounters(s, o, n, me.id);
+      break;
+    case 'pump':
+      for (const o of field) {
+        o.modPower += n;
+        o.modToughness += n;
+        if (e.kw) o.tempKeywords = [...o.tempKeywords, ...e.kw];
+      }
+      break;
+    case 'untap':
+      for (const o of field) untap(s, o);
+      break;
+    case 'sacrifice':
+      for (const o of field) {
+        if (o.owner !== me.id) continue; // you can't sacrifice what you no longer control
+        fireOn(s, me.id, 'youSacrifice', undefined, undefined, o);
+        log(s, `sacrifices ${o.def.name}`);
+        move(s, o.id, 'battlefield', 'graveyard');
+      }
+      break;
+    case 'exile':
+      for (const o of field) move(s, o.id, 'battlefield', 'exile');
+      break;
+    case 'toCommand':
+      for (const o of field) {
+        move(s, o.id, 'battlefield', 'command');
+        log(s, `${o.def.name} returns to the command zone`);
+      }
+      break;
+    case 'discardHand': {
+      const tossed = [...me.hand];
+      if (!tossed.length) break;
+      for (const id of tossed) {
+        removeFrom(me.hand, id);
+        place(s, id, 'graveyard', 'hand');
+      }
+      log(s, `discards ${tossed.length} card${tossed.length === 1 ? '' : 's'} (${item.sourceName})`);
+      discarded(s, me, tossed);
+      break;
+    }
+    case 'toBottom':
+      // U.S.S. Farragut: the creature goes to the bottom of its owner's library, and its controller draws.
+      for (const o of field) {
+        const ctl = player(s, o.owner);
+        const tok = o.isToken;
+        move(s, o.id, 'battlefield', 'library');
+        if (!tok && s.objects[o.id]) {
+          const q = player(s, obj(s, o.id).owner);
+          if (q.library[q.library.length - 1] === o.id) {
+            q.library.pop();
+            q.library.unshift(o.id);
+          }
+        }
+        draw(s, ctl);
+      }
+      break;
+    case 'returnTo':
+      // Avacyn, Angel of Horror: her player's dead creatures come back under their control.
+      for (const id of same) if (player(s, obj(s, id).owner).graveyard.includes(id)) putUnder(s, id, 'graveyard', me.id);
+      break;
+    case 'returns':
+      for (const id of same) {
+        const o = obj(s, id);
+        const q = player(s, o.realOwner ?? o.owner);
+        if (o.owner !== q.id && player(s, o.owner).exile.includes(id)) {
+          removeFrom(player(s, o.owner).exile, id);
+          o.owner = q.id;
+          o.realOwner = undefined;
+          q.exile.push(id);
+        }
+        if (q.eliminated) continue;
+        for (const z of ['exile', 'graveyard'] as ZoneName[]) if (q[z].includes(id)) { move(s, id, z, 'battlefield'); break; }
+      }
+      break;
+    case 'giftBack': {
+      const [aura, hostId] = e.ids as [number, number];
+      if (same.length < 2 || !me.graveyard.includes(aura) || !onBattlefield(s, obj(s, hostId))) break;
+      const g = obj(s, aura);
+      g.attachedTo = hostId;
+      move(s, aura, 'graveyard', 'battlefield');
+      if (onBattlefield(s, g)) g.attachedTo = hostId;
+      break;
+    }
+    case 'burnExiled': {
+      const burn = same.filter((id) => me.exile.includes(id)).reduce((sum, id) => sum + (obj(s, id).impulse?.burn ?? 0), 0);
+      if (burn) for (const q of s.players) if (q.id !== me.id && !q.eliminated) damagePlayer(s, q.id, burn, me.id);
+      break;
+    }
+    case 'toHand':
+      for (const id of same) if (me.exile.includes(id)) {
+        obj(s, id).impulse = undefined;
+        move(s, id, 'exile', 'hand');
+      }
+      break;
+    case 'treasures':
+      for (let k = 0; k < n; k++) makeTreasure(s, me, true);
+      break;
+    case 'vengeance': {
+      // Right of Vengeance: destroy the creature that dealt the damage and create a 2/1 Klingon Warrior.
+      for (const o of field) if (!savedFromDestroy(o)) {
+        destroyCreatures(s, [o]);
+        log(s, `${o.def.name} is destroyed (${item.sourceName})`);
+      }
+      place(s, newObject(s, KLINGON, me.id, true).id, 'battlefield', 'stack');
+      break;
+    }
+    case 'burnOthers':
+      for (const q of s.players) if (!q.eliminated && q.id !== e.seat && q.id !== me.id) damagePlayer(s, q.id, n, me.id, item.source);
+      break;
+    case 'ninjutsu':
+      if (!first || !me.hand.includes(first.id)) break;
+      move(s, first.id, 'hand', 'battlefield');
+      if (!s.combat || !onBattlefield(s, first)) break;
+      first.tapped = true;
+      s.combat.attackers.push({ id: first.id, target: e.seat as number, ...(e.n !== undefined && s.objects[e.n] && onBattlefield(s, obj(s, e.n)) ? { pw: e.n } : {}) });
+      log(s, `ninjutsu: ${first.def.name} attacks P${e.seat}`);
+      break;
+    case 'jewel': {
+      const ap = player(s, e.seat as number);
+      if (ap.eliminated) break;
+      for (let k = 0; k < 3; k++) draw(s, ap);
+      for (const j of field) {
+        gainControl(s, j, ap.id);
+        untap(s, j);
+        log(s, `P${ap.id} takes ${j.def.name}`);
+      }
+      break;
+    }
+  }
+}
+
 function runAbility(s: GameState, item: StackItem, start = 0): void {
   const me = player(s, item.controller);
   const tgt = item.target;
@@ -7076,6 +7487,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
   const effects = item.ability.effects as Effect[];
   for (let i = start; i < effects.length; i++) {
     const raw = effects[i] as Effect;
+    newEvent();
     if (raw.onlyFromExile && !item.fromExile) continue;
     if (raw.onlyFromHand && !item.fromHand) continue;
     if (raw.may && item.ok !== i) {
@@ -7092,6 +7504,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
     const rest = { resume: { item, next: i + 1 } };
     const e = scaleX(s, item.controller, raw, item.x);
     switch (e.k) {
+      case 'rule':
+        runRule(s, me, item, e);
+        break;
       case 'modeTarget': {
         // The next mode runs on its own target; with that target gone, its effects are skipped.
         if (item.castTarget === undefined) item.castTarget = item.target ?? null;
@@ -7099,7 +7514,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const id = e.pick >= 0 ? item.picks?.[e.pick] : undefined;
         const t: Target | null = e.pick < 0 ? item.castTarget : id !== undefined ? toTarget(id) : null;
         const sp = e.pick < 0 ? item.ability.target : ex?.target;
-        const ok = !!t && !!sp && enumTargets(s, sp, me.id, item.source, false, e.pick < 0 ? item.ability.targetFilter : ex?.targetFilter).some((x) => sameTarget(x, t));
+        const ok = !!t && !!sp && (t.t !== 'object' || sameObject(s, item, t.id)) && enumTargets(s, sp, me.id, item.source, false, e.pick < 0 ? item.ability.targetFilter : ex?.targetFilter).some((x) => sameTarget(x, t));
         item.target = ok ? t : null;
         runAbility(s, item, i + 1 + (ok ? 0 : e.n));
         return;
@@ -7180,7 +7595,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'damageDefender': {
         const atk = s.combat?.attackers.find((a) => a.id === item.source);
-        if (atk) damagePlayer(s, atk.target, e.n);
+        if (atk) damagePlayer(s, atk.target, e.n, me.id, item.source);
         break;
       }
       case 'zackPass': {
@@ -7310,11 +7725,11 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'untapAll': {
-        for (const id of me.battlefield) if (isCreature(obj(s, id))) obj(s, id).tapped = false;
+        for (const id of me.battlefield) if (isCreature(obj(s, id))) untap(s, obj(s, id));
         break;
       }
       case 'extraCombatIfFirst':
-        if (s.active === me.id && s.combatsThisTurn === 1) s.extraCombats = Math.min(3, s.extraCombats + 1);
+        if (s.active === me.id && s.combatsThisTurn === 1) s.extraCombats += 1;
         break;
       case 'countersUpTo': {
         const all = me.battlefield
@@ -7359,7 +7774,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'damageOtherOpps': {
         const src = s.objects[item.subject ?? item.source];
         if (!src || !player(s, src.owner).battlefield.includes(src.id) || creatureStats(s, src)[0] < e.ifSourcePower) break;
-        for (const q of s.players) if (!q.eliminated && q.id !== me.id && q.id !== tPlayer?.id) damagePlayer(s, q.id, item.x ?? 0);
+        for (const q of s.players) if (!q.eliminated && q.id !== me.id && q.id !== tPlayer?.id) damagePlayer(s, q.id, item.x ?? 0, me.id, src.id);
         break;
       }
       case 'stealHeld': {
@@ -7388,7 +7803,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         recomputeGrants(s);
         for (const id of me.battlefield) {
           const c = obj(s, id);
-          if (isCreature(c) && matches(s, c, { modified: true })) c.tmpBase = [7, 5];
+          if (isCreature(c) && matches(s, c, { modified: true })) setTmpBase(s, c, [7, 5]);
         }
         break;
       }
@@ -7421,12 +7836,13 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         gainLife(s, me.id, e.n);
         break;
       case 'drain': {
-        for (const q of s.players) {
-          if (q.id !== me.id && !q.eliminated) {
-            loseLife(s, q.id, e.n);
-            gainLife(s, me.id, e.n);
-          }
+        // "You gain N life" is gained once; "life equal to the life lost this way" (`lost`) is the total.
+        let lost = 0;
+        for (const q of s.players) if (q.id !== me.id && !q.eliminated && !q.sealed) {
+          loseLife(s, q.id, e.n);
+          lost += e.n;
         }
+        gainLife(s, me.id, e.lost ? lost : e.n);
         break;
       }
       case 'draw': {
@@ -7474,13 +7890,14 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         else if (item.with !== undefined) break;
         if (!mine.length || !tObj || !onBattlefield(s, tObj)) break;
         const power = Math.max(...mine.map((c) => creatureStats(s, c)[0]));
-        if (tObj.def.type === 'planeswalker' && !tObj.animated) tObj.loyalty -= power;
-        else {
-          const room = Math.max(0, creatureStats(s, tObj)[1] - tObj.damage);
-          tObj.damage += power;
-          const striker = mine.find((c) => creatureStats(s, c)[0] === power) as GameObject;
-          if (e.trampleExcess && hasKeyword(striker, 'trample') && power > room) damagePlayer(s, tObj.owner, power - room);
-        }
+        const striker = mine.find((c) => creatureStats(s, c)[0] === power) as GameObject;
+        if (power <= 0) break;
+        // Ram Through: any damage from a deathtouch source is lethal, so the rest is excess (702.2c).
+        const room = hasKeyword(striker, 'deathtouch') ? 1 : Math.max(0, creatureStats(s, tObj)[1] - tObj.damage);
+        const excess = e.trampleExcess && isCreature(tObj) && hasKeyword(striker, 'trample') && power > room ? power - room : 0;
+        const victim = tObj.owner;
+        hurtObject(s, tObj, power - excess, striker.id, me.id);
+        if (excess) damagePlayer(s, victim, excess, me.id, striker.id);
         break;
       }
       case 'livingWeapon': {
@@ -7508,11 +7925,11 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'sweep': {
         for (const c of battlefieldCreatures(s)) {
           if (!matches(s, c, e.filter) || (e.other && c.id === item.source) || (e.oppTap && c.owner === me.id)) continue;
-          if (!protectedFrom(c, s.objects[item.source], s)) c.damage += e.n;
+          hurtObject(s, c, e.n, item.source, me.id);
           if (e.oppTap) c.tapped = true;
         }
-        if (e.opponents) for (const q of s.players) if (q.id !== me.id) damagePlayer(s, q.id, e.n);
-        if (e.walkers) for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.type === 'planeswalker') obj(s, id).loyalty -= e.n;
+        if (e.opponents) for (const q of s.players) if (q.id !== me.id) damagePlayer(s, q.id, e.n, me.id, item.source);
+        if (e.walkers) for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).def.type === 'planeswalker' && !isCreature(obj(s, id))) hurtObject(s, obj(s, id), e.n, item.source, me.id);
         break;
       }
       case 'destroyAll': {
@@ -8353,7 +8770,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const hit = exileUntilNonland(s, me);
         if (!hit) break;
         const diff = Math.abs(manaValue(sp.def.cost) - manaValue(hit.def.cost));
-        if (diff) for (const q of s.players) if (!q.eliminated && q.id !== me.id) damagePlayer(s, q.id, diff);
+        if (diff) for (const q of s.players) if (!q.eliminated && q.id !== me.id) damagePlayer(s, q.id, diff, me.id, item.source);
         log(s, `${item.sourceName} exiles ${sp.def.name}, then ${hit.def.name}: ${diff} damage to each opponent`);
         if (askFreeCast(s, me, hit.id, item.sourceName, { no: 'exile' }, rest.resume)) return;
         break;
@@ -8451,7 +8868,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'borrow': {
         if (!tObj || !onBattlefield(s, tObj)) break;
         if (tObj.owner !== me.id) gainControl(s, tObj, me.id);
-        if (e.untap) tObj.tapped = false;
+        if (e.untap) untap(s, tObj);
         if (e.haste) tObj.tempKeywords = [...tObj.tempKeywords, 'haste'];
         if (e.addType) tObj.tmpTypes = [...(tObj.tmpTypes ?? []), e.addType];
         if (tObj.realOwner !== undefined) tObj.returnTurn2 = e.untilNext ? nextOwnTurn(s, me.id) : s.turn;
@@ -8758,7 +9175,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'powerToEachOpp': {
         const src = selfOnField(s, item);
         const n = src ? Math.max(0, creatureStats(s, src)[0]) : 0;
-        if (n > 0) for (const q of s.players) if (q.id !== me.id && !q.eliminated) damagePlayer(s, q.id, n);
+        if (n > 0) for (const q of s.players) if (q.id !== me.id && !q.eliminated) damagePlayer(s, q.id, n, me.id, item.source);
         break;
       }
       case 'regrowExtra': {
@@ -8778,8 +9195,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const sj = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (!src || !sj || !onBattlefield(s, sj)) break;
         const n = Math.max(0, creatureStats(s, src)[0]);
-        if (habitOn(s, sj)) addCounters(s, sj, n, sj.owner);
-        else sj.damage += n;
+        hurtObject(s, sj, n, src.id, src.owner);
         break;
       }
       case 'destroyAllExcept': {
@@ -8920,7 +9336,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (need?.targetCounters !== undefined && (!tObj || !onBattlefield(s, tObj) || tObj.counters < need.targetCounters)) break;
         if (e.next) src.turnOver = true;
         else if (e.exile) returnTransformed(s, src);
-        else if (turnOver(s, src) && e.untap) src.tapped = false;
+        else if (turnOver(s, src) && e.untap) untap(s, src);
         break;
       }
       case 'landThisTurn':
@@ -8955,7 +9371,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'untapFromCombat':
         if (tObj && onBattlefield(s, tObj)) {
-          tObj.tapped = false;
+          untap(s, tObj);
           if (s.combat) {
             s.combat.attackers = s.combat.attackers.filter((a) => a.id !== tObj.id);
             s.combat.blocks = s.combat.blocks.filter((b) => b.attacker !== tObj.id);
@@ -9238,9 +9654,9 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'seizeDay': {
-        if (tObj && onBattlefield(s, tObj)) tObj.tapped = false;
+        if (tObj && onBattlefield(s, tObj)) untap(s, tObj);
         if (s.active === me.id) {
-          if (s.step === 'main1') s.extraCombats = Math.min(3, s.extraCombats + 1);
+          if (s.step === 'main1') s.extraCombats += 1;
           else if (s.step === 'main2') s.combatAfterMain = s.turn;
         }
         break;
@@ -9814,15 +10230,15 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!src || src.exerted) break;
         src.exerted = true;
-        for (const id of me.battlefield) if (id !== src.id && isCreature(obj(s, id))) obj(s, id).tapped = false;
-        if (s.active === me.id) s.extraCombats = Math.min(3, s.extraCombats + 1);
+        for (const id of me.battlefield) if (id !== src.id && isCreature(obj(s, id))) untap(s, obj(s, id));
+        if (s.active === me.id) s.extraCombats += 1;
         log(s, `exerts ${src.def.name}`);
         break;
       }
       case 'pass':
         break;
       case 'untapAttackedTurn':
-        if (me.attacked?.turn === s.turn) for (const id of me.attacked.ids) if (s.objects[id] && onBattlefield(s, obj(s, id))) obj(s, id).tapped = false;
+        if (me.attacked?.turn === s.turn) for (const id of me.attacked.ids) if (s.objects[id] && onBattlefield(s, obj(s, id))) untap(s, obj(s, id));
         break;
       case 'grilkaHit':
         if (tObj && onBattlefield(s, tObj)) me.grilka = { turn: s.turn, id: tObj.id };
@@ -10691,7 +11107,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'untapTarget': {
-        if (tObj && onBattlefield(s, tObj)) tObj.tapped = false;
+        if (tObj && onBattlefield(s, tObj)) untap(s, tObj);
         break;
       }
       case 'fandaniel': {
@@ -10965,6 +11381,21 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         log(s, `P${q.id} manifests the top card of their library`);
         break;
       }
+      case 'meld': {
+        const one = selfOnField(s, item);
+        const two = one && me.battlefield.map((id) => obj(s, id)).find((o) => o.id !== one.id && !o.isToken && o.def.name === e.with && (o.realOwner ?? o.owner) === me.id);
+        if (!one || !two || one.isToken || (one.realOwner ?? one.owner) !== me.id) break;
+        move(s, one.id, 'battlefield', 'exile');
+        move(s, two.id, 'battlefield', 'exile');
+        if (!me.exile.includes(one.id) || !me.exile.includes(two.id)) break;
+        s.cmdMoved = s.cmdMoved?.filter((x) => x.id !== one.id && x.id !== two.id);
+        one.baseDef = one.def;
+        one.def = { ...e.into, cost: { generic: manaValue(one.def.cost) + manaValue(two.def.cost) } };
+        move(s, one.id, 'exile', 'battlefield');
+        one.melded = two.id;
+        log(s, `melds into ${e.into.name}`);
+        break;
+      }
       case 'faceUp': {
         const src = selfOnField(s, item);
         if (!src || !src.baseDef || src.def.id !== 'manifest') break;
@@ -10981,7 +11412,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (pw >= 4) draw(s, me);
         if (pw >= 6 && src && onBattlefield(s, src)) {
           const dn = Math.max(0, creatureStats(s, src)[0]);
-          for (const q of s.players) if (!q.eliminated && q.id !== me.id) damagePlayer(s, q.id, dn);
+          for (const q of s.players) if (!q.eliminated && q.id !== me.id) damagePlayer(s, q.id, dn, me.id, src.id);
         }
         break;
       }
@@ -11023,7 +11454,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'divide': {
-        if (askDivide(s, me, item, i + 1, e)) return;
+        dealDivided(s, item);
         break;
       }
       case 'monstrosity': {
@@ -11035,7 +11466,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'damageByHand':
-        for (const q of s.players) if (!q.eliminated && q.id !== me.id && q.hand.length) damagePlayer(s, q.id, q.hand.length);
+        for (const q of s.players) if (!q.eliminated && q.id !== me.id && q.hand.length) damagePlayer(s, q.id, q.hand.length, me.id, item.source);
         break;
       case 'goad':
         if (tObj && onBattlefield(s, tObj) && isCreature(tObj)) {
@@ -11059,7 +11490,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         if (!tPlayer || tPlayer.eliminated) break;
         const cs = battlefieldCreatures(s).filter((c) => c.owner === tPlayer.id).sort((a, b) => creatureValue(s, a) - creatureValue(s, b) || a.id - b.id);
         if (!cs.length) {
-          damagePlayer(s, tPlayer.id, e.n);
+          damagePlayer(s, tPlayer.id, e.n, me.id, item.source);
           break;
         }
         // The player chooses: a creature to sacrifice, or none and take the damage. The engine gives up a small creature.
@@ -11117,7 +11548,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!src) break;
         src.animated = true;
-        src.tmpBase = [e.power, e.toughness];
+        setTmpBase(s, src, [e.power, e.toughness]);
         src.tmpTypes = e.types;
         src.tempKeywords = [...src.tempKeywords, ...e.keywords, ...(s.active === me.id ? (e.yourTurnKeywords ?? []) : [])];
         break;
@@ -11251,8 +11682,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           const def: CardDef = { id: 'token:Phyrexian Beast', name: 'Phyrexian Beast', type: 'creature', typeLine: 'Token Creature — Phyrexian Beast', cost: { generic: 0 }, power: 4, toughness: 4, colors: ['G'] };
           const beast = newObject(s, def, me.id, true);
           place(s, beast.id, 'battlefield', 'stack');
-          victim.damage += 4;
-          beast.damage += Math.max(0, creatureStats(s, victim)[0]);
+          hurtObject(s, victim, 4, beast.id, me.id);
+          hurtObject(s, beast, Math.max(0, creatureStats(s, victim)[0]), victim.id, victim.owner);
         }
         break;
       }
@@ -11310,9 +11741,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'divideDamage': {
-        const n = item.x ?? greatestPower(s, me.id);
-        // Any number of targets: with only your own creatures around it hits none.
-        if (n > 0 && battlefieldCreatures(s).some((c) => c.owner !== me.id) && askDivide(s, me, item, i + 1, { n, any: true })) return;
+        dealDivided(s, item);
         break;
       }
       case 'countersUpTo2': {
@@ -11405,8 +11834,8 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'ignite': {
         if (!tObj || !onBattlefield(s, tObj)) break;
         const dn = Math.max(0, creatureStats(s, tObj)[0]);
-        for (const c of battlefieldCreatures(s)) if (c.id !== tObj.id) c.damage += dn;
-        for (const q of s.players) if (q.id !== me.id) damagePlayer(s, q.id, dn);
+        for (const c of battlefieldCreatures(s)) if (c.id !== tObj.id) hurtObject(s, c, dn, tObj.id, me.id);
+        for (const q of s.players) if (q.id !== me.id) damagePlayer(s, q.id, dn, me.id, tObj.id);
         break;
       }
       case 'chaosWarp': {
@@ -11439,16 +11868,16 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         const src = selfOnField(s, item);
         if (!src) break;
         src.tmpTypes = [...(src.tmpTypes ?? []), 'Dragon'];
-        if (e.power !== undefined) src.tmpBase = [e.power, e.toughness ?? e.power];
+        if (e.power !== undefined) setTmpBase(s, src, [e.power, e.toughness ?? e.power]);
         src.tempKeywords = [...src.tempKeywords, 'flying'];
         break;
       }
       case 'untapAttackers': {
-        for (const a of s.combat?.attackers ?? []) obj(s, a.id).tapped = false;
+        for (const a of s.combat?.attackers ?? []) untap(s, obj(s, a.id));
         break;
       }
       case 'extraCombat':
-        s.extraCombats = Math.min(3, s.extraCombats + 1);
+        s.extraCombats += 1;
         break;
       case 'putDragonAttacking': {
         if (!s.combat?.attackers.some((a) => a.id === item.source)) break;
@@ -11479,7 +11908,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         return;
       }
       case 'burnOthers': {
-        for (const q of s.players) if (q.id !== me.id && q.id !== tPlayer?.id && !q.eliminated) damagePlayer(s, q.id, e.n);
+        for (const q of s.players) if (q.id !== me.id && q.id !== tPlayer?.id && !q.eliminated) damagePlayer(s, q.id, e.n, me.id, item.source);
         break;
       }
       case 'dieBurn': {
@@ -11885,11 +12314,12 @@ function removeIfIn(list: number[], id: number): boolean {
 }
 
 function exileGraveyardOf(s: GameState, q: Player): void {
-  if (q.graveyard.some((id) => !obj(s, id).isCommander)) exiledCards(s, q);
+  if (q.graveyard.length) exiledCards(s, q);
   leftGraveyard(s, q, [...q.graveyard]);
   for (const id of q.graveyard.splice(0)) {
-    if (obj(s, id).isCommander) q.command.push(id);
-    else q.exile.push(id);
+    obj(s, id).moves = (obj(s, id).moves ?? 0) + 1;
+    q.exile.push(id);
+    if (obj(s, id).isCommander) s.cmdMoved = [...(s.cmdMoved ?? []), { id, zone: 'exile' }];
   }
 }
 
@@ -11982,6 +12412,7 @@ function askEachExile(s: GameState, caster: number, item: StackItem, order: numb
 
 /** A generic 'cards' ask is answered: do what its goal says with the chosen cards, then go on with the ability. */
 function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
+  newEvent();
   const chosen = a.chosen;
   const pick = chosen[0];
   switch (a.goal) {
@@ -12083,8 +12514,8 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       const atk = s.combat?.attackers.find((x) => x.id === src.id);
       const walker = atk?.pw !== undefined ? s.objects[atk.pw] : undefined;
       if (walker) {
-        if (onBattlefield(s, walker)) walker.loyalty -= tapped.length;
-      } else if (atk) damagePlayer(s, atk.target, tapped.length);
+        if (onBattlefield(s, walker)) hurtObject(s, walker, tapped.length, src.id, src.owner);
+      } else if (atk) damagePlayer(s, atk.target, tapped.length, src.owner, src.id);
       break;
     }
     case 'hideaway': {
@@ -12330,7 +12761,7 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
       break;
     }
     case 'untapLands':
-      for (const id of chosen) obj(s, id).tapped = false;
+      for (const id of chosen) untap(s, obj(s, id));
       break;
     case 'expressiveHand': {
       if (pick !== undefined && removeIfIn(me.library, pick)) place(s, pick, 'hand', 'library');
@@ -12397,6 +12828,13 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
     case 'commander':
       if (pick !== undefined && me.command.includes(pick)) move(s, pick, 'command', 'hand');
       break;
+    case 'auraHost': {
+      const aura = a.source !== undefined ? s.objects[a.source] : undefined;
+      if (!aura || !onBattlefield(s, aura) || pick === undefined) break;
+      if (pick < 0) aura.enchantedPlayer = -pick - 1;
+      else aura.attachedTo = pick;
+      break;
+    }
     case 'grab':
     case 'attachTo': {
       const host = a.source !== undefined ? s.objects[a.source] : undefined;
@@ -12582,7 +13020,7 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
     case 'convoke':
     case 'improvise': {
       const [itemId, ...was] = a.carry ?? [];
-      for (const id of was) if (s.objects[id]) obj(s, id).tapped = false;
+      for (const id of was) if (s.objects[id]) untap(s, obj(s, id));
       for (const id of chosen) obj(s, id).tapped = true;
       const it = s.stack.find((x) => x.id === itemId);
       if (it && a.goal === 'convoke') it.convokers = [...chosen];
@@ -12631,8 +13069,38 @@ function finishCards(s: GameState, a: PendingUpTo, me: Player): void {
   resumeAsk(s, a);
 }
 
+/** Spells and abilities that divide damage among targets: their controller chooses the targets and the division as they go on the stack (601.2d). */
+function askDivisions(s: GameState): void {
+  for (const it of s.stack) {
+    if (it.divided) continue;
+    const e = it.ability.effects.find((x) => x.k === 'divide' || x.k === 'divideDamage');
+    if (!e || player(s, it.controller).eliminated) continue;
+    it.divided = [];
+    const me = player(s, it.controller);
+    if (e.k === 'divide') askDivide(s, me, it, e);
+    else if (e.k === 'divideDamage') {
+      const n = it.x ?? greatestPower(s, me.id);
+      // Any number of targets: with only your own creatures around it hits none.
+      if (n > 0 && battlefieldCreatures(s).some((c) => c.owner !== me.id)) askDivide(s, me, it, { n, any: true });
+    }
+  }
+}
+
+/** Deal the damage divided on casting; a target that left (or came back as a new object) or can't be targeted any more takes none. */
+function dealDivided(s: GameState, item: StackItem): void {
+  const src = s.objects[item.source];
+  for (const [id, n, moves] of item.divided ?? []) {
+    if (id < 0) {
+      if (!playerShielded(s, -id - 1, item.controller)) damagePlayer(s, -id - 1, n, item.controller, item.source);
+      continue;
+    }
+    const o = s.objects[id];
+    if (o && (o.moves ?? 0) === moves && onBattlefield(s, o) && !shielded(o, item.controller) && !protectedFrom(o, src, s)) hurtObject(s, o, n, item.source, item.controller);
+  }
+}
+
 /** "Divided as you choose": asks how to split `n` damage among creatures (and planeswalkers, players). False when nothing can take any. */
-function askDivide(s: GameState, me: Player, item: StackItem, next: number, e: { n: number; max?: number; any?: boolean; walkers?: boolean; players?: boolean }): boolean {
+function askDivide(s: GameState, me: Player, item: StackItem, e: { n: number; max?: number; any?: boolean; walkers?: boolean; players?: boolean }): boolean {
   const src = s.objects[item.source];
   const cands: number[] = [];
   for (const c of battlefieldCreatures(s)) {
@@ -12642,7 +13110,7 @@ function askDivide(s: GameState, me: Player, item: StackItem, next: number, e: {
   if (e.walkers) for (const q of s.players) for (const id of q.battlefield) { const w = obj(s, id); if (!q.eliminated && w.def.type === 'planeswalker' && !w.animated && (e.any || q.id !== me.id)) cands.push(id); }
   if (e.players) for (const q of s.players) if (!q.eliminated && (e.any || q.id !== me.id)) cands.push(-(q.id + 1));
   if (!cands.length) return false;
-  s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: e.n, maxTargets: e.max, n: e.n, chosen: [], resume: { item, next } });
+  s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'divide', candidates: cands, max: e.n, maxTargets: e.max, n: e.n, chosen: [], source: item.source, carry: [item.id] });
   return true;
 }
 
@@ -12669,6 +13137,20 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
   const me = player(s, a.player);
   const yes = x === 1;
   switch (a.goal) {
+    case 'triggerOrder':
+      placeTriggers(s, a, x ?? 0);
+      return;
+    case 'commandZone': {
+      const c = a.source !== undefined ? s.objects[a.source] : undefined;
+      if (!yes || !c) return;
+      for (const z of ['graveyard', 'exile', 'hand', 'library'] as ZoneName[]) {
+        if (!removeIfIn(player(s, c.owner)[z], c.id)) continue;
+        c.heldBy = undefined;
+        place(s, c.id, 'command', z);
+        log(s, `${c.def.name} goes to the command zone`);
+      }
+      return;
+    }
     case 'mayDo': {
       const r = a.resume;
       if (!r) return;
@@ -12847,7 +13329,7 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
         discarded(s, me, tossed);
         for (let d = 0; d < a.n; d++) draw(s, me);
         log(s, `discards ${tossed.length} and draws ${a.n} (${a.sourceName})`);
-        if (a.damage && me.id !== a.caster) damagePlayer(s, me.id, a.damage);
+        if (a.damage && me.id !== a.caster) damagePlayer(s, me.id, a.damage, a.caster, a.resume?.item.source);
       } else log(s, `keeps their hand (${a.sourceName})`);
       break;
     }
@@ -12906,7 +13388,7 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
       const top = caster.library.slice(-3);
       millCards(s, caster, 3);
       const n = top.reduce((sum, id) => sum + manaValue(obj(s, id).def.cost), 0);
-      damagePlayer(s, me.id, n);
+      damagePlayer(s, me.id, n, caster.id, a.resume?.item.source);
       log(s, `${a.sourceName} deals ${n} damage`);
       break;
     }
@@ -12925,7 +13407,7 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
     case 'revealLand': {
       const land = a.source !== undefined ? s.objects[a.source] : undefined;
       if (yes && land && onBattlefield(s, land)) {
-        land.tapped = false;
+        untap(s, land);
         log(s, `reveals a card for ${a.sourceName}`);
       }
       break;
@@ -13056,6 +13538,12 @@ function upToLeft(s: GameState, a: PendingUpTo): number[] {
     if (a.chosen.length >= a.n) return [];
     const live = (id: number) => (id < 0 ? !player(s, -id - 1).eliminated : !!s.objects[id] && onBattlefield(s, s.objects[id] as GameObject));
     const used = [...new Set(a.chosen)];
+    if (a.trampleTo !== undefined) {
+      // Trample: the player or planeswalker takes damage only once every blocker is assigned lethal damage (702.19b).
+      const src = s.objects[a.source as number];
+      const short = a.candidates.some((id) => id !== a.trampleTo && live(id) && !!src && a.chosen.filter((x) => x === id).length < lethalTo(s, obj(s, id), src));
+      return a.candidates.filter((id) => live(id) && !(short && id === a.trampleTo));
+    }
     return (used.length >= (a.maxTargets ?? a.n) ? used : a.candidates).filter(live);
   }
   if (a.what === 'assimilate') {
@@ -13152,7 +13640,7 @@ function putFoundLand(s: GameState, p: Player, a: PendingSearch, id: number): vo
     a.field--;
     p.battlefield.push(id);
     o.tapped = a.tapped || (o.def.entersTapped ?? false);
-    if (a.untapIfLands !== undefined && p.battlefield.filter((x) => obj(s, x).def.type === 'land').length >= a.untapIfLands) o.tapped = false;
+    if (a.untapIfLands !== undefined && p.battlefield.filter((x) => obj(s, x).def.type === 'land').length >= a.untapIfLands) untap(s, o);
     o.summoningSick = true;
     log(s, `puts ${o.def.name} onto the battlefield`);
     fireOn(s, p.id, 'landfall', id);
@@ -13177,29 +13665,67 @@ function rampLands(s: GameState, p: Player, e: Extract<Effect, { k: 'ramp' }>, s
 // Combat damage
 // ---------------------------------------------------------------------------
 
-function resolveCombat(s: GameState): void {
+/** Whether a creature deals combat damage in this damage step (510.4): first or double strike in the first of two, the others and double strike in the second. */
+function dealsIn(s: GameState, o: GameObject, first: boolean): boolean {
+  const ds = hasKeyword(o, 'doubleStrike');
+  return first ? ds || hasKeyword(o, 'firstStrike') : ds || !s.combat?.struck?.includes(o.id);
+}
+
+/** Every defending player has declared blockers: what triggers on that triggers now (509.1i). */
+function blocksDeclared(s: GameState): void {
   const combat = s.combat as NonNullable<typeof s.combat>;
-  // She-Hulk: blocked Heroes get a +1/+1 counter for each creature blocking them.
-  if (!combat.blockCounted) {
-    combat.blockCounted = true;
-    for (const a of combat.attackers) {
-      const o = s.objects[a.id];
-      if (!o || !onBattlefield(s, o) || !subs(o).includes('Hero')) continue;
-      const n = combat.blocks.filter((b) => b.attacker === a.id).length;
-      if (n > 0) for (const id of player(s, o.owner).battlefield) if (obj(s, id).def.heroBlockedCounters) addCounters(s, o, n, o.owner);
-    }
+  combat.blocksDone = true;
+  for (const b of combat.blocks) {
+    const bl = obj(s, b.blocker);
+    const atk = obj(s, b.attacker);
+    for (const t of bl.def.triggers ?? []) if (t.on === 'blocks') queueTrigger(s, bl, bl.owner, t);
+    // Extraction Integrant: a creature blocking an artifact creature of its controller's gets -1/-1 for each.
+    if (isArtifact(atk.def)) for (const id of player(s, atk.owner).battlefield) if (obj(s, id).def.blockShrink) queueRule(s, atk.owner, obj(s, id), obj(s, id).def.name, 'pump', `${bl.def.name} gets -1/-1 until end of turn`, { ids: [bl.id], n: -1 });
   }
+  // She-Hulk: blocked Heroes get a +1/+1 counter for each creature blocking them.
+  for (const a of combat.attackers) {
+    const o = obj(s, a.id);
+    const n = combat.blocks.filter((b) => b.attacker === a.id).length;
+    if (n && subs(o).includes('Hero')) for (const id of player(s, o.owner).battlefield) if (obj(s, id).def.heroBlockedCounters) queueRule(s, o.owner, obj(s, id), obj(s, id).def.name, 'counters', `put ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${o.def.name}`, { ids: [o.id], n });
+  }
+  // Coveted Jewel: unblocked attackers take it (and three cards) for their controller.
+  for (const q of s.players) {
+    if (!combat.attackers.some((a) => a.target === q.id && !combat.blocked.includes(a.id))) continue;
+    for (const id of q.battlefield) if (obj(s, id).def.jewel) queueRule(s, q.id, obj(s, id), obj(s, id).def.name, 'jewel', 'that player draws three cards, gains control of it and untaps it', { ids: [id], seat: s.active });
+  }
+}
 
-  const dealsIn = (o: GameObject, first: boolean): boolean => {
-    const fs = hasKeyword(o, 'firstStrike');
-    const ds = hasKeyword(o, 'doubleStrike');
-    return first ? fs || ds : !fs || ds;
-  };
+/** Attackers whose damage can be divided (510.1c): their controller chooses, the engine's division first. Returns whether anyone was asked. */
+function askSplits(s: GameState, first: boolean): boolean {
+  const combat = s.combat as NonNullable<typeof s.combat>;
+  let asked = false;
+  for (const atk of combat.attackers) {
+    const a = s.objects[atk.id];
+    if (!a || !onBattlefield(s, a) || !dealsIn(s, a, first) || !combat.blocked.includes(atk.id)) continue;
+    const power = creatureStats(s, a)[0];
+    const blockers = combat.blocks.filter((b) => b.attacker === atk.id && s.objects[b.blocker] && onBattlefield(s, obj(s, b.blocker))).map((b) => obj(s, b.blocker));
+    const trample = hasKeyword(a, 'trample');
+    if (power <= 0 || !blockers.length || (blockers.length === 1 && (!trample || power <= lethalTo(s, blockers[0] as GameObject, a)))) continue;
+    const to = atk.pw ?? -(atk.target + 1);
+    s.upToAsks.push({ player: a.owner, sourceName: a.def.name, what: 'divide', goal: 'combatDamage', source: a.id, candidates: [...blockers.map((b) => b.id), ...(trample ? [to] : [])], ...(trample ? { trampleTo: to } : {}), max: power, n: power, chosen: [] });
+    asked = true;
+  }
+  return asked;
+}
 
-  const strike = (first: boolean): void => {
+/** Damage from `src` that is lethal to a creature (702.2c, 704.5g). */
+function lethalTo(s: GameState, c: GameObject, src: GameObject): number {
+  const left = Math.max(0, creatureStats(s, c)[1] - c.damage);
+  return left > 0 && hasKeyword(src, 'deathtouch') ? 1 : left;
+}
+
+/** One combat damage step: first strike and double strike, or the regular one. */
+function dealCombatDamage(s: GameState, first: boolean): void {
+  newEvent();
+  const combat = s.combat as NonNullable<typeof s.combat>;
     const onceFired = new Set<string>();
     const onField = (id: number) => player(s, obj(s, id).owner).battlefield.includes(id);
-    const hits: { target: number; n: number; dt: boolean; source: GameObject }[] = [];
+    const hits: { target: number; n: number; source: GameObject }[] = [];
     const faces: { player: number; n: number; source: GameObject }[] = [];
     // Combat damage to an attacked planeswalker removes that much loyalty (no damage to its controller).
     const pwHits: { pw: number; n: number; source: GameObject }[] = [];
@@ -13207,10 +13733,9 @@ function resolveCombat(s: GameState): void {
     for (const atk of combat.attackers) {
       if (!onField(atk.id)) continue;
       const a = obj(s, atk.id);
-      if (!dealsIn(a, first)) continue;
+      if (!dealsIn(s, a, first)) continue;
       const power = creatureStats(s, a)[0];
       if (power <= 0) continue;
-      const dt = hasKeyword(a, 'deathtouch');
       const blockers = combat.blocks
         .filter((b) => b.attacker === atk.id && onField(b.blocker))
         .map((b) => obj(s, b.blocker));
@@ -13220,12 +13745,22 @@ function resolveCombat(s: GameState): void {
         continue;
       }
       const trample = hasKeyword(a, 'trample');
+      const split = combat.split?.[a.id];
+      if (split) {
+        // Divided by its controller.
+        for (const [to, n] of split) {
+          if (blockers.some((b) => b.id === to)) hits.push({ target: to, n, source: a });
+          else if (atk.pw !== undefined) pwHits.push({ pw: atk.pw, n, source: a });
+          else faces.push({ player: atk.target, n, source: a });
+        }
+        continue;
+      }
       let remaining = power;
       blockers.forEach((b, i) => {
-        const lethal = dt ? 1 : Math.max(0, creatureStats(s, b)[1] - b.damage);
+        const lethal = lethalTo(s, b, a);
         const last = i === blockers.length - 1;
         const assign = last && !trample ? remaining : Math.min(remaining, lethal);
-        if (assign > 0) hits.push({ target: b.id, n: assign, dt, source: a });
+        if (assign > 0) hits.push({ target: b.id, n: assign, source: a });
         remaining -= assign;
       });
       if (trample && remaining > 0) {
@@ -13237,9 +13772,9 @@ function resolveCombat(s: GameState): void {
     for (const b of combat.blocks) {
       if (!onField(b.blocker) || !onField(b.attacker)) continue;
       const blocker = obj(s, b.blocker);
-      if (!dealsIn(blocker, first)) continue;
+      if (!dealsIn(s, blocker, first)) continue;
       const power = creatureStats(s, blocker)[0];
-      if (power > 0) hits.push({ target: b.attacker, n: power, dt: hasKeyword(blocker, 'deathtouch'), source: blocker });
+      if (power > 0) hits.push({ target: b.attacker, n: power, source: blocker });
     }
 
     const fogged = (src: GameObject) => s.fogSubtype !== null && !subs(src).includes(s.fogSubtype);
@@ -13247,44 +13782,29 @@ function resolveCombat(s: GameState): void {
       const t = obj(s, h.target);
       if (t.def.preventCombat || (combat.attackers.some((x) => x.id === t.id) && isArtifact(t.def) && player(s, t.owner).battlefield.some((id) => obj(s, id).def.shieldsArtifactAttackers && !obj(s, id).blank)) || fogged(h.source) || protectedFrom(t, h.source, s)) continue;
       const n = h.n + (h.source.owner !== t.owner ? thorOf(s, h.source.owner, h.source.id) : 0);
-      let t2 = t;
-      const r = redirectOf(s, t.owner);
-      if (r && r.id !== t.id) t2 = r;
+      const t2 = redirectOf(s, t.owner) ?? t;
       t2.hitBy = { turn: s.turn, ids: [...(t2.hitBy?.turn === s.turn ? t2.hitBy.ids : []), h.source.id] };
-      if (habitOn(s, t2)) {
-        addCounters(s, t2, n, t2.owner);
-        if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
-        continue;
-      }
-      if (t2 !== t) {
-        t2.damage += n;
-        if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
-        continue;
-      }
-      t.damage += n;
-      if (h.dt) t.deathtouched = true;
-      if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
+      markDamage(s, t2, n, h.source.id);
     }
     for (const h of pwHits) {
       const pw = s.objects[h.pw];
       // A planeswalker that left the battlefield (or stopped being one) takes no damage; the attacker still attacked.
-      if (!pw || !onBattlefield(s, pw) || pw.def.type !== 'planeswalker' || pw.animated || fogged(h.source) || pw.def.preventCombat || protectedFrom(pw, h.source, s)) continue;
-      pw.loyalty -= h.n;
+      if (!pw || !onBattlefield(s, pw) || pw.def.type !== 'planeswalker' || fogged(h.source) || pw.def.preventCombat || protectedFrom(pw, h.source, s)) continue;
+      if (!markDamage(s, pw, h.n, h.source.id)) continue;
       pw.hitBy = { turn: s.turn, ids: [...(pw.hitBy?.turn === s.turn ? pw.hitBy.ids : []), h.source.id] };
-      if (hasKeyword(h.source, 'lifelink')) gainLife(s, h.source.owner, h.n);
       log(s, `${pw.def.name} takes ${h.n} (loyalty ${pw.loyalty})`);
     }
     // The monarch as damage is dealt (dealing it can already pass the crown on): Tamiyo, Upriser Crowned.
     const crowned = s.players.find((q) => q.monarch)?.id;
     const hitters: number[] = [];
+    const crownTo = new Set<number>();
     for (const f of faces) {
       if (fogged(f.source) || player(s, f.player).preventDamageTurn === s.turn || player(s, f.player).sealed || typeWarded(player(s, f.player), f.source)) continue;
       const pl = player(s, f.player);
       if (f.source.owner !== pl.id) f.n = Math.max(0, f.n + thorOf(s, f.source.owner, f.source.id) - herbOf(s, pl));
       const rd = redirectOf(s, pl.id);
       if (rd) {
-        rd.damage += f.n;
-        if (hasKeyword(f.source, 'lifelink')) gainLife(s, f.source.owner, f.n);
+        markDamage(s, rd, f.n, f.source.id);
         continue;
       }
       pl.life -= f.n;
@@ -13292,12 +13812,8 @@ function resolveCombat(s: GameState): void {
       lifeLost(s, pl, f.n);
       if (f.n > 0) {
         const gc = player(s, f.source.owner);
-        for (const q of s.players) if (q.grilka?.turn === s.turn && q.grilka.id === f.source.id) for (let k = 0; k < f.n; k++) makeTreasure(s, gc, true);
-        if (pl.vengeanceTurn === s.turn && onBattlefield(s, f.source)) {
-          if (!savedFromDestroy(f.source)) move(s, f.source.id, 'battlefield', 'graveyard');
-          place(s, newObject(s, { id: 'token:Klingon Warrior', name: 'Klingon Warrior', type: 'creature', typeLine: 'Token Creature — Klingon Warrior', cost: { generic: 0 }, power: 2, toughness: 1, colors: ['R'], keywords: ['haste'] }, pl.id, true).id, 'battlefield', 'stack');
-          log(s, `${f.source.def.name} is destroyed (Right of Vengeance)`);
-        }
+        for (const q of s.players) if (q.grilka?.turn === s.turn && q.grilka.id === f.source.id) queueRule(s, gc.id, f.source, f.source.def.name, 'treasures', `create ${f.n} tapped Treasure token${f.n === 1 ? '' : 's'}`, { n: f.n });
+        if (pl.vengeanceTurn === s.turn && onBattlefield(s, f.source)) queueRule(s, pl.id, f.source, 'Right of Vengeance', 'vengeance', `destroy ${f.source.def.name} and create a 2/1 Klingon Warrior with haste`, { ids: [f.source.id] });
       }
       // Estinien: opponents dealt combat damage by a Dragon (or Estinien itself) this turn.
       if (f.n > 0 && (subs(f.source).includes('Dragon') || f.source.def.triggers?.some((t) => t.effects.some((e) => e.k === 'estinien')))) {
@@ -13314,11 +13830,15 @@ function resolveCombat(s: GameState): void {
         pl.commanderDamage[f.source.id] = (pl.commanderDamage[f.source.id] ?? 0) + f.n;
       }
       if (hasKeyword(f.source, 'lifelink')) gainLife(s, f.source.owner, f.n);
-      if (pl.monarch && f.n > 0) setMonarch(s, f.source.owner);
+      // The monarch's trigger: a creature that deals combat damage to them makes its controller the monarch (726.2).
+      if (pl.id === crowned && f.n > 0 && !crownTo.has(f.source.owner)) {
+        crownTo.add(f.source.owner);
+        queueRule(s, pl.id, undefined, 'The monarch', 'crown', `P${f.source.owner} becomes the monarch`, { seat: f.source.owner });
+      }
       if (f.n > 0) {
         if (!pl.damagedBy.includes(f.source.id)) pl.damagedBy.push(f.source.id);
         // Kang Dynasty: its goaded creatures draw its controller a card when they deal combat damage to a player.
-        for (const q of s.players) if (!q.eliminated && q.dynasty && q.dynasty.until >= s.turn && q.dynasty.ids.includes(f.source.id)) draw(s, q);
+        for (const q of s.players) if (!q.eliminated && q.dynasty && q.dynasty.until >= s.turn && q.dynasty.ids.includes(f.source.id)) queueRule(s, q.id, f.source, 'Kang Dynasty', 'draw', 'draw a card', { n: 1 });
         // Surge to Victory: a copy of each exiled card, which its caster may cast free.
         {
           const q = player(s, f.source.owner);
@@ -13342,15 +13862,15 @@ function resolveCombat(s: GameState): void {
         }
         // Blitzball Stadium: a card for each kind of counter on it.
         // Hunter's Insight, Hunter's Prowess: draw that many cards.
-        if (f.source.drawDmgTurn === s.turn) for (let k = 0; k < f.n; k++) draw(s, player(s, f.source.owner));
-        if (f.source.loveTurn === s.turn && onBattlefield(s, f.source)) addCounters(s, f.source, 1, f.source.owner);
+        if (f.source.drawDmgTurn === s.turn) queueRule(s, f.source.owner, f.source, f.source.def.name, 'draw', `draw ${f.n} card${f.n === 1 ? '' : 's'}`, { n: f.n });
+        if (f.source.loveTurn === s.turn) queueRule(s, f.source.owner, f.source, f.source.def.name, 'counters', 'put a +1/+1 counter on it', { ids: [f.source.id], n: 1 });
         // Human Torch: that much damage to each other opponent too.
-        if (f.source.torchTurn === s.turn && pl.id !== f.source.owner) for (const q of s.players) if (!q.eliminated && q.id !== pl.id && q.id !== f.source.owner) damagePlayer(s, q.id, f.n, f.source.owner, f.source.id);
+        if (f.source.torchTurn === s.turn && pl.id !== f.source.owner) queueRule(s, f.source.owner, f.source, f.source.def.name, 'burnOthers', `${f.n} damage to each other opponent`, { n: f.n, seat: pl.id });
         // Vibranium Strike Gauntlets: the equipped creature draws a card.
-        for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).attachedTo === f.source.id && obj(s, id).def.grants?.drawOnHit) draw(s, player(s, f.source.owner));
+        for (const q of s.players) for (const id of q.battlefield) if (obj(s, id).attachedTo === f.source.id && obj(s, id).def.grants?.drawOnHit) queueRule(s, f.source.owner, obj(s, id), obj(s, id).def.name, 'draw', 'draw a card', { n: 1 });
         if (f.source.goalTurn === s.turn) {
           const kinds = (['plus', 'stun', 'shield', 'cell', 'loyalty', 'lore', 'charge'] as CounterKind[]).filter((k) => countKind(f.source, k) > 0).length + (f.source.counterKeywords?.length ?? 0) + (f.source.vowFor !== undefined ? 1 : 0);
-          for (let k = 0; k < kinds; k++) draw(s, player(s, f.source.owner));
+          if (kinds) queueRule(s, f.source.owner, f.source, 'Blitzball Stadium', 'draw', `draw ${kinds} card${kinds === 1 ? '' : 's'}`, { n: kinds });
         }
         for (const q of s.players) {
           if (q.eliminated) continue;
@@ -13386,16 +13906,7 @@ function resolveCombat(s: GameState): void {
     if (crowned !== undefined && hitters.length) {
       for (const id of player(s, crowned).battlefield) for (const t of obj(s, id).def.triggers ?? []) if (t.on === 'monarchHit') queueTrigger(s, obj(s, id), crowned, t, undefined, undefined, undefined, undefined, [...new Set(hitters)]);
     }
-  };
-
-  const anyFirst = [...combat.attackers.map((a) => a.id), ...combat.blocks.map((b) => b.blocker)].some(
-    (id) => s.objects[id] && dealsIn(obj(s, id), true),
-  );
-  if (anyFirst) {
-    strike(true);
-    sba(s);
-  }
-  strike(false);
+  combat.split = undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -13464,6 +13975,15 @@ function eliminate(s: GameState, p: Player): void {
   s.pending = s.pending.filter((t) => t.controller !== p.id);
   if (!p.eliminated) log(s, `P${p.id} is eliminated`);
   p.eliminated = true;
+  // The monarch left: the active player becomes the monarch, or the next player in turn order (726.4).
+  if (p.monarch) {
+    p.monarch = false;
+    const heir = player(s, s.active).eliminated ? nextAlive(s, s.active) : s.active;
+    if (!player(s, heir).eliminated) {
+      setMonarch(s, heir);
+      log(s, `P${heir} becomes the monarch`);
+    }
+  }
 }
 
 /** Re-derive what attached Auras and Equipment give to their creatures. */
@@ -13491,7 +14011,31 @@ function recomputeGrants(s: GameState): void {
       host.def = { id: was.id, name: was.name, type: 'creature', typeLine: `${was.legendary ? 'Legendary ' : ''}Artifact Creature — Insect`, cost: was.cost, power: pt[0], toughness: pt[1], colors: colorsOf(was), keywords: ['indestructible'], text: `Darksteel Mutation: indestructible, and no other abilities.`, ...(was.legendary ? { legendary: true } : {}), ...(was.identity ? { identity: was.identity } : {}), ...('scryfallId' in was ? { scryfallId: was.scryfallId } : {}) } as CardDef;
     }
   }
-  const setBase = new Map<number, [number, number]>();
+  // Timestamps (613.7): when each Aura or Equipment was attached to what it is on now.
+  let losers = false;
+  for (const p of s.players) {
+    for (const id of p.battlefield) {
+      const a = obj(s, id);
+      if (a.attachedTo === a.attachSeen) {
+        if (a.lostSeen) losers = true;
+        continue;
+      }
+      a.attachSeen = a.attachedTo;
+      a.attachAt = s.nextItemId++;
+      a.lostSeen = undefined;
+      const host = a.attachedTo !== undefined ? s.objects[a.attachedTo] : undefined;
+      if (!host || !a.def.grants?.loseKeywords) continue;
+      a.lostSeen = Object.fromEntries(a.def.grants.loseKeywords.map((k) => [k, host.tempKeywords.filter((x) => x === k).length]));
+      losers = true;
+    }
+  }
+  /** Keywords granted while something on the battlefield takes keywords away: [creature, keyword, timestamp]. */
+  const gains: [number, Keyword, number][] = [];
+  const bases = new Map<number, { pt: [number, number]; at: number }>();
+  /** "Base power and toughness N/M": the latest one counts (613.7). */
+  const setBase = (cid: number, pt: [number, number], at: number) => {
+    if (at >= (bases.get(cid)?.at ?? -1)) bases.set(cid, { pt, at });
+  };
   const dynamic = new Map<number, [number, number]>();
   for (const p of s.players) {
     for (const id of p.battlefield) {
@@ -13519,7 +14063,7 @@ function recomputeGrants(s: GameState): void {
       const blank = a.def.grants?.blank;
       if (blank && a.attachedTo !== undefined && s.objects[a.attachedTo]) {
         (s.objects[a.attachedTo] as GameObject).blank = true;
-        setBase.set(a.attachedTo, blank);
+        setBase(a.attachedTo, blank, a.attachAt ?? 0);
       }
       if (a.def.grants?.loseAll && a.attachedTo !== undefined && s.objects[a.attachedTo]) (s.objects[a.attachedTo] as GameObject).blank = true;
     }
@@ -13544,7 +14088,8 @@ function recomputeGrants(s: GameState): void {
             const per = an.perCounter ? (a.charge ?? 0) : an.perCommanderCast ? commanderCasts(s, p) : 1;
             c.grantP = (c.grantP ?? 0) + an.power * per;
             c.grantT = (c.grantT ?? 0) + an.toughness * per;
-            if (an.setPT) setBase.set(cid, an.setPT);
+            if (an.setPT) setBase(cid, an.setPT, a.stamp ?? 0);
+            if (losers && an.keywords) for (const k of an.keywords) gains.push([cid, k, a.stamp ?? 0]);
             if (an.keywords) c.grantKw = [...(c.grantKw ?? []), ...an.keywords];
           }
         }
@@ -13599,23 +14144,41 @@ function recomputeGrants(s: GameState): void {
       }
       host.grantP = (host.grantP ?? 0) + (g.power ?? 0);
       host.grantT = (host.grantT ?? 0) + (g.toughness ?? 0);
+      if (losers && g.keywords) for (const k of g.keywords) gains.push([host.id, k, a.attachAt ?? 0]);
       if (g.keywords) host.grantKw = [...(host.grantKw ?? []), ...g.keywords];
       if (g.addSubtype) host.grantTypes = [...(host.grantTypes ?? []), g.addSubtype];
       if (g.cantAttack) host.noAttack = true;
       if (g.cantBlock) host.noBlock = true;
       if (g.legendaryKeywords && host.def.legendary) host.grantKw = [...(host.grantKw ?? []), ...g.legendaryKeywords];
-      if (g.loseKeywords) host.lostKw = [...(host.lostKw ?? []), ...g.loseKeywords];
-      if (g.basePT) setBase.set(host.id, g.basePT);
+      if (g.basePT) setBase(host.id, g.basePT, a.attachAt ?? 0);
       if (g.minBlockerPower) host.grantMinBlock = Math.max(host.grantMinBlock ?? 0, g.minBlockerPower);
       if (g.mana) host.grantMana = g.mana;
     }
   }
-  // "Base power and toughness become N/M" replaces the printed (and characteristic-defined) values.
-  for (const [cid, [bp, bt]] of setBase) {
+  // "Loses flying": unless something gave it flying later (613.7).
+  if (losers) for (const p of s.players) for (const id of p.battlefield) {
+    const a = obj(s, id);
+    const host = a.attachedTo !== undefined ? s.objects[a.attachedTo] : undefined;
+    if (!host || !a.lostSeen || a.blank) continue;
+    const seen: Record<string, number> = {};
+    for (const k of a.def.grants?.loseKeywords ?? []) {
+      const n = host.tempKeywords.filter((x) => x === k).length;
+      seen[k] = Math.min(n, a.lostSeen[k] ?? 0);
+      if (n > (seen[k] as number) || gains.some(([cid, kw, at]) => cid === host.id && kw === k && at > (a.attachAt ?? 0))) continue;
+      host.lostKw = [...(host.lostKw ?? []), k];
+    }
+    a.lostSeen = seen;
+  }
+  // "Base power and toughness become N/M" replaces the printed values and a */* creature's own count (613.4b); the latest one counts.
+  for (const cid of dynamic.keys()) if (obj(s, cid).tmpBase && !bases.has(cid)) bases.set(cid, { pt: obj(s, cid).tmpBase as [number, number], at: -1 });
+  for (const [cid, b] of bases) {
     const c = obj(s, cid);
-    const [dp, dt] = dynamic.get(cid) ?? [0, 0];
-    c.grantP = (c.grantP ?? 0) + bp - c.def.power - dp;
-    c.grantT = (c.grantT ?? 0) + bt - c.def.toughness - dt;
+    const now = c.tmpBase ?? [c.def.power, c.def.toughness];
+    const want = c.tmpBase && (c.tmpBaseAt ?? 0) > b.at ? c.tmpBase : b.pt;
+    // "Gets +1/+1 for each ..." is no characteristic of its own and stays (Wight of Precinct Six).
+    const [dp, dt] = /\bgets \+/.test(c.def.text ?? '') ? [0, 0] : (dynamic.get(cid) ?? [0, 0]);
+    c.grantP = (c.grantP ?? 0) + want[0] - now[0] - dp;
+    c.grantT = (c.grantT ?? 0) + want[1] - now[1] - dt;
   }
   for (const p of s.players) {
     // Elspeth's emblem.
@@ -13668,7 +14231,8 @@ function legendRule(s: GameState): void {
   }
 }
 
-function sba(s: GameState): void {
+function sba(s: GameState): boolean {
+  newEvent();
   // The Warring Triad: a creature only with eight or more cards in its controller's graveyard.
   for (const p of s.players) {
     // Mana from an earlier step: what stays (Leyline Tyrant, Omnath) is settled now, and the rest is gone for good.
@@ -13687,6 +14251,9 @@ function sba(s: GameState): void {
       if (!!o.dormant !== dormant) o.dormant = dormant || undefined;
     }
   }
+  // Neither day nor night until a permanent with daybound is there (731.1).
+  if (!s.dayNight && s.players.some((p) => p.battlefield.some((id) => obj(s, id).def.daybound))) setDayNight(s, 'day');
+  let any = false;
   for (let guard = 0; guard < 50; guard++) {
     let changed = false;
     // A Saga is sacrificed once its last chapter has finished.
@@ -13703,6 +14270,12 @@ function sba(s: GameState): void {
     for (const p of s.players) {
       for (const id of [...p.battlefield]) {
         const o = obj(s, id);
+        // An Aura attached to nothing (704.5m), unless its host is being chosen right now.
+        if ((o.def.attach || o.def.enchantOpponent) && o.attachedTo === undefined && (o.enchantedPlayer === undefined || player(s, o.enchantedPlayer).eliminated) && !o.copyPending && !s.upToAsks.some((a) => a.source === id)) {
+          move(s, id, 'battlefield', 'graveyard');
+          changed = true;
+          continue;
+        }
         if (o.attachedTo !== undefined) {
           const host = s.objects[o.attachedTo];
           // What is a creature right now: an animated artifact or a crewed Vehicle counts, and loses its Equipment when that ends.
@@ -13731,23 +14304,12 @@ function sba(s: GameState): void {
       }
     }
     recomputeGrants(s);
+    // Every creature that dies now dies at the same time, and they all see each other die (704.3).
+    const dying: GameObject[] = [];
     for (const p of s.players) {
       for (const id of [...p.battlefield]) {
         const o = obj(s, id);
         if (!isCreature(o)) continue;
-        // Gatta and Luzzu: damage dealt this turn becomes +1/+1 counters (approximation: checked after it is marked).
-        if (o.damage > o.damageSeen && o.dmgToCounters === s.turn) {
-          const n = o.damage - o.damageSeen;
-          o.damage = o.damageSeen;
-          if (o.damage === 0) o.deathtouched = false;
-          addCounters(s, o, n);
-        }
-        // A shield counter prevents damage just dealt (approximation: checked here, after the damage is marked).
-        if (o.damage > o.damageSeen && (o.shield ?? 0) > 0) {
-          o.damage = o.damageSeen;
-          if (o.damage === 0) o.deathtouched = false;
-          o.shield = (o.shield as number) - 1;
-        }
         if (o.damage !== o.damageSeen) {
           if (o.damage > o.damageSeen && o.def.triggers) {
             for (const tr of o.def.triggers) if (tr.on === 'dealtDamage') queueTrigger(s, o, p.id, tr, undefined, undefined, o.damage - o.damageSeen);
@@ -13757,11 +14319,12 @@ function sba(s: GameState): void {
         const t = creatureStats(s, o)[1];
         if (o.copyPending) continue;
         if (t <= 0 || (!hasKeyword(o, 'indestructible') && (o.damage >= t || (o.deathtouched && o.damage > 0)))) {
-          move(s, id, 'battlefield', 'graveyard');
+          dying.push(o);
           changed = true;
         }
       }
     }
+    if (dying.length) destroyCreatures(s, dying);
     for (const p of s.players) {
       if (p.eliminated) {
         // A card returned to a player who has already lost (a delayed "return it" effect): it leaves the game too.
@@ -13782,8 +14345,18 @@ function sba(s: GameState): void {
       }
     }
     if (!changed) break;
+    any = true;
   }
+  const asks = s.upToAsks.length;
   legendRule(s);
+  // 903.9: the owner of a commander that just went to a graveyard, exile, a hand or a library may put it into the command zone.
+  for (const { id, zone } of s.cmdMoved ?? []) {
+    const o = s.objects[id];
+    const q = o && player(s, o.owner);
+    if (o && q && !q.eliminated && q[zone].includes(id)) askMay(s, q.id, o.def.name, 'commandZone', true, { source: id, zone });
+  }
+  s.cmdMoved = undefined;
+  if (s.upToAsks.length > asks) any = true;
 
   const alive = (id: number) => !player(s, id).eliminated;
   const onField = (id: number) => {
@@ -13795,7 +14368,7 @@ function sba(s: GameState): void {
     const attackerIds = new Set(s.combat.attackers.map((a) => a.id));
     s.combat.blocks = s.combat.blocks.filter((b) => onField(b.blocker) && attackerIds.has(b.attacker));
     s.combat.blocked = s.combat.blocked.filter((id) => attackerIds.has(id));
-    s.combat.pendingDefenders = s.combat.pendingDefenders.filter(alive);
+    s.combat.pendingDefenders = s.combat.attackers.length ? s.combat.pendingDefenders.filter(alive) : [];
   }
 
   const living = s.players.filter((p) => !p.eliminated);
@@ -13803,13 +14376,79 @@ function sba(s: GameState): void {
     s.status = living.length === 1 ? 'won' : 'draw';
     s.winner = living.length === 1 ? (living[0] as Player).id : null;
   }
+  return any;
+}
+
+/** Two or more different triggers of one player at the same time: they choose the order (603.3b). Returns whether someone still has to. */
+function askTriggerOrder(s: GameState): boolean {
+  let waiting = false;
+  for (const p of s.players) {
+    if (p.eliminated) continue;
+    if (s.upToAsks.some((a) => a.goal === 'triggerOrder' && a.player === p.id)) {
+      waiting = true;
+      continue;
+    }
+    // A trigger without a legal target is removed, so it needs no place in the order.
+    const mine = s.pending.filter((t) => t.controller === p.id && (!t.ability.target || !!t.preTarget || t.ability.restOnDecline !== undefined || enumTargets(s, t.ability.target, p.id, t.source, true, t.ability.targetFilter).length > 0));
+    if (mine.length < 2 || mine.every((t) => t.ord !== undefined)) continue;
+    if (new Set(mine.map((t) => `${t.sourceName}|${JSON.stringify(t.ability.effects)}`)).size < 2) continue;
+    // Last on the stack resolves first: the engine's order, first to resolve listed first.
+    const order = [...mine].reverse();
+    for (const t of order) {
+      t.key ??= s.nextItemId++;
+      t.ord = undefined;
+    }
+    orderAsk(s, p.id, order, 0);
+    waiting = true;
+  }
+  return waiting;
+}
+
+/** Ask which of these triggers (in the order they would resolve) resolves next; `done` of them are placed already. */
+function orderAsk(s: GameState, who: number, order: PendingTrigger[], done: number): void {
+  const kinds = triggerKinds(order);
+  // Two abilities of one permanent are told apart by a number.
+  const labels = kinds.map((g) => {
+    const name = (g[0] as PendingTrigger).sourceName;
+    const same = kinds.filter((h) => (h[0] as PendingTrigger).sourceName === name);
+    return same.length > 1 ? `${name} (${same.indexOf(g) + 1})` : name;
+  });
+  const of = (t: PendingTrigger) => labels[kinds.findIndex((g) => g.includes(t))] as string;
+  for (const t of order) t.label = of(t);
+  const names = order.length === 2 ? [`${labels[0]}, then ${labels[1]}`, `${labels[1]}, then ${labels[0]}`] : [`Keep this order: ${order.map(of).join(', ')}`, ...labels.map((x) => `${done ? 'Next' : 'First'}: ${x}`)];
+  s.upToAsks.push({ player: who, sourceName: 'Your triggers', what: 'name', goal: 'triggerOrder', names, candidates: [], best: [0], max: 1, n: done, chosen: [], keys: order.map((t) => t.key as number) });
+}
+
+/** The triggers grouped by ability: the order of identical ones doesn't matter. */
+function triggerKinds(order: PendingTrigger[]): PendingTrigger[][] {
+  const by = new Map<string, PendingTrigger[]>();
+  for (const t of order) {
+    const k = `${t.sourceName}|${JSON.stringify(t.ability.effects)}`;
+    by.set(k, [...(by.get(k) ?? []), t]);
+  }
+  return [...by.values()];
+}
+
+/** The player's answer to `orderAsk`: option `x`. */
+function placeTriggers(s: GameState, a: PendingUpTo, x: number): void {
+  let order = (a.keys ?? []).map((k) => s.pending.find((t) => t.key === k)).filter((t): t is PendingTrigger => !!t);
+  if (x > 0 && order.length > 2) {
+    const next = triggerKinds(order)[x - 1]?.[0];
+    if (next) next.ord = a.n + 1;
+    order = order.filter((t) => t !== next);
+    if (triggerKinds(order).length > 1) orderAsk(s, a.player, order, a.n + 1);
+    else order.forEach((t, k) => (t.ord = a.n + k + 2));
+    return;
+  }
+  (x === 0 ? order : [...order].reverse()).forEach((t, k) => (t.ord = a.n + k + 1));
 }
 
 function flushPending(s: GameState): void {
+  if (askTriggerOrder(s)) return;
   const n = s.players.length;
   const order = (t: PendingTrigger) => (t.controller - s.active + n) % n;
   // Active player's triggers go on the stack first, so they resolve last (APNAP).
-  const sorted = s.pending.map((t, i) => ({ t, i })).sort((a, b) => order(a.t) - order(b.t) || a.i - b.i);
+  const sorted = s.pending.map((t, i) => ({ t, i })).sort((a, b) => order(a.t) - order(b.t) || (a.t.ord !== undefined && b.t.ord !== undefined ? b.t.ord - a.t.ord : 0) || a.i - b.i);
   s.pending = [];
   let pushed = false;
   for (const { t } of sorted) {
@@ -13872,16 +14511,29 @@ const NO_CHOICE_GOALS = new Set<UpToGoal>(['gyEach', 'flicker', 'meteor', 'destr
 
 /** Apply state-based actions, put triggers on the stack and advance automatic steps until stable. */
 function settle(s: GameState): void {
+  settleSteps(s);
+  // Remember which object each spell and ability aims at: once it changes zones, it is another one (400.7).
+  for (const it of s.stack) {
+    const ids = [...(it.target?.t === 'object' ? [it.target.id] : []), ...(it.picks ?? [])].filter((id) => id >= 0 && it.seen?.[id] === undefined && s.objects[id]);
+    if (ids.length) it.seen = { ...it.seen, ...Object.fromEntries(ids.map((id) => [id, obj(s, id).moves ?? 0])) };
+  }
+}
+
+/** Whether an object an item targets is still the one it targeted. */
+const sameObject = (s: GameState, item: StackItem, id: number): boolean => item.seen?.[id] === undefined || (s.objects[id]?.moves ?? 0) === item.seen[id];
+
+function settleSteps(s: GameState): void {
   for (let i = 0; i < 200; i++) {
     sba(s);
     if (s.status !== 'playing') return;
+    if (s.stack.length) askDivisions(s);
     // A player still has to choose discards: nothing else moves until they do.
     const lost = s.discards.filter((d) => player(s, d.player).eliminated);
     if (lost.length) {
       s.discards = s.discards.filter((d) => !lost.includes(d));
       // A player who lost while discarding to hand size: their turn still ends.
       if (lost.some((d) => d.endTurn)) {
-        finishTurn(s);
+        wearOff(s);
         continue;
       }
     }
@@ -13975,12 +14627,10 @@ function settle(s: GameState): void {
       continue;
     }
     if (s.stack.length === 0) {
-      if (player(s, s.active).eliminated) {
-        // The active player left: the turn ends (straight to cleanup from its end step).
-        const w = s.window;
-        s.window = undefined;
-        if (w === 'end') cleanupStep(s);
-        else endTurn(s);
+      if (player(s, s.active).eliminated && !s.window && s.step !== 'blockers') {
+        // The active player left: the turn goes on without them, one phase after another (800.4j).
+        if (s.step === 'attackers') skipToCombatEnd(s);
+        else leaveMain(s);
         continue;
       }
       if (s.window) {
@@ -13995,16 +14645,36 @@ function settle(s: GameState): void {
       }
       const combat = s.combat;
       if (s.step === 'blockers' && combat && combat.pendingDefenders.length === 0) {
-        // Blockers are declared: a priority window, then combat damage, then its triggers resolve before the combat phase ends.
-        if (!combat.blockWindow && !combat.damageDone) {
+        // Blockers are declared, first-strike damage if any, regular damage and the end of combat: priority in each step.
+        const anyFirst = () => [...combat.attackers.map((a) => a.id), ...combat.blocks.map((b) => b.blocker)].some((id) => s.objects[id] && dealsIn(s, obj(s, id), true));
+        if (!combat.blocksDone) {
+          blocksDeclared(s);
+        } else if (!combat.blockWindow) {
           combat.blockWindow = true;
           openWindow(s, 'block');
-          continue;
-        }
-        if (!combat.damageDone) {
-          combat.damageDone = true;
-          resolveCombat(s);
-          sba(s);
+        } else if (!combat.struck && !anyFirst()) {
+          combat.struck = [];
+        } else if (!combat.damageDone) {
+          const first = !combat.struck;
+          if (!combat.splitAsked) {
+            combat.splitAsked = true;
+            if (askSplits(s, first)) continue;
+          }
+          combat.splitAsked = undefined;
+          const who = [...combat.attackers.map((a) => a.id), ...combat.blocks.map((b) => b.blocker)].filter((id) => s.objects[id] && dealsIn(s, obj(s, id), true));
+          dealCombatDamage(s, first);
+          if (first) combat.struck = who;
+          else combat.damageDone = true;
+          openWindow(s, first ? 'firstStrike' : 'damage');
+        } else if (!combat.ending) {
+          combat.ending = true;
+          // Myriad's and other tokens exiled at end of combat.
+          for (const q of s.players) {
+            const gone = q.battlefield.filter((id) => obj(s, id).exileEnd);
+            for (const id of gone) obj(s, id).exileEnd = false;
+            if (gone.length) queueRule(s, q.id, obj(s, gone[0] as number), obj(s, gone[0] as number).def.name, 'exile', gone.length === 1 ? 'exile the token' : 'exile the tokens', { ids: gone });
+          }
+          openWindow(s, 'endCombat');
         } else endCombatPhase(s);
         continue;
       }

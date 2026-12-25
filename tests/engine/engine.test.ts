@@ -71,8 +71,8 @@ describe('setup', () => {
       expect(total).toBe(100);
       expect(p.life).toBe(40);
     }
-    // First player skips their first draw, so has exactly seven cards.
-    expect(s.players[s.active]!.hand).toHaveLength(7);
+    // Nobody skips the first draw in a multiplayer game (103.8c): the active player has drawn an eighth card.
+    for (const p of s.players) expect(p.hand).toHaveLength(p.id === s.active ? 8 : 7);
     checkInvariants(s);
   });
 

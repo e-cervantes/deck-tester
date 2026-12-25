@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { commandersOf } from './table';
   import { onMount } from 'svelte';
   import CommanderArt from './CommanderArt.svelte';
   import { HUMAN, type Session } from './session';
@@ -28,7 +29,7 @@
   aria-label="Game over" data-testid="game-over" oncancel={onBoard}>
   <header>
     {#if showImages}
-      <CommanderArt id={session.cfg.commanders?.[seat]?.scryfallId} identity={game.players[seat]!.identity} />
+      <CommanderArt id={commandersOf(session.cfg.commanders, seat)[0]?.scryfallId} identity={game.players[seat]!.identity} />
     {/if}
     <div class="veil">
       <span class="turn">Turn {game.turn}</span>

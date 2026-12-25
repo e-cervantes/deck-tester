@@ -29,6 +29,8 @@ export interface Coverage {
 
 export interface BuiltDeck {
   commander: CardDef;
+  /** Both of them for a deck with partners (702.124). */
+  commanders: CardDef[];
   cards: CardDef[];
   /** Cards that were not in the library and were replaced by a flagged vanilla stand-in. */
   missing: string[];
@@ -50,17 +52,15 @@ export function lookup(lib: CardLibrary, name: string, missing?: string[]): Card
   };
 }
 
-/** Turn a deck entry into a commander plus 99 card definitions ready for `createGame`. */
+/** Turn a deck entry into its commander (or two partners) plus the other cards ready for `createGame`. */
 export function buildDeck(entry: DeckEntry, lib: CardLibrary): BuiltDeck {
   const missing: string[] = [];
-  const [first, ...partners] = entry.commanders;
-  const commander = lookup(lib, first as string, missing);
+  const commanders = entry.commanders.map((name) => lookup(lib, name, missing));
   const cards: CardDef[] = [];
   for (const [name, count] of entry.cards) {
     for (let i = 0; i < count; i++) cards.push(lookup(lib, name, missing));
   }
-  for (const p of partners) cards.push(lookup(lib, p, missing));
-  return { commander, cards, missing };
+  return { commander: commanders[0] as CardDef, commanders, cards, missing };
 }
 
 export function deckCoverage(entry: DeckEntry, lib: CardLibrary): Coverage {

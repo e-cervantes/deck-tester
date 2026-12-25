@@ -134,6 +134,9 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
       return !o || wardPayable(s, o, me);
     });
     if (wardSafe.length) actions = wardSafe;
+    // Phyrexian mana paid with life only while there is plenty.
+    const life = s.players[me]!.life;
+    actions = actions.filter((a) => !((a.type === 'Cast' || a.type === 'Activate') && a.phy && life - 2 * a.phy < 12));
     if (s.stack.length > 0) return respond(s, actions, me, level);
     if (s.window) return inWindow(s, actions, me, level);
     switch (s.step) {
@@ -181,6 +184,13 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
  */
 function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const pass = actions.find((a) => a.type === 'PassPriority') as Action;
+  // Aetherize-style instants after blocks: when the unblocked attackers would be lethal or nearly so, send them home.
+  if (s.window === 'block' && s.combat) {
+    const combat = s.combat;
+    const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers'));
+    const through = combat.attackers.filter((a) => a.target === me && a.pw === undefined && !combat.blocked.includes(a.id)).reduce((n, a) => n + power(s, obj(s, a.id)), 0);
+    if (sweepAway && through > 0 && (s.players[me] as Player).life - through <= 8) return sweepAway;
+  }
   if (s.window !== 'end' || s.active === me) return pass;
   let next = (s.active + 1) % s.players.length;
   while ((s.players[next] as Player).eliminated) next = (next + 1) % s.players.length;
@@ -486,6 +496,7 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   }
   // Multiverse Reforged: face-down creatures, Incubators, Maps, Gingerbrutes, Kher Keep and Proteus Staff.
   if (eff.some((e) => e.k === 'faceUp')) return 9;
+  if (eff.some((e) => e.k === 'unlock')) return 6;
   if (eff.some((e) => e.k === 'transform') && o.def.id === 'token:Incubator') return o.counters > 0 ? 4 + o.counters * 0.5 : -1;
   if (eff.some((e) => e.k === 'exploreTarget')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 2.5 : -1;
   if (eff.some((e) => e.k === 'hasteOnlySelf')) return s.step === 'main1' && !o.tapped && o.hasteOnlyTurn !== s.turn ? 0.5 : -1;
@@ -731,21 +742,25 @@ function chooseAttackTarget(s: GameState, me: number, level: BotLevel, totalPowe
 }
 
 function declareBlockers(s: GameState, actions: Action[], me: number): Action {
-  const done = actions.find((a) => a.type === 'DoneBlocking') as Action;
+  // One creature on an attacker with menace: the blocks can't be finished before a second one joins or it is taken back.
+  const back = actions.find((a) => a.type === 'Unblock');
+  const done = (actions.find((a) => a.type === 'DoneBlocking') ?? back) as Action;
   const blocks = actions.filter((a): a is Extract<Action, { type: 'Block' }> => a.type === 'Block');
   const combat = s.combat;
   if (!combat || blocks.length === 0) return done;
   const p = s.players[me] as Player;
 
   const alreadyBlocked = new Set(combat.blocks.map((b) => b.attacker));
+  if (back) {
+    const lone = combat.blocks.find((b) => b.blocker === back.blocker)?.attacker;
+    const joins = blocks.filter((b) => b.attacker === lone).sort((a, b) => power(s, obj(s, b.blocker)) - power(s, obj(s, a.blocker)) || creatureValue(s, obj(s, a.blocker)) - creatureValue(s, obj(s, b.blocker)));
+    return joins[0] ?? done;
+  }
   const attackers = combat.attackers.filter((a) => a.target === me).map((a) => obj(s, a.id));
   const atPw = new Set(combat.attackers.filter((a) => a.target === me && a.pw !== undefined).map((a) => a.id));
   const unblockedDamage = attackers.filter((a) => !alreadyBlocked.has(a.id) && !atPw.has(a.id)).reduce((n, a) => n + power(s, a), 0);
   const cmdDanger = (a: GameObject) => a.isCommander && (p.commanderDamage[a.id] ?? 0) + power(s, a) >= 21;
   const lethal = unblockedDamage >= p.life;
-  // Aetherize-style instants: when the attack would be lethal or nearly so, send the attackers home.
-  const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers'));
-  if (sweepAway && (lethal || p.life - unblockedDamage <= 8)) return sweepAway;
 
   let best: Action | null = null;
   let bestScore = 0;
@@ -753,6 +768,19 @@ function declareBlockers(s: GameState, actions: Action[], me: number): Action {
     if (alreadyBlocked.has(b.attacker)) continue;
     const atk = obj(s, b.attacker);
     const blocker = obj(s, b.blocker);
+    if (hasKeyword(atk, 'menace')) {
+      // It takes two: worth it when they kill it together, or when the damage would be lethal.
+      const second = blocks.filter((x) => x.attacker === b.attacker && x.blocker !== b.blocker).map((x) => obj(s, x.blocker)).sort((x, y) => power(s, y) - power(s, x))[0];
+      if (!second) continue;
+      const kills = power(s, blocker) + power(s, second) >= creatureStats(s, atk)[1] - atk.damage;
+      const lost = Math.max(creatureValue(s, blocker), creatureValue(s, second));
+      const score = kills ? 4 + creatureValue(s, atk) - lost : lethal || cmdDanger(atk) ? 1 + power(s, atk) - (creatureValue(s, blocker) + creatureValue(s, second)) * 0.1 : 0;
+      if (score > bestScore) {
+        bestScore = score;
+        best = b;
+      }
+      continue;
+    }
     const r = duel(s, atk, blocker);
     let score = 0;
     if (r.kills && r.survives) score = 10 + creatureValue(s, atk);

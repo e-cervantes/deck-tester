@@ -145,7 +145,13 @@ export function parseManaCost(raw: string | undefined): { cost: Cost; approx: bo
         (cost.hybrid ??= []).push(parts as (Color | '2')[]);
         continue;
       }
-      // Phyrexian ({G/P}) is approximated by its colour.
+      // Phyrexian ({G/P}): its colour, or 2 life.
+      if (parts.length === 2 && parts[1] === 'P' && (COLORS as readonly string[]).includes(parts[0] as string)) {
+        const c = parts[0] as Color;
+        cost[c] = (cost[c] ?? 0) + 1;
+        cost.phyrexian = { ...cost.phyrexian, [c]: (cost.phyrexian?.[c] ?? 0) + 1 };
+        continue;
+      }
       approx = true;
       const first = sym.split('/').find((p) => (COLORS as readonly string[]).includes(p)) as Color | undefined;
       if (first) cost[first] = (cost[first] ?? 0) + 1;
@@ -506,7 +512,7 @@ function parseSentence(raw: string): Parsed | null {
   }
   if ((m = /^each opponent loses X life, where X is your devotion to (white|blue|black|red|green)$/i.exec(t))) {
     const color = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' } as Record<string, Color>)[m[1]!.toLowerCase()] as Color;
-    return { effects: [{ k: 'drain', n: 0, xFrom: { of: 'devotion', color } }] };
+    return { effects: [{ k: 'drain', n: 0, lost: true, xFrom: { of: 'devotion', color } }] };
   }
   if (/^you gain life equal to the life lost this way$/i.test(t)) return { effects: [] };
   if ((m = /^you draw X cards and lose X life, where X is the number of (.+)$/i.exec(t))) {
@@ -787,6 +793,7 @@ function parseEffects(text: string): Parsed | null {
 // ---------------------------------------------------------------------------
 
 const TRIGGERS: [RegExp, TriggerOn][] = [
+  [/^when you unlock this door, ?/i, 'unlock'],
   [/^when(?:ever)? ~ enters(?: the battlefield)?(?: under your control)?, ?/i, 'etb'],
   [/^when ~ dies, ?/i, 'dies'],
   [/^when ~ is put into a graveyard from the battlefield, ?/i, 'leavesToGy'],
@@ -1409,6 +1416,8 @@ function compileTwoFaced(raw: RawCard & { back: Face }): Compiled {
     def.omen = { ...back, id: `half:${back.name}`, omenFace: true, split: true, ...(layout === 'aftermath' ? { aftermath: true } : {}) };
     issues = issues.filter((i) => !/(^|: )Aftermath$/.test(i));
     def.text = joined(layout === 'aftermath' ? 'Aftermath' : 'Second half');
+    // Rooms: a permanent with two doors.
+    if (/\bRoom\b/.test(raw.type)) def.room = [{ ...def, name, omen: undefined, room: undefined }, { ...back, omenFace: undefined, split: undefined }];
     const a = def.spell;
     const b = back.spell;
     if (/^Fuse\b/m.test(raw.text ?? '') && a?.target && b?.target && !a.modes && !b.modes) {
@@ -1442,7 +1451,16 @@ function halfText(text: string): Parsed | null {
   return null;
 }
 
+/** What Gisela and Bruna meld into (its text is not in the deck files). */
+const BRISELA: CardDef = {
+  id: 'meld:Brisela', name: 'Brisela, Voice of Nightmares', type: 'creature', typeLine: 'Legendary Creature — Eldrazi Angel', legendary: true, cost: { generic: 11 }, power: 9, toughness: 10,
+  colors: [], keywords: ['flying', 'firstStrike', 'vigilance', 'lifelink'], oppsNoCheap: 3,
+  text: "Flying, first strike, vigilance, lifelink\nYour opponents can't cast spells with mana value 3 or less.",
+};
+
 export function compileCard(raw: RawCard): Compiled {
+  // Meld cards: each is an ordinary card of its own front.
+  if (raw.layout === 'meld') return compileCard({ ...raw, name: raw.name.split(' // ')[0] as string, layout: 'normal', back: undefined });
   // Two printings of one card, back to back.
   if (raw.layout === 'reversible_card') return compileCard({ ...raw, name: raw.faceName ?? (raw.name.split(' // ')[0] as string), layout: 'normal' });
   if (raw.back && raw.layout && TWO_FACED.has(raw.layout) && !OMENS[raw.name]) return compileTwoFaced(raw as RawCard & { back: Face });
@@ -1471,8 +1489,8 @@ export function compileCard(raw: RawCard): Compiled {
   }
   // Creature Sagas (no read ahead) start at chapter I; other Sagas are supported only with read ahead.
   const creatureSaga = subtypes.includes('Saga') && types.includes('Creature');
-  if (subtypes.some((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name))) && raw.name !== 'Advanced Reconstruction') {
-    issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case', 'Room'].includes(s))}`);
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name))) && raw.name !== 'Advanced Reconstruction') {
+    issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case'].includes(s))}`);
   }
 
   const parsedCost = parseManaCost(raw.manaCost);
@@ -1616,6 +1634,20 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     // Text that cannot change a game here is noted, not flagged.
+    if (/^daybound(?: \(.*\))?$/i.test(line)) {
+      def.daybound = true;
+      continue;
+    }
+    // The back face of a daybound card.
+    if (/^nightbound(?: \(.*\))?$/i.test(line)) continue;
+    if (/^compleated(?: \(.*\))?$/i.test(line)) {
+      def.compleated = true;
+      continue;
+    }
+    if (/^at the beginning of your end step, if you both own and control ~ and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares\.?$/i.test(line)) {
+      triggers.push({ on: 'endStep', effects: [{ k: 'meld', with: 'Bruna, the Fading Light', into: BRISELA }] });
+      continue;
+    }
     if (/^changeling(?: \(.*\))?$/i.test(line)) {
       keywords.add('changeling');
       continue;

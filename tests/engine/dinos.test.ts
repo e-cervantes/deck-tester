@@ -97,7 +97,10 @@ describe('triggers', () => {
     s = act(s, { type: 'PassMain' });
     s = act(s, { type: 'Attack', id: g0, target: 1 });
     s = resolveAll(act(s, { type: 'DoneAttacking' }));
-    s = resolveAll(act(s, { type: 'Block', blocker: g1, attacker: g0 }));
+    s = act(s, { type: 'Block', blocker: g1, attacker: g0 });
+    // Blocks trigger once blockers are declared (509.1i).
+    expect(s.stack).toHaveLength(0);
+    s = resolveAll(act(s, { type: 'DoneBlocking' }));
     // each trigger drew (hand under four cards) rather than making a Beast or gaining life
     expect(s.players[0]!.hand).toHaveLength(1);
     expect(s.players[1]!.hand).toHaveLength(1);

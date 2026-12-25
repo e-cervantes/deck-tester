@@ -57,7 +57,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 ## Engine: differences from the Magic rules
 
-31. Audit of v0.84.0 against the Comprehensive Rules: the open differences, with rule numbers and a suggested order, are in `docs/rules-gaps.md`. Start with A1 (protection from a colour does nothing against most cards), A2 (drain gains life once per opponent) and A3 (lifelink and deathtouch on noncombat damage). Delete a line there when it is fixed.
+31. ~~Audit of v0.84.0 against the Comprehensive Rules: 45 differences.~~ Done in v0.84.0 (`docs/PLAN.md` Round 68). What is still different is in `docs/rules-gaps.md`; the one worth fixing next is `{C}` costs, which any mana can pay.
 
 ## UI (`codex-handoff.md`; Claude does this work too since v0.78.0)
 

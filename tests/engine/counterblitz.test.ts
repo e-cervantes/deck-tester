@@ -179,10 +179,10 @@ describe('Counter Blitz: counters', () => {
     const hand = s.players[0]!.hand.length;
     s = attack(s, [bear, plain], 1);
     s = resolveAll(s);
-    // Bear: 3 first-strike damage, then 3 regular; Plain: 2. Sphere Grid: +1 counter per hit.
+    // Bear: 3 first-strike damage, a counter from Sphere Grid, then 4 regular; Plain: 2.
     expect(s.objects[bear]!.tempKeywords).toContain('doubleStrike');
     expect(s.objects[plain]!.tempKeywords).not.toContain('doubleStrike');
-    expect(s.players[1]!.life).toBe(40 - 3 - 3 - 2);
+    expect(s.players[1]!.life).toBe(40 - 3 - 4 - 2);
     expect(s.objects[bear]!.counters).toBe(3);
     expect(s.objects[plain]!.counters).toBe(1);
     // Bred for the Hunt: only hits by a creature that had a +1/+1 counter draw (the bear, twice).

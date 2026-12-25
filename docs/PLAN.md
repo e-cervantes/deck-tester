@@ -58,12 +58,11 @@ All six gates were met, with these results and deviations:
 ## Known limitations
 
 Engine:
-- Priority windows with an empty stack exist in the upkeep, draw step, after attackers and after blockers are declared, and the end step (`GameState.window`). There is none at the beginning of combat, before attackers are declared. Players with nothing they could do are passed for. The app passes for the human in upkeep and draw windows, and in other windows unless they could cast a spell there (another player's end step, or a combat they are in).
-- Commanders always return to the command zone; one commander per seat (a partner plays from the deck). There are no general layers: continuous effects apply in a fixed order. Replacement effects are built one by one (the commander's zone, life gain, dying creatures that are exiled, shield counters).
+- The differences from the Comprehensive Rules that are still open are in `docs/rules-gaps.md`.
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick). "Up to N" targets beyond the first, scry and surveil are player choices too (`upToAsks`, `scryAsks`). What the engine still decides is listed in `docs/MECHANICS.md`, section 7.
 
 Data:
-- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. Phyrexian mana is approximated by its colour; `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, meld, day/night, Rooms and prepare cards are flagged.
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, meld, day/night, Rooms and prepare cards are flagged.
 
 Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.
 
@@ -857,3 +856,19 @@ The engine's old pick stays first, so bots play as before except where noted.
   - A lasting copy that becomes a copy until end of turn is the lasting copy again afterwards. "Except it's 4/4" beats a size from rules text. Army types and loyalty are no longer given to copies that shouldn't have them.
 - Not built, and on no supported card: tokens that copy a transforming double-faced card with both faces (707.8a).
 - Tests: `tests/engine/copy.test.ts`, and in `tests/e2e/choices.e2e.ts` a phone test that copies your own legend and keeps each of the two in turn. `tests/engine/copy-rules.test.ts` has one test for each other rule. 29 seeded situations moved.
+
+## Round 68 – The engine against the Comprehensive Rules (v0.84.0)
+
+The audit in `docs/rules-gaps.md` listed 45 differences from the [Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.txt) of 6 November 2026. What changed:
+
+- **Damage and life:** protection uses a card's real colours (it did nothing against most cards). Lifelink and deathtouch work on all damage. "Each opponent loses 1 life and you gain 1 life" gains it once. Damage to a planeswalker that is a creature also removes loyalty. A shield counter stops one damage event.
+- **Triggers:** "if" conditions are checked again on resolution. Creatures that die or enter together see each other. You choose the order of your own simultaneous triggers. The monarch, suspend, rebound, next-end-step effects, Howling Mine and others are triggers on the stack.
+- **Combat:** attackers and blockers are declared before anything triggers. Menace needs two blockers. First strike has its own damage step with priority after it. The attacker divides damage among several blockers and decides how much tramples over. Extra combats have no limit.
+- **The turn:** there is priority in every step and before a main phase ends. Cleanup discards first, and triggers there are followed by another cleanup. A turn goes on when its player leaves. Nobody skips the first draw.
+- **Permanents:** later effects win by timestamp, and setting a size replaces a `*`. An untap effect removes a stun counter. An Aura attached to nothing goes to the graveyard, and one put onto the battlefield asks what it enchants. A card that leaves and comes back is a new object.
+- **Commander:** the owner chooses whether a commander goes to the command zone. Partners are two commanders. Mulligans go in rounds, and cards put back go to the bottom.
+- **Mechanics:** Phyrexian mana, division chosen on casting (Magma Opus, Atarka), turning face up without the stack, two-faced token copies, day and night, Rooms, and meld.
+- **Bots** block menace attackers in pairs, and hold Aetherize for after blocks. They pay life for Phyrexian mana only above 12 life.
+- **Stops:** the game still passes for you in the new steps, except after first-strike damage in a combat of yours and when you can use ninjutsu. The phase sheet has a stop for each step.
+- Tests: `tests/engine/rules.test.ts` has one test per rule. New phone tests in `tests/e2e/choices.e2e.ts`: splitting combat damage (trample, and several blockers), ordering two and three triggers, sending a commander to the command zone, a lone blocker against menace, and the stop after first-strike damage. Games have more steps now, so about 430 saved situations of the choice cases and 60 of `tests/e2e/phone.e2e.ts` moved to new seeds.
+- Not on a phone yet: the question what an Aura put onto the battlefield enchants (not met in about 118 Sun Titan turns), and Phyrexian mana, Rooms, day and night and meld (no 100% deck reaches them). Engine tests cover them.

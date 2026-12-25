@@ -270,12 +270,14 @@ describe('triggers with filters, cast triggers, monarch, investigate', () => {
     s = act(s, { type: 'PassMain' }); // to combat; P0 has no attackers
     s = act(s, { type: 'DoneAttacking' });
     s = act(s, { type: 'PassMain' }); // end turn: the monarch draws
+    expect(s.stack.map((i) => i.sourceName)).toEqual(['The monarch']);
+    s = resolveAll(s);
     expect(s.players[0]!.hand.length).toBe(handBefore + 1);
     // P1 attacks P0 and steals the crown.
     s = act(s, { type: 'PassMain' });
     s = act(s, { type: 'Attack', id: runner, target: 0 });
     s = act(s, { type: 'DoneAttacking' });
-    s = act(s, { type: 'DoneBlocking' });
+    s = resolveAll(act(s, { type: 'DoneBlocking' }));
     expect(s.players[1]!.monarch).toBe(true);
     expect(s.players[0]!.monarch).toBe(false);
   });
