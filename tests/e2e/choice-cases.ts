@@ -18,6 +18,8 @@ export interface ChoiceCase {
   hold?: string;
   /** It uses the first ability of `play` in its second main phase one turn, and the last ability the next turn. */
   late?: true;
+  /** It casts that card only in answer to an opponent's instant or sorcery on the stack. */
+  answer?: true;
   /** It also attacks with that card. */
   attack?: true;
   /** What the sheet says instead of the card's name. */
@@ -81,7 +83,7 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'puts the Plains onto the battlefield or into the hand (Scholar of New Horizons)', card: 'Scholar of New Horizons', deck: 'CounterBlitzFinalFantasyX_FIC', seed: 19, actions: 67, goal: 'scholar', keys: ['scholarPlains'], play: 'Scholar of New Horizons' },
   { title: 'chooses how many cards to draw (Arcane Denial)', card: 'Arcane Denial', deck: 'AvengersAssemble_MSC', seed: 4014, actions: 202, goal: 'drawUpTo', keys: ['arcaneDenial'], play: 'Arcane Denial', must: true },
   { title: 'chooses what a myriad token attacks (Goldlust Triad)', card: 'Goldlust Triad', deck: 'ReignOfDragons_FDC', seed: 192, actions: 211, goal: 'myriad', keys: ['myriad'], must: true },
-  { title: 'chooses the triggered ability Mister Fantastic copies', card: 'Mister Fantastic', deck: 'TheFantasticFour_MSC', seed: 123, actions: 713, goal: 'copyTrigger', keys: ['copyTrigger'], must: true, play: 'Mister Fantastic' },
+  { title: 'chooses the triggered ability Mister Fantastic copies', card: 'Mister Fantastic', deck: 'TheFantasticFour_MSC', seed: 2303, actions: 482, goal: 'copyTrigger', keys: ['copyTrigger'], must: true, play: 'Mister Fantastic' },
   { title: "chooses the kind of counter to move or remove (O'aka, Traveling Merchant)", card: "O'aka, Traveling Merchant", deck: 'CounterBlitzFinalFantasyX_FIC', seed: 5016, actions: 635, goal: 'counterKind', keys: ['removeCounterFrom'], must: true, play: "O'aka, Traveling Merchant" },
   { title: 'takes or declines "you may" (The Fantasticar: animateSelf)', card: 'The Fantasticar', deck: 'TheFantasticFour_MSC', seed: 321, actions: 142, goal: 'mayDo', keys: ['animateSelf', 't:may'] },
   { title: `takes or declines "you may" (Hero's Blade: attachToSubject)`, card: "Hero's Blade", deck: 'AvengersAssemble_MSC', seed: 2004, actions: 73, goal: 'mayDo', keys: ['attachToSubject', 't:may'] },
@@ -203,7 +205,7 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'puts the chosen card onto the battlefield with Starfleet Communicator', card: 'Starfleet Communicator', deck: 'LandingParty_TRC', seed: 43, actions: 545, keys: [], what: 'toBattlefield' },
   { title: 'puts the chosen card onto the battlefield with U.S.S. Farragut, Bold Explorer', card: 'U.S.S. Farragut, Bold Explorer', deck: 'LandingParty_TRC', seed: 2001, actions: 404, keys: ['putHandUpTo'], what: 'toBattlefield' },
   { title: "puts the chosen card onto the battlefield with Yuna's Decision", card: "Yuna's Decision", deck: 'CounterBlitzFinalFantasyX_FIC', seed: 50, actions: 130, keys: ['pilgrimage', 'regrowPermUpTo'], what: 'toBattlefield' },
-  { title: 'returns the chosen cards with Sword of Light and Shadow', card: 'Sword of Light and Shadow', deck: 'KlingonFury_TRC', seed: 1004, actions: 552, keys: ['regrowUpTo'], what: 'toHand' },
+  { title: 'returns the chosen cards with Sword of Light and Shadow', card: 'Sword of Light and Shadow', deck: 'KlingonFury_TRC', seed: 532, actions: 299, keys: ['regrowUpTo'], what: 'toHand', play: 'Sword of Light and Shadow' },
   { title: 'returns the chosen cards with Transwarp Hub', card: 'Transwarp Hub', deck: 'WeAreTheBorg_TRC', seed: 20000, actions: 703, keys: ['transwarp'], what: 'toHand', play: 'Transwarp Hub' },
   { title: 'assimilates the chosen cards with Assimilate the Wounded (assimilate)', card: 'Assimilate the Wounded', deck: 'WeAreTheBorg_TRC', seed: 535, actions: 129, what: 'assimilate', keys: ['assimilateWounded'] },
   { title: 'answers S.S. Botany Bay (botanyOwn)', card: 'S.S. Botany Bay', deck: 'LandingParty_TRC', seed: 470, actions: 99, goal: 'botanyOwn', keys: ['botanyExile'], play: 'S.S. Botany Bay' },
@@ -235,8 +237,8 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'answers Cmdr. Troi: casts the card for free (freeCast)', card: 'Cmdr. Troi, Outgoing Empath', deck: 'FederationFleet_TRC', seed: 30019, actions: 489, goal: 'freeCast', keys: ['troi'] },
   { title: 'chooses Khans or Dragons for Frontier Siege', card: 'Frontier Siege', deck: 'TemurRoar_TDC', seed: 476, actions: 36, goal: 'chosen', keys: ['chooseMode'], play: 'Temple of the Dragon Queen', must: true },
   { title: 'chooses Khans or Dragons for Outpost Siege', card: 'Outpost Siege', deck: 'ReignOfDragons_FDC', seed: 464, actions: 74, goal: 'chosen', keys: ['chooseMode'], play: 'Outpost Siege', must: true },
-  { title: 'takes or declines "you may" (Cosmic Crucible: copySpell)', card: 'Cosmic Crucible', deck: 'TheFantasticFour_MSC', seed: 540, actions: 430, goal: 'mayDo', keys: ['copySpell', 't:may'], play: 'Cosmic Crucible' },
-  { title: 'names the colours of mana from Cosmic Crucible', card: 'Cosmic Crucible', deck: 'TheFantasticFour_MSC', seed: 540, actions: 420, goal: 'poolMix', keys: ['poolAny'], play: 'Cosmic Crucible', must: true },
+  { title: 'takes or declines "you may" (Cosmic Crucible: copySpell)', card: 'Cosmic Crucible', deck: 'TheFantasticFour_MSC', seed: 37, actions: 413, goal: 'mayDo', keys: ['copySpell', 't:may'], play: 'Cosmic Crucible' },
+  { title: 'names the colours of mana from Cosmic Crucible', card: 'Cosmic Crucible', deck: 'TheFantasticFour_MSC', seed: 527, actions: 635, goal: 'poolMix', keys: ['poolAny'], play: 'Cosmic Crucible', must: true },
   { title: "casts a card for free or not (Mind's Dilation)", card: "Mind's Dilation", deck: 'TheFantasticFour_MSC', seed: 494, actions: 230, goal: 'freeCast', keys: ['dilation'], play: "Mind's Dilation" },
   { title: 'sacrifices the chosen creature or artifact to Trading Post', card: 'Trading Post', deck: 'WakandaForever_MSC', seed: 466, actions: 112, goal: 'costSac', keys: ['sacPermanent', 'sacCreature'], play: 'Trading Post', must: true },
   { title: 'takes or declines "you may" (Archnemesis: enchantPlayer)', card: 'Archnemesis', deck: 'DoomPrevails_MSC', seed: 422, actions: 241, goal: 'mayDo', keys: ['enchantPlayer', 't:may'], play: 'Archnemesis' },
@@ -299,10 +301,25 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'casts the card Throes of Chaos finds or not', card: 'Throes of Chaos', deck: 'PrismariArtistry_SOC', seed: 2347, actions: 59, goal: 'freeCast', keys: ['cascade'], hold: 'Storm-Kiln Artist' },
   { title: 'divides the damage of Magma Opus', card: 'Magma Opus', deck: 'PrismariArtistry_SOC', seed: 1239, actions: 142, what: 'divide', keys: ['divide'], must: true, hold: 'Redoubled Stormsinger' },
   { title: 'exiles the chosen cards to cast Treasure Cruise', card: 'Treasure Cruise', deck: 'PrismariArtistry_SOC', seed: 1021, actions: 251, goal: 'delve', keys: ['delve'], must: true, play: 'Replication Technique' },
+  { title: 'chooses the card put on the bottom for Jace, Multiverse Architect', card: 'Jace, Multiverse Architect', deck: 'MultiverseReforged_FRC', seed: 2145, actions: 71, goal: 'handBottom', keys: ['handToBottom'], must: true, play: 'Map' },
+  { title: 'pays 2 life for Jace, Multiverse Architect or not', card: 'Jace, Multiverse Architect', deck: 'MultiverseReforged_FRC', seed: 1107, actions: 131, goal: 'jacePay', keys: ['jaceTax'], hold: 'Restless Anchorage' },
+  { title: 'chooses who gets what Dack Fayden, Helping Hand gives', card: 'Dack Fayden, Helping Hand', deck: 'MultiverseReforged_FRC', seed: 45, actions: 75, goal: 'dackTo', keys: ['dackGift'], must: true, play: 'Omnath, Locus of the Void' },
+  { title: 'chooses the opponent who splits Fact or Fiction', card: 'Fact or Fiction', deck: 'MultiverseReforged_FRC', seed: 3122, actions: 40, goal: 'whichOpp', keys: ['factOrFiction'], must: true, play: 'Archfiend of Despair' },
+  { title: "splits an opponent's Fact or Fiction into two piles", card: 'Fact or Fiction', deck: 'MultiverseReforged_FRC', seed: 1053, actions: 34, goal: 'fofSplit', keys: ['factOrFiction'], play: "White Sun's Twilight" },
+  { title: 'chooses a pile of Fact or Fiction', card: 'Fact or Fiction', deck: 'MultiverseReforged_FRC', seed: 3122, actions: 43, goal: 'fofPick', keys: ['factOrFiction'], must: true, play: 'Archfiend of Despair' },
+  { title: 'chooses the cards discarded for Occult Epiphany', card: 'Occult Epiphany', deck: 'MultiverseReforged_FRC', seed: 1001, actions: 49, goal: 'epiphany', keys: ['occultEpiphany'], must: true, play: 'Ginger, Queen of Sweets' },
+  { title: 'orders the cards Proteus Staff puts on the bottom', card: 'Proteus Staff', deck: 'MultiverseReforged_FRC', seed: 1024, actions: 177, goal: 'bottomOrder', keys: ['proteus'] },
+  { title: 'chooses the card The Ur-Sphinx casts', card: 'The Ur-Sphinx', deck: 'MultiverseReforged_FRC', seed: 3060, actions: 211, goal: 'urPick', keys: ['urMill'] },
+  { title: 'casts the card chosen for The Ur-Sphinx', card: 'The Ur-Sphinx', deck: 'MultiverseReforged_FRC', seed: 3060, actions: 212, goal: 'freeCast', keys: ['urMill'] },
+  { title: 'sacrifices for Archon of Cruelty', card: 'Archon of Cruelty', deck: 'MultiverseReforged_FRC', seed: 10, actions: 153, goal: 'costSac', keys: ['targetSacrifices'], must: true, play: 'Tamiyo, Upriser Crowned' },
+  { title: "names a card type for Serra's Emissary", card: "Serra's Emissary", deck: 'MultiverseReforged_FRC', seed: 1021, actions: 106, goal: 'chosen', keys: ['chooseType'], must: true, play: 'Restless Anchorage' },
+  { title: 'chooses Mardu or Jeskai for Windcrag Siege', card: 'Windcrag Siege', deck: 'MultiverseReforged_FRC', seed: 1140, actions: 48, goal: 'chosen', keys: ['chooseType'], must: true },
+  { title: 'enters as a copy with Cursed Mirror or not', card: 'Cursed Mirror', deck: 'MultiverseReforged_FRC', seed: 80, actions: 62, what: 'copy', keys: ['copyUntil'] },
+  { title: 'takes or declines "you may" (Niv-Mizzet, Ghost Counsel)', card: 'Niv-Mizzet, Ghost Counsel', deck: 'MultiverseReforged_FRC', seed: 2116, actions: 197, goal: 'mayDo', keys: ['payLifeDraw', 't:may'] },
 ];
 
 /** One saved game for each other choice: how a card is played or activated, discards, scry, targets. `card` is the printed card with the mechanics in `keys`. */
-export interface ActionCase extends Pick<ChoiceCase, 'title' | 'card' | 'deck' | 'seed' | 'actions' | 'keys' | 'play' | 'late' | 'hold'> {
+export interface ActionCase extends Pick<ChoiceCase, 'title' | 'card' | 'deck' | 'seed' | 'actions' | 'keys' | 'play' | 'late' | 'answer' | 'hold'> {
   /** The action that must be saved. */
   want: Record<string, unknown>;
   /** The button on the card's sheet. */
@@ -515,4 +532,30 @@ export const ACTION_CASES: ActionCase[] = [
   { title: 'takes or declines the target of Renegade Bull', card: 'Renegade Bull', deck: 'PrismariArtistry_SOC', seed: 1071, actions: 204, keys: ['exileCopyCast', 't:mayTarget'], want: { type: 'ChooseTarget' }, no: true, hold: 'Redoubled Stormsinger' },
   { title: 'chooses the new target of the copied Replication Technique', card: 'Replication Technique', deck: 'PrismariArtistry_SOC', seed: 13, actions: 90, keys: ['copyToken', 'demonstrate'], want: { type: 'ChooseTarget' }, play: 'Replication Technique' },
   { title: 'chooses the target of Rionya, Fire Dancer', card: 'Rionya, Fire Dancer', deck: 'PrismariArtistry_SOC', seed: 1269, actions: 119, keys: ['copyToken'], want: { type: 'ChooseTarget' }, play: 'Faerie Mastermind' },
+  { title: 'casts Akroma, Angel of Fury face down', card: 'Akroma, Angel of Fury', deck: 'MultiverseReforged_FRC', seed: 1125, actions: 37, keys: ['morph'], want: { type: 'Cast', id: 18, morph: true }, tap: 'face down', play: 'Jhoira, Weatherlight Corsair' },
+  { title: 'turns Akroma, Angel of Fury face up', card: 'Akroma, Angel of Fury', deck: 'MultiverseReforged_FRC', seed: 123, actions: 212, keys: ['morph', 'faceUp'], want: { type: 'Activate', id: 18, ability: 0 }, tap: 'face up', hold: 'Fact or Fiction' },
+  { title: 'casts Overlord of the Mistmoors with impending', card: 'Overlord of the Mistmoors', deck: 'MultiverseReforged_FRC', seed: 2115, actions: 62, keys: ['altCost', 'impendingTick'], want: { type: 'Cast', id: 24, alt: true }, tap: 'with impending', hold: 'Venser, Fervent Forger' },
+  { title: 'casts Flawless Maneuver free with a commander', card: 'Flawless Maneuver', deck: 'MultiverseReforged_FRC', seed: 2088, actions: 104, keys: ['altCost'], want: { type: 'Cast', id: 21, alt: true }, tap: 'without paying' },
+  { title: 'chooses the mode of Venser, Fervent Forger', card: 'Venser, Fervent Forger', deck: 'MultiverseReforged_FRC', seed: 5074, actions: 493, keys: ['pickOne', 'copyTargetSpell'], want: { type: 'ChooseMode' }, play: 'Venser, Fervent Forger', answer: true },
+  { title: 'chooses the target of Venser, Fervent Forger', card: 'Venser, Fervent Forger', deck: 'MultiverseReforged_FRC', seed: 1111, actions: 92, keys: ['pickOne', 'copyToken'], want: { type: 'ChooseTarget' }, hold: 'Brainsurge' },
+  { title: 'chooses the target of Archon of Cruelty', card: 'Archon of Cruelty', deck: 'MultiverseReforged_FRC', seed: 2070, actions: 74, keys: ['targetSacrifices'], want: { type: 'ChooseTarget' }, play: 'Avacyn, Angel of Horror' },
+  { title: 'chooses the target of Jhoira, Weatherlight Corsair', card: 'Jhoira, Weatherlight Corsair', deck: 'MultiverseReforged_FRC', seed: 1145, actions: 104, keys: ['jhoira'], want: { type: 'ChooseTarget' }, play: 'Archon of Cruelty' },
+  { title: 'takes or declines the target of Plan for All Outcomes', card: 'Plan for All Outcomes', deck: 'MultiverseReforged_FRC', seed: 3094, actions: 51, keys: ['empowerJace'], want: { type: 'ChooseTarget' }, no: true, play: 'Gingerbrute' },
+  { title: 'scries with Plan for All Outcomes', card: 'Plan for All Outcomes', deck: 'MultiverseReforged_FRC', seed: 96, actions: 55, keys: ['scry', 'empowerJace'], want: { type: 'ScryChoice' } },
+  { title: 'chooses where the explored card of a Map goes', card: 'Map', deck: 'MultiverseReforged_FRC', seed: 5023, actions: 137, keys: ['map', 'exploreTarget'], want: { type: 'ScryChoice' }, play: 'Restless Anchorage' },
+  { title: 'uses a Map on the chosen creature', card: 'Map', deck: 'MultiverseReforged_FRC', seed: 6033, actions: 119, keys: ['map', 'exploreTarget'], want: { type: 'Activate', id: 402, ability: 0 }, play: 'Restless Anchorage' },
+  { title: 'transforms an Incubator token', card: 'Incubator', deck: 'MultiverseReforged_FRC', seed: 3103, actions: 150, keys: ['incubate', 'transform'], want: { type: 'Activate', id: 405, ability: 0 }, tap: '[Tt]ransform', hold: 'Jhoira, Weatherlight Corsair' },
+  { title: 'swaps the chosen creature with Proteus Staff', card: 'Proteus Staff', deck: 'MultiverseReforged_FRC', seed: 142, actions: 89, keys: ['proteus'], want: { type: 'Activate', id: 43, ability: 0 }, play: 'Akroma, Angel of Fury' },
+  { title: 'makes a Kobold with Kher Keep', card: 'Kher Keep', deck: 'MultiverseReforged_FRC', seed: 3158, actions: 40, keys: ['token'], want: { type: 'Activate', id: 53, ability: 0 }, tap: 'Kobold', play: "Skrelv's Hive" },
+  { title: 'casts the planeswalker commander Jace, Multiverse Architect', card: 'Jace, Multiverse Architect', deck: 'MultiverseReforged_FRC', seed: 8, actions: 77, keys: ['jaceTax'], want: { type: 'Cast', id: 100 }, tap: '^Cast' },
+  { title: 'draws with Jace, Multiverse Architect', card: 'Jace, Multiverse Architect', deck: 'MultiverseReforged_FRC', seed: 2145, actions: 66, keys: ['draw', 'handToBottom'], want: { type: 'Activate', id: 100, ability: 0 }, tap: '[Dd]raw', play: 'Map' },
+  { title: 'exiles the chosen permanent with Jace, Multiverse Architect', card: 'Jace, Multiverse Architect', deck: 'MultiverseReforged_FRC', seed: 2070, actions: 69, keys: ['exile', 'revealUntil'], want: { type: 'Activate', id: 100, ability: 1 }, tap: '−3|-3', play: 'Avacyn, Angel of Horror' },
+  { title: 'makes a Gingerbrute unblockable except by haste', card: 'Gingerbrute', deck: 'MultiverseReforged_FRC', seed: 1135, actions: 134, keys: ['gingerbrute'], want: { type: 'Activate', id: 401, ability: 0 }, hold: 'Secure the Wastes' },
+  { title: 'animates Restless Anchorage', card: 'Restless Anchorage', deck: 'MultiverseReforged_FRC', seed: 6085, actions: 47, keys: ['animate'], want: { type: 'Activate', id: 57, ability: 0 }, tap: 'Bird', play: 'Restless Anchorage' },
+  { title: 'cycles Shark Typhoon for a smaller X', card: 'Shark Typhoon', deck: 'MultiverseReforged_FRC', seed: 4, actions: 125, keys: ['a:xCost', 'cycling'], want: { type: 'Activate', id: 33, x: 1 }, tap: 'X=1', hold: 'Shark Typhoon' },
+  { title: 'casts Occult Epiphany with a smaller X', card: 'Occult Epiphany', deck: 'MultiverseReforged_FRC', seed: 2070, actions: 31, keys: ['occultEpiphany', 'x'], want: { type: 'Cast', id: 32 }, x: 1, play: 'Avacyn, Angel of Horror' },
+  { title: "casts White Sun's Twilight with a smaller X", card: "White Sun's Twilight", deck: 'MultiverseReforged_FRC', seed: 3016, actions: 34, keys: ['twilight', 'x'], want: { type: 'Cast', id: 30 }, x: 1 },
+  { title: "chooses the target of Teferi's Reproach", card: "Teferi's Reproach", deck: 'MultiverseReforged_FRC', seed: 3158, actions: 39, keys: ['reproach'], want: { type: 'Cast', id: 5 }, play: "Skrelv's Hive" },
+  { title: 'chooses the first mode of Fatehold Charm', card: 'Fatehold Charm', deck: 'MultiverseReforged_FRC', seed: 1021, actions: 17, keys: ['modes', 'empowerJace'], want: { type: 'Cast', id: 65, mode: 0 }, play: 'Restless Anchorage' },
+  { title: 'chooses the ability Fatehold Charm answers', card: 'Fatehold Charm', deck: 'MultiverseReforged_FRC', seed: 1139, actions: 36, keys: ['modes'], want: { type: 'Cast', id: 65, mode: 1 }, hold: "White Sun's Twilight" },
 ];

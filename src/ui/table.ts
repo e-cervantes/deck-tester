@@ -115,7 +115,7 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   bottomOrder: 'These cards go to the bottom of your library. Choose them in the order you want: the first one ends lowest. Choose none to leave them as they are.',
   passCounters: 'Put its counters on up to one creature you control.',
   plusCost: 'Cost: choose the creature to remove a +1/+1 counter from.',
-  proliferate: 'Proliferate: each permanent you choose gets another counter of each kind already there.',
+  proliferate: 'Proliferate: each permanent or player you choose gets another counter of each kind already there.',
   double: 'Double the number of each kind of counter on the permanents you choose.',
   costSac: 'Choose what to sacrifice.',
   gyEach: 'Exile a card from your graveyard.',
@@ -129,6 +129,12 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   tokenModel: 'You may choose a token you control. Each other token you control becomes a copy of it.',
   castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
   plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
+  handBottom: 'Choose a card from your hand to put on the bottom of your library.',
+  urPick: 'You may cast one of the cards this player milled without paying its mana cost.',
+  fofSplit: 'Choose the cards of the first pile. The others are the second pile. The caster puts one pile into their hand and the other into their graveyard.',
+  amassPick: 'Amass: choose the Army that gets the +1/+1 counters.',
+  empowerPick: 'Empower: choose the Jace token that gets the loyalty counters.',
+  epiphany: 'Choose the cards to discard. You create a 1/1 flying Spirit for each card type among them.',
   pileCast: 'You may cast a spell from this pile without paying its mana cost. The rest go to your hand.',
 };
 
@@ -161,6 +167,10 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { t
   const e = effects[ask.resume?.next ?? 0];
   if (!e) return { text: 'Do it?', yes: 'Yes', no: 'No' };
   const own = MAY_DO[e.k];
+  if (e.k === 'payLifeDraw') {
+    const x = ask.resume?.item.x ?? 0;
+    return { text: `Pay ${x} life to draw ${x} card${x === 1 ? '' : 's'}?`, yes: `Pay ${x} life`, no: "Don't pay" };
+  }
   if (own) return { text: own[0], yes: own[1], no: "Don't" };
   // The rest of the ability depends on it ("if you do"): say all of it.
   const said = abilityText({ effects: (ask.skipAll ? effects.slice(ask.resume?.next ?? 0) : [e]).map((x) => ({ ...x, may: undefined })) as Effect[] });
@@ -192,6 +202,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'echo': return { text: 'Pay the echo cost? If you don\'t, you sacrifice it.', yes: 'Pay echo', no: 'Sacrifice it' };
     case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
+    case 'jacePay': return { text: "Pay {2}? If you don't, your creatures can't attack that player's Jaces this turn.", yes: 'Pay {2}', no: "Don't pay" };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
@@ -212,6 +223,8 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'drawUpTo': return 'You may draw up to two cards.';
     case 'myriad': return 'Myriad: choose what the token copy attacks, or make no token.';
     case 'whichOpp': return 'Choose the opponent who makes the choice.';
+    case 'dackTo': return `Choose the opponent who gains control of ${subject ?? 'this creature'}. Each creature goes to a different one.`;
+    case 'fofPick': return 'Choose the pile that goes to your hand. The other goes to your graveyard.';
     case 'pilePick': return 'Choose the pile that goes to its owner\'s graveyard. They may cast a spell from the other pile for free, and the rest go to their hand.';
     case 'stormsinger': return 'Choose what the copy of this token attacks.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';

@@ -23,6 +23,7 @@ import {
   type Trigger,
   type TriggerOn,
 } from '../engine/types';
+import { realityEffect, realityLine } from './reality';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
 
 /** The subset of an MTGJSON card object that we read. */
@@ -679,7 +680,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1567,6 +1568,7 @@ export function compileCard(raw: RawCard): Compiled {
 
     if (faceLine(line, def, triggers, activated)) continue;
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
+    if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));

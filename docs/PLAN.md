@@ -831,3 +831,13 @@ The engine's old pick stays first, so bots play as before except where noted.
 - **Bots** copy their own bigger spells with Rootha, Mercurial Artist, aim looting and Treasures at themselves, keep harmful spells off Mirrorwing Dragon, and hold Volcanic Salvo, Volcanic Torrent and Aether Gale until they are worth it.
 - Tests: `tests/engine/prismariartistry.test.ts` (44) and 46 cases in `tests/e2e/choice-cases.ts`.
 - Still to do: the other seven Strixhaven decks, with 33 to 50 cards left each.
+
+## Round 66 – Reality Fracture: Multiverse Reforged (v0.83.0)
+
+- **Multiverse Reforged** (Reality Fracture Commander, 2026) is the 23rd deck at 100%, and the set's only Commander deck. Its commander is a planeswalker, Jace, Multiverse Architect.
+- **New mechanics:** morph and face-down casting, impending, toxic, poison counters and corrupted, amass, empower Jace, incubate and Map tokens, spells that are free while you control a commander, triggers whose modes have different targets (Venser), attack triggers that happen twice (Windcrag Siege), protection from a card type (Serra's Emissary), players who can't be targeted (Teferi's Reproach), Fact or Fiction piles, Proteus Staff, and creatures that return at the next end step for whoever controls Avacyn.
+- **Choices asked:** paying {2} so your creatures can attack Jace, the card Jace puts on the bottom, who gets what Dack gives, the opponent who splits Fact or Fiction, the split and the pile, the cards discarded for Occult Epiphany, the milled card The Ur-Sphinx casts, the Army or Jace token that gets counters, and the order of the cards Proteus Staff puts back.
+- **Changed for every deck:** phased-out permanents now leave the battlefield, with what is attached to them, until their controller untaps (`Player.phased`), so nothing can count or target them. Proliferate can choose players with poison counters. Fierce Guardianship, Deadly Rollick, Deflecting Swat and Obscuring Haze can be cast free with a commander.
+- **UI:** pills for phased-out permanents, poison and untargetable players open the seat sheet; the two piles of Fact or Fiction are shown as cards; cycling with X names each X and its cost (the buttons all read the same before).
+- **Bots** keep a copy effect off permanents that would copy themselves without end (Venser copying Venser).
+- Tests: `tests/engine/multiversereforged.test.ts` (49) and 41 cases in `tests/e2e/choice-cases.ts`. No phone test: the Army and Jace token picks (claude-todo.md item 30).

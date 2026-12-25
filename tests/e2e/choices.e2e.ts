@@ -40,7 +40,7 @@ afterAll(async () => {
 });
 
 /** Four copies of the deck, played by bots up to a decision of seat 0. */
-function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold' | 'late' | 'attack'>): Session {
+function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold' | 'late' | 'answer' | 'attack'>): Session {
   const session = Session.resume({ v: 1, seed: c.seed, level: 1, decks: Array(4).fill(c.deck), actions: [] }, cards, decks);
   const human = makeBot(1, 31);
   while (session.actions.length < c.actions) {
@@ -49,6 +49,14 @@ function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold
       const name = (a: Action) => ('id' in a && a.id !== undefined ? session.state.objects[a.id]?.def.name : undefined);
       let legal = session.legal().filter((a) => !(c.hold && a.type === 'Cast' && name(a) === c.hold));
       let mine = legal.filter((a) => (a.type === 'Cast' || a.type === 'Activate' || (c.attack && a.type === 'Attack')) && !!c.play && name(a) === c.play);
+      if (c.answer) {
+        const now = session.state;
+        const spell = now.stack.some((x) => x.kind === 'spell' && x.controller !== 0 && ['instant', 'sorcery'].includes(now.objects[x.objectId!]?.def.type ?? ''));
+        if (!spell) {
+          mine = mine.filter((a) => a.type !== 'Cast');
+          legal = legal.filter((a) => a.type !== 'Cast' || name(a) !== c.play);
+        }
+      }
       if (c.late) {
         // Its first ability late in one turn, its last ability in the next.
         const now = session.state;
@@ -225,6 +233,7 @@ async function tapCard(page: any, session: Session, id: number) {
   const spots: [string, object?][] = [
     [`.hand [data-hid="${id}"]`, { position: { x: 12, y: 32 } }],
     [`[data-testid=outside] ${named}`],
+    ...(session.state.players[0]!.command.includes(id) ? [[`[data-testid=my-command] ${named}`] as [string]] : []),
     [`.my-half [data-oids~="${id}"] ${named}`],
     [`.my-half [data-peek="${id}"]`],
   ];
@@ -270,6 +279,13 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       await button.tap();
       return { type: 'ChooseTarget' };
     }
+    case 'ChooseMode': {
+      const a = of('ChooseMode').at(-1)!;
+      expect(await page.getByTestId('mode-option').count()).toBe(of('ChooseMode').length);
+      await page.getByTestId('mode-option').last().tap();
+      await page.getByTestId('confirm-mode').tap();
+      return { type: 'ChooseMode', mode: a.mode };
+    }
     case 'PickTarget': {
       const a = of('PickTarget').filter((x) => x.id !== undefined).at(-1)!;
       await page.getByTestId('pick-options').locator('button.primary').last().tap();
@@ -293,6 +309,9 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
         // The sheet starts at the largest X: lower it.
         for (let k = 0; k < 30 && Number(await sheet.getByTestId('x-value').innerText()) > c.x; k++) await sheet.getByTestId('x-minus').tap();
         expect(await sheet.getByTestId('x-value').innerText()).toBe(String(c.x));
+      }
+      if (typeof c.want.mode === 'number' && c.want.gy === undefined && !c.tap && (await sheet.getByTestId('mode-option').count())) {
+        await sheet.getByTestId('mode-option').nth(c.want.mode).tap();
       }
       const button = sheet.locator('button.primary:enabled').filter({ hasText: new RegExp(c.tap ?? '.') });
       if (await button.count()) await button.first().tap({ timeout: 5000 });

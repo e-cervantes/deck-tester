@@ -24,6 +24,11 @@ export function checkInvariants(s: GameState): void {
     for (const zone of ['library', 'hand', 'battlefield', 'graveyard', 'exile', 'command'] as const) {
       for (const id of p[zone]) see(id, `P${p.id} ${zone}`, p.id);
     }
+    // Phased out: Auras of other players go with the creature they are attached to.
+    for (const id of p.phased ?? []) {
+      see(id, `P${p.id} phased`);
+      if (s.objects[id]?.phasedUntil === undefined) fail(`object ${id} is in a phased-out list without being phased out`);
+    }
   }
   for (const item of s.stack) {
     if (item.kind === 'spell') see(item.objectId as number, 'stack');
@@ -33,8 +38,10 @@ export function checkInvariants(s: GameState): void {
   if (seen.size !== total) fail(`${total - seen.size} object(s) are in no zone`);
 
   const onBattlefield = new Set(s.players.flatMap((p) => p.battlefield));
+  const phased = new Set(s.players.flatMap((p) => p.phased ?? []));
   for (const key in s.objects) {
     const o = s.objects[Number(key)]!;
+    if (phased.has(o.id)) continue;
     const onBf = onBattlefield.has(o.id);
     if (!onBf && (o.tapped || o.damage > 0 || o.summoningSick || o.counters > 0 || o.loyalty > 0 || o.attachedTo !== undefined)) {
       fail(`object ${o.id} has battlefield-only state outside the battlefield`);
@@ -56,7 +63,7 @@ export function checkInvariants(s: GameState): void {
     if (p.landsPlayed < 0 || (s.active === p.id && p.landsPlayed > lands)) fail(`P${p.id} landsPlayed=${p.landsPlayed} of ${lands}`);
     if (p.eliminated) {
       const live =
-        p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length;
+        p.library.length + p.hand.length + p.battlefield.length + p.graveyard.length + p.command.length + (p.phased?.length ?? 0);
       if (live > 0) fail(`eliminated P${p.id} still has cards in play zones`);
     } else if (s.status === 'playing' && p.life <= 0 && !p.battlefield.some((id) => s.objects[id]?.def.cantLose)) {
       fail(`P${p.id} has life ${p.life} but was not eliminated`);

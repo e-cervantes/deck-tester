@@ -18,15 +18,17 @@ export function escalateText(option: Ability | undefined): string {
   return 'No extra cost';
 }
 
-export function cyclingText(ab: Activated): string {
-  const cost = costText(ab.mana ?? { generic: 0 });
+/** `x`: the X this activation pays. */
+export function cyclingText(ab: Activated, x?: number): string {
+  const mana = ab.mana ?? { generic: 0 };
+  const cost = costText(x === undefined ? mana : { ...mana, generic: (mana.generic ?? 0) + x });
   const land = ab.effects.find(e => e.k === 'ramp');
   if (land) {
     const kind = land.types?.[0] ? `${land.types[0]}cycling` : 'Basic landcycling';
     return `${kind} · ${cost} · Discard to search for a land to put into your hand`;
   }
   const extra = ab.effects.filter(e => e.k !== 'draw');
-  return `Cycle · ${cost} · Discard to draw a card${extra.length ? ' · ' + abilityText({ effects: extra }) : ''}`;
+  return `Cycle · ${x === undefined ? '' : `X=${x} · `}${cost} · Discard to draw a card${extra.length ? ' · ' + abilityText({ effects: extra }) : ''}`;
 }
 
 /** "Up to N" counts that are X (byX) read as X, not as their base of 0. */
@@ -51,7 +53,7 @@ const effectText = (e: Effect): string => {
     case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return that card to hand';
     case 'scry': return `scry ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'}`;
-    case 'token': return `make ${e.n} ${e.power}/${e.toughness} ${e.name}`;
+    case 'token': return `make ${e.nX ? 'X' : e.n} ${e.ptX ? 'X/X' : `${e.power}/${e.toughness}`} ${e.name}`;
     case 'pump': {
       if (e.xFrom && e.powerOnly && !e.power) return '+X/+0 until end of turn';
       const stats = e.power || e.toughness ? `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}` : '';
@@ -429,7 +431,35 @@ const effectText = (e: Effect): string => {
     case 'revealUntil': return `reveal cards until ${e.filter.artifact ? 'an artifact' : 'a matching card'} and put it onto the battlefield${e.hurt ? '; 1 damage to you for each card revealed' : ''}`;
     case 'copyCard': return `create a token copy of that card${e.mods.artifact ? ', an artifact too' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}${e.mods.sacEnd ? '; sacrifice it at the next end step' : ''}`;
     case 'cantBlockTarget': return "it can't block this turn";
-    case 'copyTargetSpell': return 'copy it; you may choose new targets for the copy';
+    case 'copyTargetSpell': return e.n && e.n > 1 ? `copy it ${e.n === 2 ? 'twice' : `${e.n} times`}; you may choose new targets for the copies` : 'copy it; you may choose new targets for the copy';
+    case 'jaceTax': return "that player may pay {2}; if they don't, their creatures can't attack your Jaces this turn";
+    case 'handToBottom': return 'put a card from your hand on the bottom of your library';
+    case 'firstResolution': return 'if this is the first time this turn';
+    case 'dackGift': return 'reveal a creature card for each opponent, goaded for the rest of the game; each opponent gets one';
+    case 'reproach': return "until their next turn that player has protection from everything and their life total can't change; their nonland permanents phase out";
+    case 'comeback': return 'return it under your control at the next end step';
+    case 'jhoira': return "put the first historic permanent card of that player's library onto the battlefield under your control and lose life equal to its mana value";
+    case 'payLifeDraw': return 'pay that much life to draw that many cards';
+    case 'tapStunCards': return 'tap those creatures and put a stun counter on each';
+    case 'urMill': return 'each player mills X; for each player, you may cast a card milled this way for free';
+    case 'urCast': return 'for each player, you may cast a card milled this way for free';
+    case 'gingerbrute': return 'create a Gingerbrute token';
+    case 'hasteOnlySelf': return "can't be blocked this turn except by creatures with haste";
+    case 'map': return 'create a Map token';
+    case 'impendingTick': return 'remove a time counter from this';
+    case 'exploreTarget': return 'it explores';
+    case 'sunfall': return 'exile all creatures and incubate X, the number exiled';
+    case 'twilight': return 'gain X life and create X Phyrexian Mites; if X is 5 or more, destroy all other creatures';
+    case 'massPolymorph': return `exile your creatures; ${e.later ? 'at the next end step, ' : ''}put as many creature cards from your library onto the battlefield`;
+    case 'revealCreatures': return `reveal cards until ${e.n} creature card${e.n === 1 ? '' : 's'} and put them onto the battlefield`;
+    case 'occultEpiphany': return 'draw X, discard X and create a 1/1 flying Spirit for each card type discarded';
+    case 'lossAgain': return 'each opponent loses the life they lost this turn again';
+    case 'targetSacrifices': return `they sacrifice a ${e.types.join(' or ')}`;
+    case 'amass': return `amass ${e.subtype}s ${e.n}`;
+    case 'subjectKeywords': return `it gains ${e.keywords.join(', ')} until end of turn`;
+    case 'proteus': return "put it on the bottom of its owner's library; its controller puts the next creature card of theirs onto the battlefield";
+    case 'empowerJace': return `empower Jace ${e.n}`;
+    case 'factOrFiction': return 'reveal the top five cards; an opponent makes two piles, and you put one into your hand and the other into your graveyard';
     case 'copyNextSpell': return "copy your next instant or sorcery spell this turn once for each time you've cast your commander from the command zone";
     case 'mirrorwing': return 'the caster copies that spell for each other creature they control that it could target';
     case 'ifX': return `${EFFECT_TEXT(e.otherwise[0] as Effect)} (${EFFECT_TEXT(e.then[0] as Effect)} if the spell's mana value is ${e.min} or more)`;
@@ -597,6 +627,9 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.xCost) out.push('X is chosen when cast');
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');
+  if (def.toxic) out.push(`Toxic ${def.toxic}`);
+  if (def.altCost?.impending) out.push(`Impending ${def.altCost.impending} (${costText(def.altCost.mana)})`);
+  if (def.morph) out.push(`Morph ${costText(def.morph)}`);
   if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
   if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : def.spell.pick === 'any' ? 'one or more' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
   else if (def.spell) out.push(abilityText(def.spell));
