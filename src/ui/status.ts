@@ -87,6 +87,7 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.tapped) flags.push('Tapped');
   if (o.animated) flags.push('A creature until end of turn');
   if (o.goaded && s.turn < o.goaded.until) flags.push(`Goaded: attacks each combat, and a player other than the one who goaded it if able`);
+  if (o.mustAttackP?.turn === s.turn) flags.push('Attacks the player it was told to this turn if able');
   if (o.exerted) flags.push("Exerted: won't untap during its controller's next untap step");
   if (o.monstrous) flags.push('Monstrous');
   if (o.def.protection?.length) flags.push(`Protection from ${o.def.protection.map((c) => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' and ')}`);

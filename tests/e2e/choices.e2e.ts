@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { budgetFits, convokeFits, delveFits, type Action, type PendingUpTo } from '../../src/engine';
+import { budgetFits, convokeFits, delveFits, manaActions, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
 import { ordered } from '../../src/ui/table';
 import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
@@ -315,7 +315,7 @@ describe('phone: other choices the player makes', () => {
   for (const c of ACTION_CASES) {
     it(c.title, async () => {
       const session = seeded(c);
-      const legal = session.legal();
+      const legal = [...session.legal(), ...manaActions(session.state, 0)];
       const fits = (a: Action) => Object.entries(c.want).every(([k, v]) => JSON.stringify((a as unknown as Record<string, unknown>)[k]) === JSON.stringify(v));
       const smaller = legal.some((a) => a.type === 'Cast' && a.id === c.want.id && a.x !== undefined && c.x !== undefined && a.x > c.x);
       if (session.state.decider !== 0 || (c.x === undefined ? !legal.some(fits) : !smaller)) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);

@@ -429,6 +429,30 @@ const effectText = (e: Effect): string => {
     case 'revealUntil': return `reveal cards until ${e.filter.artifact ? 'an artifact' : 'a matching card'} and put it onto the battlefield${e.hurt ? '; 1 damage to you for each card revealed' : ''}`;
     case 'copyCard': return `create a token copy of that card${e.mods.artifact ? ', an artifact too' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}${e.mods.sacEnd ? '; sacrifice it at the next end step' : ''}`;
     case 'cantBlockTarget': return "it can't block this turn";
+    case 'copyTargetSpell': return 'copy it; you may choose new targets for the copy';
+    case 'copyNextSpell': return "copy your next instant or sorcery spell this turn once for each time you've cast your commander from the command zone";
+    case 'mirrorwing': return 'the caster copies that spell for each other creature they control that it could target';
+    case 'ifX': return `${EFFECT_TEXT(e.otherwise[0] as Effect)} (${EFFECT_TEXT(e.then[0] as Effect)} if the spell's mana value is ${e.min} or more)`;
+    case 'mirrorMyriad': return 'this becomes a copy of it with myriad until end of turn';
+    case 'flocking': return 'for each opponent, two hasty 3/3 flying Elementals that attack that opponent this turn if able';
+    case 'exileCopyCast': return 'exile it and copy it; you may cast the copy without paying its mana cost';
+    case 'castCopy': return 'copy the exiled card; you may cast the copy without paying its mana cost';
+    case 'surge': return "exile it; your creatures get +X/+0, where X is its mana value, and each one's combat damage to a player this turn lets you cast a copy of it free";
+    case 'populate': return "create a token that's a copy of a creature token you control; it has haste and is sacrificed at the next end step";
+    case 'creativeTechnique': return 'shuffle, then exile the first nonland card from the top; you may cast it without paying its mana cost';
+    case 'calamity':
+    case 'calamityMore': return 'shuffle, then exile cards from the top as often as you choose; with total mana value 13 or less, cast any of them free';
+    case 'castAmong': return 'you may cast spells from among the exiled cards without paying their mana costs';
+    case 'plarggExile': return 'each player exiles cards from the top of their library until a nonland card';
+    case 'plarggPick': return 'an opponent chooses one of the nonland cards; you may cast up to two of the others free';
+    case 'piles': return 'exile the top four cards face down and the next four face up';
+    case 'pilePick': return 'an opponent chooses the pile that goes to your graveyard; you may cast a spell from the other free, and the rest go to your hand';
+    case 'stormsinger': return 'for each creature token of yours that entered this turn, a tapped and attacking copy; sacrifice the copies at the next end step';
+    case 'brudiclad': return 'you may choose a token you control; each other token you control becomes a copy of it';
+    case 'refrain': return "add {R} for each card in that player's hand; you keep this mana until end of turn";
+    case 'twinflame': return 'a hasty token copy of each target; exile them at the next end step';
+    case 'unblockNamed': return `creatures named ${e.name} can't be blocked this turn`;
+    case 'torrent': return "damage to each creature and planeswalker your opponents control, equal to the number of spells you've cast this turn";
     case 'prepare': return 'this becomes prepared: you may cast a copy of its spell';
     case 'level': return `this becomes level ${e.n}`;
     case 'echo': return 'pay the echo cost or sacrifice this';
@@ -599,12 +623,16 @@ export function targetLabel(s: GameState, names: string[], t: Target): string {
   return item ? item.sourceName : 'a spell';
 }
 
+/** What an artifact's own mana doesn't say: Galazeth Prismari lends it mana for instants and sorceries. */
+const LENT: CardFilter = { typeAny: ['instant', 'sorcery'] };
+
 type TapAction = Extract<Action, { type: 'TapMana' }>;
 const manaSymbol = (c: string) => (c === 'C' ? '◇' : c);
 
 /** What limited mana may be spent on: "Hero", "Elf creature", "legendary". */
 export function limitWords(f: CardFilter | undefined, chosen?: string): string {
   const kind = f?.subtype ?? (f?.chosen ? chosen : undefined);
+  if (f?.typeAny) return f.typeAny.join(' and ');
   return [f?.legendary ? 'legendary' : '', kind ?? '', f?.type === 'creature' ? 'creature' : ''].filter(Boolean).join(' ');
 }
 
@@ -613,7 +641,7 @@ export function tapShort(gs: GameState, a: TapAction): string {
   if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${manaSymbol(a.color)}${a.color2 ? ` ${manaSymbol(a.color2)}` : ''}`;
   if (a.color2) return `${a.color} + ${a.color2}`;
   const o = gs.objects[a.id];
-  return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor, o?.chosen)})` : ''}`;
+  return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor ?? LENT, o?.chosen)})` : ''}`;
 }
 
 /** The same in words, for the card sheet and screen readers. */
@@ -623,5 +651,5 @@ export function tapLong(gs: GameState, a: TapAction): string {
   if (a.color === 'C') return 'Tap for colourless mana';
   const o = gs.objects[a.id];
   const m = o?.def.mana;
-  return `Tap for {${a.color}}${a.limited ? `, only for ${limitWords(m?.anyFor, o?.chosen)} spells${m?.anyForAbilities ? ' and abilities' : ''}` : ''}`;
+  return `Tap for {${a.color}}${a.limited ? `, only for ${limitWords(m?.anyFor ?? LENT, o?.chosen)} spells${m?.anyForAbilities ? ' and abilities' : ''}` : ''}`;
 }

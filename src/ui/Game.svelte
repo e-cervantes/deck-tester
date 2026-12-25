@@ -30,6 +30,7 @@
     pickOneOf,
     explainUnavailable,
     hasKeyword,
+    mustAttackNow,
     manaActions,
     xActions,
     undoActions,
@@ -124,7 +125,7 @@
   /** Attacks and blocks I can still take back. */
   const undo = $derived(replay || gs.status !== 'playing' ? [] : undoActions(gs, HUMAN));
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
-  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...(i.picks ?? [])])));
+  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...(i.picks ?? []).filter((id) => id >= 0)])));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
   /** Putting cards back: tap a card to preview it, mark the ones to put back, then confirm. */
   let putPick = $state<number[]>([]);
@@ -169,12 +170,14 @@
     const picks = legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget');
     return {
       item,
-      kind: seat === null ? k : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
-      optional: seat !== null,
+      kind: seat === null ? k.replace(/^target /, '') : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
+      optional: picks.some((x) => x.id === undefined),
       left: a.kinds.length,
       actions: picks.filter((x): x is { type: 'PickTarget'; id: number } => x.id !== undefined),
     };
   });
+  /** A target chosen after casting: a permanent, or a player as -(seat + 1). */
+  const pickName = (id: number) => (id < 0 ? names[-id - 1]! : (gs.objects[id]?.def.name ?? '?'));
   let pickHidden = $state<string | null>(null);
   /** My library search for lands (Evolving Wilds): one option per land name, with how many copies are left. */
   const mySearch = $derived.by(() => {
@@ -274,6 +277,10 @@
     const targets = new Set<Element>();
     if (t?.t === 'player') {
       const badge = anchor(t.id, 'life');
+      if (badge) targets.add(badge);
+    }
+    for (const id of (spell.picks ?? []).filter((x) => x < 0)) {
+      const badge = anchor(-id - 1, 'life');
       if (badge) targets.add(badge);
     }
     for (const id of [...(t?.t === 'object' ? [t.id] : []), ...(spell.picks ?? [])]) {
@@ -542,7 +549,7 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : ` X=${a.x}`;
+        const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : o.def.strive ? ` · ${a.x} target${a.x === 1 ? '' : 's'}` : ` X=${a.x}`;
         const face = a.omen && o.def.omen?.split ? o.def.omen : a.back && o.def.back ? o.def.back : o.def;
         const modeAb = a.mode !== undefined ? modeOptions(face.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
@@ -698,10 +705,10 @@
     [...new Set(legal.filter((a): a is Extract<Action, { type: 'Attack' }> => a.type === 'Attack').map((a) => a.target))],
   );
   const attackAvailable = $derived(legal.filter((a) => a.type === 'Attack'));
-  /** "Attacks each combat if able": until it attacks there is no "Done attacking", so say which creature must go. */
+  /** "Attacks each combat if able", goaded or told whom to attack: until it attacks there is no "Done attacking", so say which creature must go. */
   const mustAttack = $derived.by(() => {
     if (gs.step !== 'attackers' || legal.some((a) => a.type === 'DoneAttacking')) return null;
-    const a = legal.find((x): x is Extract<Action, { type: 'Attack' }> => x.type === 'Attack' && hasKeyword(obj(x.id), 'mustAttack'));
+    const a = legal.find((x): x is Extract<Action, { type: 'Attack' }> => x.type === 'Attack' && mustAttackNow(gs, obj(x.id)));
     return a ? obj(a.id) : null;
   });
 
@@ -818,11 +825,11 @@
       const to = ask.attack?.to[k];
       if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
     }
-    if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo') {
+    if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo' || ask.goal === 'whichOpp') {
       const seat = ask.seats?.[k];
       if (seat !== undefined) return `${names[seat]} (${gs.players[seat]!.hand.length} in hand)`;
     }
-    if (ask.goal === 'myriad') {
+    if (ask.goal === 'myriad' || ask.goal === 'stormsinger') {
       const to = ask.attack?.to[k];
       if (to) return to.pw !== undefined ? `Attack ${gs.objects[to.pw]?.def.name} (${names[to.target]})` : `Attack ${names[to.target]}`;
       return 'No token';
@@ -1324,7 +1331,7 @@
           <b>{stackName(item)}</b> <span class="dim">{names[item.controller]}</span>
           {#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{#if !copy}{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {/if}{stackEffect(item)}</span>{/if}
           {#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}
-          {#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map((id) => gs.objects[id]?.def.name ?? '?').join(', ')}</span>{/if}
+          {#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map(pickName).join(', ')}</span>{/if}
         </span>
       </button>
     {/each}
@@ -1761,6 +1768,14 @@
         <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, HUMAN, names)})</span></span>
       </div>
     {/if}
+    {#if myUpTo.goal === 'pilePick' && myUpTo.looked?.length}
+      <p class="dim small">The face-up pile:</p>
+      <div class="holdrow" data-testid="pile-up">
+        {#each myUpTo.looked as id (id)}
+          <CardTile def={obj(id).def} size="sm" {showImages} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+        {/each}
+      </div>
+    {/if}
     <div class="holdlist" data-testid="name-options">
       {#each myUpTo.names ?? [] as label, k (k)}
         {@const swatch = optionColor(label)}
@@ -1916,27 +1931,36 @@
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
-    {#if !desktop && myPickAsk.item.ability.extraTargets && myPickAsk.item.target}
+    {@const modeNo = /\(mode (\d+)\)$/.exec(myPickAsk.kind)?.[1]}
+    {@const modeText = modeNo ? bulletsOf(gs.objects[myPickAsk.item.source]?.def ?? {})[Number(modeNo) - 1] : undefined}
+    <p class="dim small" data-testid="pick-kind">Choose target {myPickAsk.kind}{modeText ? `: ${modeText}` : '.'}</p>
+    {#if !desktop && myPickAsk.item.ability.extraTargets}
       <div class="choice-summary" data-testid="target-progress">
-        <b>Target {(myPickAsk.item.picks?.length ?? 0) + 2} of {myPickAsk.item.ability.extraTargets.length + 1}</b>
-        <span>First target · {targetLabel(gs, names, myPickAsk.item.target)}</span>
+        <b>Target {(myPickAsk.item.picks?.length ?? 0) + (myPickAsk.item.ability.target ? 2 : 1)} of {myPickAsk.optional ? 'up to ' : ''}{myPickAsk.item.ability.extraTargets.length + (myPickAsk.item.ability.target ? 1 : 0)}</b>
+        {#if myPickAsk.item.target}<span>First target · {targetLabel(gs, names, myPickAsk.item.target)}</span>{/if}
       </div>
     {/if}
     {#if myPickAsk.item.picks?.length}
-      <p class="dim small">Chosen: {myPickAsk.item.picks.map((id) => obj(id).def.name).join(', ')}</p>
+      <p class="dim small">Chosen: {myPickAsk.item.picks.map(pickName).join(', ')}</p>
     {/if}
     <div class="holdlist" data-testid="pick-options">
       {#each myPickAsk.actions as a (a.id)}
-        {@const c = obj(a.id)}
-        {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
-        <div class="holdrow">
-          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
-          <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
-        </div>
+        {#if a.id < 0}
+          <div class="holdrow">
+            <button class="primary grow" onclick={() => act(a)} data-testid="pick-player">{-a.id - 1 === HUMAN ? 'You' : names[-a.id - 1]} <span class="small">(life {gs.players[-a.id - 1]!.life})</span></button>
+          </div>
+        {:else}
+          {@const c = obj(a.id)}
+          {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
+          <div class="holdrow">
+            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
+            <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
+          </div>
+        {/if}
       {/each}
     </div>
     {#if myPickAsk.optional}
-      <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">None</button>
+      <button onclick={() => act({ type: 'PickTarget' })} data-testid="pick-none">{myPickAsk.item.ability.extraTargets ? 'No more targets' : 'None'}</button>
     {/if}
   </Sheet>
 {:else if tapPayment && tapHidden !== tapPayment.item.id}
@@ -2134,7 +2158,7 @@
     {/if}
     {#if xMax > 1}
       <div class="xpick" data-testid="x-pick">
-        <span>{o.def.xTimes === 2 ? 'Kicks (2 each)' : 'X ='}</span>
+        <span>{o.def.xTimes === 2 ? 'Kicks (2 each)' : o.def.strive ? 'Targets' : 'X ='}</span>
         <button aria-label="Lower X" disabled={xNow <= 1} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
         <b data-testid="x-value">{xNow}</b>
         <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
@@ -2164,6 +2188,9 @@
           </button>
         {/each}
       </div>
+      {#if idx !== null && !o.def.spell?.escalate && modeOptions(o.def.spell)[idx]?.extraTargets?.length}
+        <p class="dim small" data-testid="modes-after">After casting: {modeOptions(o.def.spell)[idx]!.extraTargets!.map((t) => t.kind).join(', then ')}</p>
+      {/if}
       {#if !desktop && o.def.spell?.escalate}
         {const option = $derived(idx === null ? undefined : modeOptions(o.def.spell)[idx])}
         <div class="choice-summary" aria-live="polite" data-testid="escalate-cost">

@@ -2,21 +2,21 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 90 enchantments and planeswalkers of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Enchantments that are creatures or artifacts are in those files. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 91 enchantments and planeswalkers of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Enchantments that are creatures or artifacts are in those files. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 90 |
-| Unique mechanics | 124 |
+| Cards | 91 |
+| Unique mechanics | 125 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 33 |
-| … with a seeded phone test | 33 |
+| Mechanics with a player choice | 35 |
+| … with a seeded phone test | 35 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 24 |
-| Cards reached by the soaks | 23 |
+| Cards in a seeded phone test | 25 |
+| Cards reached by the soaks | 27 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.81.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 35, 40, 56, 60, 80, 100, 101, 120, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 202, 204, 223, 242, 251, 252, 253, 254, 255, 303, 404, 505 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.82.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 35, 37, 40, 56, 59, 60, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 404, 505 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -39,7 +39,7 @@ None.
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `annieDouble` | Annie Joins Up: triggered abilities of your legendary creatures trigger an additional time. | — | Annie Joins Up | — | 1 of 1 cards |
-| `anthem` | Your creatures that match get a bonus while this is on the battlefield. | — | Always Watching; Bad Moon; Crucible of Fire; Liliana's Mastery; On the Shoulders of Giants (+2) | — | — |
+| `anthem` | Your creatures that match get a bonus while this is on the battlefield. | — | Always Watching; Bad Moon; Crucible of Fire; Liliana's Mastery; On the Shoulders of Giants (+2) | — | 1 of 7 cards |
 | `anthems` | Extra static effects beyond `anthem` (a card with two lord lines). | — | Fires of Yavimaya; Garruk's Uprising; Sphere Grid; Temur Ascendancy | — | 3 of 4 cards |
 | `attach` | Aura: what it can enchant (chosen when cast). | creature to equip | Angelic Destiny; Darksteel Mutation; Eye of Nidhogg; Fall from Favor; Gift of Immortality (+2) | Hero's Heirloom Equip, Behemoth Sledge Equip | 4 of 7 cards |
 | `attackTax` | Creatures cannot attack the controller unless their controller pays this much generic mana for each. | — | Propaganda | — | 1 of 1 cards |
@@ -56,31 +56,31 @@ None.
 | `plainSaga` | A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. | — | Age of Ultron; Balance of Terror; Kang Dynasty; Sins of the Father; The Best of Both Worlds (+1) | — | 1 of 6 cards |
 | `returnOnDeath` | An Aura that returns to its owner's hand when the creature it enchants dies. | — | Angelic Destiny | — | — |
 | `saga` | A Saga with read ahead: chapter abilities in order. | — | Age of Ultron; Balance of Terror; Kang Dynasty; Sins of the Father; The Best of Both Worlds (+2) | — | 1 of 7 cards |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Age of Ultron; Annie Joins Up; Archnemesis; Balance of Terror; Daretti, Scrap Savant (+18) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip | 7 of 23 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Age of Ultron; Annie Joins Up; Archnemesis; Balance of Terror; Daretti, Scrap Savant (+18) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 8 of 23 cards |
 | `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Champions from Beyond | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 1 of 1 cards |
 
-### Effects (71)
+### Effects (72)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Frontier Siege | — | — |
-| `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Sarkhan, the Dragonspeaker | — | — |
+| `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Sarkhan, the Dragonspeaker | Restless Spire (animate) | — |
 | `animosity` | +1/+0 for each other attacker sharing a creature type. The subject gets +1/+0 for each other attacking creature that shares a creature type with it. | — | Shared Animosity | — | — |
 | `assimilate` | assimilate it (yours, a Borg artifact creature with a +1/+1 counter). Assimilate: the target creature card (or permanent) comes under your control with a +1/+1 counter as a Borg artifact creature. | target | The Best of Both Worlds | — | 1 of 1 cards |
-| `bounceSelf` | return this to its owner's hand. Return this permanent to its owner's hand. | — | Breaching Dragonstorm; Encroaching Dragonstorm | — | 1 of 2 cards |
+| `bounceSelf` | return this to its owner's hand. Return this permanent to its owner's hand. | — | Breaching Dragonstorm; Encroaching Dragonstorm | — | 2 of 2 cards |
 | `burnOthers` | 2 damage to each other opponent. Damage to each opponent other than the player this trigger is about. | — | Advanced Reconstruction | — | 1 of 1 cards |
 | `concerted` | your creatures share flying, first strike, double strike, trample, vigilance and landwalk. Concerted Effort: your creatures share flying, first strike, double strike, trample, vigilance and protection until end of turn. | — | Concerted Effort | — | — |
 | `conquest` | a quest counter here, then a 1/1 Borg (two at six counters). Conquest Mission: a quest counter on the source, then one Borg token (two at six or more counters). | — | Conquest Mission | — | 1 of 1 cards |
-| `copySpell` | copy that spell (a copy of a permanent spell becomes a token). A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). | — | Cosmic Crucible; Reflections of Littjara | Cosmic Crucible (mayDo) | — |
-| `counters` | you may +1 counter | target | Fight Rigging | Taurean Mauler (mayDo), Forgotten Ancient (mayDo) | — |
+| `copySpell` | copy that spell (a copy of a permanent spell becomes a token). A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). | up-to choice | Cosmic Crucible; Reflections of Littjara | Cosmic Crucible (mayDo) | — |
+| `counters` | you may +1 counter | target | Fight Rigging | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target) | — |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron | — | — |
 | `countersUpTo` | a +1/+1 counter on each of up to 2 Soldiers you control. A +1/+1 counter on each of up to `count` creatures you control of this subtype. | up-to choice | SOLDIER Military Program | SOLDIER Military Program (counters) | — |
 | `countersX` | those +1/+1 counters on it. X +1/+1 counters (X from the trigger) on the target. | target | Resourceful Defense | — | 1 of 1 cards |
-| `damage` | deal 1 damage | target | Annie Joins Up; Dragon Tempest; Outpost Siege; Sarkhan, the Dragonspeaker; Warstorm Surge | Lightning Bolt in an upkeep, Balefire Liege (damage) | 3 of 5 cards |
+| `damage` | deal 2 damage | target | Annie Joins Up; Dragon Tempest; Outpost Siege; Sarkhan, the Dragonspeaker; Warstorm Surge | Lightning Bolt in an upkeep, Balefire Liege (damage) | 4 of 5 cards |
 | `destroy` | destroy | target | Age of Ultron; Balance of Terror | White Orchid Phantom (destroy) | — |
 | `dilation` | that player exiles their top card; you may cast it for free. The casting opponent exiles their top card; you may cast it for free if it is a nonland card (Mind's Dilation). | up-to choice | Mind's Dilation | Mind's Dilation (freeCast) | — |
-| `discard` | discard 1 | discard choice | Greater Good | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
-| `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Breaching Dragonstorm | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | — |
+| `discard` | discard 2 | discard choice | Greater Good | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
+| `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Breaching Dragonstorm | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | 1 of 1 cards |
 | `doubleAll` | double the power and toughness of your creatures. Double the power and toughness of each of your creatures until end of turn. | — | Unnatural Growth | — | — |
 | `doubleCounters` | put counters on it equal to its power. Put counters on the target creature equal to its power. | target | Thickest in the Thicket | — | — |
 | `draw` | Draw cards. | target | Archnemesis; Black Market Connections; Bred for the Hunt; Champions from Beyond; Colossal Majesty (+16) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge) | 5 of 21 cards |
@@ -110,6 +110,7 @@ None.
 | `plan` | put a +1/+1 counter on that creature and a plan counter here. Glorious Purpose: +1/+1 counter on the subject and a plan counter here; the sixth sacrifices this and exiles four cards to cast free. | up-to choice | Glorious Purpose | Glorious Purpose (freeCast) | — |
 | `playHiddenIfPower` | play the hidden card free if you control a creature with power 7 or more. Play the hideaway card if you control a creature with this much power. | target | Fight Rigging | Fight Rigging (play) | — |
 | `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Cosmic Crucible | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny) | — |
+| `populate` | create a token that's a copy of a creature token you control; it has haste and is sacrificed at the next end step. Create a token that's a copy of a creature token you control; it has haste and is sacrificed at the next end step (Determined Iteration). | up-to choice | Determined Iteration | Determined Iteration (populate) | 1 of 1 cards |
 | `proliferate` | add a counter to each permanent you control that has one. Add a counter to each of your permanents that has one. | up-to choice | Inexorable Tide | Tidus, Yuna's Guardian (proliferate), Grateful Apparition (proliferate) | — |
 | `pump` | +1/+0 until end of turn | target | Duelist's Heritage; Fires of Yavimaya; Glory to the Empire!; Kang Dynasty | — | 1 of 4 cards |
 | `pumpAll` | your creatures gain haste until end of turn | up-to choice | Age of Ultron; Bitter Reunion; Champions from Beyond; Quintorius, History Chaser; The Best of Both Worlds | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 3 of 5 cards |
@@ -146,19 +147,19 @@ None.
 | `attackEnchanted` (trigger) | You attack the player this Aura enchants (Archnemesis). | — | Archnemesis | — | — |
 | `cast` (trigger) | When a matching spell is cast. | — | Cosmic Crucible; Folk Hero; Inexorable Tide; Mind's Dilation; Monologue Tax (+2) | — | 1 of 7 cards |
 | `combatDamage` (trigger) | When it (or a matching creature) deals combat damage to a player. | — | Bred for the Hunt; Reconnaissance Mission; Sphere Grid; Thopter Spy Network | Parapet Thrasher's mode | — |
-| `combatStart` (trigger) | The beginning of combat (yours, or every player's with who: 'any'). | — | Fight Rigging; SOLDIER Military Program; Unnatural Growth | — | — |
+| `combatStart` (trigger) | The beginning of combat (yours, or every player's with who: 'any'). | — | Determined Iteration; Fight Rigging; SOLDIER Military Program; Unnatural Growth | — | 1 of 4 cards |
 | `connives` (trigger) | A creature you control connives (the subject is that creature). | — | Glorious Purpose | — | — |
 | `creatureAttacks` (trigger) | A creature you control (matching the filter) attacks. | — | Glory to the Empire!; Kindred Discovery; Shared Animosity | — | — |
-| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Breaching Dragonstorm; Dragon Tempest; Elemental Bond; Encroaching Dragonstorm; Frontier Siege (+7) | — | 5 of 12 cards |
+| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Breaching Dragonstorm; Dragon Tempest; Elemental Bond; Encroaching Dragonstorm; Frontier Siege (+7) | — | 7 of 12 cards |
 | `endStep` (trigger) | At the beginning of your end step. | — | Fevered Visions; Furious Rise; Primary Research; Summoner's Sending; Thickest in the Thicket | — | 1 of 5 cards |
 | `equippedDies` (trigger) | The creature this Equipment is attached to dies. | — | Gift of Immortality | — | 1 of 1 cards |
-| `etb` (trigger) | When it enters. | — | Annie Joins Up; Bastion of Remembrance; Bitter Reunion; Breaching Dragonstorm; Champions from Beyond (+14) | Misleading Signpost | 7 of 19 cards |
+| `etb` (trigger) | When it enters. | — | Annie Joins Up; Bastion of Remembrance; Bitter Reunion; Breaching Dragonstorm; Champions from Beyond (+14) | Misleading Signpost | 8 of 19 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Advanced Reconstruction; Black Market Connections; Cosmic Crucible | — | 1 of 3 cards |
 | `gyLeave` (trigger) | One or more cards (matching the filter) leave your graveyard (`cards`: which ones). | — | Advanced Reconstruction; Quintorius, History Chaser | — | 1 of 2 cards |
 | `leavesToGy` (trigger) | This permanent is put into a graveyard from the battlefield (any type). | — | Eye of Nidhogg | — | 1 of 1 cards |
 | `mainStart` (trigger) | The beginning of each of your main phases (Frontier Siege, Khans). | — | Frontier Siege | — | — |
-| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Archnemesis; Bred for the Hunt; Cosmic Crucible; Reconnaissance Mission; Temur Ascendancy | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo) | 1 of 5 cards |
-| `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Duelist's Heritage; Frontier Siege; Oversold Cemetery; Summoner's Sending | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy) | 1 of 4 cards |
+| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Archnemesis; Bred for the Hunt; Cosmic Crucible; Reconnaissance Mission; Temur Ascendancy | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo) | 1 of 5 cards |
+| `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Duelist's Heritage; Frontier Siege; Oversold Cemetery; Summoner's Sending | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy), Muddle, the Ever-Changing (mirrorMyriad), Mystic Sanctuary (topFromGy), Renegade Bull (exileCopyCast) | 1 of 4 cards |
 | `oppAttacksYou` (trigger) | An opponent attacks you with one or more creatures (once per combat; Lulu). | — | Archnemesis | — | — |
 | `permanentEtb` (trigger) | Any permanent (matching the filter) enters under your control. | — | Conquest Mission; Guardian Project | — | 1 of 2 cards |
 | `permLeaves` (trigger) | Another permanent you control leaves the battlefield (filter: it had counters). | — | Outpost Siege; Resourceful Defense | — | 2 of 2 cards |
@@ -170,7 +171,7 @@ None.
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Reconnaissance Mission | Ash Barrens landcycling | — |
-| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Reconnaissance Mission | — | — |
+| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Reconnaissance Mission | Magma Opus (fromHand), Rousing Refrain (suspend) | — |
 | `levelTo` | Class: gain this level (only from the level before). | — | Advanced Reconstruction | — | 1 of 1 cards |
 | `loyalty` | Planeswalker ability: loyalty change (+1, -3...). Once per planeswalker per turn. | — | Daretti, Scrap Savant; Quintorius, History Chaser; Sarkhan, the Dragonspeaker | — | — |
 | `removeCounterFrom` | Cost: remove a counter from a permanent you control (nonland ones only, or any). | permanent to take the counter from, then its kind | Resourceful Defense | O'aka, Traveling Merchant (counterKind) | 1 of 1 cards |
@@ -183,13 +184,13 @@ None.
 |---|---|---|---|---|---|
 | `flash` | Keyword ability; automatic. | — | Observed Stasis | — | 1 of 1 cards |
 
-## 4. Every enchantment or planeswalker (90)
+## 4. Every enchantment or planeswalker (91)
 
 | Card | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|
 | Advanced Reconstruction | `burnOthers`, `level`, `levelTo`, `millExileRandom`, `notHandReduce`, `firstMain` (trigger), `gyLeave` (trigger) | — | Advanced Reconstruction (level) | Yes |
 | Age of Ultron | `countersAll`, `destroy`, `plainSaga`, `pumpAll`, `saga`, `target`, `token` | — | — | — |
-| Always Watching | `anthem` | — | — | — |
+| Always Watching | `anthem` | — | — | Yes |
 | Angelic Destiny | `attach`, `grants`, `returnOnDeath` | — | — | — |
 | Annie Joins Up | `annieDouble`, `damage`, `etb` (trigger), `target` | — | — | Yes |
 | Archnemesis | `draw`, `enchantOpponent`, `enchantPlayer`, `gain`, `lose`, `attackEnchanted` (trigger), `may` (trigger), `oppAttacksYou` (trigger), `target` | — | Archnemesis (mayDo) | — |
@@ -199,7 +200,7 @@ None.
 | Bastion of Remembrance | `gain`, `lose`, `anyDies` (trigger), `etb` (trigger), `token` | — | — | — |
 | Bitter Reunion | `pumpAll`, `rummage`, `sacrifice`, `etb` (trigger) | — | — | Yes |
 | Black Market Connections | `draw`, `lose`, `pickOne`, `firstMain` (trigger), `token`, `treasure` | — | — | — |
-| Breaching Dragonstorm | `bounceSelf`, `discover`, `creatureEtb` (trigger), `etb` (trigger) | — | Breaching Dragonstorm (freeCast) | — |
+| Breaching Dragonstorm | `bounceSelf`, `discover`, `creatureEtb` (trigger), `etb` (trigger) | — | Breaching Dragonstorm (freeCast) | Yes |
 | Bred for the Hunt | `draw`, `combatDamage` (trigger), `may` (trigger) | — | — | — |
 | Champions from Beyond | `draw`, `pumpAll`, `scry`, `etb` (trigger), `youAttack` (trigger), `token`, `xCost` | — | Champions from Beyond (xCost) | Yes |
 | Colossal Majesty | `draw`, `upkeep` (trigger) | — | — | — |
@@ -211,6 +212,7 @@ None.
 | Crucible of Fire | `anthem` | — | — | — |
 | Daretti, Scrap Savant | `emblem`, `loyalty`, `reanimate`, `rummageAny`, `sacOneThen`, `target` | — | Daretti, Scrap Savant (celes), Daretti, Scrap Savant (sacOne) | — |
 | Darksteel Mutation | `attach`, `grants` | — | — | — |
+| Determined Iteration | `populate`, `combatStart` (trigger) | — | Determined Iteration (populate) | Yes |
 | Divine Visitation | `divineVisitation` | — | — | — |
 | Dragon Tempest | `damage`, `subjectBoost`, `creatureEtb` (trigger), `target` | — | — | Yes |
 | Duelist's Heritage | `pump`, `anyAttack` (trigger), `mayTarget` (trigger), `target` | — | — | — |
@@ -275,5 +277,5 @@ None.
 | Unification | `draw`, `plainSaga`, `putSpacecraft`, `saga`, `target`, `tuckDraw` | — | Unification (spacecraft) | — |
 | Unnatural Growth | `doubleAll`, `combatStart` (trigger) | — | — | — |
 | Warleader's Call | `anthem`, `lose`, `creatureEtb` (trigger) | — | — | — |
-| Warstorm Surge | `damage`, `creatureEtb` (trigger), `target` | — | — | — |
+| Warstorm Surge | `damage`, `creatureEtb` (trigger), `target` | — | — | Yes |
 | Whirlwind of Thought | `draw`, `cast` (trigger) | — | — | — |

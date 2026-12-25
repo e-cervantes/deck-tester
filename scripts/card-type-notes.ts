@@ -19,6 +19,7 @@ export const AUTO: AutoPick[] = [
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
+  { card: "Magma Opus", gap: "You divide the 4 damage as it resolves, not as you cast it." },
   { card: "Angel of Indemnity", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
   { card: "Serra Paragon", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
   { card: "Sevinne's Reclamation", gap: "Aura cards in your graveyard are not offered: nothing asks what a returned Aura enchants." },
@@ -68,7 +69,10 @@ export const PHONE: { title: string; card: string; keys: string[]; short: string
 /** Choices made while casting or paying, which the effect code does not show. Keys of card fields and ability options. */
 export const FIELD_CHOICE: Record<string, string> = {
   modes: "mode on the cast screen",
-  extraTargets: "one target per mode after casting",
+  extraTargets: "each further target, right after casting",
+  strive: "how many targets on the cast screen, then each further target",
+  retrace: "cast from the graveyard, then the land card to discard",
+  artifactSpellMana: "colour, when tapped by hand",
   escalate: "modes, then the extra cost",
   target: "target on the cast screen or as the trigger goes on the stack",
   xCost: "X on the cast screen",

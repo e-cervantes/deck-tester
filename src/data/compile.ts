@@ -277,6 +277,8 @@ interface Parsed {
   target?: TargetSpec;
   /** Only "choose one" bullet modes keep this. */
   targetFilter?: CardFilter;
+  /** Targets after the first, chosen after casting (Prismari Charm). */
+  extraTargets?: Ability['extraTargets'];
   effects: Effect[];
   /** This sentence modifies the previous effect of this kind instead of adding one. */
   merge?: 'exile';
@@ -5545,7 +5547,7 @@ export function compileCard(raw: RawCard): Compiled {
       while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
         const bullet = (allLines[++li] as string).replace(/^•\s*/, '');
         const parsed = parseEffects(bullet);
-        if (parsed) modes.push({ ...(parsed.target ? { target: parsed.target } : {}), ...(parsed.targetFilter ? { targetFilter: parsed.targetFilter } : {}), effects: parsed.effects });
+        if (parsed) modes.push({ ...(parsed.target ? { target: parsed.target } : {}), ...(parsed.targetFilter ? { targetFilter: parsed.targetFilter } : {}), ...(parsed.extraTargets ? { extraTargets: parsed.extraTargets } : {}), effects: parsed.effects });
         else {
           ok = false;
           issues.push(`• ${bullet}`);
@@ -5567,7 +5569,8 @@ export function compileCard(raw: RawCard): Compiled {
         }
       }
       if (pairs.length >= 2 && modes.length === 4) def.spell = { effects: [], modes: pairs };
-      else if (ok && two && targeted) issues.push(line);
+      // Otherwise each targeted mode has its own target, the second one chosen after casting (Prismari Command).
+      else if (ok && two && targeted && modes.length >= 2) def.spell = { effects: [], modes, pick: 2 };
       else if (ok && modes.length >= 2) def.spell = { effects: [], modes, ...(two ? { pick: 2 as const } : any ? { pick: 'any' as const } : {}), ...(any && escalate ? { escalate } : {}) };
       else if (ok) issues.push(line);
       continue;

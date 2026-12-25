@@ -188,6 +188,21 @@ export const NOTES: Record<string, MechanicNote> = {
     app: 'A sheet asks whether to copy the spell (`mayDo`), then which opponent copies it too (goal `demonstrateTo`). Each player may then choose a new target for their copy.',
     engine: ["e:demonstrate"],
   },
+  retrace: {
+    rules: "You may cast this card from your graveyard by discarding a land card as an additional cost.",
+    app: "A Cast option on the card in your graveyard while you hold a land card; a sheet then asks which land card to discard (goal `costDiscard`).",
+    engine: ["f:retrace"],
+  },
+  populate: {
+    rules: "Create a token that's a copy of a creature token you control.",
+    app: "The up-to sheet asks which creature token to copy (goal `populate`).",
+    engine: ["e:populate"],
+  },
+  strive: {
+    rules: "The spell costs more for each target beyond the first.",
+    app: "The card's sheet has a Targets stepper (the largest number you can pay for is offered first). You choose the first target as you cast, and the others right after.",
+    engine: ["f:strive"],
+  },
   gift: {
     rules:
       "You may promise an opponent a gift as you cast it; if you do, they get it and the spell gets its extra effect.",
