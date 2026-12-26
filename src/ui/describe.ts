@@ -43,7 +43,7 @@ const EFFECT_TEXT = (e: Effect): string => {
 const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
-    case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
+    case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target player loses ${e.n} life`;
     case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.half ? 'half X' : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life${e.half ? `, rounded ${e.half}` : ''}`;
     case 'gainStat': return e.of === 'mv' ? "gain life equal to that card's mana value" : "gain life equal to that creature's toughness";
     case 'gainColors': return "gain 1 life for each of the spell's colours";
