@@ -14,10 +14,10 @@ Every unique mechanic on the 381 creatures of the fully supported precons, who m
 | … with a seeded phone test | 34 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 132 |
-| Cards reached by the soaks | 212 |
+| Cards reached by the soaks | 217 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.93.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.94.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -198,7 +198,7 @@ None.
 | `stun` | put a stun counter on this. Put a stun counter on this. | — | Pugnacious Hammerskull | — | 1 of 1 cards |
 | `stunTarget` | put a stun counter on it. A stun counter on the target (Lulu). | target | Summon: Valefor | — | 1 of 1 cards |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | — | Vanguard Seraph | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | 1 of 1 cards |
-| `tapMyr` | tap any number of Myr for +X/+0 and X damage. Tap any number of your untapped Myr (the player chooses): this gets +X/+0 and deals X damage to the player or planeswalker it attacks. | — | Myr Battlesphere | Myr Battlesphere | — |
+| `tapMyr` | tap any number of Myr for +X/+0 and X damage. Tap any number of your untapped Myr (the player chooses): this gets +X/+0 and deals X damage to the player or planeswalker it attacks. | — | Myr Battlesphere | Myr Battlesphere | 1 of 1 cards |
 | `targetSacrifices` | they sacrifice a creature or planeswalker. The target player sacrifices a permanent of these types (Archon of Cruelty). | target | Archon of Cruelty | Archon of Cruelty (costSac), Archon of Cruelty (targetSacrifices) | 1 of 1 cards |
 | `taxUntapped` | The attack tax applies only while this is untapped. | — | Archangel of Tithes | — | 1 of 1 cards |
 | `terastodon` | you may destroy the chosen permanents; the controller of each one creates a 3/3 Elephant for it. Terastodon: destroy the chosen permanents; each one's controller gets an Elephant for it. | — | Terastodon | Terastodon (mayDo), Terastodon (terastodon) | — |
@@ -241,12 +241,12 @@ None.
 | `entersCounters` | Enters with a +1/+1 counter for each thing counted. | — | Diregraf Colossus; Inferno Project | — | 1 of 2 cards |
 | `entersWith` | Enters with this many counters. | — | Big Mother Mouser; Plaxcaster Frogling; Rampant Rejuvenator; Scholar of New Horizons | named counters | 3 of 4 cards |
 | `extraCounter` | Hardened Scales: +1/+1 counters put on your creatures get one more. | — | Benevolent Hydra; Kami of Whispered Hopes | Hardened Scales | 1 of 2 cards |
-| `minBlockerPower` | Can't be blocked by creatures with less power than this. | — | Cold-Blooded Crew; Steel Leaf Champion | — | — |
+| `minBlockerPower` | Can't be blocked by creatures with less power than this. | — | Cold-Blooded Crew; Steel Leaf Champion | — | 1 of 2 cards |
 | `omen` | The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. | creature or its other half on the cast screen | Brazen Borrower // Petty Theft; Elusive Otter // Grove's Bounty; Hypnotic Sprite // Mesmeric Glare; Murderous Rider // Swift End; Stormshriek Feral // Flush Out (+1) | Stormshriek Feral // Flush Out (omen), Murderous Rider // Swift End (omen), Hildibrand Manderville // Gentleman's Rise (omen), Whirlwing Stormbrood // Dynamic Soar (omen), Hypnotic Sprite // Mesmeric Glare (omen), Dazzling Theater // Prop Room (omen), Incubation // Incongruity (omen) | 3 of 6 cards |
 | `paidTimes` | Squad (702.157) and replicate (702.56): this may be paid any number of times as the spell is cast; the number is the Cast's X. | — | Imperial Hullbreachers; Roadkill Rodney | Roadkill Rodney (paidTimes), Endless Foot Assault (paidTimes), Super Combo (paidTimes) | 1 of 2 cards |
 | `plainSaga` | A Saga without read ahead: it starts at chapter I. Creature Sagas keep lore apart from +1/+1 counters. | — | Summon: Esper Valigarmanda; Summon: Good King Mog XII; Summon: Ixion; Summon: Kujata; Summon: Magus Sisters (+2) | — | 3 of 7 cards |
 | `protection` | Protection from these colours: can't be blocked, targeted or dealt combat damage by them. | — | Karmic Guide; Stormbreath Dragon | — | — |
-| `reduce` | Cost reduction for spells you cast that match the filter (generic mana only). | — | Dirgur Focusmage // Braingeyser; Dragonlord's Servant; Dragonspeaker Shaman; Etherium Sculptor; Foundry Inspector (+6) | — | 7 of 11 cards |
+| `reduce` | Cost reduction for spells you cast that match the filter (generic mana only). | — | Dirgur Focusmage // Braingeyser; Dragonlord's Servant; Dragonspeaker Shaman; Etherium Sculptor; Foundry Inspector (+6) | — | 8 of 11 cards |
 | `saga` | A Saga with read ahead: chapter abilities in order. | — | Summon: Esper Valigarmanda; Summon: Good King Mog XII; Summon: Ixion; Summon: Kujata; Summon: Magus Sisters (+2) | — | 3 of 7 cards |
 | `selfReduce` | This spell costs {n} less for each thing counted. | — | Broodstar; Memory Guardian; Panther Robot; Spire Golem; Thought Monitor | — | 3 of 5 cards |
 | `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Acidic Slime; Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins (+75) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 42 of 80 cards |
@@ -282,7 +282,7 @@ None.
 | `exileGraveyard` | exile target player's graveyard | target | Angel of Finality; Remorseful Cleric | — | 1 of 2 cards |
 | `extraCombat` | an additional combat phase follows. After this combat there is an additional combat phase. | — | Hellkite Charger; Scourge of the Throne | — | 1 of 2 cards |
 | `fightTarget` | it fights target creature you don't control. The source (or the subject) fights the target. | target | Foe-Razer Regent; Voracious Hydra | — | 1 of 2 cards |
-| `gain` | gain X life | target | Archon of Cruelty; Balefire Liege; Bishop of Wings; Blossoming Bogbeast; Dazzling Angel (+11) | — | 7 of 16 cards |
+| `gain` | gain X life | target | Archon of Cruelty; Balefire Liege; Bishop of Wings; Blossoming Bogbeast; Dazzling Angel (+11) | — | 8 of 16 cards |
 | `gainToughness` | gain life equal to its toughness. Gain life equal to the toughness of the creature that triggered this. | — | Righteous Valkyrie; Verdant Sun's Avatar | — | — |
 | `ifX` | make 1 1/1 Elemental (make 3 1/1 Elemental if the spell's mana value is 5 or more). `then` when X is at least `min`, else `otherwise` (Prismari Pianist). | target | Kinetic Ooze; Prismari Pianist | — | 1 of 2 cards |
 | `impulse` | exile the top 1 card; you may play them this turn. Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. | play the cards or not | Dream Pillager; Parapet Thrasher; Professional Face-Breaker | Worf, Defiant Commander (impulse), Atsushi, the Blazing Sky (impulse) | 2 of 3 cards |
@@ -308,7 +308,7 @@ None.
 | `squad` | a token copy of this for each time squad was paid. Squad: a token copy of the source for each time its squad cost was paid (X). | — | Imperial Hullbreachers; Roadkill Rodney | Roadkill Rodney (paidTimes), Endless Foot Assault (paidTimes) | 1 of 2 cards |
 | `supportUpTo` | a +1/+1 counter on each of up to 2 creatures. "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). | — | Generous Patron; Summon: Ixion | Beverly Crusher, Ship's Doctor (counters), Blitzball Stadium (counters), Generous Patron (counters), Martok, Hero of the Empire (counters), Rishkar, Peema Renegade (counters), Summon: Ixion (counters), Together Forever (counters) | 1 of 2 cards |
 | `sweep` | 13 damage to each creature. Damage to every matching creature (and optionally each opponent). | — | Harbinger of the Hunt; Thundermaw Hellkite | Arashi, the Sky Asunder (fromHand) | 1 of 2 cards |
-| `token` | make 1 1/1 Shapeshifter | target | Big Mother Mouser; Biogenic Ooze; Bishop of Wings; Cemetery Reaper; Cha'DIch Investigator (+38) | Kher Keep (token), Kazandu Tuskcaller (levelUp) | 18 of 43 cards |
+| `token` | make 1 1/1 Shapeshifter | target | Big Mother Mouser; Biogenic Ooze; Bishop of Wings; Cemetery Reaper; Cha'DIch Investigator (+38) | Kher Keep (token), Kazandu Tuskcaller (levelUp) | 20 of 43 cards |
 | `treasure` | make 1 Treasure | — | Goldlust Triad; Goldspan Dragon; Pitiless Plunderer; Professional Face-Breaker; Prosperous Innkeeper (+3) | — | 4 of 8 cards |
 | `untapAttackers` | untap all attacking creatures. Untap all attacking creatures. | — | Hellkite Charger; Scourge of the Throne | — | 1 of 2 cards |
 | `wheel` | each player discards their hand, then draws seven cards. Each player discards their hand, then draws seven cards. | — | Dragon Mage; Naktamun Lorespinner // Wheel of Fortune; Runehorn Hellkite | Naktamun Lorespinner // Wheel of Fortune (prepare) | 2 of 3 cards |
@@ -318,22 +318,22 @@ None.
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `anyDies` (trigger) | When it or another matching creature dies. | — | Bishop of Wings; Headless Rider; Luminous Broodmoth; Merchant of Truth; Midnight Reaper (+4) | — | 8 of 9 cards |
+| `anyDies` (trigger) | When it or another matching creature dies. | — | Bishop of Wings; Headless Rider; Luminous Broodmoth; Merchant of Truth; Midnight Reaper (+4) | — | 9 of 9 cards |
 | `anyEtb` (trigger) | Any creature enters, whoever controls it. | — | Bramble Sovereign; Noxious Ghoul; Plaxcaster Frogling; Soul Warden; Suture Priest | — | 4 of 5 cards |
 | `artifactDies` (trigger) | An artifact you control is put into a graveyard from the battlefield (the subject; the source itself counts; Scrap Trawler). | — | Scrap Trawler | Scrap Trawler (artifactDies) | 1 of 1 cards |
-| `attacks` (trigger) | When it attacks. | — | Archon of Cruelty; Armory Automaton; Assimilation Assessor; Big Mother Mouser; Blossoming Bogbeast (+31) | Flameblast Dragon's X, Myr Battlesphere | 19 of 36 cards |
+| `attacks` (trigger) | When it attacks. | — | Archon of Cruelty; Armory Automaton; Assimilation Assessor; Big Mother Mouser; Blossoming Bogbeast (+31) | Flameblast Dragon's X, Myr Battlesphere | 20 of 36 cards |
 | `blocks` (trigger) | This creature blocks. | — | Elder Gargaroth | — | — |
 | `cast` (trigger) | When a matching spell is cast. | — | Archmage Emeritus; Balefire Liege; Beast Whisperer; Charmbreaker Devils; Desolation Twin (+26) | — | 13 of 31 cards |
 | `combatDamage` (trigger) | When it (or a matching creature) deals combat damage to a player. | — | Broodcaller Scourge; Co-Option Adjutant; Conclave Evangelist; Curiosity Crafter; Curious Altisaur (+21) | — | 12 of 26 cards |
 | `combatStart` (trigger) | The beginning of combat (yours, or every player's with who: 'any'). | — | Loyal Guardian; Territorial Hellkite; Tribble Cluster | — | 1 of 3 cards |
 | `countersAdded` (trigger) | One or more +1/+1 counters are put on this permanent. | — | Exemplar of Light; Fathom Mage | — | 2 of 2 cards |
 | `creatureAttacks` (trigger) | A creature you control (matching the filter) attacks. | — | Norn's Choirmaster; Utvara Hellkite | — | 1 of 2 cards |
-| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Bishop of Wings; Champion of the Perished; Dazzling Angel; Fathom Mage; Garruk's Packleader (+8) | — | 5 of 13 cards |
+| `creatureEtb` (trigger) | When a matching creature you control enters. | — | Bishop of Wings; Champion of the Perished; Dazzling Angel; Fathom Mage; Garruk's Packleader (+8) | — | 6 of 13 cards |
 | `dealsCombat` (trigger) | This creature deals combat damage to anything: a player, a planeswalker or a creature (Living Lore). | — | Living Lore | Living Lore (mayDo) | 1 of 1 cards |
 | `dealtDamage` (trigger) | This permanent is dealt damage. | — | Hornet Nest; Metropolis Reformer; Ripjaw Raptor | — | 2 of 3 cards |
 | `dies` (trigger) | When it dies. | — | Big Mother Mouser; Chasm Skulker; Elenda's Hierophant; Goldvein Hydra; Gruff Triplets (+16) | Atsushi's mode | 10 of 21 cards |
 | `endStep` (trigger) | At the beginning of your end step. | — | Archfiend of Depravity; Archfiend of Despair; Biogenic Ooze; Crested Sunmare; Drumhunter (+4) | — | 4 of 9 cards |
-| `etb` (trigger) | When it enters. | — | Acidic Slime; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Archon of Cruelty (+80) | Misleading Signpost | 49 of 85 cards |
+| `etb` (trigger) | When it enters. | — | Acidic Slime; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Archon of Cruelty (+80) | Misleading Signpost | 50 of 85 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Hulking Raptor | — | 1 of 1 cards |
 | `goadedAttacks` (trigger) | A goaded creature attacks (preTarget: its controller; Vengeful Ancestor, any controller's). | — | Vengeful Ancestor | — | — |
 | `gyEnter` (trigger) | A creature enters the battlefield from your graveyard, or cast from it (subject: that creature). | — | Flayer of the Hatebound | — | 1 of 1 cards |
@@ -397,7 +397,7 @@ None.
 | `doubleStrike` | Keyword ability; automatic. | — | Bronze Guardian; Ferocious Colonist; Terror of Mount Velus | — | 3 of 3 cards |
 | `firstStrike` | Keyword ability; automatic. | — | Combustible Gearhulk; Dora Milaje Elite; Dragonkin Berserker; Lorehold Archivist // Restore Relic; Norn's Choirmaster (+4) | — | 7 of 9 cards |
 | `flash` | Keyword ability; automatic. | — | Brazen Borrower // Petty Theft; Crafty Cutpurse; Dualcaster Mage; Faerie Mastermind; Guardian Augmenter (+7) | — | 8 of 12 cards |
-| `flying` | Keyword ability; automatic. | — | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Angel of Vitality (+120) | — | 63 of 125 cards |
+| `flying` | Keyword ability; automatic. | — | Akoum Hellkite; Angel of Finality; Angel of Indemnity; Angel of the Ruins; Angel of Vitality (+120) | — | 64 of 125 cards |
 | `haste` | Keyword ability; automatic. | — | Anger; Electric Seaweed; Glorybringer; Goldspan Dragon; Goldvein Hydra (+12) | — | 8 of 17 cards |
 | `hexproof` | Keyword ability; automatic. | — | Carnage Tyrant; Dungrove Elder | — | 1 of 2 cards |
 | `indestructible` | Keyword ability; automatic. | — | Darksteel Angel; Darksteel Juggernaut; Planet Killer | — | — |
@@ -409,7 +409,7 @@ None.
 | `notByLesser` | Can't be blocked by creatures with less power than its own (Elusive Otter). | — | Elusive Otter // Grove's Bounty | — | — |
 | `reach` | Keyword ability; automatic. | — | Ancient Greenwarden; Clifftop Lookout; Curious Altisaur; Elder Gargaroth; Panther Robot (+4) | — | 4 of 9 cards |
 | `trample` | Keyword ability; automatic. | — | Carnage Tyrant; Elder Gargaroth; Erratic Cyclops; Gnarling Targ; Goldvein Hydra (+18) | — | 8 of 23 cards |
-| `vigilance` | Keyword ability; automatic. | — | Claim Jumper; Curious Altisaur; Elder Gargaroth; Goldvein Hydra; Guardian of Faith (+11) | — | 7 of 16 cards |
+| `vigilance` | Keyword ability; automatic. | — | Claim Jumper; Curious Altisaur; Elder Gargaroth; Goldvein Hydra; Guardian of Faith (+11) | — | 8 of 16 cards |
 
 ## 4. Every creature (381)
 
@@ -449,7 +449,7 @@ None.
 | Biogenic Ooze | When this creature enters, create a 2/2 green Ooze creature token. / At the beginning of your end step, put a +1/+1 counter on each Ooze you control. / {1}{G}{G}{G}: Create a 2/2 green Ooze creature token. | `countersEach`, `endStep` (trigger), `etb` (trigger), `token` | — | — | Yes |
 | Biomathematician | When this creature enters, create a 0/0 green and blue Fractal creature token. Put a +1/+1 counter on each Fractal you control. | `countersEach`, `fractal`, `etb` (trigger) | — | — | — |
 | Birds of Paradise | Flying / {T}: Add one mana of any color. | `flying` | — | — | Yes |
-| Bishop of Wings | Whenever an Angel you control enters, you gain 4 life. / Whenever an Angel you control dies, create a 1/1 white Spirit creature token with flying. | `gain`, `anyDies` (trigger), `creatureEtb` (trigger), `token` | — | — | — |
+| Bishop of Wings | Whenever an Angel you control enters, you gain 4 life. / Whenever an Angel you control dies, create a 1/1 white Spirit creature token with flying. | `gain`, `anyDies` (trigger), `creatureEtb` (trigger), `token` | — | — | Yes |
 | Blood-Sport Champion | Kicker {2} / Deathtouch / When this creature enters, if it was kicked, other creatures you control gain deathtouch until end of turn. | `deathtouch`, `kicker`, `pumpAll`, `etb` (trigger) | — | Blood-Sport Champion (kicker) | Yes |
 | Blossoming Bogbeast | Whenever this creature attacks, you gain 2 life. Then creatures you control gain trample and get +X/+X until end of turn, where X is the amount of life you gained this turn. | `gain`, `pumpAll`, `attacks` (trigger) | — | — | Yes |
 | Bramble Sovereign | Whenever another nontoken creature enters, you may pay {1}{G}. If you do, that creature's controller creates a token that's a copy of that creature. | `copySubject`, `anyEtb` (trigger), `pay` (trigger) | — | Bramble Sovereign (payTrigger) | Yes |
@@ -538,7 +538,7 @@ None.
 | Fleshbag Marauder | When this creature enters, each player sacrifices a creature of their choice. | `sacrifice`, `etb` (trigger) | — | — | Yes |
 | Foe-Razer Regent | Flying / When this creature enters, you may have it fight target creature you don't control. / Whenever a creature you control fights, put two +1/+1 counters on it at the beginning of the next end step. | `fightBonus`, `fightTarget`, `flying`, `etb` (trigger), `mayTarget` (trigger), `target` | — | — | — |
 | Forgotten Ancient | Whenever a player casts a spell, you may put a +1/+1 counter on this creature. / At the beginning of your upkeep, you may move any number of +1/+1 counters from this creature onto other creatures. | `counters`, `moveCountersOut`, `cast` (trigger), `may` (trigger), `upkeep` (trigger) | — | Forgotten Ancient (mayDo), Forgotten Ancient (move) | Yes |
-| Foundry Inspector | Artifact spells you cast cost {1} less to cast. | `reduce` | — | — | — |
+| Foundry Inspector | Artifact spells you cast cost {1} less to cast. | `reduce` | — | — | Yes |
 | Furnace Whelp | Flying / {R}: This creature gets +1/+0 until end of turn. | `flying`, `pump` | — | — | — |
 | Fyndhorn Elves | {T}: Add {G}. | — | — | — | Yes |
 | Gagh Slinger | Klingon spells and Warrior spells you cast cost {1} less to cast. / Whenever another Klingon or Warrior you control enters, this creature deals 1 damage to each opponent. | `lose`, `reduce`, `permanentEtb` (trigger) | — | — | — |
@@ -634,7 +634,7 @@ None.
 | Morbid Opportunist | Whenever one or more other creatures die, draw a card. This ability triggers only once each turn. | `draw`, `anyDies` (trigger) | — | — | Yes |
 | Mordant Dragon | Flying / {1}{R}: This creature gets +1/+0 until end of turn. / Whenever this creature deals combat damage to a player, you may have it deal that much damage to target creature that player controls. | `damageUpToX`, `flying`, `pump`, `combatDamage` (trigger) | — | Mordant Dragon (damage) | — |
 | Murderous Rider // Swift End | Lifelink / When this creature dies, put it on the bottom of its owner's library. / — Adventure: Swift End {1}{B}{B} — / Destroy target creature or planeswalker. You lose 2 life. | `bottomSelf`, `destroy`, `lifelink`, `lose`, `omen`, `dies` (trigger), `target` | — | Murderous Rider // Swift End (omen) | — |
-| Myr Battlesphere | When this creature enters, create four 1/1 colorless Myr artifact creature tokens. / Whenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking. | `attacks` (trigger), `etb` (trigger), `tapMyr`, `token` | — | Myr Battlesphere | — |
+| Myr Battlesphere | When this creature enters, create four 1/1 colorless Myr artifact creature tokens. / Whenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking. | `attacks` (trigger), `etb` (trigger), `tapMyr`, `token` | — | Myr Battlesphere | Yes |
 | Myr Retriever | When this creature dies, return another target artifact card from your graveyard to your hand. | `regrow`, `dies` (trigger), `target` | — | — | Yes |
 | Naktamun Lorespinner // Wheel of Fortune | At the beginning of your upkeep, if a player has one or fewer cards in hand, this creature becomes prepared. / — Prepare: Wheel of Fortune {2}{R} — / Each player discards their hand, then draws seven cards. | `prepare`, `upkeep` (trigger), `wheel` | — | Naktamun Lorespinner // Wheel of Fortune (prepare) | Yes |
 | Nesting Dragon | Flying / Landfall — Whenever a land you control enters, create a 0/2 red Dragon Egg creature token with defender and "When this token dies, create a 2/2 red Dragon creature token with flying and '{R}: This token gets +1/+0 until end of turn.'" | `flying`, `pump`, `dies` (trigger), `landfall` (trigger), `token` | — | — | — |
@@ -699,7 +699,7 @@ None.
 | Scrapshooter | Gift a card / Reach / When this creature enters, if the gift was promised, destroy target artifact or enchantment an opponent controls. | `destroy`, `gift`, `reach`, `etb` (trigger), `target` | — | Scrapshooter (giftTo) | Yes |
 | Scrawling Crawler | At the beginning of your upkeep, each player draws a card. / Whenever an opponent draws a card, that player loses 1 life. | `draw`, `lose`, `oppDraw`, `oppDraw` (trigger), `upkeep` (trigger) | — | — | — |
 | Scute Swarm | Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead. | `scute`, `landfall` (trigger) | — | — | — |
-| Segovian Angel | Flying, vigilance | `flying`, `vigilance` | — | — | — |
+| Segovian Angel | Flying, vigilance | `flying`, `vigilance` | — | — | Yes |
 | Selfless Spirit | Flying / Sacrifice this creature: Creatures you control gain indestructible until end of turn. | `flying`, `pumpAll`, `sacrifice` | — | — | Yes |
 | Sepulchral Primordial | Intimidate / When this creature enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control. | `intimidate`, `reanimate`, `etb` (trigger), `perOpp` (trigger), `target` | — | Sepulchral Primordial (perOpp) | — |
 | Seraph of the Sword | Flying / Prevent all combat damage that would be dealt to this creature. | `flying`, `preventCombat` | — | — | — |
@@ -726,7 +726,7 @@ None.
 | Spirit of Resilience | Whenever one or more cards leave your graveyard, put a +1/+1 counter on this creature, then you may have this creature become a copy of an artifact or creature card from among those cards until end of turn. | `becomeLeft`, `countersSelf`, `gyLeave` (trigger) | — | Spirit of Resilience (becomeLeft) | Yes |
 | Starnheim Aspirant | Angel spells you cast cost {2} less to cast. | `reduce` | — | — | Yes |
 | Steel Hellkite | Flying / {2}: This creature gets +1/+0 until end of turn. / {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. Activate only once each turn. | `xCost` (ability), `destroyMvDamaged`, `flying`, `once`, `pump` | — | Steel Hellkite (xCost) | Yes |
-| Steel Leaf Champion | This creature can't be blocked by creatures with power 2 or less. | `minBlockerPower` | — | — | — |
+| Steel Leaf Champion | This creature can't be blocked by creatures with power 2 or less. | `minBlockerPower` | — | — | Yes |
 | Steel Overseer | {T}: Put a +1/+1 counter on each artifact creature you control. | `countersAll` | — | — | Yes |
 | Steelbane Hydra | This creature enters with X +1/+1 counters on it. / {2}{G}, Remove a +1/+1 counter from this creature: Destroy target artifact or enchantment. | `destroy`, `removeCounter`, `target`, `xCost`, `xCounters` | — | — | — |
 | Stitcher's Supplier | When this creature enters or dies, mill three cards. | `mill`, `dies` (trigger), `etb` (trigger) | — | — | Yes |
