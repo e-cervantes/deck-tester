@@ -1415,7 +1415,7 @@ describe('phone portrait UI', () => {
     });
 
     it("exiles the chosen second target of Angel of the Ruins", async () => {
-      const g = await openSave(effectSave(23, 318, 'RevivalTranceFinalFantasyVi_FIC'));
+      const g = await openSave(effectSave(41, 727, 'RevivalTranceFinalFantasyVi_FIC'));
       await g.sheet(/Angel of the Ruins — choose up to 1/).waitFor();
       await g.tick('Talisman of Conviction');
       await g.page.getByTestId('upto-done').tap();
@@ -1482,7 +1482,7 @@ describe('phone portrait UI', () => {
     });
 
     it('asks before Ruin Grinder discards the hand', async () => {
-      const g = await openSave(effectSave(3, 626, 'RevivalTranceFinalFantasyVi_FIC'));
+      const g = await openSave(effectSave(3, 640, 'RevivalTranceFinalFantasyVi_FIC'));
       await g.page.getByTestId('may-prompt').waitFor();
       expect(await g.page.getByTestId('may-prompt').innerText()).toContain('Discard your hand and draw 7 cards');
       await g.page.getByTestId('may-yes').tap();

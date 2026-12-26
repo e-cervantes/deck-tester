@@ -647,3 +647,59 @@ describe('mechanics', () => {
     expect(s.objects[g]!.def.name).toBe('Gisela, the Broken Blade');
   });
 });
+
+describe('cards you play from another player', () => {
+  // Enters: draw a card (so it shows whose trigger it was).
+  const guide = (more: Partial<CardDef> = {}): CardDef => ({ ...creature('Guide', 2, 2), cost: { generic: 0 }, triggers: [{ on: 'etb', effects: [{ k: 'gain', n: 3 }] }], ...more });
+  const lives = (s: GameState) => s.players.map((p) => p.life);
+
+  it('608.3a, 603.3a: a permanent spell enters under its caster, who controls its enters trigger and makes its choices', () => {
+    let s = blankGame();
+    const foe = give(s, 0, creature('Foe', 2, 2), 'battlefield');
+    // Bot 1 casts seat 0's Venser from exile (Plargg and Nassari).
+    const v = give(s, 0, card('Venser, Fervent Forger'), 'exile');
+    s.objects[v]!.impulse = { until: 99, by: 1, free: true };
+    s = run(s, (x) => x.active === 1 && x.step === 'main1' && !x.window && x.decider === 1);
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === v));
+    s = run(s, (x) => x.players[1]!.battlefield.includes(v));
+    expect(s.objects[v]).toMatchObject({ owner: 1, realOwner: 0 });
+    expect(s.stack.map((i) => i.controller)).toEqual([1]);
+    if (s.targetAsks.length) {
+      expect(s.decider).toBe(1);
+      // "Target permanent an opponent controls": seat 0's creature, not its own.
+      s = act(s, find(s, (a) => a.type === 'ChooseTarget' && a.target.t === 'object' && a.target.id === foe));
+    }
+    s = resolveAll(s);
+    expect(s.players[1]!.battlefield.filter((id) => s.objects[id]!.isToken).map((id) => s.objects[id]!.def.name)).toEqual(['Foe', 'Foe']);
+    expect(s.players[0]!.battlefield).toEqual([foe]);
+    // It still goes to its owner's graveyard.
+    s = run(s, (x) => x.active === 2 && x.step === 'main1' && !x.window && x.decider === 2);
+    s = cast(s, give(s, 2, spell('Kill', 'instant', { generic: 0 }, { target: 'creature', effects: [{ k: 'destroy' }] })), at(v));
+    expect(s.players[0]!.graveyard).toContain(v);
+  });
+
+  it('110.2a: a creature reanimated from another graveyard enters under your control', () => {
+    let s = blankGame();
+    const g = give(s, 1, guide(), 'graveyard');
+    s = cast(s, give(s, 0, free(card('Reanimate'))), at(g));
+    expect(s.objects[g]!.owner).toBe(0);
+    expect(lives(s)).toEqual([43, 40, 40, 40]);
+  });
+
+  it('110.2a: Rise of the Dark Realms puts every creature card under your control', () => {
+    let s = blankGame();
+    const ids = [0, 1, 2].map((q) => give(s, q, guide(), 'graveyard'));
+    s = resolveAll(cast(s, give(s, 0, free(card('Rise of the Dark Realms')))));
+    expect(s.players[0]!.battlefield).toEqual(expect.arrayContaining(ids));
+    expect(lives(s)).toEqual([49, 40, 40, 40]);
+  });
+
+  it('110.2a: a land played from another player\'s exile enters under your control', () => {
+    let s = blankGame();
+    const l = give(s, 1, { ...basic('R'), triggers: [{ on: 'etb', effects: [{ k: 'gain', n: 3 }] }] }, 'exile');
+    s.objects[l]!.impulse = { until: 99, by: 0 };
+    s = resolveAll(act(s, find(s, (a) => a.type === 'PlayLand' && a.id === l)));
+    expect(s.objects[l]).toMatchObject({ owner: 0, realOwner: 1 });
+    expect(lives(s)).toEqual([43, 40, 40, 40]);
+  });
+});

@@ -872,3 +872,12 @@ The audit in `docs/rules-gaps.md` listed 45 differences from the [Comprehensive 
 - **Stops:** the game still passes for you in the new steps, except after first-strike damage in a combat of yours and when you can use ninjutsu. The phase sheet has a stop for each step.
 - Tests: `tests/engine/rules.test.ts` has one test per rule. New phone tests in `tests/e2e/choices.e2e.ts`: splitting combat damage (trample, and several blockers), ordering two and three triggers, sending a commander to the command zone, a lone blocker against menace, and the stop after first-strike damage. Games have more steps now, so about 430 saved situations of the choice cases and 60 of `tests/e2e/phone.e2e.ts` moved to new seeds.
 - Not on a phone yet: the question what an Aura put onto the battlefield enchants (not met in about 118 Sun Titan turns), and Phyrexian mana, Rooms, day and night and meld (no 100% deck reaches them). Engine tests cover them.
+
+## Round 69 – Cards you play from another player (v0.85.0)
+
+A bug report: Bot 3's Plargg and Nassari cast the player's Venser, Fervent Forger, and the player had to choose for it (and got the tokens).
+
+- A permanent spell entered under the card's owner and then changed control, so its enters triggers, its choices and "whenever a creature you control enters" belonged to the owner. It now enters under the control of whoever cast it (608.3a), and that player controls its triggers (603.3a).
+- The same fix for lands played from another player's exile (Klaw, Extract Power), creatures put onto the battlefield from another graveyard under your control (Reanimate, Debtors' Knell, Rise of the Dark Realms and others) and Journey to Eternity (110.2a). They no longer leave and join combat or count as a control change.
+- A card that leaves a graveyard this way still counts as leaving its owner's graveyard.
+- Tests: "cards you play from another player" in `tests/engine/rules.test.ts`, and a phone test in `tests/e2e/choices.e2e.ts` that casts an opponent's Tombstone and answers its trigger.
