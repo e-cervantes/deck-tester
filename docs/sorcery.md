@@ -13,10 +13,10 @@ Every unique mechanic on the 187 sorceries of the fully supported precons, who m
 | … with a seeded phone test | 30 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 82 |
-| Cards reached by the soaks | 106 |
+| Cards reached by the soaks | 107 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.99.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 48, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506, 25, 54, 83, 311, 322, 333, 344, 355, 112, 141, 170, 199, 228, 257, 286, 315, 373, 412, 423, 434, 445, 460, 489 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.101.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 48, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 25, 35, 36, 54, 59, 61, 83, 112, 141, 170, 199, 228, 257, 286, 311, 315, 322, 333, 344, 355, 373, 401, 402, 403, 404, 405, 412, 423, 434, 445, 460, 489, 501, 502, 503, 504, 505, 506, 620, 650, 680, 710, 711, 722, 733, 740, 744, 757 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -132,7 +132,7 @@ None.
 | `genesis` | top five: permanents onto the battlefield, the rest into your hand. Top five: permanents onto the battlefield, the rest into your hand (Genesis Ultimatum). | — | Genesis Ultimatum | Genesis Ultimatum (genesis) | — |
 | `giftPerfection` | each opponent reveals until a creature card; assimilate one of them. Gift of Perfection: each opponent reveals until a creature card; you assimilate one of them (the engine's pick); the rest go to the bottom. | — | Gift of Perfection | Gift of Perfection (gift) | — |
 | `goadAll` | goad all creatures you don't control. Goad every creature you don't control. | — | Disrupt Decorum; Fast Forward | — | — |
-| `greed` | lose 2 life and draw two cards, then clash with an opponent; if you win, do it again. Hoarder's Greed: lose 2, draw two, clash; again after a win. `foe`: who clashes with you. | — | Hoarder's Greed | Hoarder's Greed (clashWith), Hoarder's Greed (clashBottom) | — |
+| `greed` | lose 2 life and draw two cards, then clash with an opponent; if you win, do it again. Hoarder's Greed: lose 2, draw two, clash; again after a win. `foe`: who clashes with you. | — | Hoarder's Greed | Hoarder's Greed (clashWith), Hoarder's Greed (clashBottom) | 1 of 1 cards |
 | `ignite` | the creature deals damage equal to its power to each other creature and each opponent. The target creature you control deals damage equal to its power to each other creature and each opponent. | target | Chandra's Ignition | — | — |
 | `impulse` | exile the top 1 card; you may play them this turn. Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. | play the cards or not | Apex of Power; Burning Curiosity; Zenith Festival | Burning Curiosity (blight), Worf, Defiant Commander (impulse), Atsushi, the Blazing Sky (impulse) | 1 of 3 cards |
 | `joinCollective` | destroy all creatures; a 1/1 Borg for each nonartifact creature destroyed. Destroy all creatures; a 1/1 Borg artifact token for each nonartifact creature destroyed. | — | Join the Collective | — | — |
@@ -315,7 +315,7 @@ None.
 | Healing Technique | `demonstrate`, `gainStat`, `regrow`, `resolveTo`, `cast` (trigger), `may` (trigger), `target` | — | Healing Technique (mayDo), Healing Technique (demonstrateTo) | Yes |
 | Here Comes a New Hero! | `copyToken`, `draw`, `extraTargets`, `modeTarget`, `target`, `xCost` | — | Here Comes a New Hero! (copyToken) | — |
 | Hit the Mother Lode | `discover` | — | — | — |
-| Hoarder's Greed | `greed` | — | Hoarder's Greed (clashWith), Hoarder's Greed (clashBottom) | — |
+| Hoarder's Greed | `greed` | — | Hoarder's Greed (clashWith), Hoarder's Greed (clashBottom) | Yes |
 | Hour of Reckoning | `convoke`, `destroyAll` | — | Hour of Reckoning (convoke) | Yes |
 | Hull Breach | `destroy`, `extraTargets`, `modes`, `modeTarget`, `target` | — | — | Yes |
 | Hunter's Prowess | `drawOnDamage`, `pump`, `target` | — | — | — |
