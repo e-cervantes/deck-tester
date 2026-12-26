@@ -3574,8 +3574,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Equipped creature is a Wizard in addition to its other types and has "Whenever you cast a noncreature spell and whenever you draw your third card each turn, put a \+1\/\+1 counter on ~\."$/i.test(line)) {
-      def.grants = { addSubtype: 'Wizard' };
-      triggers.push({ ...nonCreatureCast, effects: [{ k: 'countersHost', n: 1 }] }, { on: 'youDraw', cond: { thirdDraw: true }, effects: [{ k: 'countersHost', n: 1 }] });
+      def.grants = { addSubtype: 'Wizard', triggers: [{ ...nonCreatureCast, effects: [{ k: 'counters', n: 1 }] }, { on: 'youDraw', cond: { thirdDraw: true }, effects: [{ k: 'counters', n: 1 }] }] };
       continue;
     }
     if (/^At the beginning of your end step, put a soul counter on ~ for each player who lost life this turn\.?$/i.test(line)) {

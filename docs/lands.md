@@ -13,10 +13,10 @@ Every unique mechanic on the 228 lands of the fully supported precons, who makes
 | … with a seeded phone test | 14 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 30 |
-| Cards reached by the soaks | 32 |
+| Cards reached by the soaks | 34 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.92.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 53, 54, 56, 59, 60, 65, 67, 76, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.93.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -42,7 +42,7 @@ None.
 | `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Big Apple, 3 a.m.; Secluded Courtyard; Temple of the Dragon Queen; Thriving Grove; Thriving Isle (+2) | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 4 of 7 cards |
 | `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Big Apple, 3 a.m.; Blossoming Sands; Bojuka Bog (+79) | — | 20 of 84 cards |
 | `entersTappedOver` | Enters tapped unless its controller controls this many other lands or fewer (fast lands). | — | Razorverge Thicket | — | — |
-| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+45) | Temple of the Dragon Queen (revealLand) | 4 of 50 cards |
+| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+45) | Temple of the Dragon Queen (revealLand) | 5 of 50 cards |
 | `entersWith` | Enters with this many counters. | — | Llanowar Reborn | named counters | 1 of 1 cards |
 | `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+38) | — | 5 of 43 cards |
 | `noMaxHand` | You have no maximum hand size. | — | Reliquary Tower | — | — |
@@ -68,7 +68,7 @@ None.
 | `discard` | discard 2 | — | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
 | `draw` | Draw cards. | — | Barren Moor; Baxter Building; Blighted Cataract; Bonders' Enclave; Bountiful Landscape (+25) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw), Garruk, Primal Hunter (draw) | 12 of 30 cards |
 | `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | — | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
-| `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | — |
+| `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | 1 of 1 cards |
 | `exileGraveyard` | exile target player's graveyard | target | Bojuka Bog | — | — |
 | `flashTurn` | you may cast spells this turn as though they had flash. You may cast spells this turn as though they had flash (Alchemist's Refuge). | — | Alchemist's Refuge | Alchemist's Refuge (flashTurn) | — |
 | `gain` | gain X life | — | Blossoming Sands; Earth, Sector 001; Graypelt Refuge; High Market; Kazandu Refuge (+7) | — | — |
@@ -124,7 +124,7 @@ None.
 | `removeCounterFrom` | Cost: remove a counter from a permanent you control (nonland ones only, or any). | permanent to take the counter from, then its kind | Nesting Grounds | O'aka, Traveling Merchant (counterKind) | — |
 | `sacArtifacts` | Cost: sacrifice this many artifacts you control. | up-to choice (cards: costSac) | Phyrexia's Core | Sai's cost | — |
 | `sacCreature` | `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). | creature or other permanent to sacrifice | High Market; Lazotep Quarry | Trading Post (costSac), Carrion Feeder (sacCreature), Ghoulcaller Gisa (sacCreature), Reclamation Specialist (sacCreature), Ayara, First of Locthwain (sacCreature), Osgir, the Reconstructor (sacCreature), Pia Nalaar (sacCreature), Bosh, Iron Golem (sacCreature), Audacious Reshapers (sacCreature), Quintorius, Loremaster (playLinkedFree), Lazotep Quarry (poolAny) | — |
-| `sacPermanent` | Cost: sacrifice a permanent you control that matches (a Treasure). | up-to choice (cards: costSac) | Lazotep Quarry; Scavenger Grounds | Professional Face-Breaker (costSac), Professional Face-Breaker (improvise), Trading Post (costSac) | — |
+| `sacPermanent` | Cost: sacrifice a permanent you control that matches (a Treasure). | up-to choice (cards: costSac) | Lazotep Quarry; Scavenger Grounds | Professional Face-Breaker (costSac), Professional Face-Breaker (improvise), Trading Post (costSac) | 1 of 2 cards |
 | `sacrifice` | Sacrifice the source as a cost. | — | Blighted Cataract; Blighted Woodland; Bountiful Landscape; Buried Ruin; Command Beacon (+18) | greatest-power sacrifice | 6 of 23 cards |
 | `tapFilter` | Cost: tap this many untapped creatures that match (summoning sickness does not matter). | up-to choice (cards: costTap) | Grove of the Guardian | Cryptbreaker (costTap), Shimmer Dragon (costTap), Grove of the Guardian (costTap), Springleaf Drum (costTap) | — |
 | `xTargetMv` | The target's mana value is X (Lazotep Quarry). | the card; X is its mana value | Lazotep Quarry | Lazotep Quarry (xTargetMv), Sequence Engine (xTargetMv) | — |
@@ -264,7 +264,7 @@ None.
 | Phyrexia's Core | `gain`, `sacArtifacts` | — | — | — |
 | Plains | `landTypes` | — | — | — |
 | Plaza of Heroes | `exileSelf`, `pump`, `target` | — | — | — |
-| Port Town | `entersTappedUnless` | — | — | — |
+| Port Town | `entersTappedUnless` | — | — | Yes |
 | Prairie Stream | `entersTappedUnless`, `landTypes` | — | — | — |
 | Prismari Campus | `entersTapped`, `scry` | — | — | — |
 | Quandrix Campus | `entersTapped`, `scry` | — | — | — |
@@ -289,7 +289,7 @@ None.
 | Sacred Peaks | `entersTapped`, `landTypes` | — | — | — |
 | Sapseep Forest | `cond` (ability), `entersTapped`, `gain`, `landTypes` | — | — | — |
 | Scattered Groves | `cycling`, `draw`, `entersTapped`, `fromHand`, `landTypes` | — | — | — |
-| Scavenger Grounds | `exileAllGraveyards`, `sacPermanent` | — | — | — |
+| Scavenger Grounds | `exileAllGraveyards`, `sacPermanent` | — | — | Yes |
 | Scorched Geyser | `entersTappedUnless`, `landTypes` | — | — | — |
 | Sea of Clouds | `entersTappedUnless` | — | — | — |
 | Seaside Citadel | `entersTapped` | — | — | — |
