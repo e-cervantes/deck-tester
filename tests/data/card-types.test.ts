@@ -23,7 +23,7 @@ describe("card type guides", () => {
   });
 
   it("names phone tests that exist and mechanics that are on a card", () => {
-    const phone = readFileSync("tests/e2e/phone.e2e.ts", "utf8");
+    const phone = ["phone", "choices"].map((f) => readFileSync(`tests/e2e/${f}.e2e.ts`, "utf8")).join("\n");
     for (const p of PHONE) {
       expect(phone.includes(p.title), p.title).toBe(true);
       for (const key of p.keys) expect(has(key), `${p.title}: ${key}`).toBe(true);

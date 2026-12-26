@@ -463,7 +463,7 @@ describe('phone portrait UI', () => {
   });
 
   it('labels basic landcycling and puts the chosen land in hand', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(2, 204, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
+    const { page, ctx, errors } = await openHandChoice(effectSave(104, 5, 'CounterBlitzFinalFantasyX_FIC'), 'Ash Barrens');
     await page.getByRole('button', { name: /^Basic landcycling/ }).tap({ timeout: 4000 });
     const land = page.getByTestId('search-options').locator('button.primary').first();
     await land.waitFor({ timeout: 7000 });
@@ -544,16 +544,16 @@ describe('phone portrait UI', () => {
   });
 
   it('reads mobile card text offline and distinguishes both Typhoid Mary attack conditions', async () => {
-    for (const [actions, choice] of [[388, 'Random choice'], [415, 'Controller chooses']] as const) {
+    for (const [actions, choice] of [[741, 'Random choice'], [810, 'Controller chooses']] as const) {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
       try {
         await page.addInitScript((save: string) => {
           localStorage.setItem('deck-tester:current-game', save);
           localStorage.setItem('deck-tester:images', 'off');
-        }, effectSave(12, actions, 'DoomPrevails_MSC'));
+        }, effectSave(106, actions, 'DoomPrevails_MSC'));
         await page.goto(URL);
         await page.getByRole('button', { name: 'Continue', exact: true }).tap();
-        const zone = actions === 388 ? '[data-testid=hand]' : '[data-oids~="26"]';
+        const zone = actions === 741 ? '[data-testid=hand]' : '[data-oids~="26"]';
         const name = 'Typhoid Mary, Fractured';
         await page.locator(zone).getByRole('button', { name }).tap({ timeout: 5000 });
         await ctx.setOffline(true);
@@ -819,7 +819,7 @@ describe('phone portrait UI', () => {
   it('keeps repeated Atarka triggers readable and scrollable on mobile', async () => {
     const { ctx, page, errors } = await newContext({ viewport: { width: 384, height: 640 } });
     await page.addInitScript((save: string) => localStorage.setItem('deck-tester:current-game', save),
-      effectSave(51, 320, 'DraconicDestruction_SCD'));
+      effectSave(8020, 602, 'DraconicDestruction_SCD'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const stack = page.getByTestId('stack');
@@ -944,7 +944,7 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(7, 872, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(1127, 997, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const lane = page.locator('.my-half .crit');
@@ -952,8 +952,8 @@ describe('phone portrait UI', () => {
     await cards.first().waitFor({ timeout: 5000 });
     expect(await cards.count()).toBe(7);
     const shelinda = lane.locator('[data-name="Shelinda, Yevon Acolyte"]');
-    expect(await shelinda.locator('.bonus').innerText()).toBe('+5');
-    expect(await shelinda.locator('.pt').first().innerText()).toBe('7/7');
+    expect(await shelinda.locator('.bonus').innerText()).toBe('+2');
+    expect(await shelinda.locator('.pt').first().innerText()).toBe('4/4');
     for (const [width, height] of [[390, 780], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
       await page.screenshot({ path: `${SHOTS}/crowded-${width}.png` });
@@ -1018,8 +1018,8 @@ describe('phone portrait UI', () => {
     ['spell', 3, 17, '.hand [data-name="Bitter Reunion"]', '.my-half .rows', { type: 'Cast', id: 45 }],
     ['target', 1, 28, '.hand [data-name="Lightning Bolt"]', '[data-testid="opp-2"]', { type: 'Cast', id: 52, target: { t: 'player', id: 2 } }],
     ['attack', 1, 362, '.my-half [data-peek="1"]', '[data-testid="opp-1"]', { type: 'Attack', id: 1, target: 1 }],
-    ['planeswalker', 15, 355, '.my-half [data-peek="6"]', '.opp-half [data-peek="214"]', { type: 'Attack', id: 6, target: 2, pw: 214 }],
-    ['controller', 15, 355, '.my-half [data-peek="6"]', '[data-testid="opp-2"]', { type: 'Attack', id: 6, target: 2 }],
+    ['planeswalker', 2109, 206, '.my-half [data-peek="13"]', '.opp-half [data-peek="314"]', { type: 'Attack', id: 13, target: 3, pw: 314 }],
+    ['controller', 2109, 206, '.my-half [data-peek="13"]', '[data-testid="opp-3"]', { type: 'Attack', id: 13, target: 3 }],
     ['block', 1, 300, '.my-half [data-peek="1"]', '.opp-half [data-peek="200"]', { type: 'Block', blocker: 1, attacker: 200 }],
   ] as const) {
     it(`mobile drag handles ${name} and cancels off target`, async () => {
@@ -1089,7 +1089,7 @@ describe('phone portrait UI', () => {
         await page.screenshot({ path: `${SHOTS}/review-${name}.png` });
         await review.tap({ timeout: 4000 });
         const dialog = page.getByRole('dialog', { name: 'Combat review' });
-        const target = name === 'planeswalker' ? 'Sarkhan, the Dragonspeaker' : 'Bot 2';
+        const target = name === 'planeswalker' ? 'Sarkhan, the Dragonspeaker' : 'Bot 3';
         expect(await dialog.innerText()).toContain('You → ' + target);
         await dialog.getByRole('button', { name: 'Undo attack' }).tap();
         expect(await actionAt(page, step + 1)).toMatchObject({ type: 'Unattack' });
@@ -1653,12 +1653,12 @@ describe('phone portrait UI', () => {
 
   it('taps Villainous Hideout for a colour that only Villains can use', async () => {
     // Doom Prevails in all four seats: our main phase with an untapped Villainous Hideout.
-    const { page, land, clean } = await openLands(effectSave(5, 702, 'DoomPrevails_MSC'));
+    const { page, land, clean } = await openLands(effectSave(2101, 108, 'DoomPrevails_MSC'));
     const view = await land('Villainous Hideout');
     expect((await labels(view)).sort()).toEqual(['Tap B (Villain)', 'Tap R (Villain)', 'Tap U (Villain)', 'Tap ◇']);
     await view.getByRole('button', { name: 'Tap B (Villain)' }).tap();
     await page.getByTestId('my-pool').waitFor({ timeout: 3000 });
-    expect(await actionAt(page, 702)).toMatchObject({ type: 'TapMana', color: 'B', limited: true });
+    expect(await actionAt(page, 108)).toMatchObject({ type: 'TapMana', color: 'B', limited: true });
     await page.getByTestId('my-mana').tap();
     expect(await page.getByTestId('pool-limited').textContent()).toContain('Villain only');
     await clean();

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GameObject } from '../../src/engine';
+import { modeOptions, type Ability, type CardDef, type GameObject } from '../../src/engine';
+import { abilityText, rulesSummary } from '../../src/ui/describe';
 import { copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
@@ -90,5 +92,19 @@ describe('copies and the legend rule', () => {
     expect(o({ isCommander: true })).toBe('your commander');
     expect(o({ isCommander: true, owner: 0, realOwner: 2 })).toBe("another player's commander");
     expect(o({ baseDef: { id: 'm', name: 'Cursed Mirror' }, mirror: true })).toBe('Cursed Mirror as a copy until end of turn');
+  });
+});
+
+describe('text of every supported card', () => {
+  it('can be shown for each ability and trigger (the stack and the sheets use it)', () => {
+    const lib = JSON.parse(readFileSync('public/data/cards.json', 'utf8')) as Record<string, CardDef>;
+    for (const d of Object.values(lib)) {
+      if (d.flagged) continue;
+      for (const face of [d, d.back, d.omen, d.prepare]) {
+        if (!face) continue;
+        expect(() => rulesSummary(face), d.name).not.toThrow();
+        for (const ab of [...(face.triggers ?? []), ...(face.activated ?? []), ...modeOptions(face.spell)]) expect(typeof abilityText(ab as Ability), d.name).toBe('string');
+      }
+    }
   });
 });

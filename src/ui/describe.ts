@@ -511,7 +511,10 @@ const effectText = (e: Effect): string => {
     case 'factOrFiction': return 'reveal the top five cards; an opponent makes two piles, and you put one into your hand and the other into your graveyard';
     case 'copyNextSpell': return "copy your next instant or sorcery spell this turn once for each time you've cast your commander from the command zone";
     case 'mirrorwing': return 'the caster copies that spell for each other creature they control that it could target';
-    case 'ifX': return `${EFFECT_TEXT(e.otherwise[0] as Effect)} (${EFFECT_TEXT(e.then[0] as Effect)} if the spell's mana value is ${e.min} or more)`;
+    case 'ifX': {
+      const [then, other] = [e.then.map(EFFECT_TEXT).join(', then '), e.otherwise.map(EFFECT_TEXT).join(', then ')];
+      return other ? `${other} (${then} if the spell's mana value is ${e.min} or more)` : `if X is ${e.min} or more, ${then}`;
+    }
     case 'mirrorMyriad': return 'this becomes a copy of it with myriad until end of turn';
     case 'flocking': return 'for each opponent, two hasty 3/3 flying Elementals that attack that opponent this turn if able';
     case 'exileCopyCast': return 'exile it and copy it; you may cast the copy without paying its mana cost';

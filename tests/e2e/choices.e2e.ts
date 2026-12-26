@@ -504,7 +504,10 @@ describe('phone: Quandrix Unlimited', () => {
     expect(await row.innerText()).toContain(`life ${life}`);
     await row.getByRole('button', { name: 'Pay 5 life for 5 colorless mana' }).tap();
     await g.saved([{ type: 'ChannelMana', n: 5 }]);
+    // The sheet closes after each payment, as it does after tapping a land.
+    await g.page.getByTestId('my-mana').tap();
     expect(await row.innerText()).toContain(`life ${life - 5}`);
+    expect(await g.page.getByTestId('pool-total').innerText()).toBe('5');
     await g.done();
   });
 

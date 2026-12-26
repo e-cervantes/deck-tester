@@ -23,7 +23,7 @@ export const RULES_GAPS: { card: string; gap: string }[] = [
 ];
 
 /**
- * Seeded phone tests (tests/e2e/phone.e2e.ts) that tap through a mechanic these card types use.
+ * Seeded phone tests (tests/e2e/phone.e2e.ts, or written out in choices.e2e.ts) that tap through a mechanic these card types use.
  * `title`: part of the test's name. `keys`: only the mechanics it checks on screen or in the save.
  */
 export const PHONE: { title: string; card: string; keys: string[]; short: string }[] = [
