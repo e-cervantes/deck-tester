@@ -227,6 +227,23 @@ describe('desktop table', () => {
     await ctx.close();
   });
 
+  it('gives the one opponent of a 1v1 game the whole width of the table', async () => {
+    const { ctx, page, errors } = await newContext({ desktop: true, viewport: { width: 1280, height: 800 } });
+    await page.goto(URL);
+    await page.getByRole('radio', { name: '1v1', exact: true }).click();
+    await page.screenshot({ path: `${SHOTS}/desktop-setup-1v1.png` });
+    await startGame(page);
+    const field = await page.getByTestId('board').boundingBox();
+    const opp = await page.getByTestId('board-1').boundingBox();
+    expect(opp.width).toBeGreaterThan(field.width * 0.9);
+    expect(await page.getByTestId('board-2').count()).toBe(0);
+    await playHumanTurn(page);
+    await primaryEnabled(page);
+    await page.screenshot({ path: `${SHOTS}/desktop-1v1.png` });
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   it('goes on with the bots after an up-to choice is confirmed', async () => {
     const { ctx, page, errors } = await newContext({ desktop: true, viewport: { width: 1366, height: 768 } });
     // Promise of Loyalty (a bot's) asks us which creature keeps its vow counter; the bots act next.
@@ -2045,6 +2062,55 @@ describe('phone portrait UI', () => {
     await picker.getByText('Grid view').click();
     await picker.locator('.grid .deck').first().click();
     await startGame(page);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  it('picks 1v1 on the landing page: one bot, no free mulligan, and the choice is remembered (103.5c)', async () => {
+    const { ctx, page, errors } = await newContext();
+    await page.goto(URL);
+    const mode = (name: string) => page.getByRole('radio', { name, exact: true });
+    const bots = page.getByRole('button', { name: /^Bot \d:/ });
+    await mode('4 players').waitFor();
+    expect(await mode('4 players').getAttribute('aria-checked')).toBe('true');
+    const before = await bots.evaluateAll((els: Element[]) => els.map((e) => e.getAttribute('aria-label')));
+    expect(before).toHaveLength(3);
+    await mode('1v1').tap();
+    expect(await bots.count()).toBe(1);
+    await page.getByRole('button', { name: 'Random opponent', exact: true }).tap();
+    const start = await page.getByRole('button', { name: 'Start game' }).boundingBox();
+    expect(start.y + start.height).toBeLessThanOrEqual(780);
+    await page.screenshot({ path: `${SHOTS}/setup-1v1.png` });
+    // The other two bots keep their decks while they sit out.
+    await mode('4 players').tap();
+    expect((await bots.evaluateAll((els: Element[]) => els.map((e) => e.getAttribute('aria-label')))).slice(1)).toEqual(before.slice(1));
+    await mode('1v1').tap();
+    await page.reload();
+    await mode('1v1').waitFor();
+    expect(await mode('1v1').getAttribute('aria-checked')).toBe('true');
+
+    await page.getByRole('button', { name: 'Start game' }).tap();
+    await page.getByTestId('mulligan').waitFor();
+    expect(await page.getByTestId('mulligan').innerText()).toContain('no mulligan is free');
+    expect(await page.getByTestId('mulligan-again').innerText()).toContain('put 1 back');
+    await page.getByTestId('mulligan-again').tap();
+    await page.getByText('Keeping puts 1 card back.').waitFor();
+    await page.getByTestId('keep').tap();
+    await page.getByTestId('mulligan').locator('.tile').first().tap();
+    await page.getByRole('button', { name: 'Put this back' }).tap();
+    await page.getByTestId('confirm-put').tap();
+    await page.getByTestId('mulligan').waitFor({ state: 'detached' });
+    expect(await page.getByTestId('opp-1').count()).toBe(1);
+    expect(await page.getByTestId('opp-2').count()).toBe(0);
+    await playHumanTurn(page);
+    await primaryEnabled(page);
+    await page.screenshot({ path: `${SHOTS}/table-1v1.png` });
+    // The saved game says which kind it is, and goes on with two players.
+    await page.reload();
+    await page.getByText(/^1v1 · .* · turn \d+$/).waitFor();
+    await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+    await page.getByTestId('opp-1').waitFor();
+    expect(await page.getByTestId('opp-2').count()).toBe(0);
     expect(errors).toEqual([]);
     await ctx.close();
   });

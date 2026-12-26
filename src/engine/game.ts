@@ -3790,12 +3790,16 @@ export function createGame(cfg: GameConfig): GameState {
     shuffleInPlace(p.library, () => rand(s));
     for (let i = 0; i < handSize; i++) draw(s, p);
     if (cfg.autoMulligan !== false && !cfg.chooseMulligan?.includes(p.id)) {
+      let redraws = 0;
       for (let m = 0; m < 2 && (landCount(p) < 2 || landCount(p) > 5); m++) {
         p.library.push(...p.hand);
         p.hand = [];
         shuffleInPlace(p.library, () => rand(s));
         for (let i = 0; i < handSize; i++) draw(s, p);
+        redraws++;
       }
+      // In a two-player game no redraw is free (103.5c), so the automatic one costs what a chosen one does.
+      if (s.players.length === 2) for (let n = 0; n < redraws; n++) p.library.unshift(removeWorst(s, p));
     }
   }
   s.pending = []; // opening draws trigger nothing
@@ -3813,6 +3817,18 @@ export function createGame(cfg: GameConfig): GameState {
   settle(s);
   return s;
 }
+
+/** Takes the least useful card out of an opening hand: a land when there are more than four, else the card that costs most. */
+function removeWorst(s: GameState, p: Player): number {
+  const lands = p.hand.filter((id) => obj(s, id).def.type === 'land');
+  const spells = p.hand.filter((id) => !lands.includes(id)).sort((a, b) => manaValue(obj(s, b).def.cost) - manaValue(obj(s, a).def.cost) || a - b);
+  const id = (lands.length > 4 ? lands[0] : (spells[0] ?? lands[0])) as number;
+  removeFrom(p.hand, id);
+  return id;
+}
+
+/** Cards to put on the bottom after `taken` mulligans. The first one is free only with more than two players (103.5c). */
+export const mulliganCost = (s: GameState, taken: number): number => Math.max(0, taken - (s.players.length > 2 ? 1 : 0));
 
 /** Opening hand choices: Keep (then put cards back after a second or later mulligan), or Mulligan. */
 function mulliganActions(s: GameState): Action[] {
@@ -3856,8 +3872,8 @@ function applyMulligan(s: GameState, action: Action): void {
     log(s, `P${p.id} mulligans (${m.taken + 1})`);
     next();
   } else if (action.type === 'Keep') {
-    // One free mulligan; after that, one card goes back for each further mulligan.
-    m.putBack = Math.max(0, m.taken - 1);
+    // One card goes back for each mulligan that wasn't free (103.5).
+    m.putBack = mulliganCost(s, m.taken);
     log(s, `P${p.id} keeps${m.putBack ? `, putting ${m.putBack} on the bottom` : ''}`);
     if (m.putBack === 0) next();
   } else if (action.type === 'PutBack') {
@@ -4003,8 +4019,12 @@ function openWindow(s: GameState, w: NonNullable<GameState['window']>): void {
   s.decider = s.active;
 }
 
-/** The draw step: the turn's draw (nobody skips the first one in a multiplayer game, 103.8c), then a priority window. */
+/**
+ * The draw step: the turn's draw, then a priority window. In a two-player game the player who goes first skips the
+ * whole step on their first turn (103.8a); with more players nobody does (103.8c).
+ */
 function drawStep(s: GameState): void {
+  if (s.turn === 1 && s.players.length === 2) return firstMainStep(s);
   const p = player(s, s.active);
   if (!p.eliminated) {
     drawStepFirst = true;

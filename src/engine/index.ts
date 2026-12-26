@@ -4,6 +4,7 @@ export {
   mayCards,
   budgetFits, convokeFits, copyClash, delveFits, lethalDamage, suggestDivision,
   createGame,
+  mulliganCost,
   legalActions,
   applyAction,
   findPayment,

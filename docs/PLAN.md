@@ -1000,7 +1000,15 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The choices for a second Army (amass) and a second Jace token (empower Jace) had no test at all, although the to-do list said so. They now have engine tests and seeded phone tests: `tests/e2e/ambush.ts` plays seat 0 to them. A copied Jace has no loyalty and a copied Army is 0/0, so plain copies die (704.5f, 704.5i): the second Jace comes from Fatehold Charm while an opponent's Teferi's Reproach has the first phased out, and the Armies are Venser's copies under Elspeth's +2/+2 emblem.
 - Those tests found two bugs. The choice showed both Jace tokens as "Jace (planeswalker)", and now shows their loyalty; and the table stacked tokens with different loyalty as one.
 
-## Round 81 – Whose cards a proliferate lists (v0.97.0)
+## Round 81 – Commander 1v1 against a bot (v0.97.0)
+
+- The landing page has a switch, 4 players or 1v1. It is remembered, and the bots that sit out keep their decks. A saved 1v1 game says so.
+- Two-player rules, checked against the Comprehensive Rules of 6 November 2026: the player who goes first skips the draw step of their first turn (103.8a), and no mulligan is free (103.5c, `mulliganCost`). A bot's automatic redraw costs it a card as well. Games with more players are unchanged.
+- Desktop: the one opponent gets the whole width.
+- `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
+- Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.
+
+## Round 82 – Whose cards a proliferate lists (v0.98.0)
 
 - A player asked why Bot 1's Bane of Progress was in their proliferate (Tidus). The rules are right: any permanent or player with a counter can be chosen (701.34a), but the sheet didn't say so.
 - When other players' cards are listed, each owner's cards get a heading ("Your cards", "Bot 1's cards – tick only to give them more counters"; `groupHeading` in `src/ui/table.ts`), and the text says you don't have to choose them. Nothing is ticked at first, as before.

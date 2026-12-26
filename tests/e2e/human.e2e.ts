@@ -1,6 +1,6 @@
 /**
  * Human-like mobile browser play: seat 0 is driven only through the real UI in Chromium on a phone-sized touch profile, clicking what a person
- * can see (hand cards, board cards, buttons in open sheets, footer buttons), against three bots.
+ * can see (hand cards, board cards, buttons in open sheets, footer buttons), against three bots (or one).
  *
  * After every click the game is saved (the app's own save) and replayed in Node, so the test knows what the
  * engine is waiting for. It fails when:
@@ -11,6 +11,7 @@
  *
  * Run with: npm run build && npm run test:e2e  (one short game)
  *   HUMAN_GAMES=20 HUMAN_TURNS=60 HUMAN_SEED=1 npm run test:human  (a longer soak)
+ *   HUMAN_PLAYERS=2 plays Commander 1v1 against one bot (4, a pod, is the default).
  *   HUMAN_LEVEL=3 plays against the Expert bots (1 Normal, the default; 2 Smart).
  * Uses only fully supported (100%) precons.
  */
@@ -35,6 +36,7 @@ const GAMES = Number(process.env.HUMAN_GAMES ?? 1);
 const TURNS = Number(process.env.HUMAN_TURNS ?? 8);
 const BASE_SEED = Number(process.env.HUMAN_SEED ?? 1);
 const LEVEL = Number(process.env.HUMAN_LEVEL ?? 1) as SharedGame['level'];
+const PLAYERS = Number(process.env.HUMAN_PLAYERS ?? 4);
 const CURRENT = 'deck-tester:current-game';
 
 const cards: CardLibrary = JSON.parse(readFileSync('public/data/cards.json', 'utf8'));
@@ -249,7 +251,7 @@ async function report(page: Page, name: string, save: SharedGame | null, f: Fail
 async function playGame(g: number): Promise<string | null> {
   const seed = BASE_SEED + g;
   const rng = new Rng(seed * 7919);
-  const pod = [0, 1, 2, 3].map((i) => (i === 0 ? FULL[(seed - 1) % FULL.length]! : rng.pick(FULL)));
+  const pod = Array.from({ length: PLAYERS }, (_, i) => (i === 0 ? FULL[(seed - 1) % FULL.length]! : rng.pick(FULL)));
   // Mobile browser only: a phone-sized touch profile.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   const start: SharedGame = { v: 1, seed, level: LEVEL, decks: pod, actions: [] };
@@ -275,7 +277,7 @@ async function playGame(g: number): Promise<string | null> {
     for (const key of ['upkeep', 'draw', 'attack', 'block', 'end']) await page.getByTestId('stop-' + key).tap();
     await page.getByRole('button', { name: 'Close', exact: true }).tap();
   }
-  const name = `human-${seed}`;
+  const name = `human-${PLAYERS === 4 ? '' : `${PLAYERS}p-`}${seed}`;
   const clicks: string[] = [];
   const session = Session.resume(start, cards, decks);
   let save: SharedGame | null = start;
