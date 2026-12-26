@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { budgetFits, convokeFits, copyClash, delveFits, manaActions, xActions, type Action, type PendingUpTo } from '../../src/engine';
+import { budgetFits, convokeFits, copyClash, creatureStats, delveFits, manaActions, xActions, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
 import { ordered } from '../../src/ui/table';
 import { ambush } from './ambush';
@@ -406,6 +406,37 @@ describe('phone: other choices the player makes', () => {
       }
     });
   }
+});
+
+describe("phone: proliferate with opponents' cards on the list", () => {
+  it("puts opponents' cards under their own headings, unticked, and shows each creature's real size (701.34a)", async () => {
+    const c = CHOICE_CASES.find((x) => x.card === "Tidus, Yuna's Guardian" && x.goal === 'proliferate')!;
+    const { save, left, session } = question(c);
+    const gs = session.state;
+    const mine = left.filter((id) => gs.objects[id]!.owner === 0);
+    const theirs = left.filter((id) => gs.objects[id]!.owner !== 0);
+    expect(theirs.length).toBeGreaterThan(0);
+    const g = await open(save);
+    const rows = g.page.getByTestId('upto-option');
+    await rows.first().waitFor();
+    expect(await g.page.getByTestId('upto-heading').allInnerTexts()).toEqual(['Your cards', "Bot 1's cards – tick only to give them more counters", "Bot 2's cards – tick only to give them more counters"]);
+    expect(await g.page.getByTestId('upto-others').innerText()).toContain("you don't have to");
+    expect(await rows.evaluateAll((all: Element[]) => all.map((r) => r.getAttribute('aria-pressed')))).toEqual(left.map(() => 'false'));
+    const tile = g.page.getByTestId('upto-options').locator('.holdrow').first().locator('.tile');
+    const [power, toughness] = creatureStats(gs, gs.objects[left[0]!]!);
+    expect(await tile.locator('.pt').innerText()).toBe(`${power}/${toughness}`);
+    // Layout positions, before a tapped card is turned: the counters end above the size.
+    const clear = await tile.evaluate((el: any) => {
+      const [counters, size] = [el.querySelector('.badge.counters'), el.querySelector('.pt')];
+      return counters.offsetTop + counters.offsetHeight <= size.offsetTop;
+    });
+    expect(clear).toBe(true);
+    // Your own cards are the rows under the first heading.
+    for (let k = 0; k < mine.length; k++) await rows.nth(k).tap();
+    await g.page.getByTestId('upto-done').tap();
+    await g.saved([...mine.map((id) => ({ type: 'UpToChoice', id })), { type: 'UpToChoice' }]);
+    await g.done();
+  });
 });
 
 describe('phone: two Jace tokens', () => {

@@ -1008,7 +1008,14 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
 - Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.
 
-## Round 82 – Modern Horizons 3: Eldrazi Incursion (v0.98.0)
+## Round 82 – Whose cards a proliferate lists (v0.98.0)
+
+- A player asked why Bot 1's Bane of Progress was in their proliferate (Tidus). The rules are right: any permanent or player with a counter can be chosen (701.34a), but the sheet didn't say so.
+- When other players' cards are listed, each owner's cards get a heading ("Your cards", "Bot 1's cards – tick only to give them more counters"; `groupHeading` in `src/ui/table.ts`), and the text says you don't have to choose them. Nothing is ticked at first, as before.
+- Small cards in choice sheets showed the printed power and toughness, with the counters badge on top of the power. They now show the real size (`tileStats`), with the counters above it.
+- Tests: `groupHeading`, and a phone test with a seeded Counter Blitz game.
+
+## Round 83 – Modern Horizons 3: Eldrazi Incursion (v0.99.0)
 
 - **Eldrazi Incursion** (Modern Horizons 3, 2024) is the 29th deck at 100%. Its commander is Ulalek, Fused Atrocity. 52 of its 94 different cards were missing. They are compiled in `src/data/eldrazi.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
 - **New mechanics:**
@@ -1021,7 +1028,7 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
   - Cards with devoid are colorless for every effect that looks at colours.
   - Cost reductions and taxes also change alternative costs: overload, flashback, emerge and the like (601.2f).
 - **Star Trek decks:** Temporal Tribulation exiled its first target while its second target was still being chosen. Now nothing happens before it resolves (601.2c).
-- **Choices asked:** see "Goals added in v0.98.0" in `docs/MECHANICS.md`.
+- **Choices asked:** see "Goals added in v0.99.0" in `docs/MECHANICS.md`.
 - **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
 - **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
 - Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.

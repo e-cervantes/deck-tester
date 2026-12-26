@@ -132,7 +132,7 @@ Decks: Federation Fleet, Klingon Fury, Landing Party, We Are the Borg, Calling A
 | **Monstrosity** | Monstrosity N: if it isn't monstrous, put N +1/+1 counters on it and it becomes monstrous. | An Activate action. | Built | `e:monstrosity` | 4 decks | Fleecemane Lion, Hydra Broodmaster, Maester Seymour, Stormbreath Dragon |
 | **Populate** | Create a token that's a copy of a creature token you control. | The up-to sheet asks which creature token to copy (goal `populate`). | Built | `e:populate` | Hatsune Miku, Prismari Artistry | Determined Iteration, Growing Ranks, Rootborn Defenses, Song of the Worldsoul, Sundering Growth, Trostani, Selesnya's Voice |
 | **Prepared** | While a creature is prepared, you may cast a copy of its prepare spell, paying that spell's cost. Doing so unprepares it. | The copy waits in your exile zone, next to your other playable cards, until you cast it or the creature leaves. The creature's sheet says it is prepared. | Built | `e:prepare` `f:prepare` | Lorehold Spirit, Prismari Artistry, Quandrix Unlimited | Dirgur Focusmage // Braingeyser, Inspired Skypainter // Maestro's Gift, Kirol, History Buff // Pack a Punch, Lorehold Archivist // Restore Relic, Naktamun Lorespinner // Wheel of Fortune, Striding Shotcaller // Run the Play (+1 more) |
-| **Proliferate** | Choose any number of permanents and players with counters; give each another counter of each kind already there. | A sheet lists every permanent with counters, opponents' too: choose any number (goal `proliferate`). Players have no counters in this app. | Partly: the engine decides | `e:proliferate` | Calling All Angels, Counter Blitz (FINAL FANTASY X), Quandrix Unlimited | Expansion Algorithm, Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian, Norn's Choirmaster, Tidus, Yuna's Guardian (+1 more) |
+| **Proliferate** | Choose any number of permanents and players with counters; give each another counter of each kind already there. | A sheet lists every permanent with counters, opponents' too (701.34a) under each owner's own heading: choose any number (goal `proliferate`). Players with poison counters are listed too. | Partly: the engine decides | `e:proliferate` | Calling All Angels, Counter Blitz (FINAL FANTASY X), Quandrix Unlimited | Expansion Algorithm, Grateful Apparition, Inexorable Tide, Lulu, Stern Guardian, Norn's Choirmaster, Tidus, Yuna's Guardian (+1 more) |
 | **Scry** | Look at the top N cards of your library; put any of them on the bottom and the rest on top in any order. | The scry sheet: each card goes on top or to the bottom (`scry-top`, `scry-bottom`). | Built | `e:scry` | 25 decks | Alibou, Ancient Witness, Cait Sith, Fortune Teller, Champions from Beyond, Hermes, Overseer of Elpis, Lita, Little Orphan Amphibian, Lorehold Campus (+18 more) |
 | **Support** | Support N: put a +1/+1 counter on each of up to N other target creatures. | An up-to sheet: choose the creatures. | Built | `e:supportUpTo` | Counter Blitz (FINAL FANTASY X), Turtle Power! | Blitzball Stadium, Generous Patron, Together Forever |
 | **Surveil** | Look at the top N cards; put any of them into your graveyard and the rest on top in any order. | The scry sheet in surveil mode: each card stays on top or goes to the graveyard. | Built | `e:surveil` | 9 decks | B'Elanna Torres, Scrapper, Coin of Fate, Fandaniel, Telophoroi Ascian, Fields of Strife, H.E.R.B.I.E., Lovable Robot, Paradox Gardens (+4 more) |
@@ -612,7 +612,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `name` | `riot` (Skarrgan Hellkite: a +1/+1 counter or haste, as it enters, 702.136a), `moveKind` (Nesting Grounds, Resourceful Defense, Rikku: which kind of counter moves, when the permanent has more than one), `chosen` (Kindred Dominance: the creature type; Borg Incursion: the colour; both as the spell resolves) |
 | `cards` | `gyExile` (Stonespeaker Crystal: any number of players, you included, as targets) |
 
-**Goals added in v0.98.0 (Eldrazi Incursion):**
+**Goals added in v0.99.0 (Eldrazi Incursion):**
 
 | `what` | Goals |
 |---|---|
@@ -626,7 +626,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `Cast` with `kicks` | Wastescape Battlemage: the first kicker, the second or both (702.33c) |
 | `Cast` with `mode` 0–9 | Eldrazi Confluence: choose three, the same mode as often as you like (700.2d, `modeTriples`). Tap a mode again to add it, "one less" takes it away |
 
-**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Since v0.98.0, cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
+**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Since v0.99.0, cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
 
 **Scions and Spawns:** their mana ability has no tap symbol, so a tapped or new one can still be sacrificed for {C}. The engine uses them last when it pays for you; tap one by hand to choose it.
 

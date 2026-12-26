@@ -31,6 +31,7 @@ export const RULES_GAPS: { card: string; gap: string }[] = [
  * `title`: part of the test's name. `keys`: only the mechanics it checks on screen or in the save.
  */
 export const PHONE: { title: string; card: string; keys: string[]; short: string }[] = [
+  { title: "puts opponents' cards under their own headings", card: "Tidus, Yuna's Guardian", keys: ["proliferate"], short: "whose cards a proliferate lists" },
   { title: "pays life for mana after Channel", card: "Yavimaya Bloomsage // Channel", keys: ["channel"], short: "Channel's mana" },
   { title: "chooses the same mode of Eldrazi Confluence twice", card: "Eldrazi Confluence", keys: ["modes", "extraTargets", "pump"], short: "Eldrazi Confluence" },
   { title: "taps Eldrazi Temple by hand", card: "Eldrazi Temple", keys: [], short: "Eldrazi Temple's mana" },
