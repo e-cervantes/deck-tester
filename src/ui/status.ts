@@ -17,6 +17,8 @@ const KEYWORDS: [Keyword, string][] = [
   ['mustAttack', 'Attacks each combat'],
   ['noWalls', "Can't be blocked by Walls"],
   ['unblockable', "Can't be blocked"],
+  ['notByGreater', "Can't be blocked by creatures with greater power"],
+  ['notByLesser', "Can't be blocked by creatures with lesser power"],
   ['changeling', 'Every creature type'],
 ];
 
@@ -91,6 +93,7 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.exerted) flags.push("Exerted: won't untap during its controller's next untap step");
   if (o.monstrous) flags.push('Monstrous');
   if (o.def.protection?.length) flags.push(`Protection from ${o.def.protection.map((c) => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' and ')}`);
+  if (o.def.protectMulti && !o.blank) flags.push('Protection from multicolored');
   if (o.drawDmgTurn === s.turn) flags.push('Combat damage to a player draws that many cards this turn');
   if (o.endCounters) flags.push(`Gets ${o.endCounters} +1/+1 counters at the next end step`);
   if (attackedThisTurn(s, o) && o.def.activated?.some((a) => a.boast)) flags.push('Attacked this turn: boast is ready');

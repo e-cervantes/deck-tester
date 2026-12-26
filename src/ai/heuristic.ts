@@ -156,6 +156,10 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
 // Priority responses
 // ---------------------------------------------------------------------------
 
+/** A mode that counters: Decisive Denial, Quandrix Charm and Quandrix Command. */
+const modalCounter = (s: GameState, a: Extract<Action, { type: 'Cast' }>): boolean =>
+  a.mode !== undefined && (castEffects(faceOf(s, a), a).some((e) => e.k === 'counterUnless') || modeOptions(faceOf(s, a).spell)[a.mode]?.target === 'artifactOrEnchantmentSpell');
+
 function respond(s: GameState, actions: Action[], me: number, level: BotLevel): Action {
   const pass = actions.find((a) => a.type === 'PassPriority') as Action;
   const top = s.stack[s.stack.length - 1];
@@ -169,7 +173,7 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
   const big = mv(spell.def) >= 3 || spell.isCommander || kindOf(spell.def) === 'wrath' || kindOf(spell.def) === 'removal';
   if (!big) return pass;
   const counter = actions.find(
-    (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && kindOf(faceOf(s, a)) === 'counter',
+    (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && (kindOf(faceOf(s, a)) === 'counter' || modalCounter(s, a)),
   );
   // Level 2 saves counterspells for spells that target me or are creatures worth countering.
   if (counter && (level === 1 || spell.def.type !== 'creature' || creatureValue(s, spell) >= 6)) return counter;
@@ -321,6 +325,8 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       let sc = 5 + cost * 0.8 + (d.power + d.toughness) * 0.5 + (d.keywords?.length ?? 0);
       if (o.isCommander) sc += 4;
       if (d.triggers?.some((t) => t.on === 'etb')) sc += 1.5;
+      // The bigger the X, the better.
+      if (d.xCounters) sc += (a.x ?? 0) * 0.8;
       return sc;
     }
     case 'draw':
@@ -447,6 +453,31 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     const dead = p.graveyard.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && p.diedIds?.turn === s.turn && p.diedIds.ids.includes(c.id)).reduce((v, c) => v + mv(c.def), 0);
     return dead >= 4 ? 5 + dead * 0.4 : -1;
   }
+  // Quandrix Unlimited: spells with {X}, counters and Fractals.
+  const x = a.x ?? 0;
+  const ready = creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick);
+  if (has('drawCasts')) return a.target?.t === 'player' && a.target.id === me && x >= 2 && p.library.length > x + 6 ? 6 + x * 0.6 : -1;
+  if (has('swine')) {
+    const worth = foes.flatMap((q) => creaturesOf(s, q.id)).map((c) => creatureValue(s, c)).sort((m, n) => n - m).slice(0, x).reduce((v, n) => v + n - 4, 0);
+    return worth >= 6 ? 4 + worth * 0.3 : -1;
+  }
+  if (d.spell?.mvX) return target && target.owner !== me && creatureValue(s, target) >= 8 ? 4 + creatureValue(s, target) * 0.4 : -1;
+  if (has('proliferateX')) return x >= 2 && p.battlefield.filter((id) => (obj(s, id).counters || obj(s, id).charge || obj(s, id).loyalty) ?? 0).length >= 2 ? 4 + x : -1;
+  if (has('revealLands')) return x >= 2 && p.library.length > x + 10 ? 5 + x * 0.8 : -1;
+  if (has('biomass')) {
+    const gain = ready.reduce((n, c) => n + Math.max(0, x - (c.tmpBase?.[0] ?? c.def.power)), 0);
+    return s.step === 'main1' && gain >= 8 ? 3 + gain * 0.2 : -1;
+  }
+  if (has('divideCounters')) return x >= 2 && creaturesOf(s, me).length ? 4 + x * 0.5 : -1;
+  if (has('channel')) return p.life > 20 && p.hand.some((id) => obj(s, id).def.xCost && obj(s, id).def.type !== 'instant') ? 9 : -1;
+  if (d.xCost && target?.owner === me && eff.some((e) => e.k === 'pump' && e.byX)) {
+    // Primal Might with something to fight; Tyvar's Stand on an attacker that can get through.
+    if (has('fightUpTo')) {
+      const prey = foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= creatureStats(s, target)[0] + x).map((c) => creatureValue(s, c));
+      return prey.length && Math.max(...prey) >= 7 ? 4 + Math.max(...prey) * 0.4 : -1;
+    }
+    return s.step === 'main1' && x >= 4 && ready.includes(target) && ['trample', 'flying', 'unblockable'].some((k) => hasKeyword(target, k as 'trample')) ? 3 + x * 0.4 : -1;
+  }
   if (has('shellshock')) {
     const worth = foes.reduce((v, q) => v + Math.max(0, ...creaturesOf(s, q.id).filter((c) => toughness(s, c) <= (a.x ?? 0)).map((c) => creatureValue(s, c))), 0);
     return worth >= 6 ? 4 + worth * 0.3 : -1;
@@ -536,6 +567,13 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   }
   // Multiverse Reforged: face-down creatures, Incubators, Maps, Gingerbrutes, Kher Keep and Proteus Staff.
   if (eff.some((e) => e.k === 'faceUp')) return 9;
+  // Quandrix Unlimited: a land from hand, cards, counters for what just arrived, and a big token that gets through.
+  if (eff.length === 1 && eff[0]!.k === 'putHandUpTo' && eff[0]!.filter?.type === 'land') return p.hand.some((id) => obj(s, id).def.type === 'land') ? 8 : -1;
+  if (eff.some((e) => e.k === 'drawLands')) return lands >= 6 ? 3.5 : 1;
+  if (eff.some((e) => e.k === 'flashTurn')) return -1;
+  if (eff.some((e) => e.k === 'countersEach' && e.all)) return creaturesOf(s, me).some((c) => (c.def.colors ?? ((c.def.cost.G ?? 0) > 0 ? ['G'] : [])).includes('G') && c.enteredTurn === s.turn) ? 3 : -1;
+  if (o.def.type === 'creature' && ab.mana && !ab.tap && eff.length === 1 && eff[0]!.k === 'pump' && eff[0]!.keywords?.includes('unblockable'))
+    return own && s.step === 'main1' && !own.tapped && !own.summoningSick && !hasKeyword(own, 'unblockable') && creatureStats(s, own)[0] >= 4 ? 2 + creatureStats(s, own)[0] * 0.2 : -1;
   if (eff.some((e) => e.k === 'unlock')) return 6;
   if (eff.some((e) => e.k === 'transform') && o.def.id === 'token:Incubator') return o.counters > 0 ? 4 + o.counters * 0.5 : -1;
   if (eff.some((e) => e.k === 'exploreTarget')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 2.5 : -1;

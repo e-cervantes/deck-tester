@@ -18,6 +18,7 @@ export const AUTO: AutoPick[] = [
 
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
+  { card: "Kinetic Ooze", gap: "With X of 10 or more, you choose the creatures whose counters double when the ability resolves, not as targets when it triggers (603.3d)." },
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
 ];
 
@@ -26,6 +27,8 @@ export const RULES_GAPS: { card: string; gap: string }[] = [
  * `title`: part of the test's name. `keys`: only the mechanics it checks on screen or in the save.
  */
 export const PHONE: { title: string; card: string; keys: string[]; short: string }[] = [
+  { title: "pays life for mana after Channel", card: "Yavimaya Bloomsage // Channel", keys: ["channel"], short: "Channel's mana" },
+  { title: "asks you to pay {2} or have your spell countered", card: "Quandrix Charm", keys: ["counterUnless"], short: "paying for Quandrix Charm" },
   { title: "casts an instant during a selected upkeep", card: "Lightning Bolt", keys: ["damage", "target"], short: "Lightning Bolt in an upkeep" },
   { title: "orders Ponder's cards", card: "Ponder", keys: ["ponder"], short: "Ponder's order" },
   { title: "shows the Escalate mana", card: "Collective Resistance", keys: ["escalate", "modes", "extraTargets", "target"], short: "Collective Resistance" },

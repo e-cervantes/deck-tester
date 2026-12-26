@@ -671,6 +671,16 @@ export const NOTES: Record<string, MechanicNote> = {
     app: AUTO,
     engine: ["t:cast"],
   },
+  skulk: {
+    rules: "This creature can't be blocked by creatures with greater power (702.118b).",
+    app: "Automatic: creatures with greater power aren't offered as blockers. The creature's sheet says so.",
+    engine: ["k:notByGreater"],
+  },
+  "spell mastery": {
+    rules: "A bonus if there are two or more instant and/or sorcery cards in your graveyard.",
+    app: "Automatic: counted while the spell resolves (Animist's Awakening untaps the lands).",
+    engine: ["e:revealLands"],
+  },
   metalcraft: {
     rules: "A bonus while you control three or more artifacts.",
     app: AUTO,

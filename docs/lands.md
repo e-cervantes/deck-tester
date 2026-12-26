@@ -2,17 +2,17 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 200 lands of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Basic lands are included. Artifact lands are in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 206 lands of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Basic lands are included. Artifact lands are in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 200 |
-| Unique mechanics | 61 |
+| Cards | 206 |
+| Unique mechanics | 63 |
 | Cards where the app still picks for you | **0** |
 | Mechanics with a player choice | 23 |
 | … with a seeded phone test | 22 |
 | … without one | **1** (1 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 22 |
+| Cards in a seeded phone test | 23 |
 | Cards reached by the soaks | 24 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
@@ -42,14 +42,14 @@ You get these choices, but no phone test taps through them. Choosing a target is
 |---|---|---|---|---|---|
 | `chooseNot` | `chooseType: 'color'`: any colour but this one. | — | Thriving Grove; Thriving Isle; Thriving Moor | Thriving Grove (chosen), Thriving Isle (chosen), Thriving Moor (chosen), Big Apple, 3 a.m. (chosen) | 2 of 3 cards |
 | `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Big Apple, 3 a.m.; Secluded Courtyard; Temple of the Dragon Queen; Thriving Grove; Thriving Isle (+2) | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 4 of 7 cards |
-| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Big Apple, 3 a.m.; Bojuka Bog; Boros Garrison (+63) | — | 14 of 68 cards |
+| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Big Apple, 3 a.m.; Bojuka Bog; Boros Garrison (+66) | — | 14 of 71 cards |
 | `entersTappedOver` | Enters tapped unless its controller controls this many other lands or fewer (fast lands). | — | Razorverge Thicket | — | — |
-| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+43) | Temple of the Dragon Queen (revealLand) | 2 of 48 cards |
-| `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+36) | — | 5 of 41 cards |
+| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+44) | Temple of the Dragon Queen (revealLand) | 2 of 49 cards |
+| `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+37) | — | 5 of 42 cards |
 | `noMaxHand` | You have no maximum hand size. | — | Reliquary Tower | — | — |
 | `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Academy Ruins; Bojuka Bog; Buried Ruin; Demolition Field; Emeria, the Sky Ruin (+19) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | — |
 
-### Effects (35)
+### Effects (37)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -59,7 +59,8 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | `bottomCard` | put it on the bottom of your library. Mistveil Plains: the target graveyard card goes to the bottom of your library. | target | Mistveil Plains | Mistveil Plains (bottomCard) | — |
 | `commanderCounter` | a +1/+1 (or loyalty) counter on that commander. A +1/+1 counter on the target commander, or a loyalty counter if it is a planeswalker (Forge of Heroes). | target | Forge of Heroes | — | — |
 | `connive` | it connives (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it). Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). | target; discard choice | Villainous Hideout | Baron Strucker, HYDRA Overlord (mayDo) | — |
-| `counters` | you may +1 counter | target | Hall of Oracles | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target), Michelangelo, the Heart (counters) | — |
+| `counters` | you may +1 counter | target | Hall of Oracles | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target), Michelangelo, the Heart (counters), Ozolith, the Shattered Spire (counters), Benevolent Hydra (counters) | — |
+| `countersEach` | put 1 +1/+1 counters on each creature and Vehicle you control. +1/+1 counters on each permanent you control that matches. | — | Oran-Rief, the Vastwood | Leonardo, the Balance (mayDo) | — |
 | `damageYou` | deal 1 damage to you. The source deals n damage to you (City of Brass). | — | City of Brass | — | — |
 | `demolish` | destroy a nonbasic land; both players may fetch a basic. Demolition Field: destroy the target land; its controller may search for a basic land, then you may. | target; library search | Demolition Field | Demolition Field (demolish) | — |
 | `discard` | discard 2 | discard choice | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
@@ -67,7 +68,8 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | discard choice | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
 | `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | — |
 | `exileGraveyard` | exile target player's graveyard | target | Bojuka Bog | — | — |
-| `gain` | gain 0 life | — | Earth, Sector 001; High Market; Kazandu Refuge; Phyrexia's Core; Radiant Fountain (+4) | — | — |
+| `flashTurn` | you may cast spells this turn as though they had flash. You may cast spells this turn as though they had flash (Alchemist's Refuge). | — | Alchemist's Refuge | Alchemist's Refuge (flashTurn) | — |
+| `gain` | gain X life | — | Earth, Sector 001; High Market; Kazandu Refuge; Phyrexia's Core; Radiant Fountain (+4) | — | — |
 | `hideaway` | hideaway 4. Hideaway: exile one of the top n cards face down (the player chooses), the rest to the bottom in a random order. | up-to choice | Mosswort Bridge; Spinerock Knoll | Fight Rigging (hideaway) | 2 of 2 cards |
 | `lookTake` | look at the top 4; take a Hero. `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). | up-to choice | Avengers Tower | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take), Avengers Tower (bottomOrder), Avengers Tower (take) | — |
 | `lose` | lose 3 life | — | Castle Locthwain | — | — |
@@ -75,15 +77,15 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | `monarch` | become the monarch | — | Throne of the High City | — | — |
 | `playHidden` | you may play the hidden card without paying its mana cost. The player may play the hidden card without paying its mana cost, now, whatever its timing. | up-to choice (play) | Mosswort Bridge; Spinerock Knoll | Mosswort Bridge (play) | 2 of 2 cards |
 | `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Baxter Building; Hall of Oracles | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny) | — |
-| `pump` | +1/+0 until end of turn | target | Escape Tunnel; Hidden Hideout; Kessig Wolf Run; Plaza of Heroes; Rogue's Passage (+4) | Turtle Lair (pump) | — |
+| `pump` | +1/+0 until end of turn | target | Escape Tunnel; Hidden Hideout; Kessig Wolf Run; Plaza of Heroes; Rogue's Passage (+4) | Turtle Lair (pump), Deekah, Fractal Theorist (pump) | — |
 | `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Ash Barrens; Bountiful Landscape; Contaminated Landscape; Escape Tunnel; Evolving Wilds (+7) | Ash Barrens landcycling, Assassin's Trophy (ramp) | 7 of 12 cards |
 | `reanimate` | reanimate | target | Emeria, the Sky Ruin | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrow` | return that card to hand | target | Buried Ruin; Haven of the Spirit Dragon; Memorial to Folly | — | — |
 | `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | up-to choice | Boros Garrison | Boros Garrison (returnOwn) | — |
 | `sacOwn` | sacrifice 2 lands. Lotus Field: sacrifice this many of your permanents that match. | up-to choice | Lotus Field | Lotus Field (costSac) | 1 of 1 cards |
-| `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | scry / surveil | Lorehold Campus; Prismari Campus; Restless Spire; Temple of Abandon; Temple of Enlightenment (+5) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
+| `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | scry / surveil | Lorehold Campus; Prismari Campus; Quandrix Campus; Restless Spire; Temple of Abandon (+6) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
 | `shoreLeave` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). | target | Shore Leave Planet | — | — |
-| `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Fields of Strife; Spectacle Summit | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
+| `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Fields of Strife; Paradox Gardens; Spectacle Summit | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
 | `token` | make 1 1/1 Shapeshifter | — | Big Apple, 3 a.m.; Foundry of the Consuls; Kher Keep | Kher Keep (token) | 1 of 3 cards |
 | `topdeck` | put the target card on top of your library. Put the target creature card from your graveyard on top of your library. | target | Witch's Cottage | — | — |
 | `topFromGy` | put it on top of your library. Put the target card from your graveyard on top of your library. | target | Academy Ruins; Mystic Sanctuary | Mystic Sanctuary (topFromGy) | — |
@@ -122,11 +124,12 @@ You get these choices, but no phone test taps through them. Choosing a target is
 |---|---|---|---|---|---|
 | `hexproof` | Keyword ability; automatic. | — | Lotus Field | — | 1 of 1 cards |
 
-## 4. Every land (200)
+## 4. Every land (206)
 
 | Card | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|
 | Academy Ruins | `target`, `topFromGy` | — | — | — |
+| Alchemist's Refuge | `flashTurn` | — | Alchemist's Refuge (flashTurn) | — |
 | Arcane Sanctum | `entersTapped` | — | — | — |
 | Ash Barrens | `cycling`, `fromHand`, `ramp` | — | Ash Barrens landcycling | Yes |
 | Avengers Tower | `lookTake` | — | Avengers Tower (bottomOrder), Avengers Tower (take) | — |
@@ -223,7 +226,10 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Mystic Sanctuary | `entersTappedUnless`, `landTypes`, `etb` (trigger), `mayTarget` (trigger), `target`, `topFromGy` | — | Mystic Sanctuary (topFromGy) | — |
 | Nesting Grounds | `addMovedCounter`, `removeCounterFrom`, `target` | — | — | — |
 | Nomad Outpost | `entersTapped` | — | — | — |
+| Opal Palace | — | — | — | — |
+| Oran-Rief, the Vastwood | `countersEach`, `entersTapped` | — | — | — |
 | Overflowing Basin | — | — | — | — |
+| Paradox Gardens | `entersTapped`, `surveil` | — | — | — |
 | Path of Ancestry | `entersTapped` | — | — | — |
 | Perilous Landscape | `cycling`, `draw`, `fromHand`, `ramp`, `sacrifice` | — | — | Yes |
 | Phyrexia's Core | `gain`, `sacArtifacts` | — | — | — |
@@ -232,6 +238,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Port Town | `entersTappedUnless` | — | — | — |
 | Prairie Stream | `entersTappedUnless`, `landTypes` | — | — | — |
 | Prismari Campus | `entersTapped`, `scry` | — | — | — |
+| Quandrix Campus | `entersTapped`, `scry` | — | — | — |
 | Radiant Fountain | `gain`, `etb` (trigger) | — | — | — |
 | Radiant Grove | `entersTapped`, `landTypes` | — | — | — |
 | Radiant Summit | `entersTappedUnless`, `landTypes` | — | — | — |
@@ -310,6 +317,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Turbulent Springs | `entersTappedUnless`, `landTypes` | — | — | — |
 | Turbulent Steppe | `entersTappedUnless`, `landTypes` | — | — | — |
 | Turbulent Wetlands | `entersTappedUnless`, `landTypes` | — | — | — |
+| Turbulent Wilderness | `entersTappedUnless`, `landTypes` | — | — | — |
 | Turtle Lair | `pump`, `target` | — | Turtle Lair (pump) | — |
 | Umbral Expanse | `cycling`, `draw`, `entersTapped`, `fromHand`, `landTypes` | — | — | — |
 | Unclaimed Territory | `chooseType` | — | — | Yes |

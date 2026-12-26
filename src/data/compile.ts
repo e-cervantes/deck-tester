@@ -24,6 +24,7 @@ import {
   type TriggerOn,
 } from '../engine/types';
 import { realityEffect, realityLine } from './reality';
+import { quandrixEffect, quandrixLine } from './quandrix';
 import { tmntEffect, tmntLine } from './tmnt';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
 
@@ -688,7 +689,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? tmntEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1407,6 +1408,8 @@ function compileTwoFaced(raw: RawCard & { back: Face }): Compiled {
   if (layout === 'adventure') {
     const omen = /\bOmen\b/.test(raw.back.type_line ?? '');
     def.name = raw.name;
+    // Both faces list the card's colours; as a spell the second one has the colours of its own mana cost (202.2, 716.3a).
+    if (!back.cost.hybrid) back.colors = COLORS.filter((c) => (back.cost[c] ?? 0) > 0) as Color[];
     def.omen = { ...back, id: `${omen ? 'omen' : 'adventure'}:${back.name}`, omenFace: true, ...(omen ? {} : { adventure: true }) };
     def.text = joined(omen ? 'Omen' : 'Adventure');
   } else if (layout === 'prepare') {
@@ -1591,6 +1594,8 @@ export function compileCard(raw: RawCard): Compiled {
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
     if (tmntLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
+
+    if (quandrixLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
@@ -4733,6 +4738,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^multikicker \{2\}$/i.test(line)) {
+      def.kickX = true;
       // Multikicker {2} works as {X}{X}: X is the number of times it was kicked.
       def.xCost = true;
       def.xTimes = 2;
@@ -5563,6 +5569,8 @@ export function compileCard(raw: RawCard): Compiled {
           tap: false,
           loyalty: Number(m[1]),
           ...(parsed.target ? { target: parsed.target } : {}),
+          ...(parsed.targetFilter ? { targetFilter: parsed.targetFilter } : {}),
+          ...(parsed.extraTargets ? { extraTargets: parsed.extraTargets } : {}),
           effects: parsed.effects,
         });
         continue;
@@ -5881,7 +5889,7 @@ export function compileCard(raw: RawCard): Compiled {
     for (const a of activated.slice(mk.a, next?.a)) a.cond = { ...a.cond, charge: mk.n };
   });
   playerChoices(raw.name, raw.text ?? '', def, triggers, activated);
-  if (keywords.size) def.keywords = [...keywords];
+  if (keywords.size) def.keywords = [...new Set([...(def.keywords ?? []), ...keywords])];
   if (triggers.length) def.triggers = triggers;
   if (activated.length) def.activated = activated;
   if (parsedCost.approx) issues.push('hybrid or phyrexian mana approximated');
