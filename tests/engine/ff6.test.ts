@@ -43,7 +43,7 @@ function settle(s: GameState, pick?: (s: GameState) => number | undefined, aim?:
 function untilTurnOf(s: GameState, seat: number, skipCurrent = true): GameState {
   let left = skipCurrent;
   for (let n = 0; n < 2000; n++) {
-    if (s.active === seat && s.step === 'main1' && !left) return s;
+    if (s.active === seat && s.step === 'main1' && !s.window && !left) return s;
     if (s.active !== seat) left = false;
     const acts = legalActions(s);
     const a = acts.find((x) => x.type === 'PassPriority' || x.type === 'PassMain' || x.type === 'DoneAttacking' || x.type === 'DoneBlocking') ?? (acts[0] as Action);

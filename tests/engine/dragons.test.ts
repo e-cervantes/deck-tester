@@ -75,7 +75,8 @@ describe('Dragon payoffs', () => {
   });
   it('Firespitter Whelp and Lathliss compile', () => {
     const whelp = compiled('Firespitter Whelp', 'Flying\nWhenever you cast a noncreature or Dragon spell, ~ deals 1 damage to each opponent.', 'Creature — Dragon', 2, 2, '{3}{R}');
-    expect(whelp.triggers?.length).toBe(2);
+    // One trigger, so a noncreature Dragon spell deals 1 damage, not 2.
+    expect(whelp.triggers?.length).toBe(1);
     const lath = compiled('Lathliss', '{1}{R}: Dragons you control get +1/+0 until end of turn.', 'Creature — Dragon', 6, 6, '{4}{R}{R}');
     expect(lath.activated?.[0]?.effects[0]).toMatchObject({ k: 'pumpAll', power: 1, filter: { subtype: 'Dragon' } });
   });

@@ -68,7 +68,7 @@ async function primaryEnabled(page: Page) {
     '[data-testid=scry-top]', '[data-testid=search-options] button.primary',
     '[data-testid=target-choice] button.primary', '[data-testid=upto-done]:enabled',
     '[data-testid=mode-choice] button', '[data-testid=search-none]',
-    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]', '[data-testid=play-none]', '[data-testid=hold-none]', '[data-testid=pick-none]',
+    '[data-testid=ward-decline]', '[data-testid=endcombat-no]', '[data-testid=may-no]', '[data-testid=payx-decline]', '[data-testid=play-none]', '[data-testid=pick-none]',
     '[data-testid=name-done]:enabled', '[data-testid=name-options]:not(:has([aria-pressed=true])) [data-testid=name-option]',
     // Exact choices need ticks before Confirm enables. The adjacent picture only previews the card.
     '.sheet:has([data-testid=upto-done]:disabled) [data-testid=upto-options] [aria-pressed=false]:enabled',
@@ -234,7 +234,7 @@ describe('desktop table', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(161, 396, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(161, 360, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: /Promise of Loyalty/ });
@@ -265,7 +265,7 @@ describe('phone portrait UI', () => {
 
   for (const [seed, start, windows] of [
     [1, 32, [['end', 'End step', 33], ['upkeep', 'Upkeep', 34], ['draw', 'Draw step', 35]]],
-    [136, 577, [['attack', 'Attackers declared', 597], ['block', 'Blockers declared', 600]]],
+    [4, 727, [['attack', 'Attackers declared', 741], ['block', 'Blockers declared', 744]]],
   ] as const) {
     it(`honours mobile priority stops offline from ${windows[0][1]}`, async () => {
       const { ctx, page, errors } = await newContext({ viewport: { width: 360, height: 640 } });
@@ -443,7 +443,7 @@ describe('phone portrait UI', () => {
   });
 
   it('pays the Escalate tap cost after picking targets', async () => {
-    const { page, ctx, errors } = await openHandChoice(effectSave(3, 624, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
+    const { page, ctx, errors } = await openHandChoice(effectSave(3, 598, 'CounterBlitzFinalFantasyX_FIC'), 'Collective Effort');
     const options = page.getByTestId('mode-option');
     await options.nth(0).tap();
     await options.nth(1).tap();
@@ -457,7 +457,7 @@ describe('phone portrait UI', () => {
     await page.getByRole('button', { name: 'Close', exact: true }).tap({ timeout: 4000 });
     await page.locator('footer').getByRole('button', { name: 'Choose' }).tap({ timeout: 4000 });
     await page.getByTestId('escalate-tap').first().tap({ timeout: 4000 });
-    expect(await actionAt(page, 626)).toMatchObject({ type: 'TapChoice' });
+    expect(await actionAt(page, 600)).toMatchObject({ type: 'TapChoice' });
     expect(errors).toEqual([]);
     await ctx.close();
   });
@@ -779,9 +779,9 @@ describe('phone portrait UI', () => {
 
   it('Hardened Scales adds a counter to what Scholar of New Horizons enters with', async () => {
     // Counter Blitz in all four seats: our Hardened Scales is out and Scholar is in hand.
-    const { ctx, page, errors } = await openHandChoice(effectSave(104, 135, 'CounterBlitzFinalFantasyX_FIC'), 'Scholar of New Horizons');
+    const { ctx, page, errors } = await openHandChoice(effectSave(104, 119, 'CounterBlitzFinalFantasyX_FIC'), 'Scholar of New Horizons');
     await page.getByRole('button', { name: /^Cast/ }).first().tap({ timeout: 4000 });
-    expect(await actionAt(page, 135)).toMatchObject({ type: 'Cast', id: 31 });
+    expect(await actionAt(page, 119)).toMatchObject({ type: 'Cast', id: 31 });
     const scholar = page.locator('.my-half [data-name="Scholar of New Horizons"]');
     const pass = page.getByTestId('primary').filter({ hasText: 'Pass priority' });
     if (await pass.isVisible()) await pass.tap();
@@ -944,16 +944,16 @@ describe('phone portrait UI', () => {
     await page.addInitScript((save: string) => {
       localStorage.setItem('deck-tester:current-game', save);
       localStorage.setItem('deck-tester:images', 'off');
-    }, effectSave(1127, 997, 'CounterBlitzFinalFantasyX_FIC'));
+    }, effectSave(7, 845, 'CounterBlitzFinalFantasyX_FIC'));
     await page.goto(URL);
     await page.getByRole('button', { name: 'Continue', exact: true }).tap();
     const lane = page.locator('.my-half .crit');
     const cards = lane.locator('.battlefield');
     await cards.first().waitFor({ timeout: 5000 });
     expect(await cards.count()).toBe(7);
-    const shelinda = lane.locator('[data-name="Shelinda, Yevon Acolyte"]');
-    expect(await shelinda.locator('.bonus').innerText()).toBe('+2');
-    expect(await shelinda.locator('.pt').first().innerText()).toBe('4/4');
+    const tracker = lane.locator('[data-name="Tireless Tracker"]');
+    expect(await tracker.locator('.bonus').innerText()).toBe('+2');
+    expect(await tracker.locator('.pt').first().innerText()).toBe('5/4');
     for (const [width, height] of [[390, 780], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
       await page.screenshot({ path: `${SHOTS}/crowded-${width}.png` });
@@ -1317,7 +1317,7 @@ describe('phone portrait UI', () => {
     });
 
     it('hides the chosen card with hideaway, and only its player sees it in exile', async () => {
-      const g = await openSave(effectSave(6, 307, 'TramplesaurusRex_FDC'));
+      const g = await openSave(effectSave(6, 311, 'TramplesaurusRex_FDC'));
       await g.sheet(/Mosswort Bridge — choose 1/).waitFor();
       expect(await g.page.getByTestId('upto-option').count()).toBe(4);
       expect(await g.page.getByTestId('upto-done').isDisabled()).toBe(true);
@@ -1415,7 +1415,7 @@ describe('phone portrait UI', () => {
     });
 
     it("exiles the chosen second target of Angel of the Ruins", async () => {
-      const g = await openSave(effectSave(41, 727, 'RevivalTranceFinalFantasyVi_FIC'));
+      const g = await openSave(effectSave(41, 725, 'RevivalTranceFinalFantasyVi_FIC'));
       await g.sheet(/Angel of the Ruins — choose up to 1/).waitFor();
       await g.tick('Talisman of Conviction');
       await g.page.getByTestId('upto-done').tap();
@@ -1424,7 +1424,7 @@ describe('phone portrait UI', () => {
     });
 
     it('divides the damage of Monstrous Onslaught', async () => {
-      const g = await openSave(effectSave(37, 521, 'TramplesaurusRex_FDC'));
+      const g = await openSave(effectSave(37, 523, 'TramplesaurusRex_FDC'));
       await g.sheet(/Monstrous Onslaught — divide 12 damage/).waitFor();
       // Only opponents' creatures name their player beside the size.
       const row = (name: string) => g.page.locator('[data-testid=divide-options] .holdrow').filter({ hasText: name }).filter({ hasText: '·' }).getByTestId('divide-plus');
@@ -1505,7 +1505,7 @@ describe('phone portrait UI', () => {
     });
 
     it("sets Pavel Chekov's draws", async () => {
-      const g = await openSave(effectSave(23, 315, 'LandingParty_TRC'));
+      const g = await openSave(effectSave(32, 337, 'LandingParty_TRC'));
       await g.sheet(/Pavel Chekov/).waitFor();
       await g.page.getByTestId('name-option').filter({ hasText: 'Reveal until a nonland card' }).tap();
       await g.page.getByTestId('name-done').tap();

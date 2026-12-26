@@ -312,11 +312,6 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       await page.getByTestId('pick-options').locator('button.primary').last().tap();
       return { type: 'PickTarget', id: a.id };
     }
-    case 'HoldChoice': {
-      const a = of('HoldChoice').filter((x) => x.id !== undefined).at(-1)!;
-      await page.getByTestId('hold-options').locator('button.primary').last().tap();
-      return { type: 'HoldChoice', id: a.id };
-    }
     case 'SearchChoice': {
       const a = of('SearchChoice').filter((x) => x.name !== undefined).at(-1)!;
       await page.getByTestId('search-options').locator('button.primary').filter({ hasText: a.name }).first().tap();
@@ -370,7 +365,7 @@ describe('phone: other choices the player makes', () => {
       await g.done();
 
       // Not doing it, where the rules allow that.
-      const no = ({ ChooseTarget: ['decline-target', { type: 'DeclineTarget' }], PickTarget: ['pick-none', { type: 'PickTarget' }], Discard: ['decline-discard', { type: 'DeclineDiscard' }], HoldChoice: ['hold-none', { type: 'HoldChoice' }], SearchChoice: ['search-none', { type: 'SearchChoice' }] } as Record<string, [string, Record<string, unknown>]>)[c.want.type as string];
+      const no = ({ ChooseTarget: ['decline-target', { type: 'DeclineTarget' }], PickTarget: ['pick-none', { type: 'PickTarget' }], Discard: ['decline-discard', { type: 'DeclineDiscard' }], SearchChoice: ['search-none', { type: 'SearchChoice' }] } as Record<string, [string, Record<string, unknown>]>)[c.want.type as string];
       if (c.no && no) {
         const n = await open(save);
         await n.page.getByTestId(no[0]).tap();

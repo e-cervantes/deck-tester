@@ -957,3 +957,17 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Choices asked:** see "Goals added in v0.91.0" in `docs/MECHANICS.md`.
 - **Bots** level up, save up counters on Geometric Nexus, use the largest useful X, and answer a good creature spell with Theoretical Duplication.
 - Tests: `tests/engine/quantumquandrix.test.ts` (46) and 31 cases in `tests/e2e/choice-cases.ts`. Three older phone cases whose games changed moved to new seeds.
+
+## Round 76 – Card text audit and fixes (v0.92.0)
+
+- All 1,571 cards of the 28 decks at 100% were compared with their official text and rulings. 111 differed, and all are fixed. The summary is `docs/card-audit.md`. Checked against the Comprehensive Rules of 6 November 2026.
+- **Targets are chosen on the stack (601.2c, 603.3d).** "Up to N target ...", second targets, one target for each opponent and the like used to be asked on resolution. Now `askAims` asks the effect's own question as the spell or ability goes on the stack (`PendingUpTo.aim`) and keeps the answer in `StackItem.aimed`. On resolution the question answers itself with the targets that are still legal (608.2b). Ward sees each of them, copies keep them or get new ones (707.10c), and the stack in the app shows them. The kinds are in `AIMS` (game.ts).
+- **"When you do" and "when that creature dies" (603.12, 603.7):** Yuna's Whistle, Espers to Magicite, Heroic Sacrifice and The Thing put a second ability on the stack, with its own targets.
+- **Damage, not life loss (120.3):** `lose.dealt`, set by the compiler for every "deals N damage to each opponent" or "to you".
+- **Order of the text (608.2c):** removal comes before the token, Treasures or search it gives, and those go to who controlled the permanent (`StackItem.theirs`).
+- **As it enters, not after (614.12):** riot (goal `riot`, `def.riot`) and Sin's counters (`def.entersDrain`) are part of entering.
+- **Station marks (722.2):** bonuses such as Borg Scout Sphere's wait for their number of charge counters, and S.S. Botany Bay and U.S.S. Defiant become creatures at 8.
+- **Chosen on resolution:** the type for Kindred Dominance and the colour for Borg Incursion (`chooseNow`), and which counter moves (goal `moveKind`: Nesting Grounds, Rikku, Resourceful Defense).
+- The rest are single cards: see the tests' names.
+- `HoldChoice` and `GameState.holdAsks` are gone: Grasp of Fate asks like every other "for each opponent" target.
+- Tests: `tests/engine/card-audit.test.ts` (77).

@@ -201,21 +201,20 @@ describe('player choices', () => {
     const grasp = give(s, 0, card('Grasp of Fate'), 'hand');
     giveLands(s, 0, ['W', 'W', 'W']);
     s = act(s, find(s, (x) => x.type === 'Cast' && x.id === grasp));
-    while (!s.holdAsks.length) s = act(s, { type: 'PassPriority' });
-    // Seat 2 has only a land, so it is not asked about.
-    expect(s.holdAsks.map((h) => h.from)).toEqual([1, 3]);
-    expect(s.decider).toBe(0);
+    // One target of each opponent, chosen as the trigger goes on the stack (603.3d). Seat 2 has only a land, so it is not asked about.
+    while (!s.upToAsks.length) s = act(s, { type: 'PassPriority' });
+    expect(s.stack).toHaveLength(1);
+    expect(s.upToAsks.map((a) => a.zoneOf)).toEqual([1, 3]);
     expect(legalActions(s)).toHaveLength(3);
-    expect(legalActions(s)).toContainEqual({ type: 'HoldChoice', id: stone });
-    expect(legalActions(s).at(-1)).toEqual({ type: 'HoldChoice' });
-    s = act(s, { type: 'HoldChoice', id: stone });
+    s = act(s, { type: 'UpToChoice', id: stone });
+    // "Up to one": nothing of seat 3's.
+    s = act(s, { type: 'UpToChoice' });
+    expect(s.players[1]!.battlefield).toContain(stone);
+    s = resolveAll(s);
     expect(s.players[1]!.exile).toContain(stone);
     expect(s.objects[stone]!.heldBy).toBe(grasp);
     expect(s.players[1]!.battlefield).toContain(bear);
-    // "Up to one": nothing of seat 3's.
-    s = act(s, { type: 'HoldChoice' });
     expect(s.players[3]!.battlefield).toContain(ring);
-    expect(s.holdAsks).toEqual([]);
   });
 
   it('Sephara: the caster chooses which four flyers to tap', () => {

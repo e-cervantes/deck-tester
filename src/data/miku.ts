@@ -103,7 +103,7 @@ export function mikuLine(line: string, out: LineOut): boolean {
     (def.anthems ??= []).push({ power: 0, toughness: 0, other: true, keywords: ['hexproof'] });
   } else if (/^Whenever you tap a land for mana, add one mana of any type that land produced$/.test(l)) def.landManaBonus = 1;
   else if (/^Whenever an opponent taps a land for mana, that land doesn't untap during its controller's next untap step$/.test(l)) def.landLock = true;
-  else if (/^(?:Ferocious — )?\{T\}: Add \{G\}\{G\}\{G\}\{G\}\. Activate only if you control a creature with power 4 or greater$/.test(l)) out.setMana({ colors: ['G'], amount: 1, bonusIf: { power: 4, amount: 4 } });
+  else if (/^(?:Ferocious — )?\{T\}: Add (?:\{G\}){2,4}\. Activate only if you control a creature with power 4 or greater$/.test(l)) out.setMana({ colors: ['G'], amount: 1, bonusIf: { power: 4, amount: l.split('{G}').length - 1 } });
   else if (/^\{T\}, Tap an untapped creature you control: Add one mana of any color$/.test(l)) activated.push({ tap: true, tapFilter: { n: 1, filter: CREATURE }, effects: [{ k: 'poolAny', n: 1 }] });
   else if (/^I, II — Until your next turn, creatures you control gain "\{T\}: Add one mana of any color\."$/.test(l)) {
     const ch: Ability = { effects: [{ k: 'lendMana' }] };

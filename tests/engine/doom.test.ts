@@ -176,7 +176,9 @@ describe('Doom Prevails, batch 1', () => {
     const v = give(s, 0, villain('Villain', 2, 2), 'battlefield');
     const ogre = give(s, 1, creature('Ogre', 3, 3, { typeLine: 'Creature — Ogre' }), 'battlefield');
     const kd = give(s, 0, card('Kindred Dominance'), 'hand');
-    s = resolveAll(castIt(s, (a) => a.id === kd && a.choose === 'Villain'));
+    s = castIt(s, (a) => a.id === kd);
+    while (!s.upToAsks.length) s = act(s, { type: 'PassPriority' }); // chosen as it resolves
+    s = resolveAll(act(s, { type: 'UpToChoice', x: s.upToAsks[0]!.names!.indexOf('Villain') }));
     expect(s.players[0]!.battlefield).toContain(v);
     expect(s.players[1]!.graveyard).toContain(ogre);
   });

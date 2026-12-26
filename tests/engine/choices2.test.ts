@@ -730,9 +730,9 @@ describe('picks the engine used to make', () => {
   it('Stonespeaker Crystal: any players', () => {
     let s = blankGame();
     const g = [0, 1, 2].map((seat) => give(s, seat, creature('G', 1, 1), 'graveyard'));
-    s = eff(s, { k: 'exileOppGraveyards' });
-    expect(ids(s).sort()).toEqual([-1, -2, -3].sort());
-    s = none(pick(s, -3));
+    s = eff(s, { k: 'exileOppGraveyards', target: true });
+    expect(ids(s).sort()).toEqual([-1, -2, -3, -4].sort());
+    s = drain(none(pick(s, -3)));
     expect(s.players[2]!.graveyard).toEqual([]);
     expect(s.players[1]!.graveyard).toEqual([g[1]]);
   });
@@ -920,7 +920,7 @@ describe('picks the engine used to make', () => {
     const gear = ['Colossus Hammer', "Hero's Blade", 'Mask of Memory'].map((n) => give(s, 0, card(n), 'graveyard'));
     s = castIt(s, give(s, 0, free('Unfinished Business')), at(dead));
     expect(ask(s)).toMatchObject({ goal: 'reattach', max: 2 });
-    s = pick(s, gear[1]!, gear[2]!);
+    s = drain(pick(s, gear[1]!, gear[2]!));
     expect(gear.map((id) => s.objects[id]!.attachedTo)).toEqual([undefined, dead, dead]);
   });
 

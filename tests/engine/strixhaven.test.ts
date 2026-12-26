@@ -439,6 +439,8 @@ describe('Lorehold Legacies: other artifact cards', () => {
     s = choose(s, art);
     s = choose(s, undefined);
     s = choose(s, sor);
+    expect(s.stack).toHaveLength(1); // targets, chosen as it is cast (601.2c)
+    s = resolveAll(s);
     expect(s.players[0]!.hand).toEqual(expect.arrayContaining([art, sor]));
     expect(s.players[0]!.graveyard).toContain(ins);
     expect(s.players[0]!.exile).toContain(h);

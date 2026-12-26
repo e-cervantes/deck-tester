@@ -113,7 +113,6 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   convoke: 'Convoke: choose the creatures to tap for this spell.',
   improvise: 'Improvise: choose the artifacts to tap for this spell.',
   bottomOrder: 'These cards go to the bottom of your library. Choose them in the order you want: the first one ends lowest. Choose none to leave them as they are.',
-  passCounters: 'Put its counters on up to one creature you control.',
   plusCost: 'Cost: choose the creature to remove a +1/+1 counter from.',
   proliferate: 'Proliferate: each permanent or player you choose gets another counter of each kind already there.',
   double: 'Double the number of each kind of counter on the permanents you choose.',
@@ -245,7 +244,8 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'voteTime': return 'For each past vote the caster mills a card, and each of their opponents takes damage equal to its mana value. For each present vote the caster exiles their top card and may play it.';
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
-    case 'chosen': return 'Choose for this permanent as it enters.';
+    case 'riot': return 'It enters with your choice of a +1/+1 counter or haste.';
+    case 'chosen': return subject ? `Choose as ${subject} resolves.` : 'Choose for this permanent as it enters.';
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
     case 'hypothesis': return 'You may put a +1/+1 counter on a creature. After that you choose odd or even, and each creature with such power returns to its owner\'s hand.';
@@ -264,6 +264,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'stormsinger': return 'Choose what the copy of this token attacks.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';
     case 'counterKind': return 'Choose the kind of counter to remove.';
+    case 'moveKind': return 'Choose the kind of counter to move.';
     case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';
     case 'triggerOrder': return 'These abilities of yours triggered at the same time. Choose the order in which they resolve.';

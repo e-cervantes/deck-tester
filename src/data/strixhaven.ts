@@ -63,7 +63,7 @@ export function strixhavenLine(line: string, out: LineOut): boolean {
 
   // Demonstrate
   else if (isSpell && /^Demonstrate$/.test(l)) triggers.push({ on: 'cast', castSelf: true, effects: [{ k: 'demonstrate', may: true }] });
-  else if (isSpell && /^Destroy target nonland permanent\. Its controller creates two Treasure tokens$/.test(l)) spell([{ k: 'treasure', n: 2, who: 'targetOwner' }, { k: 'destroy' }], 'permanent', { notType: 'land' });
+  else if (isSpell && /^Destroy target nonland permanent\. Its controller creates two Treasure tokens$/.test(l)) spell([{ k: 'destroy' }, { k: 'treasure', n: 2, who: 'targetOwner' }], 'permanent', { notType: 'land' });
 
   // Lorehold Legacies
   else if (/^\{1\}, Sacrifice an artifact: Target creature you control gets \+2\/\+0 until end of turn$/.test(l)) activated.push({ tap: false, mana: cost(1), sacCreature: { filter: ARTIFACT, other: false, permanent: true }, target: 'ownCreature', effects: [{ k: 'pump', power: 2, toughness: 0 }] });
@@ -203,7 +203,7 @@ export function strixhavenLine(line: string, out: LineOut): boolean {
   else if (isLand && /^\{T\}: Put a \+1\/\+1 counter on target creature\. Activate only as a sorcery and only if you've cast an instant or sorcery spell this turn$/.test(l)) activated.push({ tap: true, sorcery: true, cond: { instantCast: true }, target: 'creature', effects: [{ k: 'counters', n: 1 }] });
   else if (isLand && /^\{U\}\{R\}: Until end of turn, ~ becomes a 2\/1 blue and red Elemental creature with "During your turn, (?:~|this creature) has first strike\." It's still a land$/.test(l)) activated.push({ tap: false, mana: cost(0, { U: 1, R: 1 }), effects: [{ k: 'animate', power: 2, toughness: 1, types: ['Elemental'], colors: ['U', 'R'], keywords: [], yourTurnKeywords: ['firstStrike'] }] });
   else if (isSpell && /^Return six target nonland permanents to their owners' hands$/.test(l)) def.spell = { target: 'permanent', targetFilter: { notType: 'land' }, effects: onEach(5, { k: 'bounce' }), extraTargets: more(5, { target: 'permanent', targetFilter: { notType: 'land' }, kind: 'target nonland permanent', friendly: false }) };
-  else if (isSpell && /^Exile target artifact or creature\. Its controller creates a 4\/4 blue and red Elemental creature token$/.test(l)) spell([{ k: 'tokenForTarget', name: 'Elemental', power: 4, toughness: 4, colors: ['U', 'R'] }, { k: 'exile' }], 'permanent', { or: [ARTIFACT, { type: 'creature' }] });
+  else if (isSpell && /^Exile target artifact or creature\. Its controller creates a 4\/4 blue and red Elemental creature token$/.test(l)) spell([{ k: 'exile' }, { k: 'tokenForTarget', name: 'Elemental', power: 4, toughness: 4, colors: ['U', 'R'] }], 'permanent', { or: [ARTIFACT, { type: 'creature' }] });
   else if (/^~ gets \+1\/\+0 for each artifact you control$/.test(l)) (def.anthems ??= []).push({ power: 1, toughness: 0, self: true, perCount: { of: 'permanents', filter: ARTIFACT } });
   else if (isSpell && /^Retrace$/.test(l)) def.retrace = true;
   else if (isSpell && /^~ deals X damage to each creature and planeswalker your opponents control, where X is the number of spells you've cast this turn$/.test(l)) spell([{ k: 'torrent' }]);

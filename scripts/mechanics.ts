@@ -127,7 +127,6 @@ const ASK: Record<string, string> = {
   sacrifices: "sacrifice choice",
   searchAsks: "library search",
   scryAsks: "scry / surveil",
-  holdAsks: "hold choice",
 };
 const pushes = (body: string) =>
   new Set(Object.keys(ASK).filter((q) => body.includes(`${q}.push(`)));
