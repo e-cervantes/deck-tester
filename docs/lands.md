@@ -13,10 +13,10 @@ Every unique mechanic on the 243 lands of the fully supported precons, who makes
 | … with a seeded phone test | 14 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 35 |
-| Cards reached by the soaks | 37 |
+| Cards reached by the soaks | 40 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.96.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506, 25, 54, 83, 311, 322, 333, 344, 355, 112, 141, 170, 199, 228, 257 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.97.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506, 25, 54, 83, 311, 322, 333, 344, 355, 112, 141, 170, 199, 228, 257, 286, 315, 373, 401, 412, 423, 434, 445 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -39,11 +39,11 @@ None.
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `chooseNot` | `chooseType: 'color'`: any colour but this one. | — | Thriving Grove; Thriving Isle; Thriving Moor | Thriving Grove (chosen), Thriving Isle (chosen), Thriving Moor (chosen), Big Apple, 3 a.m. (chosen) | 2 of 3 cards |
-| `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Big Apple, 3 a.m.; Secluded Courtyard; Temple of the Dragon Queen; Thriving Grove; Thriving Isle (+2) | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 5 of 7 cards |
+| `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Big Apple, 3 a.m.; Secluded Courtyard; Temple of the Dragon Queen; Thriving Grove; Thriving Isle (+2) | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 6 of 7 cards |
 | `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | — | Tendo Ice Bridge | — | — |
-| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Big Apple, 3 a.m.; Blossoming Sands; Bojuka Bog (+82) | — | 20 of 87 cards |
+| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Big Apple, 3 a.m.; Blossoming Sands; Bojuka Bog (+82) | — | 22 of 87 cards |
 | `entersTappedOver` | Enters tapped unless its controller controls this many other lands or fewer (fast lands). | — | Razorverge Thicket | — | — |
-| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+45) | Temple of the Dragon Queen (revealLand) | 5 of 50 cards |
+| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+45) | Temple of the Dragon Queen (revealLand) | 6 of 50 cards |
 | `entersWith` | Enters with this many counters. | — | Llanowar Reborn | named counters | 1 of 1 cards |
 | `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+38) | — | 5 of 43 cards |
 | `noMaxHand` | You have no maximum hand size. | — | Reliquary Tower | — | — |
@@ -68,7 +68,7 @@ None.
 | `demolish` | destroy a nonbasic land; both players may fetch a basic. Demolition Field: destroy the target land; its controller may search for a basic land, then you may. | target | Demolition Field | Demolition Field (demolish) | — |
 | `destroy` | destroy | target | Tectonic Edge | White Orchid Phantom (destroy), Kinetic Ooze (destroy), Trygon Predator (destroy), Krosan Grip (splitSecond), Ugin, the Ineffable (destroy), Tectonic Edge (destroy) | — |
 | `discard` | discard 2 | — | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
-| `draw` | Draw cards. | — | Barren Moor; Baxter Building; Blighted Cataract; Bonders' Enclave; Bountiful Landscape (+26) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw), Garruk, Primal Hunter (draw), Endbringer (draw) | 14 of 31 cards |
+| `draw` | Draw cards. | — | Barren Moor; Baxter Building; Blighted Cataract; Bonders' Enclave; Bountiful Landscape (+26) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw), Garruk, Primal Hunter (draw), Endbringer (draw) | 15 of 31 cards |
 | `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | — | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
 | `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | 1 of 1 cards |
 | `exileGraveyard` | exile target player's graveyard | target | Bojuka Bog | — | — |
@@ -88,7 +88,7 @@ None.
 | `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | — | Ash Barrens; Blighted Woodland; Bountiful Landscape; Contaminated Landscape; Escape Tunnel (+10) | Ash Barrens landcycling, Assassin's Trophy (ramp), Quandrix Cultivator (ramp) | 9 of 15 cards |
 | `reanimate` | reanimate | target | Emeria, the Sky Ruin | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrow` | return that card to hand | target | Buried Ruin; Haven of the Spirit Dragon; Memorial to Folly | Artisan of Kozilek (regrow), Spawnbed Protector (regrow) | — |
-| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | — | Boros Garrison; Izzet Boilerworks; Selesnya Sanctuary; Simic Growth Chamber | Boros Garrison (returnOwn) | 2 of 4 cards |
+| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | — | Boros Garrison; Izzet Boilerworks; Selesnya Sanctuary; Simic Growth Chamber | Boros Garrison (returnOwn) | 3 of 4 cards |
 | `sacOwn` | sacrifice 2 lands. Lotus Field: sacrifice this many of your permanents that match. | — | Lotus Field | Lotus Field (costSac) | 1 of 1 cards |
 | `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | — | Lorehold Campus; Prismari Campus; Quandrix Campus; Restless Spire; Temple of Abandon (+8) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
 | `shoreLeave` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). | target | Shore Leave Planet | — | — |
@@ -106,7 +106,7 @@ None.
 | `anyEtb` (trigger) | Any creature enters, whoever controls it. | — | Llanowar Reborn | — | 1 of 1 cards |
 | `attacks` (trigger) | When it attacks. | — | Restless Anchorage; Restless Prairie; Restless Spire | Flameblast Dragon's X, Myr Battlesphere | 1 of 3 cards |
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Seraph Sanctuary | — | — |
-| `etb` (trigger) | When it enters. | — | Blossoming Sands; Bojuka Bog; Boros Garrison; Brokers Hideout; Earth, Sector 001 (+24) | Misleading Signpost | 5 of 29 cards |
+| `etb` (trigger) | When it enters. | — | Blossoming Sands; Bojuka Bog; Boros Garrison; Brokers Hideout; Earth, Sector 001 (+24) | Misleading Signpost | 6 of 29 cards |
 | `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Llanowar Reborn | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo), Niv-Mizzet, Ghost Counsel (mayDo), Ancient Cornucopia (mayDo), Nykthos Paragon (mayDo), Suture Priest (mayDo), Swarm Intelligence (mayDo), Living Lore (mayDo), Plaxcaster Frogling (mayDo), Llanowar Reborn (mayDo), Terastodon (mayDo), Champion of Wits (mayDo), Kozilek's Return (mayDo) | 1 of 1 cards |
 | `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Emeria, the Sky Ruin; Mystic Sanctuary; Witch's Cottage | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy), Muddle, the Ever-Changing (mirrorMyriad), Mystic Sanctuary (topFromGy), Renegade Bull (exileCopyCast), Diluvian Primordial (perOpp), Trygon Predator (destroy) | — |
 | `selfTapped` (trigger) | The source becomes tapped (Lieutenant Sulu). | — | City of Brass | — | — |
@@ -118,9 +118,9 @@ None.
 |---|---|---|---|---|---|
 | `cond` (ability) | Only while this holds. | — | Baxter Building; Bonders' Enclave; Hall of Oracles; Mistveil Plains; Mosswort Bridge (+3) | — | 2 of 8 cards |
 | `xCost` (ability) | {X} in the cost: the activator chooses X. | X on the ability | Kessig Wolf Run; Lazotep Quarry | Kessig Wolf Run (xCost), Steel Hellkite (xCost), Shark Typhoon (xCost), Lazotep Quarry (xTargetMv), Hydra Broodmaster (xCost), Arashi, the Sky Asunder (xCost), Arashi, the Sky Asunder (fromHand) | — |
-| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+19) | Ash Barrens landcycling, Shark Typhoon (xCost) | 15 of 24 cards |
+| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+19) | Ash Barrens landcycling, Shark Typhoon (xCost) | 16 of 24 cards |
 | `exileSelf` | Cost: exile the source from your graveyard. | — | Plaza of Heroes | — | — |
-| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+19) | Magma Opus (fromHand), Rousing Refrain (suspend), Arashi, the Sky Asunder (fromHand) | 15 of 24 cards |
+| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+19) | Magma Opus (fromHand), Rousing Refrain (suspend), Arashi, the Sky Asunder (fromHand) | 16 of 24 cards |
 | `payLifeIdentity` | Cost: pay life equal to the number of colours in your commander's identity. | — | War Room | — | — |
 | `removeChargeX` | Remove any number of charge counters: X is how many (Mage-Ring Network). | how many counters to remove, on the ability | Mage-Ring Network | Mage-Ring Network (removeChargeX) | — |
 | `removeCounterFrom` | Cost: remove a counter from a permanent you control (nonland ones only, or any). | permanent to take the counter from, then its kind | Nesting Grounds | O'aka, Traveling Merchant (counterKind) | — |
@@ -182,7 +182,7 @@ None.
 | Crumbling Necropolis | `entersTapped` | — | — | — |
 | Darkwater Catacombs | — | — | — | — |
 | Demolition Field | `demolish`, `sacrifice`, `target` | — | Demolition Field (demolish) | — |
-| Desert of the Fervent | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | — |
+| Desert of the Fervent | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | Yes |
 | Desert of the Mindful | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | Yes |
 | Desolate Lighthouse | `discard`, `draw` | — | — | — |
 | Desolate Mire | — | — | — | — |
@@ -230,7 +230,7 @@ None.
 | Irrigated Farmland | `cycling`, `draw`, `entersTapped`, `fromHand`, `landTypes` | — | — | — |
 | Island | `landTypes` | — | — | — |
 | Isolated Chapel | `entersTappedUnless` | — | — | — |
-| Izzet Boilerworks | `entersTapped`, `returnOwn`, `etb` (trigger) | — | — | — |
+| Izzet Boilerworks | `entersTapped`, `returnOwn`, `etb` (trigger) | — | — | Yes |
 | Jungle Shrine | `entersTapped` | — | — | — |
 | Karplusan Forest | — | — | — | — |
 | Kazandu Refuge | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
@@ -346,7 +346,7 @@ None.
 | Temple of Mystery | `entersTapped`, `scry`, `etb` (trigger) | — | — | — |
 | Temple of Plenty | `entersTapped`, `scry`, `etb` (trigger) | — | — | — |
 | Temple of Silence | `entersTapped`, `scry`, `etb` (trigger) | — | — | — |
-| Temple of the Dragon Queen | `chooseType`, `entersTappedUnless` | — | Temple of the Dragon Queen (revealLand), Temple of the Dragon Queen (chosen) | — |
+| Temple of the Dragon Queen | `chooseType`, `entersTappedUnless` | — | Temple of the Dragon Queen (revealLand), Temple of the Dragon Queen (chosen) | Yes |
 | Temple of the False God | — | — | — | — |
 | Temple of Triumph | `entersTapped`, `scry`, `etb` (trigger) | — | — | — |
 | Tendo Ice Bridge | `entersCharge` | — | — | — |

@@ -37,6 +37,7 @@
     mustAttackNow,
     manaActions,
     xActions,
+    usefulZeroCasts,
     undoActions,
     replayGame,
     type Action,
@@ -121,6 +122,8 @@
   const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
   /** Smaller values of X for my X spells (legal lists only the largest). */
+  /** Cards castable now with X = 0 or unkicked only: marked as playable too. */
+  const zeroIds = $derived(replay || gs.status !== 'playing' ? [] : usefulZeroCasts(gs, HUMAN).map((a) => (a.type === 'Cast' ? a.id : -1)));
   const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
   /** Double-faced card whose other face the card sheet shows. */
   let otherFace = $state<number | null>(null);
@@ -552,7 +555,7 @@
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
         const paidWord = o.def.paidTimes ? (o.def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate') : '';
-        const x = a.x === undefined ? '' : paidWord ? (a.x ? ` · ${paidWord} paid ${a.x === 1 ? 'once' : `${a.x} times`}` : ` · without ${paidWord}`) : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : o.def.strive ? ` · ${a.x} target${a.x === 1 ? '' : 's'}` : ` X=${a.x}`;
+        const x = a.x === undefined ? '' : paidWord ? (a.x ? ` · ${paidWord} paid ${a.x === 1 ? 'once' : `${a.x} times`}` : ` · without ${paidWord}`) : o.def.kickX ? (a.x ? ` · Kick ${a.x === 1 ? 'once' : `${a.x} times`}` : ' · without kicking') : o.def.strive ? ` · ${a.x} target${a.x === 1 ? '' : 's'}` : ` X=${a.x}`;
         const face = a.omen && o.def.omen?.split ? o.def.omen : a.back && o.def.back ? o.def.back : o.def;
         const modeAb = a.mode !== undefined ? modeOptions(face.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
@@ -1077,7 +1080,7 @@
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
-      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', desktop ? '' : atk?.pw ?? '-', blk?.attacker ?? '-'].join('|');
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.loyalty, o.loyaltyUsed, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', desktop ? '' : atk?.pw ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
       if (hit) {
         hit.n++;
@@ -1315,7 +1318,7 @@
       {#if desktop}{@render tiles(b.lands, 'sm')}{/if}
       {@render tiles(b.support, mine ? 'sm' : 'xs')}
       {#each b.foretold as o (o.id)}
-        {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
+        {@const can = mine && (legal.some((a) => a.type === 'Cast' && a.id === o.id) || zeroIds.includes(o.id))}
         <span class="foretold" class:can data-testid={`${prefix}-foretold`}>
           <CardTile fullCard={!desktop} def={mine ? o.def : FACE_DOWN} size={mine ? 'sm' : 'xs'} {showImages} onclick={() => { if (mine) tapCard(o.id); }} />
           <span class="foretag">Foretold</span>
@@ -1338,7 +1341,7 @@
     {#if b.command.length}
       <div class="cmdzone" aria-label="Command zone" data-testid={`${prefix}-command`}>
         {#each b.command as o (o.id)}
-          {@const can = mine && legal.some((a) => a.type === 'Cast' && a.id === o.id)}
+          {@const can = mine && (legal.some((a) => a.type === 'Cast' && a.id === o.id) || zeroIds.includes(o.id))}
           <span class="cmdslot" class:can>
             <CardTile def={o.def} size="xs" commander {showImages} onclick={() => tapCard(o.id)} />
             {#if o.castCount}<span class="tax">+{2 * o.castCount}</span>{/if}
@@ -1544,7 +1547,7 @@
     {/if}
     <div class="hand" data-testid="hand" {@attach node => inspectTouch(node, inspect, desktop ? undefined : gesture)} style:--gaps={Math.max(1, me.hand.length - 1)}>
       {#each me.hand as id, i (id)}
-        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu' || (!desktop && a.type === 'Activate')) && a.id === id)}
+        {@const can = legal.some((a) => (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Discard' || a.type === 'Ninjutsu' || (!desktop && a.type === 'Activate')) && a.id === id) || zeroIds.includes(id)}
         {const offset = $derived(handOffset(i, me.hand.length))}
         <span class="slot" class:can class:inspecting={peekId === id} style:--angle={offset.angle + 'deg'} style:--drop={offset.drop + 'px'} data-peek={id} data-hid={id}><CardTile def={obj(id).def} size="md" {showImages} onclick={() => tapHand(id)} /></span>
       {/each}
@@ -2084,7 +2087,8 @@
   {@const o = sheetCard}
   {@const allOpts = optionsFor(o.id)}
   {@const xMax = o.def.spell?.mvX ? 0 : Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
-  {@const xNow = Math.min(xChoice ?? xMax, xMax)}
+  {@const xMin = Math.min(xMax, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : xMax)))}
+  {@const xNow = Math.max(xMin, Math.min(xChoice ?? xMax, xMax))}
   {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow && !o.def.spell?.mvX))}
   {@const other = o.frontDef ?? o.def.back}
   {@const shown = other && otherFace === o.id ? other : o.def}
@@ -2231,10 +2235,10 @@
         {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>{h.imprintedOn === o.id ? 'Exiled with it' : 'Exiled until it leaves'}: {h.def.name} ›</button>{/each}
       </div>
     {/if}
-    {#if xMax > 1 || (o.def.paidTimes && xMax > 0)}
+    {#if xMax > xMin}
       <div class="xpick" data-testid="x-pick">
-        <span>{o.def.paidTimes ? `${o.def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate'} (${costText(o.def.paidTimes.cost)} each)` : o.def.xTimes === 2 ? 'Kicks (2 each)' : o.def.strive ? 'Targets' : 'X ='}</span>
-        <button aria-label="Lower X" disabled={xNow <= (o.def.paidTimes ? 0 : 1)} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
+        <span>{o.def.paidTimes ? `${o.def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate'} (${costText(o.def.paidTimes.cost)} each)` : o.def.kickX ? 'Kicks (2 each)' : o.def.strive ? 'Targets' : 'X ='}</span>
+        <button aria-label="Lower X" disabled={xNow <= xMin} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
         <b data-testid="x-value">{xNow}</b>
         <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
         <span class="dim small">up to {xMax}</span>

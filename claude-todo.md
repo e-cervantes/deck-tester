@@ -28,7 +28,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 11. ~~Level 3 lookahead bots.~~ Done in v0.73.0.
 12. ~~Transform and modal double-faced cards.~~ Done in v0.78.0 (`docs/PLAN.md` Round 61). Still flagged: meld, day and night, Rooms, prepare, and faces whose own text is not built.
 13. ~~General adventures (only the three adventure cards in the omen table work).~~ Done in v0.78.0, with split cards, aftermath and fuse.
-14. Raising coverage of the other precons. After v0.96.0: 2,365 of 6,586 cards are finished, 29 decks are 100% (Quantum Quandrix was added in v0.91.0, Eldrazi Incursion in v0.96.0), and the 149 decks below 100% have 34-72% of their different nonbasic cards (median 49%). Reality Fracture is complete: its one Commander deck, Multiverse Reforged, was finished in v0.83.0. Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit, Prismari Artistry, Prismari Performance, Quandrix Unlimited and Quantum Quandrix are done; cards left in the others: Witherbloom Witchcraft 40, Silverquill Statement 43, Witherbloom Pestilence 43, Silverquill Influence 50. `docs/PLAN.md` Rounds 61, 63–65, 72, 74, 75 and 80. Of Modern Horizons 3, only Eldrazi Incursion is done.
+14. Raising coverage of the other precons. After v0.97.0: 2,365 of 6,586 cards are finished, 29 decks are 100% (Quantum Quandrix was added in v0.91.0, Eldrazi Incursion in v0.97.0), and the 149 decks below 100% have 34-72% of their different nonbasic cards (median 49%). Reality Fracture is complete: its one Commander deck, Multiverse Reforged, was finished in v0.83.0. Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit, Prismari Artistry, Prismari Performance, Quandrix Unlimited and Quantum Quandrix are done; cards left in the others: Witherbloom Witchcraft 40, Silverquill Statement 43, Witherbloom Pestilence 43, Silverquill Influence 50. `docs/PLAN.md` Rounds 61, 63–65, 72, 74, 75 and 81. Of Modern Horizons 3, only Eldrazi Incursion is done.
 32. ~~Kinetic Ooze: the creatures whose counters double are targets.~~ Done in v0.92.0: they are chosen as its trigger goes on the stack.
 33. ~~Card text audit of v0.91.0: 111 cards differed from their printed text.~~ Done in v0.92.0 (`docs/card-audit.md`, `docs/PLAN.md` Round 76).
 
@@ -55,11 +55,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 27. ~~Seeded phone tests for the choices that have none (section 2 of the same five files).~~ Done in v0.76.0 (`tests/e2e/choices.e2e.ts`, 176 cases) for every choice built in that version and most older up-to choices. Bots use The Warring Triad and Cmdr. Troi since v0.77.0, so the two questions an opponent answers have a phone test too.
 28. ~~Seeded phone tests for the older choices that still have none (section 2 of the five files): mostly discards, scry, X, kicker and other casting options.~~ Done in v0.77.0 (`ACTION_CASES` in `tests/e2e/choice-cases.ts`): section 2 is empty in all five files, and discards, scry, X and kicker have a test for nearly every card.
-30. Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass (Dreadhorde Invasion) and which Jace token gets the loyalty from empower Jace. Both need a copied Army or Jace token of your own, which 477 test games never made. Engine tests cover them, and they use the ordinary card list (`upto-option`).
+30. ~~Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass and which Jace token gets the loyalty from empower Jace.~~ Done in v0.96.0, with engine tests too: there were none.
 
 ## Engine: differences from the Magic rules
 
-31. ~~Audit of v0.84.0 against the Comprehensive Rules: 45 differences.~~ Done in v0.84.0 (`docs/PLAN.md` Round 68). What is still different is in `docs/rules-gaps.md`; the one worth fixing next is `{C}` costs, which any mana can pay.
+31. ~~Audit of v0.84.0 against the Comprehensive Rules: 45 differences.~~ Done in v0.84.0 (`docs/PLAN.md` Round 68). What is still different is in `docs/rules-gaps.md`. `{C}` costs, X = 0 and unpaid multikicker were fixed in v0.96.0.
 
 ## UI (`codex-handoff.md`; Claude does this work too since v0.78.0)
 

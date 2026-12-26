@@ -9,6 +9,7 @@ export {
   findPayment,
   manaActions,
   xActions,
+  usefulZeroCasts,
   undoActions,
   poolOf,
   poolTagged,

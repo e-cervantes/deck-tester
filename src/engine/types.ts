@@ -10,7 +10,7 @@ export interface Cost {
   B?: number;
   R?: number;
   G?: number;
-  /** Colorless symbols: each can be paid only with colorless mana (107.4c). */
+  /** {C}: payable only with colorless mana (107.4c). */
   C?: number;
   /** Hybrid symbols: one of these colours each, or two generic mana ('2', as in {2/W}). */
   hybrid?: (Color | '2' | 'C')[][];

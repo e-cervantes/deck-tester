@@ -337,7 +337,9 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
   - **Targets** are chosen on casting: one Cast action per legal target, grouped by target in the sheet.
   - **Modal spells:** "choose one" is a Cast per mode; "choose two" and "choose one or more" are ticked in the sheet, then Cast. For "one or more", `mode` is the set of modes minus one (mode i is bit i). When several chosen modes have targets, the Cast carries the first targeted mode's target (a mode that can target a player takes it), and the others are picked right after casting (`pickAsks`, section 4).
   - **Escalate:** each mode beyond the first adds the escalate cost: mana (in the mode set's `extraCost`), or tapping an untapped creature you control (`tapCost`, a tap choice when there are more creatures than needed).
-  - **X:** `legalActions` offers the largest affordable X; `xActions` lists the smaller ones (the sheet's `x-minus` / `x-plus`).
+  - **X:** `legalActions` offers the largest affordable X (what bots cast); `xActions` lists the smaller ones down to 0 (107.3a; the sheet's `x-minus` / `x-plus`). When only X = 0 can be paid, `xActions` alone lists the cast. The card is marked as playable, and the app stops for it, only when X = 0 does something useful (`usefulZeroCasts`: Altered Ego, Batroc the Leaper, Tyvar's Stand); for the others the sheet adds "You can pay only for X = 0 now".
+  - **Multikicker** (`def.kickX`, 702.33c: Everflowing Chalice, Batroc the Leaper): X is the number of kicks, and 0 is allowed ("without kicking", "Kick once", "Kick 2 times").
+  - **{C} in a cost** (`Cost.C`, 107.4c): only colorless mana pays for it. Pain lands and lands with their own {C} ability pay it with that ability; convoke and improvise never do.
   - **X target creatures** (Curse of the Swine, `Ability.xTargets`): X is never larger than the number of legal targets, and each target is picked right after casting. "Up to X" (Run the Play, Silkguard) may stop early.
   - **X is the target's mana value** (Entrancing Melody, `Ability.mvX`): no stepper. The sheet lists only creatures you can pay for, and the Cast carries their mana value as X.
   - **Flash this turn** (Alchemist's Refuge, `Player.flashTurn`): every spell can be cast at instant speed until the turn ends.
@@ -610,7 +612,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `name` | `riot` (Skarrgan Hellkite: a +1/+1 counter or haste, as it enters, 702.136a), `moveKind` (Nesting Grounds, Resourceful Defense, Rikku: which kind of counter moves, when the permanent has more than one), `chosen` (Kindred Dominance: the creature type; Borg Incursion: the colour; both as the spell resolves) |
 | `cards` | `gyExile` (Stonespeaker Crystal: any number of players, you included, as targets) |
 
-**Goals added in v0.96.0 (Eldrazi Incursion):**
+**Goals added in v0.97.0 (Eldrazi Incursion):**
 
 | `what` | Goals |
 |---|---|
@@ -624,7 +626,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `Cast` with `kicks` | Wastescape Battlemage: the first kicker, the second or both (702.33c) |
 | `Cast` with `mode` 0–9 | Eldrazi Confluence: choose three, the same mode as often as you like (700.2d, `modeTriples`). Tap a mode again to add it, "one less" takes it away |
 
-**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Before this version any mana could pay it. Cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
+**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Since v0.97.0, cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
 
 **Scions and Spawns:** their mana ability has no tap symbol, so a tapped or new one can still be sacrificed for {C}. The engine uses them last when it pays for you; tap one by hand to choose it.
 
