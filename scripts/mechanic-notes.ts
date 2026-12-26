@@ -239,6 +239,11 @@ export const NOTES: Record<string, MechanicNote> = {
     app: 'A sheet asks whether to copy the spell (`mayDo`), then which opponent copies it too (goal `demonstrateTo`). Each player may then choose a new target for their copy.',
     engine: ["e:demonstrate"],
   },
+  storm: {
+    rules: "When you cast this spell, copy it for each other spell that was cast before it this turn, by anyone. You may choose new targets for the copies.",
+    app: "Automatic: one trigger on the stack makes all the copies. Each copy asks for what the spell asks for (what to discard, a target, the card to play).",
+    engine: ["t:storm", "e:copySpell"],
+  },
   retrace: {
     rules: "You may cast this card from your graveyard by discarding a land card as an additional cost.",
     app: "A Cast option on the card in your graveyard while you hold a land card; a sheet then asks which land card to discard (goal `costDiscard`).",

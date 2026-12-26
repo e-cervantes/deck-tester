@@ -137,6 +137,11 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   amassPick: 'Amass: choose the Army that gets the +1/+1 counters.',
   empowerPick: 'Empower: choose the Jace token that gets the loyalty counters.',
   epiphany: 'Choose the cards to discard. You create a 1/1 flying Spirit for each card type among them.',
+  spoutsTop: 'Choose the attacking creatures you put on top of your library, in order: the first ends on top. The others go to the bottom.',
+  invocation: 'You may cast one of these revealed cards without paying its mana cost. The rest go to the bottom of your library in a random order.',
+  loreExile: 'Choose the instant or sorcery card to exile from your graveyard. Its mana value is this creature\'s power and toughness.',
+  devilsPick: 'Choose an instant or sorcery card from your graveyard to exile. The player who controls the ability may cast a copy of it.',
+  radiantOrder: 'A copy is made for each of these. The copies resolve in the order you choose; the ones you leave out come after.',
   pileCast: 'You may cast a spell from this pile without paying its mana cost. The rest go to your hand.',
 };
 
@@ -160,7 +165,8 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   countersAllX: ['Put that many +1/+1 counters on each creature you control? You may do this once each turn.', 'Put counters'],
   gainColors: ["Gain 1 life for each of the spell's colours? You may do this once each turn.", 'Gain life'],
   demonstrate: ['Demonstrate: copy this spell? If you do, an opponent you choose copies it too.', 'Copy it'],
-  copySpell: ['Copy the spell? You may do this once each turn.', 'Copy it'],
+  copySpell: ['Copy the spell? You may choose new targets for the copy.', 'Copy it'],
+  loreCast: ['Sacrifice this? If you do, you may cast the card exiled with it without paying its mana cost.', 'Sacrifice it'],
   uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
   catchUpPlains: ['An opponent controls more lands than you. Search your library for a Plains and put it onto the battlefield tapped?', 'Search'],
   copyIfGy: ['Copy this spell? The copy may have a new target.', 'Copy it'],
@@ -177,7 +183,7 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { t
     const x = ask.resume?.item.x ?? 0;
     return { text: `Pay ${x} life to draw ${x} card${x === 1 ? '' : 's'}?`, yes: `Pay ${x} life`, no: "Don't pay" };
   }
-  if (own) return { text: own[0], yes: own[1], no: "Don't" };
+  if (own) return { text: `${own[0]}${e.k === 'copySpell' && e.once ? ' You may do this once each turn.' : ''}`, yes: own[1], no: "Don't" };
   // The rest of the ability depends on it ("if you do"): say all of it.
   const said = abilityText({ effects: (ask.skipAll ? effects.slice(ask.resume?.next ?? 0) : [e]).map((x) => ({ ...x, may: undefined })) as Effect[] });
   return { text: `${said.charAt(0).toUpperCase()}${said.slice(1).replace(/\.$/, '')}?`, yes: 'Yes', no: "Don't" };
@@ -185,7 +191,7 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { t
 
 /** What a 'play' ask with a free cast says: where the card goes when it isn't cast. */
 export function freeCastPrompt(free: FreeCast, name: string): { text: string; no: string } {
-  const else_ = { exile: 'it stays in exile', hand: free.from === 'hand' ? 'it stays in your hand' : 'it goes to your hand', draw: 'you draw it', bottom: 'it goes to the bottom of the library', graveyard: 'it stays in your graveyard' }[free.no];
+  const else_ = { exile: 'it stays in exile', hand: free.from === 'hand' ? 'it stays in your hand' : 'it goes to your hand', draw: 'you draw it', bottom: 'it goes to the bottom of the library', graveyard: 'it stays in the graveyard' }[free.no];
   const no = { exile: "Don't cast it", hand: free.from === 'hand' ? "Don't cast it" : 'Put it into my hand', draw: 'Draw it', bottom: 'Put it on the bottom', graveyard: "Don't cast it" }[free.no];
   const what = free.copy ? (free.pay ? `You may pay {${costText(free.pay).split(' ').join('}{')}} to cast a copy of ${name}` : `You may cast a copy of ${name} without paying its mana cost`) : `You may cast ${name} without paying its mana cost`;
   return { text: `${what}. If you don't, ${else_}.${free.copier !== undefined ? ' If you do, an opponent copies it; if you don\'t, they draw a card.' : ''}${free.loseMv ? ' Its owner loses life equal to its mana value.' : ''}`, no };
@@ -321,7 +327,7 @@ export function zoneResults(cards: GameObject[], visible: (card: GameObject) => 
 
 /** Asks whose order matters: the sheet numbers the cards in the order they are ticked. */
 export function ordered(ask: Pick<PendingUpTo, 'what' | 'goal'>): boolean {
-  return ask.goal === 'bottomOrder' || ask.goal === 'ponderOrder' || ask.what === 'putBack';
+  return ask.goal === 'bottomOrder' || ask.goal === 'ponderOrder' || ask.goal === 'spoutsTop' || ask.goal === 'radiantOrder' || ask.what === 'putBack';
 }
 
 const COLOR_LETTERS: Record<string, string> = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
