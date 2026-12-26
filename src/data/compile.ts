@@ -23,6 +23,7 @@ import {
   type Trigger,
   type TriggerOn,
 } from '../engine/types';
+import { mikuEffect, mikuLine } from './miku';
 import { realityEffect, realityLine } from './reality';
 import { tmntEffect, tmntLine } from './tmnt';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
@@ -688,7 +689,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? tmntEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -716,7 +717,7 @@ function parseEffects(text: string): Parsed | null {
   if (/^put a \+1\/\+1 counter on each creature target player controls\.?$/i.test(text.trim())) return { target: 'player', effects: [{ k: 'countersPlayer' }] };
   if (/^goad target creature\.?$/i.test(text.trim())) return { target: 'creature', effects: [{ k: 'goad' }] };
   if (/^until end of turn, ~ becomes a legendary 4\/4 red Dragon creature with flying, indestructible, and haste\.?$/i.test(text.trim())) {
-    return { effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], keywords: ['flying', 'indestructible', 'haste'] }] };
+    return { effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], colors: ['R'], keywords: ['flying', 'indestructible', 'haste'] }] };
   }
   if (/^you get an emblem with "at the beginning of your draw step, draw two additional cards" and "at the beginning of your end step, discard your hand\."\.?$/i.test(text.trim())) return { effects: [{ k: 'emblem', name: 'sarkhan' }] };
   if ((w = /^~ deals X damage to target creature (with|without) flying\.?$/i.exec(text.trim()))) return { target: w[1]!.toLowerCase() === 'with' ? 'flyingCreature' : 'nonflyingCreature', effects: [{ k: 'damage', n: 0, byX: 1 }] };
@@ -1042,7 +1043,7 @@ interface CostInfo {
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
 /** Sagas without read ahead whose chapters are all supported: they start at chapter I. */
-const PLAIN_SAGAS = new Set(['Kang Dynasty', 'Age of Ultron', 'Unification', 'Balance of Terror', 'Sins of the Father', 'The Best of Both Worlds']);
+const PLAIN_SAGAS = new Set(['Kang Dynasty', 'Age of Ultron', 'Unification', 'Balance of Terror', 'Sins of the Father', 'The Best of Both Worlds', 'Song of Freyalise']);
 
 /** Omen halves (MTGJSON deck files carry only the creature face): cast from hand as a sorcery, then shuffled into the library. */
 const OMENS: Record<string, CardDef> = {
@@ -1491,7 +1492,7 @@ export function compileCard(raw: RawCard): Compiled {
   }
   // Creature Sagas (no read ahead) start at chapter I; other Sagas are supported only with read ahead.
   const creatureSaga = subtypes.includes('Saga') && types.includes('Creature');
-  if (subtypes.some((s) => ['Saga', 'Class', 'Case'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name))) && raw.name !== 'Advanced Reconstruction') {
+  if (subtypes.some((s) => ['Saga', 'Class', 'Case'].includes(s)) && !(subtypes.includes('Saga') && (/^Read ahead/m.test(raw.text ?? '') || creatureSaga || PLAIN_SAGAS.has(raw.name))) && raw.name !== 'Advanced Reconstruction' && raw.name !== 'Cleric Class') {
     issues.push(`subtype ${subtypes.find((s) => ['Saga', 'Class', 'Case'].includes(s))}`);
   }
 
@@ -1588,6 +1589,7 @@ export function compileCard(raw: RawCard): Compiled {
 
     if (faceLine(line, def, triggers, activated)) continue;
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
+    if (mikuLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
     if (tmntLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
@@ -4564,7 +4566,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{4\}\{R\}\{G\}: ~ becomes a 4\/4 red and green Dragon artifact creature with flying until end of turn\.?$/i.test(line)) {
-      activated.push({ tap: false, mana: { generic: 4, R: 1, G: 1 }, effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], keywords: ['flying'] }] });
+      activated.push({ tap: false, mana: { generic: 4, R: 1, G: 1 }, effects: [{ k: 'animate', power: 4, toughness: 4, types: ['Dragon'], colors: ['R', 'G'], keywords: ['flying'] }] });
       continue;
     }
     if ((m = /^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. ~ deals 1 damage to you\.?$/.exec(line))) {
@@ -5859,7 +5861,8 @@ export function compileCard(raw: RawCard): Compiled {
   if (type === 'land' && !mana && def.landTypes?.length) {
     mana = { colors: def.landTypes.map((t) => BASIC_LAND_COLOR[t] as Color), amount: 1 };
   }
-  if (type === 'land' && !mana && !activated.length) {
+  // Brokers Hideout has no mana ability: it is sacrificed as it enters.
+  if (type === 'land' && !mana && !activated.length && !triggers.some((x) => x.effects.some((e) => e.k === 'hideout'))) {
     // Fall back to the card's colour identity so the land is at least useful; flagged below.
     const fallback = (def.identity ?? []).filter((c) => c);
     mana = { colors: fallback, amount: 1 };

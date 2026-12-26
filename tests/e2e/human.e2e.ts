@@ -163,28 +163,46 @@ async function tickThenConfirm(page: Page, title: string, clicks: string[], move
 }
 
 /**
+ * Press each button of the open sheet except Close, re-reading the screen each time. A button that opens another
+ * sheet (a card's preview) has that sheet tried too, then closed, to get back to the buttons not pressed yet.
+ */
+async function pressAll(page: Page, clicks: string[], moved: () => Promise<boolean>, trail: string[] = []): Promise<boolean> {
+  const first = await candidates(page);
+  if (!first.sheet) return false;
+  if (await tickThenConfirm(page, first.title, clicks, moved)) return true;
+  // The sheets on the way here: never closed while trying the ones opened from them.
+  const path = [...trail, first.title];
+  for (let i = 0; i < 12; i++) {
+    const now = await candidates(page);
+    if (!now.sheet || now.title !== first.title) return false;
+    const opts = [];
+    for (const b of now.buttons) if (!(await isClose(b))) opts.push(b);
+    const b = opts[i];
+    if (!b) return false;
+    clicks.push(`rescue:[${now.title.slice(0, 30)}] ${await describeButton(b)}`);
+    await b.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(150);
+    if (await moved()) return true;
+    const next = await candidates(page);
+    if (!next.sheet || next.title === first.title) continue;
+    if (path.length < 3 && !path.includes(next.title) && (await pressAll(page, clicks, moved, path))) return true;
+    const left = await candidates(page);
+    if (left.sheet && !path.includes(left.title)) {
+      await page.locator('.sheet[role=dialog]:visible button[aria-label=Close]').first().click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(100);
+    }
+  }
+  return false;
+}
+
+/**
  * A methodical player: close sheets, then press each footer button, then open each card and press every
  * button in its sheet except Close (re-reading the screen each time). True once the game moved on.
  */
 async function rescue(page: Page, session: Session, sync: () => Promise<boolean>, lastCount: number, clicks: string[]): Promise<boolean> {
   const moved = async () => !(await sync()) || session.actions.length !== lastCount || session.state.decider !== 0;
   // An open choice sheet first: its own buttons, Close last.
-  const first = await candidates(page);
-  if (first.sheet) {
-    if (await tickThenConfirm(page, first.title, clicks, moved)) return true;
-    for (let i = 0; i < first.buttons.length; i++) {
-      const now = await candidates(page);
-      if (!now.sheet) break;
-      const opts = [];
-      for (const b of now.buttons) if (!(await isClose(b))) opts.push(b);
-      const b = opts[i];
-      if (!b) break;
-      clicks.push(`rescue:[${now.title.slice(0, 30)}] ${await describeButton(b)}`);
-      await b.click({ timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(150);
-      if (await moved()) return true;
-    }
-  }
+  if (await pressAll(page, clicks, moved)) return true;
   await closeSheets(page);
   const table = await candidates(page);
   const total = table.footer.length + table.hand.length + table.board.length;
@@ -198,20 +216,7 @@ async function rescue(page: Page, session: Session, sync: () => Promise<boolean>
     await page.waitForTimeout(150);
     if (await moved()) return true;
     // A sheet opened: tick its options if its main button waits for them, else press each of its buttons except Close.
-    const opened = await candidates(page);
-    if (opened.sheet && (await tickThenConfirm(page, opened.title, clicks, moved))) return true;
-    for (let j = 0; j < 12; j++) {
-      const s = await candidates(page);
-      if (!s.sheet) break;
-      const opts = [];
-      for (const x of s.buttons) if (!(await isClose(x))) opts.push(x);
-      const x = opts[j];
-      if (!x) break;
-      clicks.push(`rescue:[${s.title.slice(0, 30)}] ${await describeButton(x)}`);
-      await x.click({ timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(150);
-      if (await moved()) return true;
-    }
+    if (await pressAll(page, clicks, moved)) return true;
   }
   await closeSheets(page);
   return moved();

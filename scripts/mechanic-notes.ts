@@ -52,6 +52,12 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "A sheet asks at that upkeep: pay the echo cost or sacrifice it (`may`, goal `echo`). It is sacrificed without a question when you can't pay.",
     engine: ["f:echo", "e:echo"],
   },
+  eternalize: {
+    rules:
+      "Pay the cost and exile this card from your graveyard: create a token copy of it, except it's a 4/4 black Zombie in addition to its other types and has no mana cost (702.129a). Sorcery speed.",
+    app: "An ability of the card in your graveyard: open the graveyard, tap the card, then the ability.",
+    engine: ["e:zombieCopy", "a:exileSelf"],
+  },
   encore: {
     rules:
       "Pay the cost and exile this card from your graveyard: for each opponent, create a token copy that attacks that opponent this turn if able. They gain haste; sacrifice them at the next end step. Sorcery speed.",
