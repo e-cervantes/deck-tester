@@ -999,3 +999,11 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The sheet says "Kick once", "Kick 2 times" or "without kicking". The old test for the label (`xTimes === 2`) also called the X of Hangarback Walker, which costs {X}{X}, a kick.
 - The choices for a second Army (amass) and a second Jace token (empower Jace) had no test at all, although the to-do list said so. They now have engine tests and seeded phone tests: `tests/e2e/ambush.ts` plays seat 0 to them. A copied Jace has no loyalty and a copied Army is 0/0, so plain copies die (704.5f, 704.5i): the second Jace comes from Fatehold Charm while an opponent's Teferi's Reproach has the first phased out, and the Armies are Venser's copies under Elspeth's +2/+2 emblem.
 - Those tests found two bugs. The choice showed both Jace tokens as "Jace (planeswalker)", and now shows their loyalty; and the table stacked tokens with different loyalty as one.
+
+## Round 81 – Commander 1v1 against a bot (v0.97.0)
+
+- The landing page has a switch, 4 players or 1v1. It is remembered, and the bots that sit out keep their decks. A saved 1v1 game says so.
+- Two-player rules, checked against the Comprehensive Rules of 6 November 2026: the player who goes first skips the draw step of their first turn (103.8a), and no mulligan is free (103.5c, `mulliganCost`). A bot's automatic redraw costs it a card as well. Games with more players are unchanged.
+- Desktop: the one opponent gets the whole width.
+- `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
+- Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.

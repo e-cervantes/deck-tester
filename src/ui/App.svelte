@@ -48,7 +48,7 @@
       if (s.state.status !== 'playing') return discard();
       const name = (id: string) => l.decks.find((d) => d.id === id)?.name.replace(/^Practice: /, '') ?? id;
       resume = {
-        label: `${name(game.decks[0] as string)} · turn ${s.state.turn}`,
+        label: `${game.decks.length === 2 ? '1v1 · ' : ''}${name(game.decks[0] as string)} · turn ${s.state.turn}`,
         onContinue: () => {
           session = s;
           replay = false;

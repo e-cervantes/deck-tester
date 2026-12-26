@@ -1,6 +1,6 @@
 # Commander
 
-Multiplayer, 100-card decks built around a legendary commander. This is the format this app plays.
+Multiplayer, 100-card decks built around a legendary commander. This is the main format this app plays.
 
 ## Rules
 
