@@ -82,6 +82,10 @@ export interface CopyMods {
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
+  /** A creature right now, whatever its card is (Novijen), or not one (`false`, Terastodon). */
+  creatureNow?: boolean;
+  /** Has no rules text and was given no ability (Ruxa, Patient Professor). */
+  noAbilities?: boolean;
   /** Has {X} in its mana cost (Quandrix Unlimited). */
   hasX?: boolean;
   /** Its base power is this: no counters, no "gets +N/+N" (Primo, the Unbounded). */
@@ -164,7 +168,7 @@ export interface CardFilter {
 
 /** A number counted from the game: permanents, cards in hand, graveyard cards or devotion. */
 export interface Count {
-  of: 'attackers' | 'identity' | 'namedLands' | 'greatestArtifactMv' | 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv' | 'colorsAmong' | 'oppMoreCreatures' | 'opponentsAttacked' | 'greatestNoncreatureMv'
+  of: 'attackers' | 'identity' | 'namedLands' | 'greatestArtifactMv' | 'permanents' | 'hand' | 'graveyard' | 'devotion' | 'greatestPower' | /** How many different powers creatures you control have (Golden Ratio). */ 'differentPowers' | 'attackingYou' | 'oppMoreCards' | 'opponents' | 'totalPower' | 'commanderMv' | 'colorsAmong' | 'oppMoreCreatures' | 'opponentsAttacked' | 'greatestNoncreatureMv'
     /** Spells you cast this turn; instants and sorceries among them, and the greatest mana value among those. */
     | 'spellsCast' | 'instantsCast' | 'greatestInstantMv'
     /** Unspent mana you have (Omnath, Locus of the Void). */
@@ -1127,7 +1131,7 @@ export type Effect = XScaled &
   /** The target's controller creates a token (Pongify's Ape, Bovine Intervention's Ox). */
   | { k: 'tokenForTarget'; power: number; toughness: number; name: string; colors: Color[] }
   /** Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). */
-  | { k: 'charge'; n: number; self?: boolean; best?: boolean }
+  | { k: 'charge'; n: number; self?: boolean; best?: boolean; /** As many as there are (Paradox Zone). */ double?: boolean }
   /** Assimilate: the target creature card (or permanent) comes under your control with a +1/+1 counter as a Borg artifact creature. */
   | { k: 'assimilate' }
   /** Up to N permanents you control gain indestructible until end of turn (the engine picks your most valuable). */
@@ -1330,7 +1334,23 @@ export type Effect = XScaled &
   /** The +1/+1 counters divided as the ability was put on the stack (Lathiel). */
   | { k: 'distribute' }
   /** The trigger's subject's controller creates a token copy of it (Bramble Sovereign). */
-  | { k: 'copySubject' }
+  | { k: 'copySubject'; /** You create the token, not the subject's controller (Theoretical Duplication). */ mine?: boolean }
+  /** Crafty Cutpurse: tokens created under an opponent's control this turn are created under yours. */
+  | { k: 'cutpurse' }
+  /** Theoretical Duplication: a copy of each nontoken creature that enters under an opponent's control this turn. */
+  | { k: 'duplication' }
+  /** Champion of Wits: draw cards equal to its power, then discard two. */
+  | { k: 'witsDraw' }
+  /** Coiling Oracle: the top card goes onto the battlefield (a land) or into your hand. */
+  | { k: 'coilingOracle' }
+  /** Kaseto: the target can't be blocked this turn, and gets +N/+N when it has the subtype. */
+  | { k: 'slither'; subtype: string; n: number }
+  /** Graft (702.58): move a +1/+1 counter from the source onto the creature that entered. */
+  | { k: 'graft' }
+  /** Primal Empathy: draw with the greatest power on the battlefield, else a +1/+1 counter on a creature you control. */
+  | { k: 'primalEmpathy' }
+  /** Terastodon: destroy the chosen permanents; each one's controller gets an Elephant for it. */
+  | { k: 'terastodon' }
   /** A token copy of each creature token you control (Rhys the Redeemed). */
   | { k: 'copyEachToken' }
   /** A 4/4 black Zombie token copy: of the source, a Zombie too and without a mana cost (eternalize), or of the exiled target, a Zombie only (Lazotep Quarry). */
@@ -1633,6 +1653,8 @@ export type RuleTrigger =
 export type TriggerOn =
   /** This creature deals combat damage to anything: a player, a planeswalker or a creature (Living Lore). */
   | 'dealsCombat'
+  /** This creature becomes monstrous (701.37); X is the monstrosity ability's (701.37c). */
+  | 'monstrous'
   /** Rooms: this half's door is unlocked. */
   | 'unlock'
   /** This Class reached the level in `cond.level`. */
@@ -1852,6 +1874,14 @@ export interface Activated extends Ability {
   untapCreatures?: number;
   /** Remove any number of charge counters: X is how many (Mage-Ring Network). */
   removeChargeX?: boolean;
+  /** Remove all charge counters: X is how many (Geometric Nexus). */
+  removeChargeAll?: boolean;
+  /** {X} is this many times in the cost (Hydra Broodmaster: {X}{X}{G}). */
+  xTimes?: number;
+  /** Level up (702.87a). */
+  levelUp?: boolean;
+  /** While its card is being compiled: the level symbol the next abilities belong to (711.2). */
+  levelNow?: { charge: number; chargeMax?: number };
   /** The ability's X is the life paid as the source entered (Phyrexian Processor). */
   xPaid?: boolean;
   /** The target's mana value is X (Lazotep Quarry). */
@@ -1897,7 +1927,7 @@ export interface Activated extends Ability {
   /** Class: gain this level (only from the level before). */
   levelTo?: number;
   /** Only while this holds. */
-  cond?: { /** Only during your turn. */ yourTurn?: boolean; /** You control at least this many artifacts. */ artifacts?: number; /** You created a token this turn. */ madeToken?: boolean; /** You control at least this many green permanents. */ greenPermanents?: number; /** You cast an instant or sorcery spell this turn (Hall of Oracles). */ instantCast?: boolean; /** You control at least this many white permanents. */ whitePermanents?: number; /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; /** You control this many creatures of this type (Bloodline Keeper). */ subtypes?: { name: string; n: number }; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number; /** At least this many creature cards in your graveyard. */ gyCreatures?: number; /** Only while you control your commander. */ commander?: boolean; /** Only in your first main phase (Scourglass: the upkeep has no priority here). */ firstMain?: boolean; /** You control a creature with toughness at least this (Baxter Building). */ toughness?: number; /** A triggered ability you control is on the stack (Mister Fantastic). */ triggerOnStack?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; /** Only during an opponent's turn. */ oppTurn?: boolean };
+  cond?: { /** Only during your turn. */ yourTurn?: boolean; /** You control at least this many artifacts. */ artifacts?: number; /** You created a token this turn. */ madeToken?: boolean; /** You control at least this many green permanents. */ greenPermanents?: number; /** You cast an instant or sorcery spell this turn (Hall of Oracles). */ instantCast?: boolean; /** You control at least this many white permanents. */ whitePermanents?: number; /** Only if the source has a +1/+1 counter on it. */ selfCounter?: boolean; /** You control this many creatures of this type (Bloodline Keeper). */ subtypes?: { name: string; n: number }; artifactInHand?: boolean; sameNameLands?: number; creaturePower?: number; lifeOver?: number; totalPower?: number; dragonNow?: boolean; oppDamaged?: number; /** At least this many creature cards in your graveyard. */ gyCreatures?: number; /** Only while you control your commander. */ commander?: boolean; /** Only in your first main phase (Scourglass: the upkeep has no priority here). */ firstMain?: boolean; /** You control a creature with toughness at least this (Baxter Building). */ toughness?: number; /** A triggered ability you control is on the stack (Mister Fantastic). */ triggerOnStack?: boolean; /** The source has at most this many charge (level) counters: the end of a LEVEL range (711.2a). */ chargeMax?: number; /** The source has at least this many charge counters (Station abilities). */ charge?: number; /** Only during an opponent's turn. */ oppTurn?: boolean };
   /** Cost: remove a +1/+1 counter from the source. */
   removeCounter?: boolean;
   /** Cost: remove a counter from a permanent you control (nonland ones only, or any). */
@@ -2221,7 +2251,15 @@ export interface CardDef {
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
   /** Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). */
-  enterBonus?: { filter: CardFilter; n: number; perMatching?: boolean };
+  enterBonus?: { filter: CardFilter; n: number; perMatching?: boolean; /** As many as the source's power (Master Biomancer). */ power?: boolean; /** They also enter as this creature type. */ addType?: string };
+  /** Tokens created under your control are doubled (Adrix and Nev). */
+  tokenDouble?: boolean;
+  /** The first tokens you create on each of your turns may be copies of a creature instead (Esix). */
+  tokensAsCopies?: boolean;
+  /** Split second (702.61): no spells or abilities other than mana abilities while it is on the stack. */
+  splitSecond?: boolean;
+  /** Your creatures with no abilities may assign combat damage as though they weren't blocked (Ruxa). */
+  throughDamage?: boolean;
   /** You may cast creature spells matching this from the top of your library; they gain haste (Thundermane Dragon). */
   topCast?: CardFilter;
   /** While in your graveyard and you control a Mountain, your creatures have haste (Anger). */
@@ -2734,6 +2772,8 @@ export interface GameObject {
   } | undefined;
   /** Creature types gained until end of turn. */
   tmpTypes: string[] | undefined;
+  /** Creature types it entered with in addition to its own (Master Biomancer). */
+  enterTypes: string[] | undefined;
   /** Base power and toughness until end of turn. */
   tmpBase: [number, number] | undefined;
   /** A token exiled at the end of combat (Myriad). */
@@ -2808,6 +2848,10 @@ export interface Player {
   diedIds?: { turn: number; ids: number[] };
   /** Electric Seaweeds whose "whenever another creature dies" is on this turn. */
   seaweeds?: { turn: number; ids: number[] };
+  /** Crafty Cutpurse: resolved this many times this turn. */
+  cutpurse?: { turn: number; n: number };
+  /** Theoretical Duplication: the spells resolved this turn. */
+  duplications?: { turn: number; ids: number[] };
   /** Creatures can't attack this player until this turn starts (Chronomantic Escape). */
   noAttackUntil?: number;
   /** A player attacked this one since this one's last turn began (Avenge). */
@@ -2949,6 +2993,9 @@ export interface Combat {
   struck?: number[];
   /** The damage divisions for the next damage step were asked for. */
   splitAsked?: boolean;
+  /** Ruxa: the attackers that assign their damage as though they weren't blocked, chosen just before each damage step. */
+  throughAsked?: boolean;
+  through?: number[];
   /** How each attacker divides its damage in the next damage step: [permanent or -(seat + 1), damage] pairs. */
   split?: Record<number, [number, number][]>;
   /** The end of combat step has begun. */
@@ -2963,6 +3010,7 @@ export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } |
 export interface LastKnown {
   def: CardDef;
   toughness: number;
+  power?: number;
   owner: number;
 }
 
@@ -3207,7 +3255,8 @@ export type UpToGoal =
   | 'hypothesis' | 'parity' | 'doublePlus' | 'divideCounters'
   | 'jacePay' | 'handBottom' | 'dackTo' | 'urPick' | 'fofSplit' | 'fofPick' | 'amassPick' | 'empowerPick' | 'epiphany'
   | 'costUntap' | 'finale' | 'finaleZone' | 'dinoAttack' | 'payLife' | 'distribute'
-  | 'spoutsTop' | 'invocation' | 'loreExile' | 'devilsPick' | 'radiantOrder';
+  | 'spoutsTop' | 'invocation' | 'loreExile' | 'devilsPick' | 'radiantOrder'
+  | 'esix' | 'empathy' | 'throughDamage';
 
 /** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
 export interface FreeCast {

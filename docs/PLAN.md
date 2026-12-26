@@ -942,3 +942,18 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Choices asked:** see "Goals added in v0.90.0" in `docs/MECHANICS.md`.
 - **Bots** cast X spells for as much as they can, use Seething Song and the Network only when a card in hand needs it, copy the biggest spells with their Wizards, and keep Aetherspouts for an attack that would nearly kill them.
 - Tests: `tests/engine/prismariperformance.test.ts` (41), 34 cases for the deck and one for Finale of Devastation in `tests/e2e/choice-cases.ts`. Seven older phone cases whose games changed moved to new seeds.
+
+## Round 75 – Commander 2021: Quantum Quandrix (v0.91.0)
+
+- **Quantum Quandrix** (Commander 2021, Strixhaven) is the 28th deck at 100%. Its commander is Adrix and Nev, Twincasters. 34 of its 79 different cards were missing. They are compiled in `src/data/quantum.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+- **Tokens:** Adrix and Nev double them after the other effects, so the extra ones are the same in everything, counters and copied card included (614.5, 616.1). Esix asks which creature the first tokens of each of your turns copy; the rest of the effect waits. Crafty Cutpurse takes tokens before anything else applies (616.1b). Theoretical Duplication copies each nontoken creature that enters under an opponent's control.
+- **New mechanics:**
+  - Level up (702.87) with level symbols (711), split second (702.61) and graft (702.58) on creatures and lands.
+  - "Becomes monstrous" triggers that know X (701.37), and costs with {X}{X}.
+  - Creatures with no abilities: Ruxa's bonus, the card he returns, and combat damage as though they weren't blocked (510.1c), asked for each blocked one.
+  - Triggers with several targets (Terastodon, 603.3d).
+  - Master Biomancer's counters and Mutant type as creatures enter (614.12), Geometric Nexus and Paradox Zone, Golden Ratio, Reef Worm's chain of tokens and more.
+- **Phone:** an ability with X and a target asks for X first. A monstrous creature no longer says so twice.
+- **Choices asked:** see "Goals added in v0.91.0" in `docs/MECHANICS.md`.
+- **Bots** level up, save up counters on Geometric Nexus, use the largest useful X, and answer a good creature spell with Theoretical Duplication.
+- Tests: `tests/engine/quantumquandrix.test.ts` (46) and 31 cases in `tests/e2e/choice-cases.ts`. Three older phone cases whose games changed moved to new seeds.

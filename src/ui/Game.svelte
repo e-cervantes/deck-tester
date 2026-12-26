@@ -611,7 +611,7 @@
           if (ab.suspend) return `Suspend ${ab.suspend} · ${cost} · Exile this card`;
           if (ab.cycling) return cyclingText(ab, a.x);
           if (ab.target) return `Discard this card · ${cost} · ${abilityText(ab)}${t}`;
-          return `Discard this card · ${cost} · ${abilityText(ab)}`;
+          return `Discard this card · ${cost} · ${abilityText(ab)}${a.x !== undefined ? ` · X=${a.x}` : ''}`;
         }
         const loy = ab?.loyalty !== undefined ? `${ab.loyalty > 0 ? '+' : ''}${ab.loyalty}: ` : '';
         // Group headings have no target. Quote only real actions on mobile.
@@ -623,10 +623,11 @@
           return `${ab.mana ? `Pay ${costText(ab.mana)}, sacrifice ${short(obj(a.id))}: ` : ''}${a.target ? targetLabel(gs, names, a.target) : 'target creature'} gains indestructible this turn and gets ${short(obj(a.id))}'s counters and Equipment`;
         }
         if (ab?.levelTo !== undefined) return `Level ${ab.levelTo} · ${costText(ab.mana ?? { generic: 0 })}`;
+        if (ab?.levelUp) return `Level up · ${costText(ab.mana ?? { generic: 0 })} · puts a level counter on it (now ${obj(a.id).charge ?? 0})`;
         const sac = a.from !== undefined && ab?.exileGyX ? ` · exile ${obj(a.from).def.name}` : a.sac !== undefined ? ` · sacrifice ${sacLabel(a)}` : a.from !== undefined ? ` · ${(gs.objects[a.id]?.def.activated?.[a.ability]?.effects ?? []).some((e) => e.k === 'addMovedCounter') ? 'move a counter from' : 'remove a counter from'} ${a.from === a.id ? 'it' : obj(a.from).def.name}` : '';
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
-        const x = a.x !== undefined ? ` · X=${a.x}` : '';
+        const x = a.x !== undefined ? ` · X=${a.x}${ab?.xTimes ? ` (${ab.xTimes * a.x} mana, and ${costText(ab.mana ?? { generic: 0 })})` : ''}` : '';
         return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${x}${color}${sac}${t}`;
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
@@ -2308,7 +2309,21 @@
     {#each actGroups as [key, xs] (key)}
       {@const sel = xs.find((a) => pickedAct === `${key}|${JSON.stringify(a.target)}`)}
       {@const sacs = xs[0]!.sac === undefined ? [] : actGroups.filter(([, ys]) => ys[0]!.sac !== undefined && ys[0]!.ability === xs[0]!.ability && ys[0]!.x === xs[0]!.x)}
-      {#if sacs.length > 1 && sacs[0]![0] === key}
+      <!-- An ability with X and a target: the value of X first, then what it hits. -->
+      {@const exes = xs[0]!.x === undefined || sacs.length > 1 ? [] : actGroups.filter(([, ys]) => ys[0]!.x !== undefined && ys[0]!.ability === xs[0]!.ability && ys[0]!.from === xs[0]!.from)}
+      {#if exes.length > 1}
+        {#if exes[0]![0] === key}
+          <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined, x: undefined })}</div>
+          <div class="grouphead">First choose X</div>
+          <div class="modepick" data-testid="x-pick">
+            {#each exes as [k2, ys] (k2)}
+              <button class="modeopt" class:on={pickedSac === k2} aria-pressed={pickedSac === k2} onclick={() => { pickedSac = pickedSac === k2 ? null : k2; pickedAct = null; }} data-testid="x-option">
+                <span class="tick radio">{pickedSac === k2 ? '✓' : ''}</span><span>X = {ys[0]!.x}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {:else if sacs.length > 1 && sacs[0]![0] === key}
         <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined, sac: undefined })}</div>
         <div class="grouphead">First choose what to sacrifice</div>
         <div class="modepick" data-testid="sac-pick">
@@ -2321,7 +2336,7 @@
       {:else if sacs.length <= 1}
         <div class="abilityhead" data-testid="ability-head">{optionLabel({ ...xs[0]!, target: undefined })}</div>
       {/if}
-      {#if sacs.length <= 1 || pickedSac === key}
+      {#if (sacs.length <= 1 && exes.length <= 1) || pickedSac === key}
       {#each groupTargets(xs).groups as tg (tg.head)}
         <div class="grouphead">{tg.head}</div>
         <div class="modepick" data-testid="target-pick">

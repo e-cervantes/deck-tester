@@ -28,6 +28,29 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "Automatic: the cost shown already includes the reduction.",
     engine: ["f:selfReduce"],
   },
+  channel: {
+    rules: "An ability word for abilities you activate from your hand by discarding the card (207.2c, 602.1a).",
+    app: "The hand action in the card's sheet shows the cost (`Activate`, instant speed). For Arashi, choose X with the X buttons.",
+    engine: ["a:fromHand"],
+  },
+  graft: {
+    rules:
+      "Graft N: this enters with N +1/+1 counters. Whenever another creature enters, you may move a +1/+1 counter from this onto it (702.58a).",
+    app: "The counters are automatic. A Move / Don't sheet asks for each creature that enters, and shows it (`mayDo`).",
+    engine: ["e:graft"],
+  },
+  "level up": {
+    rules:
+      "{cost}: put a level counter on this. Activate only as a sorcery (702.87a). Its level symbols set its size and abilities at that many counters (711).",
+    app: "A level up button in the creature's sheet; the counters show on the card. Its size and abilities follow the level.",
+    engine: ["a:levelUp"],
+  },
+  "split second": {
+    rules:
+      "As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities (702.61a).",
+    app: "Automatic: nothing else can be cast or activated until it resolves, and a card's sheet says why. Triggers still happen (702.61b).",
+    engine: ["f:splitSecond"],
+  },
   "basic landcycling": {
     rules:
       "{cost}, discard this card: search your library for a basic land card and put it into your hand.",

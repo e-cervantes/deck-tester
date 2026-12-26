@@ -125,6 +125,7 @@ export function give(
     baseDef: undefined,
     impulse: undefined,
     tmpTypes: undefined,
+    enterTypes: undefined,
     tmpBase: undefined,
     exileEnd: false,
     mirror: false,

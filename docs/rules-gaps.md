@@ -10,7 +10,7 @@ Before you change how a rule works, look it up again: the [Magic rules page](htt
 
 | Rule | Magic says | The engine does |
 |---|---|---|
-| 616.1 Replacement effects | The affected player chooses the order. | A fixed order that is best for that player in the cases that exist (another prevention effect is used before a shield counter). Nobody is asked. |
+| 616.1 Replacement effects | The affected player chooses the order. | A fixed order that is best for that player in the cases that exist (another prevention effect is used before a shield counter). When tokens are created: Crafty Cutpurse first (616.1b; those of several players in turn order), then Divine Visitation, Esix and Adrix and Nev. Nobody is asked. |
 | 613 Layers | All continuous effects apply in layers. | Timestamps decide between effects that set the size, and between gaining and losing a keyword. Other effects apply in a fixed order. |
 | 122.3, 704.5q Counters | +1/+1 and -1/-1 counters are separate kinds until they cancel. | One signed number. They cancel before anyone can act, so only a card that looks between the two would notice. |
 | 107.4c Colourless mana | {C} can be paid only with colourless mana. | {C} in a cost is paid with any mana. |
