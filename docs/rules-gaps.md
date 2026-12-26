@@ -13,12 +13,12 @@ Before you change how a rule works, look it up again: the [Magic rules page](htt
 | 616.1 Replacement effects | The affected player chooses the order. | A fixed order that is best for that player in the cases that exist (another prevention effect is used before a shield counter). When tokens are created: Crafty Cutpurse first (616.1b; those of several players in turn order), then Divine Visitation, Esix and Adrix and Nev. Nobody is asked. |
 | 613 Layers | All continuous effects apply in layers. | Timestamps decide between effects that set the size, and between gaining and losing a keyword. Other effects apply in a fixed order. |
 | 122.3, 704.5q Counters | +1/+1 and -1/-1 counters are separate kinds until they cancel. | One signed number. They cancel before anyone can act, so only a card that looks between the two would notice. |
-| 107.4c Colourless mana | {C} can be paid only with colourless mana. | {C} in a cost is paid with any mana. |
+| 106.5 "Any color" without colours | A land that makes mana of a color in your commander's color identity makes nothing for a colourless commander. | It makes one mana that pays generic costs, never {C}; tapped by hand it counts as {C}. |
 | 508.1, 509.1 Declaring | All attackers are declared at once, then all blockers. | You tap them one at a time, and can take one back. Nothing triggers and nobody can act until you are done, so the result is the same. |
 | 709.5 Rooms, 702.145 daybound | | The mechanics are built. Dazzling Theater // Prop Room works; every other Room and every daybound card in the deck files still has text the engine can't read, so they are flagged. |
 | 712.4 Meld | | Only Gisela and Bruna into Brisela, the one pair in the deck files. |
 | 702.150 Compleated | | Built with Phyrexian mana, but the one card with it is flagged for its other text. |
-| 107.3 Spells with {X} | X can be 0. | A spell isn't offered with X = 0, because it would do nothing or die at once. Exceptions: squad, replicate and Entrancing Melody (a token has mana value 0). |
+| 601.2c Strive with no targets | "Any number of target creatures" can be none. | A strive spell needs at least one target. |
 | Scute Swarm | No limit. | It stops making copies of itself at 100, to keep the game playable. |
 
 ## Audit lines that were wrong

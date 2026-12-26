@@ -355,7 +355,7 @@ export function choiceDetails(gs: GameState, c: GameObject, viewer: number, name
   const onField = gs.players.some((p) => p.battlefield.includes(c.id));
   const out: string[] = [];
   if (isCreature(c)) out.push(creatureStats(gs, c).join('/'));
-  else out.push(c.def.type);
+  else out.push(onField && c.def.type === 'planeswalker' ? `planeswalker · loyalty ${c.loyalty}` : c.def.type);
   const whose = c.owner === viewer ? '' : names[c.owner] ?? '';
   if (!onField) {
     const holder = gs.players.find((p) => p.graveyard.includes(c.id) || p.hand.includes(c.id) || p.command.includes(c.id));

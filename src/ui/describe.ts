@@ -7,7 +7,7 @@ export const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Gre
 export function costText(c: Cost): string {
   const parts: string[] = [];
   if (c.generic) parts.push(`${c.generic}`);
-  for (const k of ['W', 'U', 'B', 'R', 'G'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
+  for (const k of ['W', 'U', 'B', 'R', 'G', 'C'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
   for (const h of c.hybrid ?? []) parts.push(h.join('/'));
   return parts.join(' ') || '0';
 }

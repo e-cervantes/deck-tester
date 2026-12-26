@@ -13,10 +13,10 @@ Every unique mechanic on the 140 instants of the fully supported precons, who ma
 | … with a seeded phone test | 21 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 72 |
-| Cards reached by the soaks | 89 |
+| Cards reached by the soaks | 90 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.93.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.96.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -54,13 +54,13 @@ None.
 | `rebound` | Rebound: cast from your hand, it is exiled and cast again free at your next upkeep. | cast it free again or not, with its mode and target | Invisible Force Field; Transpose | It's Clobberin' Time! (freeCast) | 2 of 2 cards |
 | `reduceAttacked` | Avenge, Heroic Return: costs this much less if a player attacked you since your last turn (`now`: a creature is attacking you). | — | Heroic Return | — | — |
 | `reduceIfSubtype` | Costs {n} less while you control a permanent of this subtype (Draconic Lore). | — | Draconic Lore | — | — |
-| `resolveTo` | Where the spell goes after it resolves, instead of the graveyard. | — | Teferi's Reproach | — | — |
+| `resolveTo` | Where the spell goes after it resolves, instead of the graveyard. | — | Teferi's Reproach | — | 1 of 1 cards |
 | `selfReduceIf` | Costs `n` less while an opponent has `oppGy` or more cards in their graveyard (Into the Story). | — | Into the Story | — | 1 of 1 cards |
 | `splitSecond` | Split second (702.61): no spells or abilities other than mana abilities while it is on the stack. | — | Krosan Grip | Krosan Grip (splitSecond) | 1 of 1 cards |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Abrade; An Offer You Can't Refuse; Anguished Unmaking; Arcane Denial; Assassin's Trophy (+79) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 52 of 84 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Abrade; An Offer You Can't Refuse; Anguished Unmaking; Arcane Denial; Assassin's Trophy (+79) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 53 of 84 cards |
 | `uncounterable` | Can't be countered. | — | Void Rend | — | 1 of 1 cards |
 | `xAtCast` | X is this count as the spell is cast (Lifestream's Blessing). | — | Lifestream's Blessing | — | — |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Biomass Mutation; Commander's Insight; Grand Crescendo; Magmaquake; Occult Epiphany (+6) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost), Epic Experiment (xCost) | 7 of 11 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Biomass Mutation; Commander's Insight; Grand Crescendo; Magmaquake; Occult Epiphany (+6) | Everflowing Chalice (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost), Epic Experiment (xCost) | 7 of 11 cards |
 
 ### Effects (101)
 
@@ -103,7 +103,7 @@ None.
 | `drawCasts` | draw a card for each time that player has cast a commander from the command zone. The target player draws a card for each time they've cast a commander from the command zone (Commander's Insight). | target | Commander's Insight | — | 1 of 1 cards |
 | `drawOnDamage` | this turn, combat damage it deals to a player draws that many cards. This turn, when the target deals combat damage to a player, its controller draws that many cards. | target | Hunter's Insight | — | 1 of 1 cards |
 | `duplication` | whenever a nontoken creature an opponent controls enters this turn, create a token that's a copy of it. Theoretical Duplication: a copy of each nontoken creature that enters under an opponent's control this turn. | — | Theoretical Duplication | Theoretical Duplication (duplication) | 1 of 1 cards |
-| `empowerJace` | empower Jace 1. Put N loyalty counters on a Jace token you control, made first if there is none. | — | Fatehold Charm | Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry), Fatehold Charm (modes) | 1 of 1 cards |
+| `empowerJace` | empower Jace 1. Put N loyalty counters on a Jace token you control, made first if there is none. | — | Fatehold Charm | Plan for All Outcomes (empowerPick), Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry), Fatehold Charm (modes) | 1 of 1 cards |
 | `espers` | exile each opponent's graveyard and make an artifact copy of a creature card exiled. Exile each opponent's graveyard; a token copy of the target creature card (now exiled) that is an artifact and no other card type. | — | Espers to Magicite | Espers to Magicite (espers) | 1 of 1 cards |
 | `exile` | exile | target | Anguished Unmaking; Despark; Dispatch; Path to Exile; Resculpt (+2) | Jace, Multiverse Architect (exile), Incubation // Incongruity (omen) | 5 of 7 cards |
 | `exileCard` | exile target card from a graveyard. Exile the target card from a graveyard. | target | Return to Nature | — | 1 of 1 cards |
@@ -144,7 +144,7 @@ None.
 | `reanimate` | reanimate | target | Heroic Return; Lorehold Charm | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrowBest` | if the gift was promised, return a creature card to hand. If the gift was promised, return a creature card of your choice from your graveyard to hand. | target | Consumed by Greed | Consumed by Greed gift | 1 of 1 cards |
 | `reinterpret` | counter it; you may cast a spell with equal or lesser mana value from your hand for free. Counter the target spell; you may cast a spell with equal or lesser mana value from your hand free (Reinterpret). | target | Reinterpret | Reinterpret (freePick) | — |
-| `reproach` | until their next turn that player has protection from everything and their life total can't change; their nonland permanents phase out. Teferi's Reproach: protection from everything, a life total that can't change, and nonland permanents phase out. | target | Teferi's Reproach | Teferi's Reproach (reproach) | — |
+| `reproach` | until their next turn that player has protection from everything and their life total can't change; their nonland permanents phase out. Teferi's Reproach: protection from everything, a life total that can't change, and nonland permanents phase out. | target | Teferi's Reproach | Teferi's Reproach (reproach) | 1 of 1 cards |
 | `returnPicks` | return the chosen creature cards to the battlefield. Return the target and every picked card from the graveyard to the battlefield, all at once (Continue?). | — | Continue? | Continue? (returnPicks) | 1 of 1 cards |
 | `rummage` | you may discard a card; if you do, draw 2. "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. | — | Transpose | Conspiracy Theorist (payTrigger), Transpose (rummage), Hazoret's Monument (rummage), Quicksmith Genius (rummage), Quintorius, History Chaser (rummage) | 1 of 1 cards |
 | `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices their weakest creature. | target | Consumed by Greed; Crackling Doom | greatest-power sacrifice | 2 of 2 cards |
@@ -309,7 +309,7 @@ None.
 | Swords to Plowshares | `exile`, `target` | — | — | — |
 | Synthetic Destiny | `massPolymorph` | — | — | Yes |
 | Tamiyo's Safekeeping | `gain`, `pump`, `target` | — | — | Yes |
-| Teferi's Reproach | `reproach`, `resolveTo`, `target` | — | Teferi's Reproach (reproach) | — |
+| Teferi's Reproach | `reproach`, `resolveTo`, `target` | — | Teferi's Reproach (reproach) | Yes |
 | Temporal Tribulation | `flashback`, `flicker`, `target` | — | Temporal Tribulation (flicker) | Yes |
 | Tendrils of Corruption | `damage`, `gain`, `target` | — | — | Yes |
 | Terminate | `destroy`, `target` | — | — | Yes |

@@ -140,7 +140,8 @@ export function parseManaCost(raw: string | undefined): { cost: Cost; approx: bo
       hasX = true;
       xCount++;
     }
-    else if (sym === 'C') cost.generic += 1;
+    // Only colorless mana pays for it (107.4c).
+    else if (sym === 'C') cost.C = (cost.C ?? 0) + 1;
     else if ((COLORS as readonly string[]).includes(sym)) {
       const c = sym as Color;
       cost[c] = (cost[c] ?? 0) + 1;
@@ -1082,7 +1083,7 @@ const OMENS: Record<string, CardDef> = {
 };
 
 function costLabel(c: Cost): string {
-  return `${c.generic ? `{${c.generic}}` : ''}${(['W', 'U', 'B', 'R', 'G'] as const).map((k) => `{${k}}`.repeat(c[k] ?? 0)).join('')}`;
+  return `${c.generic ? `{${c.generic}}` : ''}${(['W', 'U', 'B', 'R', 'G', 'C'] as const).map((k) => `{${k}}`.repeat(c[k] ?? 0)).join('')}`;
 }
 
 function costTokens(cost: string): CostInfo | null {
@@ -1159,7 +1160,7 @@ function costTokens(cost: string): CostInfo | null {
   const { cost: mana, approx, hasX, xCount } = parseManaCost(symbols.join(''));
   if (approx || (hasX && xCount !== 1)) return null;
   if (hasX) extras.xCost = true;
-  const empty = mana.generic === 0 && !mana.hybrid && COLORS.every((c) => !mana[c]);
+  const empty = mana.generic === 0 && !mana.hybrid && !mana.C && COLORS.every((c) => !mana[c]);
   return { tap, sac, mana: empty ? null : mana, extras };
 }
 
@@ -1346,7 +1347,7 @@ function twoTargets(first: TargetSpec, does: Effect[], second: TargetSpec, then:
 
 function addCosts(a: Cost, b: Cost): Cost {
   const out: Cost = { ...a, generic: a.generic + b.generic };
-  for (const c of COLORS) if (b[c]) out[c] = (out[c] ?? 0) + (b[c] as number);
+  for (const c of [...COLORS, 'C'] as const) if (b[c]) out[c] = (out[c] ?? 0) + (b[c] as number);
   if (b.hybrid) out.hybrid = [...(a.hybrid ?? []), ...b.hybrid];
   return out;
 }
@@ -4916,7 +4917,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (def.spell?.modes && (m = /^overload ((?:\{[^}]+\})+)$/i.exec(line)) && /^destroy target artifact you don't control/i.test(raw.text ?? '')) {
       const c = parseManaCost(m[1] as string).cost;
       const extra: Cost = { generic: Math.max(0, c.generic - def.cost.generic) };
-      for (const k of COLORS) if ((c[k] ?? 0) > (def.cost[k] ?? 0)) extra[k] = (c[k] ?? 0) - (def.cost[k] ?? 0);
+      for (const k of [...COLORS, 'C'] as const) if ((c[k] ?? 0) > (def.cost[k] ?? 0)) extra[k] = (c[k] ?? 0) - (def.cost[k] ?? 0);
       def.spell.modes.push({ extraCost: extra, effects: [{ k: 'destroyOppArtifacts' }] });
       continue;
     }

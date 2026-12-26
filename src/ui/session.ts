@@ -8,6 +8,7 @@ import {
   applyAction,
   createGame,
   legalActions,
+  usefulZeroCasts,
   type Action,
   type Bot,
   type GameConfig,
@@ -112,7 +113,9 @@ export class Session {
     const aimed = Object.values(top?.aimed ?? {}).flat();
     const mineHit = aimed.some((id) => id === -(HUMAN + 1) || !!s.players[HUMAN]?.battlefield.includes(id)) || (!!t && (t.t === 'player' ? t.id === HUMAN : t.t === 'object' ? !!s.players[HUMAN]?.battlefield.includes(t.id) : s.stack.find((i) => i.id === t.id)?.controller === HUMAN));
     const showIt = !!top && top.controller !== HUMAN && ((top.kind === 'spell' && (!!t || !!top.picks?.length || aimed.length > 0)) || mineHit);
-    if (s.stack.length > 0 && only(['PassPriority']) && !showIt) return legal[0] as Action;
+    // A spell that is worth casting with X = 0 counts too (Tyvar's Stand).
+    const zero = (): boolean => usefulZeroCasts(s, HUMAN).length > 0;
+    if (s.stack.length > 0 && only(['PassPriority']) && !showIt && !zero()) return legal[0] as Action;
     // Priority windows with an empty stack (upkeep, draw, combat, end step): stop only where a spell could matter:
     // another player's end step, or a combat you attack or defend in, and only with a spell you could cast now.
     if (s.stack.length === 0 && s.window) {
@@ -121,7 +124,7 @@ export class Session {
       if (s.window === 'upkeep' && legal.some((a) => a.type === 'Activate' && s.objects[a.id]?.def.activated?.[a.ability]?.cond?.upkeep)) return null;
       const stop = (s.window === 'end' && s.active !== HUMAN) || ((s.window === 'attack' || s.window === 'block' || s.window === 'firstStrike') && inCombat);
       // Ninjutsu can be used after blocks; anywhere else the player can set a stop.
-      if (!(stop && legal.some((a) => a.type === 'Cast')) && !(s.window === 'block' && legal.some((a) => a.type === 'Ninjutsu'))) return legal.find((a) => a.type === 'PassPriority') ?? null;
+      if (!(stop && (legal.some((a) => a.type === 'Cast') || zero())) && !(s.window === 'block' && legal.some((a) => a.type === 'Ninjutsu'))) return legal.find((a) => a.type === 'PassPriority') ?? null;
     }
     if (s.stack.length === 0 && s.step === 'blockers' && only(['DoneBlocking'])) return legal[0] as Action;
     if (s.stack.length === 0 && s.step === 'attackers' && only(['DoneAttacking'])) return legal[0] as Action;

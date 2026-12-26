@@ -55,11 +55,11 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 
 27. ~~Seeded phone tests for the choices that have none (section 2 of the same five files).~~ Done in v0.76.0 (`tests/e2e/choices.e2e.ts`, 176 cases) for every choice built in that version and most older up-to choices. Bots use The Warring Triad and Cmdr. Troi since v0.77.0, so the two questions an opponent answers have a phone test too.
 28. ~~Seeded phone tests for the older choices that still have none (section 2 of the five files): mostly discards, scry, X, kicker and other casting options.~~ Done in v0.77.0 (`ACTION_CASES` in `tests/e2e/choice-cases.ts`): section 2 is empty in all five files, and discards, scry, X and kicker have a test for nearly every card.
-30. Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass (Dreadhorde Invasion) and which Jace token gets the loyalty from empower Jace. Both need a copied Army or Jace token of your own, which 477 test games never made. Engine tests cover them, and they use the ordinary card list (`upto-option`).
+30. ~~Two choices of Multiverse Reforged have no phone test: which Army gets the counters from amass and which Jace token gets the loyalty from empower Jace.~~ Done in v0.96.0, with engine tests too: there were none.
 
 ## Engine: differences from the Magic rules
 
-31. ~~Audit of v0.84.0 against the Comprehensive Rules: 45 differences.~~ Done in v0.84.0 (`docs/PLAN.md` Round 68). What is still different is in `docs/rules-gaps.md`; the one worth fixing next is `{C}` costs, which any mana can pay.
+31. ~~Audit of v0.84.0 against the Comprehensive Rules: 45 differences.~~ Done in v0.84.0 (`docs/PLAN.md` Round 68). What is still different is in `docs/rules-gaps.md`. `{C}` costs, X = 0 and unpaid multikicker were fixed in v0.96.0.
 
 ## UI (`codex-handoff.md`; Claude does this work too since v0.78.0)
 

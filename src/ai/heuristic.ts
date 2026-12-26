@@ -32,7 +32,7 @@ import type { Bot } from '../engine/bot';
 
 export type BotLevel = 1 | 2;
 
-const mv = (d: CardDef) => d.cost.generic + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0) + (d.cost.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
+const mv = (d: CardDef) => d.cost.generic + (d.cost.C ?? 0) + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0) + (d.cost.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
 const obj = (s: GameState, id: number): GameObject => s.objects[id] as GameObject;
 const isCreature = (o: GameObject) => o.def.type === 'creature';
 

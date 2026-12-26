@@ -446,7 +446,7 @@ function counterSources(s: GameState, p: Player, kind: 'nonland' | 'any' | 'oppC
 }
 
 export function manaValue(c: Cost): number {
-  return c.generic + COLORS.reduce((n, k) => n + (c[k] ?? 0), 0) + (c.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
+  return c.generic + (c.C ?? 0) + COLORS.reduce((n, k) => n + (c[k] ?? 0), 0) + (c.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
 }
 
 function controlsCommander(s: GameState, playerId: number): boolean {
@@ -2114,6 +2114,10 @@ function draw(s: GameState, p: Player): void {
 
 interface Source {
   id: number;
+  /** It has colours here, but can make {C} instead (pain lands, lands with an {C} ability of their own). */
+  grey?: boolean;
+  /** No colour to give, but not colourless mana either: convoke, improvise, and "any color" when there is none. */
+  noC?: boolean;
   pain?: boolean;
   colors: readonly Color[];
   amount: number;
@@ -2238,7 +2242,11 @@ function manaSources(s: GameState, playerId: number, exclude?: number, forObj?: 
     // Mana with a spending limit can't pay for a filter land: such a source gives its unlimited mana.
     const feed = m.only ? null : m.anyFor && anyHere && !(o.def.type === 'land' && lantern) ? (m.legendColors ? legendColors(s, p) : m.colors) : undefined;
     const extra = o.def.type === 'land' ? landExtra : 0;
-    out.push({ id, colors, amount: m.amount + extra + (!m.any && colors.length === 0 && !m.chosen ? bonus : 0), ...(extra ? { bonus: extra } : {}), ...(m.pain ? { pain: true } : {}), ...(filter ? { filter } : {}), ...(m.pair && !anyHere ? { pair: true } : {}), ...(feed !== undefined ? { feed } : {}) });
+    // {C} in a cost (107.4c): sources with an ability of their own for it, and those that never make it.
+    const wastes = o.def.type === 'land' && lantern && !m.any && !m.chosen && m.colors.length === 0;
+    const grey = colors.length > 0 && !filter && (!!m.pain || !!m.anyFor || !!o.def.mana?.colorIfType || wastes);
+    const noC = colors.length === 0 && !filter && ((!!m.any && !m.colorIfArtifact && !m.pain) || !!m.oppColors);
+    out.push({ id, ...(grey ? { grey } : {}), ...(noC ? { noC } : {}), colors, amount: m.amount + extra + (!m.any && colors.length === 0 && !m.chosen ? bonus : 0), ...(extra ? { bonus: extra } : {}), ...(m.pain ? { pain: true } : {}), ...(filter ? { filter } : {}), ...(m.pair && !anyHere ? { pair: true } : {}), ...(feed !== undefined ? { feed } : {}) });
   }
   // Most restrictive sources first, so flexible ones stay available.
   // Foods last of all: their life is worth more than one mana.
@@ -2630,7 +2638,8 @@ export function undoActions(s: GameState, playerId: number): Action[] {
 
 /**
  * Smaller values of X for the deciding player's X spells: legalActions offers only the largest affordable X
- * (what bots cast), and the player may choose any X from 1 up to it.
+ * (what bots cast), and the player may choose any X from 0 up to it (107.3a, 601.2b). A spell whose {X} can only be 0
+ * now, or that can only be cast without its multikicker (702.33c), is listed here alone.
  */
 export function xActions(s: GameState, playerId: number): Action[] {
   if (s.status !== 'playing' || s.decider !== playerId) return [];
@@ -2646,11 +2655,47 @@ export function xActions(s: GameState, playerId: number): Action[] {
     if (a.type !== 'Cast' || a.x === undefined) continue;
     // Entrancing Melody: X is its target's mana value.
     if (s.objects[a.id]?.def.spell?.mvX) continue;
-    for (let x = s.objects[a.id]?.def.paidTimes ? 0 : 1; x < a.x; x++) add({ ...a, x });
+    // Strive counts targets: at least one. Every other X can be 0.
+    for (let x = s.objects[a.id]?.def.strive ? 1 : 0; x < a.x; x++) add({ ...a, x });
     // X paid in life: any amount up to one less than your life.
     if (s.objects[a.id]?.def.xLife) for (let x = a.x + 1; x < Math.min(player(s, playerId).life, 30); x++) out.push({ ...a, x });
   }
+  for (const a of zeroCasts(s, player(s, playerId), legal.some((a) => a.type === 'PassMain'), legal)) add(a);
   return out;
+}
+
+/** While addSpells lists the casts with X = 0 only. */
+let onlyZero = false;
+
+/** The X spells castable with X = 0, when the player may cast spells at all. */
+function zeroCasts(s: GameState, p: Player, sorceryOk: boolean, legal?: Action[]): Action[] {
+  if (legal && !legal.some((a) => a.type === 'PassPriority' || a.type === 'PassMain')) return [];
+  const out: Action[] = [];
+  onlyZero = true;
+  try {
+    addSpells(s, p, out, sorceryOk);
+  } finally {
+    onlyZero = false;
+  }
+  return out.filter((a) => a.type === 'Cast' && a.x === 0);
+}
+
+/** Does this X spell do something useful with X = 0: a kicker left unpaid, a body that survives, or an effect besides X? */
+export function worthAtZero(d: CardDef): boolean {
+  if (d.kickX) return true;
+  if (!d.xCost || d.paidTimes) return false;
+  if (d.type === 'creature') return !!d.enterAsCopy || d.toughness > 0;
+  return !!d.spell?.effects.some((e) => e.k === 'pumpAll' || e.k === 'drawCasts' || e.k === 'hexproofModified' || e.k === 'fightUpTo' || (e.k === 'pump' && !!e.keywords?.length));
+}
+
+/** The useful casts with X = 0 a player has now: the app stops for them and marks the card as playable. */
+export function usefulZeroCasts(s: GameState, playerId: number): Action[] {
+  if (s.status !== 'playing' || s.decider !== playerId) return [];
+  const p = player(s, playerId);
+  // Nothing to work out for most hands.
+  if (![...p.hand, ...p.command, ...p.exile, ...p.graveyard].some((id) => worthAtZero(obj(s, id).def))) return [];
+  const legal = legalActions(s);
+  return zeroCasts(s, p, legal.some((a) => a.type === 'PassMain'), legal).filter((a) => a.type === 'Cast' && worthAtZero(obj(s, a.id).def));
 }
 
 /** Channel: how much life can be paid for mana at once, 1 or 5 (as often as you like), and the engine's own amount. */
@@ -2685,6 +2730,7 @@ export function manaActions(s: GameState, playerId: number): Action[] {
     }
     // Pain lands also tap for {C} without damage, and lands with limited mana without the limit.
     if (f?.kind !== 'generic' && (src.colors.length === 0 || src.pain || m?.anyFor)) out.push({ type: 'TapMana', id: src.id, color: 'C' });
+    if (src.grey && !src.pain && !m?.anyFor) out.push({ type: 'TapMana', id: src.id, color: 'C' });
     for (const c of src.colors) out.push({ type: 'TapMana', id: src.id, color: c });
     if (m?.anyFor && tagFilter(obj(s, src.id))) for (const c of p.identity) if (!src.colors.includes(c)) out.push({ type: 'TapMana', id: src.id, color: c, limited: true });
     if (!f) continue;
@@ -2778,29 +2824,40 @@ function tagFilter(o: GameObject): CardFilter | undefined {
 /** The sources to tap; `excess`: mana they make beyond the cost (Sol Ring paying {1}), which goes to the pool. */
 type Payment = number[] & { pain?: number[]; excess?: Partial<Record<Color | 'C', number>>; /** Sources whose mana paid for a filter land, not for the cost itself. */ fed?: number[]; /** Filter lands that made coloured mana. */ filtered?: number[]; /** Artifacts tapped for Galazeth Prismari's mana, not their own. */ lent?: number[] };
 
+type Paid = { used: Set<Source>; pain: number[]; over: [Color | 'C', number][] };
+
 /** Pay `cost` from these sources: coloured mana from the most restrictive sources first, then generic. */
-function payFrom(srcs: Source[], cost: Cost): { used: Set<Source>; pain: number[]; over: [Color | 'C', number][] } | null {
+function payFrom(srcs: Source[], cost: Cost): Paid | null {
+  if (!cost.C) return payPips(srcs, cost, COLORS);
+  // {C} (107.4c) after the colours, so a land that makes both goes where it is needed; else before them.
+  return payPips(srcs, cost, [...COLORS, 'C']) ?? payPips(srcs, cost, ['C', ...COLORS]);
+}
+
+/** The same, with the symbols paid in this order. */
+function payPips(srcs: Source[], cost: Cost, order: readonly (Color | 'C')[]): Paid | null {
   const used = new Set<Source>();
   const pain: number[] = [];
   /** Mana made beyond the cost. */
   const over: [Color | 'C', number][] = [];
   /** The rest of the mana a source made when it paid for one colour (a bounce land's other colour): already made, so spent first. */
   let halves: Source[] = [];
-  for (const c of COLORS) {
+  for (const c of order) {
     let need = cost[c] ?? 0;
     if (need <= 0) continue;
+    /** 0: not from this source; 1: it makes this colour; 2: it makes {C} instead of its colours, used last. */
+    const makes = (x: Source): 0 | 1 | 2 => (c !== 'C' ? (x.colors.includes(c) ? 1 : 0) : x.noC ? 0 : x.colors.length === 0 ? 1 : x.grey ? 2 : 0);
     const spend = () => {
       while (need > 0) {
-        const at = halves.findIndex((h) => h.colors.includes(c));
+        const at = halves.findIndex((h) => makes(h) === 1);
         if (at < 0) break;
         halves = halves.filter((_, k) => k !== at);
         need--;
       }
     };
     spend();
-    for (const src of srcs) {
+    for (const src of c === 'C' ? [...srcs.filter((x) => makes(x) === 1), ...srcs.filter((x) => makes(x) === 2)] : srcs) {
       if (need <= 0) break;
-      if (!used.has(src) && src.colors.includes(c)) {
+      if (!used.has(src) && makes(src)) {
         used.add(src);
         if (src.pair) {
           halves.push({ id: src.id, colors: [src.colors[src.colors[0] === c ? 1 : 0] as Color], amount: 1, ...(src.feed === null ? { feed: null } : {}) });
@@ -2809,10 +2866,10 @@ function payFrom(srcs: Source[], cost: Cost): { used: Set<Source>; pain: number[
           spend();
           continue;
         }
-        if (src.pain) pain.push(src.id);
+        if (src.pain && c !== 'C') pain.push(src.id);
         need -= src.amount;
         // More than this colour needed: already made, so it helps pay the generic part.
-        for (let k = 0; k > need; k--) halves.push({ id: src.id, colors: [c], amount: 1 });
+        for (let k = 0; k > need; k--) halves.push({ id: src.id, colors: c === 'C' ? [] : [c], amount: 1, ...(c === 'C' && src.feed === null ? { feed: null } : {}) });
       }
     }
     if (need > 0) return null;
@@ -2822,10 +2879,10 @@ function payFrom(srcs: Source[], cost: Cost): { used: Set<Source>; pain: number[
     halves.pop();
     generic--;
   }
-  for (const h of halves) if (h.feed !== null) over.push([h.colors[0] as Color, 1]);
+  for (const h of halves) if (h.feed !== null) over.push([h.colors[0] ?? 'C', 1]);
   // Mana from a filter land is already made: spend it before tapping more.
-  const order = srcs.some((x) => x.made) ? [...srcs.filter((x) => x.id < 0 || x.made), ...srcs.filter((x) => x.id >= 0 && !x.made)] : srcs;
-  for (const src of order) {
+  const rest = srcs.some((x) => x.made) ? [...srcs.filter((x) => x.id < 0 || x.made), ...srcs.filter((x) => x.id >= 0 && !x.made)] : srcs;
+  for (const src of rest) {
     if (generic <= 0) break;
     if (used.has(src)) continue;
     used.add(src);
@@ -2906,7 +2963,7 @@ function hybridWays(cost: Cost): Cost[] {
     for (const w of ways) {
       for (const k of group) {
         const c: Cost = k === '2' ? { ...w, generic: w.generic + 2 } : { ...w, [k]: (w[k] ?? 0) + 1 };
-        next.set([c.generic, ...COLORS.map((x) => c[x] ?? 0)].join(), c);
+        next.set([c.generic, c.C ?? 0, ...COLORS.map((x) => c[x] ?? 0)].join(), c);
       }
     }
     ways = [...next.values()];
@@ -2954,7 +3011,7 @@ export function findPayment(
     for (const id of player(s, playerId).battlefield) {
       const o = obj(s, id);
       if (o.tapped || have.has(id) || !isCreature(o)) continue;
-      srcs.push({ id, colors: colorsNow(o), amount: 1 });
+      srcs.push({ id, colors: colorsNow(o), amount: 1, noC: true });
     }
   }
   if (improvise) {
@@ -2962,7 +3019,7 @@ export function findPayment(
     for (const id of player(s, playerId).battlefield) {
       const o = obj(s, id);
       if (o.tapped || id === exclude || o.def.mana || !isArtifact(o.def) || srcs.some((x) => x.id === id)) continue;
-      srcs.unshift({ id, colors: [], amount: 1 });
+      srcs.unshift({ id, colors: [], amount: 1, noC: true });
     }
   }
   // Mana already in the pool (tapped by hand) is spent first: one pseudo-source per mana, with a negative id.
@@ -3194,7 +3251,7 @@ export function castCost(s: GameState, o: GameObject, x = 0): Cost {
   // Squad and replicate: their cost as many times as it is paid.
   const times = o.def.paidTimes;
   const generic = Math.max(0, o.def.cost.generic + tax + (o.def.xLife || o.def.strive ? 0 : x * (times ? times.cost.generic : (o.def.xTimes ?? 1))) - reduce);
-  const pips = times && x > 0 ? COLORS.filter((c) => times.cost[c]) : [];
+  const pips = times && x > 0 ? ([...COLORS, 'C'] as const).filter((c) => times.cost[c]) : [];
   if (pips.length) return { ...printed, generic, ...Object.fromEntries(pips.map((c) => [c, (printed[c] ?? 0) + x * (times?.cost[c] ?? 0)])) };
   return generic === printed.generic ? printed : { ...printed, generic };
 }
@@ -4015,6 +4072,7 @@ function canActInWindow(s: GameState, p: Player): boolean {
   const out: Action[] = [];
   addSpells(s, p, out, false);
   if (out.length) return true;
+  if (p.hand.some((id) => worthAtZero(obj(s, id).def)) && zeroCasts(s, p, false).some((a) => a.type === 'Cast' && worthAtZero(obj(s, a.id).def))) return true;
   addActivations(s, p, out, false);
   if (ninjutsuNow(s, p)) return true;
   // Giving another player mana (The Warring Triad) is no reason to stop every step for: the mana would be gone at once.
@@ -4731,7 +4789,7 @@ function prayFor(s: GameState, p: Player, o: GameObject): GameObject | undefined
 /** Mana for a spell, as cast: from the graveyard with flashback, or with kicker. */
 function addCosts(a: Cost, b: Cost): Cost {
   const out: Cost = { generic: a.generic + b.generic };
-  for (const c of COLORS) if ((a[c] ?? 0) + (b[c] ?? 0) > 0) out[c] = (a[c] ?? 0) + (b[c] ?? 0);
+  for (const c of [...COLORS, 'C'] as const) if ((a[c] ?? 0) + (b[c] ?? 0) > 0) out[c] = (a[c] ?? 0) + (b[c] ?? 0);
   if (a.hybrid || b.hybrid) out.hybrid = [...(a.hybrid ?? []), ...(b.hybrid ?? [])];
   return out;
 }
@@ -5011,6 +5069,7 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
     const o = omen || back || fuse ? { ...o0, def: (omen ? o0.def.omen : fuse ? o0.def.fuse : o0.def.back) as CardDef } : o0;
     const def = o.def;
     if (def.type === 'land') continue;
+    if (onlyZero && (!def.xCost || def.paidTimes || def.strive || def.spell?.mvX)) continue;
     const instantSpeed =
       def.type === 'instant' ||
       (def.keywords?.includes('flash') ?? false) ||
@@ -5048,7 +5107,8 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
       const foes = xt.friendly ? 0 : ids.filter((t) => t >= 0 && obj(s, t).owner !== p.id).length;
       if (foes > 0 && foes < x0) fewerX = foes;
     }
-    const noX = x0 !== undefined && x0 < 1 && only === undefined && !def.paidTimes && !def.spell?.mvX;
+    if (onlyZero) [x0, fewerX] = [0, undefined];
+    const noX = !onlyZero && x0 !== undefined && x0 < 1 && only === undefined && !def.paidTimes && !def.spell?.mvX;
     let variants: { flash?: true; kicked?: true; gift?: true; alt?: true; morph?: true; choose?: string; omen?: true; back?: true; fuse?: true; harmonize?: number }[] = noX ? [] : [omen ? { omen: true } : back ? { back: true } : fuse ? { fuse: true } : {}];
     if (gy === 'flashback' && def.harmonize) {
       // Harmonize: tap an untapped creature of your choice to pay less (your most powerful first; one of each name and power).
@@ -5086,7 +5146,7 @@ function addSpellCasts(s: GameState, p: Player, out: Action[], sorceryOk: boolea
     for (const v0 of variants) {
       const v = v0;
       let x = x0;
-      if (v.harmonize !== undefined && def.xCost) {
+      if (v.harmonize !== undefined && def.xCost && !onlyZero) {
         // The tapped creature's power pays for X too: offer the largest X.
         const power = Math.max(0, creatureStats(s, obj(s, v.harmonize))[0]);
         let best = -1;
@@ -5577,7 +5637,7 @@ export interface Unavailable {
 }
 
 const costLabel = (c: Cost): string =>
-  [c.generic ? `${c.generic}` : '', ...COLORS.flatMap((k) => Array<string>(c[k] ?? 0).fill(k)), ...(c.hybrid ?? []).map((h) => h.join('/'))].filter(Boolean).join(' ') || '0';
+  [c.generic ? `${c.generic}` : '', ...([...COLORS, 'C'] as const).flatMap((k) => Array<string>(c[k] ?? 0).fill(k)), ...(c.hybrid ?? []).map((h) => h.join('/'))].filter(Boolean).join(' ') || '0';
 
 /** Untapped permanents of yours that can make mana now. */
 function manaSourcesUp(s: GameState, p: Player): number {
@@ -5612,6 +5672,10 @@ export function explainUnavailable(s: GameState, pid: number, id: number): Unava
   if (inHand) {
     if (legal.some((a) => a.type === 'Cast' && a.id === id)) return [];
     const d = o.def;
+    // Castable with X = 0 only: the sheet offers that, and says why no more.
+    if (myPriority && d.xCost && zeroCasts(s, p, sorceryOk).some((a) => a.type === 'Cast' && a.id === id)) {
+      return worthAtZero(d) ? [] : [{ kind: 'cast', reason: 'You can pay only for X = 0 now' }];
+    }
     const instant = d.type === 'instant' || (d.keywords?.includes('flash') ?? false);
     let reason: string;
     if (!myPriority) reason = s.active === pid ? 'Waiting for the other players' : 'Not your turn or priority';
@@ -6298,7 +6362,7 @@ export function applyAction(
       castEvents(s, p, o, action.x, { spent, hand: (s.stack[s.stack.length - 1] as StackItem).fromHand });
       s.passes = 0;
       s.decider = p.id;
-      log(s, `casts ${o.def.name}${action.x === undefined ? '' : o.def.paidTimes ? (action.x ? ` with ${o.def.paidTimes.kind} paid ${action.x} time${action.x === 1 ? '' : 's'}` : '') : o.def.strive ? ` with ${action.x} target${action.x === 1 ? '' : 's'}` : ` with X=${action.x}`}`);
+      log(s, `casts ${o.def.name}${action.x === undefined ? '' : o.def.paidTimes ? (action.x ? ` with ${o.def.paidTimes.kind} paid ${action.x} time${action.x === 1 ? '' : 's'}` : '') : o.def.strive ? ` with ${action.x} target${action.x === 1 ? '' : 's'}` : o.def.kickX ? (action.x ? ` kicked ${action.x === 1 ? 'once' : `${action.x} times`}` : ' without kicking') : ` with X=${action.x}`}`);
       if (free?.loseMv) loseLife(s, o.owner, manaValue(o.def.cost));
       if (free?.copier !== undefined && !player(s, free.copier).eliminated) copyStackSpell(s, s.stack[s.stack.length - 1] as StackItem, free.copier);
       // Scarlet Witch: a card cast from her exile is no longer hers.

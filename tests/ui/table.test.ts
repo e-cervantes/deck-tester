@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { modeOptions, type Ability, type CardDef, type GameObject } from '../../src/engine';
+import { modeOptions, type Ability, type CardDef, type GameObject, type GameState } from '../../src/engine';
 import { abilityText, rulesSummary } from '../../src/ui/describe';
-import { copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
+import { choiceDetails, copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -109,6 +109,15 @@ describe('text of every supported card', () => {
         for (const ab of [...(face.triggers ?? []), ...(face.activated ?? []), ...modeOptions(face.spell)]) expect(typeof abilityText(ab as Ability), d.name).toBe('string');
       }
     }
+  });
+});
+
+describe('rows of a choice', () => {
+  it('tells two Jace tokens apart by their loyalty', () => {
+    const jace = (id: number, loyalty: number) => ({ id, owner: 0, loyalty, counters: 0, def: { name: 'Jace', type: 'planeswalker', typeLine: 'Token Planeswalker — Jace' } });
+    const objects = { 1: jace(1, 2), 2: jace(2, 5) } as unknown as GameState['objects'];
+    const gs = { objects, players: [{ battlefield: [1, 2], graveyard: [], hand: [], command: [], exile: [] }] } as unknown as GameState;
+    expect([1, 2].map((id) => choiceDetails(gs, objects[id]!, 0, ['You']))).toEqual(['planeswalker · loyalty 2', 'planeswalker · loyalty 5']);
   });
 });
 

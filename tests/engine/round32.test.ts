@@ -106,13 +106,13 @@ describe('Thirst for Knowledge', () => {
 });
 
 describe('choosing X', () => {
-  it('legal actions offer the largest X; xActions adds every smaller X down to 1', () => {
+  it('legal actions offer the largest X; xActions adds every smaller X down to 0 (107.3a)', () => {
     let s = blankGame();
     const pft = give(s, 0, card('Pull from Tomorrow'), 'hand');
     giveLands(s, 0, ['U', 'U', 'U', 'U', 'U']);
     const casts = legalActions(s).filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.id === pft);
     expect(casts.map((a) => a.x)).toEqual([3]);
-    expect(xActions(s, 0).map((a) => (a as Extract<Action, { type: 'Cast' }>).x)).toEqual([1, 2]);
+    expect(xActions(s, 0).map((a) => (a as Extract<Action, { type: 'Cast' }>).x)).toEqual([0, 1, 2]);
     const hand = s.players[0]!.hand.length - 1;
     s = resolveAll(applyAction(s, { type: 'Cast', id: pft, x: 1 }));
     expect(s.players[0]!.hand.length).toBe(hand + 1 - 1); // drew 1, discarded 1
