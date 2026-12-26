@@ -882,7 +882,20 @@ A bug report: Bot 3's Plargg and Nassari cast the player's Venser, Fervent Forge
 - A card that leaves a graveyard this way still counts as leaving its owner's graveyard.
 - Tests: "cards you play from another player" in `tests/engine/rules.test.ts`, and a phone test in `tests/e2e/choices.e2e.ts` that casts an opponent's Tombstone and answers its trigger.
 
-## Round 70 – Hatsune Miku (v0.86.0)
+## Round 70 – Teenage Mutant Ninja Turtles: Turtle Power! (v0.86.0)
+
+- **Turtle Power!** (Teenage Mutant Ninja Turtles Commander, 2026) is the 24th deck at 100%. Its commander is Heroes in a Half Shell; the four Turtles and Splinter can be partners (character select). 59 of its 88 different nonbasic cards were missing. They are compiled in `src/data/tmnt.ts`.
+- **New mechanics:** Mutagen tokens (111.10v), squad with any cost and at 0 (702.157a), replicate (702.56a), character select partners (702.124i), damage doubled by counters (Raphael), a Mutagen with every token creation (Donatello), triggers from drawing that happen twice (Krang), Foods that make mana (Ninja Pizza), counters for mana from artifacts (Coin of Mastery), damage that becomes counters (Vigor), a permanent that keeps its own name as a copy (Irma), attacking copies for each other opponent (Shredder), options used once a turn (Lita), and creature cards that died this turn as targets (Continue?).
+- **Changed for every deck:**
+  - A card whose spell text is read line by line kept its target but lost the limit on it. Feed the Swarm, Putrefy, Despark, Annihilate, Mystic Retrieval, Call to Mind and others could target too much; now they target only what they say.
+  - Tapping a permanent for mana is an event ("becomes tapped"), and sacrificing one for mana triggers "whenever you sacrifice".
+  - "Leaves the battlefield" triggers of permanents that leave together see each other (603.10a).
+  - Thriving lands, and Imperial Hullbreachers and other squad cards with another cost, are built.
+- **Choices asked:** how many times squad and replicate are paid, up to four creature cards for Continue?, a creature of each opponent for Shellshock, the creature Here Comes a New Hero! copies, what Irma copies, the targets of Everything Pizza and Special Move, the option of Lita and Voracious Hydra, the milled card for Mole Module, the land for Lessons from Life, and "you may" for Bebop, Foot Chopper and Leonardo.
+- **Bots** pay for Mutagens and squad, cast Continue? only after enough creatures died, keep Wave Goodbye for boards it hurts less, and use the new activated abilities. 200 bot games with the deck ended without a stall; it won 23% in a mixed pod.
+- Tests: `tests/engine/turtlepower.test.ts` (62) and 34 cases in `tests/e2e/choice-cases.ts`. One is the question what an Aura put onto the battlefield enchants (Level Up), which no phone test reached before. 8 older cases and the Ruin Grinder phone test moved to new seeds.
+
+## Round 71 – Hatsune Miku (v0.87.0)
 
 The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 different nonbasic cards) is 100%: 50 cards were missing. Their lines are in `src/data/miku.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
 

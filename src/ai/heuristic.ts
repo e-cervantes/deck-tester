@@ -348,7 +348,9 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
         return val >= 7 ? 4 + val * 0.7 : -1;
       }
       if (host.owner !== me) return -1;
-      const gain = (g.power ?? 0) * 2 + (g.toughness ?? 0) + (g.keywords?.length ?? 0) * 2;
+      // Level Up: counters when it enters and whenever the creature attacks.
+      const grows = d.triggers?.some((x) => x.effects.some((e) => e.k === 'countersHost' || e.k === 'doublePlus')) ? 5 + host.counters : 0;
+      const gain = (g.power ?? 0) * 2 + (g.toughness ?? 0) + (g.keywords?.length ?? 0) * 2 + grows;
       return gain > 0 ? 3.5 + gain * 0.4 + creatureValue(s, host) * 0.1 : -1;
     }
     case 'wrath': {
@@ -444,6 +446,21 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     return target && target.owner !== me && theirs > (d.spell?.extraTargets?.length ?? 0) ? 8 : -1;
   }
   if (has('tokenForTarget') && has('exile')) return target && target.owner !== me && (isCreature(target) ? creatureValue(s, target) : mv(target.def)) >= 12 ? 9 : -1;
+  // Turtle Power!: X cards and a copy, creatures that died this turn, damage per opponent, and sweeps that spare counters.
+  if (d.xCost && has('copyToken') && eff.some((e) => e.k === 'draw' && e.who === 'target')) return a.target?.t === 'player' && a.target.id === me && (a.x ?? 0) >= 2 && p.library.length > (a.x ?? 0) + 5 ? 4 + (a.x ?? 0) * 0.6 : -1;
+  if (has('returnPicks')) {
+    const dead = p.graveyard.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && p.diedIds?.turn === s.turn && p.diedIds.ids.includes(c.id)).reduce((v, c) => v + mv(c.def), 0);
+    return dead >= 4 ? 5 + dead * 0.4 : -1;
+  }
+  if (has('shellshock')) {
+    const worth = foes.reduce((v, q) => v + Math.max(0, ...creaturesOf(s, q.id).filter((c) => toughness(s, c) <= (a.x ?? 0)).map((c) => creatureValue(s, c))), 0);
+    return worth >= 6 ? 4 + worth * 0.3 : -1;
+  }
+  if (has('bounceNoPlus')) {
+    const lost = (who: number) => creaturesOf(s, who).filter((c) => !c.counters).reduce((v, c) => v + (c.isToken ? creatureValue(s, c) : mv(c.def)), 0);
+    const diff = foes.reduce((v, q) => v + lost(q.id), 0) - lost(me) * 1.5;
+    return s.step === 'main1' && diff > 8 ? 5 + diff / 4 : -1;
+  }
   if (has('copyToken') || has('twinflame')) {
     if (!target || target.owner !== me || (has('twinflame') && s.step !== 'main1')) return -1;
     // A second legendary permanent of that name would only go to the graveyard, unless the copy isn't legendary.
@@ -487,7 +504,7 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
   if (has('lifeFromLibrary')) return p.library.length - p.life >= 10 ? 7 : -1;
   if (d.xTargets) return (a.x ?? 0) >= 2 ? 5 + (a.x ?? 0) * 0.5 : -1;
   if (eff.some((e) => e.k === 'gain' && e.who === 'target')) return a.target?.t === 'player' && a.target.id === me && s.players.flatMap((q) => creaturesOf(s, q.id)).length >= 5 ? 3 : -1;
-  if (has('gainTarget') && has('regrow')) return target && mv(target.def) >= 3 ? 3 + mv(target.def) * 0.5 : -1;
+  if (has('gainStat') && has('regrow')) return target && mv(target.def) >= 3 ? 3 + mv(target.def) * 0.5 : -1;
   if (eff[0]?.k === 'populate') return bestToken(s, me) >= 5 ? 3 + bestToken(s, me) * 0.15 : -1;
   if (eff.some((e) => e.k === 'token' && e.xFrom?.of === 'life')) return p.life >= 8 ? 12 : 4;
   // Its best use is in answer to something, which the bot can't judge: only with nothing better to do.
@@ -503,6 +520,29 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   const p = s.players[me] as Player;
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const eff = ab.effects;
+  const own = a.target?.t === 'object' && obj(s, a.target.id).owner === me ? obj(s, a.target.id) : null;
+  // Turtle Power!: its Mutagens, free Treasures, Oozes, doubled counters and the Turtle lands.
+  if (ab.tap && !ab.mana && !ab.sacrifice && !ab.sacCreature && o.def.type === 'artifact' && eff.length === 1 && eff[0]!.k === 'treasure') return 6;
+  if (eff.some((e) => e.k === 'doubleOn') && ab.sacCreature?.filter?.token) return own && own.counters >= 2 && a.sac !== undefined && creatureValue(s, obj(s, a.sac)) < 4 ? 2 + own.counters * 0.5 : -1;
+  if (o.def.type === 'creature' && !ab.tap && !ab.sacrifice && !ab.sacCreature && ab.mana && eff.length === 1 && eff[0]!.k === 'token') return s.step === 'main2' || lands >= 8 ? 3 : -1;
+  if (ab.sacCreature?.filter?.token && eff.length === 1 && eff[0]!.k === 'draw') {
+    // A Food or another token that does little, never a Treasure or a real body.
+    const given = a.sac === undefined ? null : obj(s, a.sac);
+    return given && !given.def.mana && (!isCreature(given) || (creatureStats(s, given)[0] <= 1 && creaturesOf(s, me).length > 6)) && lands >= 5 && p.hand.length < 5 ? 2.5 : -1;
+  }
+  if (ab.sacCreature?.filter?.artifact && eff.length === 1 && eff[0]!.k === 'copyToken') {
+    // Tempestra: a Food, Clue or Mutagen for a hasty copy of a good attacker.
+    const given = a.sac === undefined ? null : obj(s, a.sac);
+    return own && given?.isToken && !isCreature(given) && s.step === 'main1' && creatureValue(s, own) >= 7 ? 3 + creatureValue(s, own) * 0.2 - (given.def.mana ? 1 : 0) : -1;
+  }
+  if (ab.removeCounter && eff.length === 1 && eff[0]!.k === 'destroy') return a.target?.t === 'object' && !own && o.counters >= 2 && mv(obj(s, a.target.id).def) >= 3 ? 4 + mv(obj(s, a.target.id).def) * 0.4 : -1;
+  if (o.def.type === 'land' && eff.length === 1 && eff[0]!.k === 'pump' && eff[0]!.keywords?.some((k) => k === 'unblockable' || k === 'lifelink') && !ab.sacrifice) {
+    const least = eff[0]!.keywords.includes('unblockable') ? 4 : 6;
+    return own && s.step === 'main1' && !own.tapped && !own.summoningSick && creatureStats(s, own)[0] >= least && lands >= 6 ? 1.5 + creatureStats(s, own)[0] * 0.2 : -1;
+  }
+  if (eff.length === 1 && eff[0]!.k === 'pumpAll' && !eff[0]!.power && (eff[0]!.keywords?.length ?? 0) >= 3 && !ab.tap) {
+    return s.step === 'main1' && !hasKeyword(o, eff[0]!.keywords![0]!) && creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick).reduce((n, c) => n + creatureStats(s, c)[0], 0) >= 12 ? 3 : -1;
+  }
   if (eff.some((e) => e.k === 'attach')) {
     // Equip: only an unattached Equipment, onto the creature that benefits most.
     const t = a.target;

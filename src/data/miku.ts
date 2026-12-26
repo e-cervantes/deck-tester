@@ -38,7 +38,7 @@ export function mikuLine(line: string, out: LineOut): boolean {
   // Spells
   if (isSpell && mikuEffect(l)) def.spell = { ...def.spell, ...mikuEffect(l) } as Ability;
   else if (isSpell && /^Return target card from your graveyard to your hand\. You gain life equal to that card's mana value\. Exile ~$/.test(l)) {
-    def.spell = { target: 'ownGraveyardCard', effects: [{ k: 'regrow' }, { k: 'gainTarget', of: 'mv' }] };
+    def.spell = { target: 'ownGraveyardCard', effects: [{ k: 'regrow' }, { k: 'gainStat', of: 'mv' }] };
     def.resolveTo = 'exile';
   } else if (isSpell && /^Destroy up to X target artifacts and\/or enchantments\. Create twice X 1\/1 black and green Pest creature tokens with "When this token dies, you gain 1 life\."$/.test(l)) {
     def.spell = { effects: [token(0, 1, 1, 'Pest', ['B', 'G'], { byX: 2, triggers: [{ on: 'dies', effects: [{ k: 'gain', n: 1 }] }] })] };
@@ -57,7 +57,7 @@ export function mikuLine(line: string, out: LineOut): boolean {
   else if (def.name === 'Cleric Class' && /^Whenever you gain life, put a \+1\/\+1 counter on target creature you control$/.test(l)) triggers.push({ on: 'youGainLife', cond: { level: 2 }, target: 'ownCreature', effects: [{ k: 'counters', n: 1 }] });
   else if (/^\{3\}\{W\}: Level 2$/.test(l)) activated.push({ tap: false, sorcery: true, mana: cost(3, { W: 1 }), levelTo: 2, effects: [{ k: 'level', n: 2 }] });
   else if (/^\{4\}\{W\}: Level 3$/.test(l)) activated.push({ tap: false, sorcery: true, mana: cost(4, { W: 1 }), levelTo: 3, effects: [{ k: 'level', n: 3 }] });
-  else if (/^When this Class becomes level 3, return target creature card from your graveyard to the battlefield\. You gain life equal to that creature's toughness$/.test(l)) triggers.push({ on: 'levelUp', cond: { level: 3 }, target: 'graveyardCreature', effects: [{ k: 'reanimate' }, { k: 'gainTarget', of: 'toughness' }] });
+  else if (/^When this Class becomes level 3, return target creature card from your graveyard to the battlefield\. You gain life equal to that creature's toughness$/.test(l)) triggers.push({ on: 'levelUp', cond: { level: 3 }, target: 'graveyardCreature', effects: [{ k: 'reanimate' }, { k: 'gainStat', of: 'toughness' }] });
   else if (/^Whenever you gain life, you may put that many \+1\/\+1 counters on each creature you control\. Do this only once each turn$/.test(l)) triggers.push({ on: 'youGainLife', xGained: true, effects: [{ k: 'countersAllX', may: true, once: true }] });
   else if (/^At the beginning of each end step, if you gained life this turn, create a 5\/5 white Horse creature token$/.test(l)) triggers.push({ on: 'endStep', who: 'any', cond: { gainedLife: true }, effects: [token(1, 5, 5, 'Horse', ['W'])] });
   else if (/^At the beginning of each end step, if you gained 5 or more life this turn, create a 4\/4 white Angel creature token with flying and vigilance$/.test(l)) triggers.push({ on: 'endStep', who: 'any', cond: { gainedAtLeast: 5 }, effects: [token(1, 4, 4, 'Angel', ['W'], { keywords: ['flying', 'vigilance'] })] });

@@ -173,7 +173,7 @@
     const picks = legal.filter((x): x is Extract<Action, { type: 'PickTarget' }> => x.type === 'PickTarget');
     return {
       item,
-      kind: seat === null ? k.replace(/^target /, '') : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
+      kind: seat === null ? k.replace(/^target /, '').replace(/\bof P(\d)$/, (_, n) => `${names[Number(n)]} controls`) : `tapped creature ${seat === me.id ? 'you control' : `${names[seat]} controls`}`,
       optional: picks.some((x) => x.id === undefined),
       left: a.kinds.length,
       actions: picks.filter((x): x is { type: 'PickTarget'; id: number } => x.id !== undefined),
@@ -556,7 +556,8 @@
       case 'Cast': {
         const o = obj(a.id);
         const tax = o.isCommander && o.castCount ? ` (tax +${2 * o.castCount})` : '';
-        const x = a.x === undefined ? '' : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : o.def.strive ? ` · ${a.x} target${a.x === 1 ? '' : 's'}` : ` X=${a.x}`;
+        const paidWord = o.def.paidTimes ? (o.def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate') : '';
+        const x = a.x === undefined ? '' : paidWord ? (a.x ? ` · ${paidWord} paid ${a.x === 1 ? 'once' : `${a.x} times`}` : ` · without ${paidWord}`) : o.def.xTimes === 2 ? ` · Kick ${a.x} times` : o.def.strive ? ` · ${a.x} target${a.x === 1 ? '' : 's'}` : ` X=${a.x}`;
         const face = a.omen && o.def.omen?.split ? o.def.omen : a.back && o.def.back ? o.def.back : o.def;
         const modeAb = a.mode !== undefined ? modeOptions(face.spell)[a.mode] : undefined;
         // Name the mode with the card's own bullet line when the bullets line up with the modes.
@@ -2227,10 +2228,10 @@
         {#each held.get(o.id) ?? [] as h (h.id)}<button class="ghost small linkish" onclick={() => tapCard(h.id)}>{h.imprintedOn === o.id ? 'Exiled with it' : 'Exiled until it leaves'}: {h.def.name} ›</button>{/each}
       </div>
     {/if}
-    {#if xMax > 1}
+    {#if xMax > 1 || (o.def.paidTimes && xMax > 0)}
       <div class="xpick" data-testid="x-pick">
-        <span>{o.def.xTimes === 2 ? 'Kicks (2 each)' : o.def.strive ? 'Targets' : 'X ='}</span>
-        <button aria-label="Lower X" disabled={xNow <= 1} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
+        <span>{o.def.paidTimes ? `${o.def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate'} (${costText(o.def.paidTimes.cost)} each)` : o.def.xTimes === 2 ? 'Kicks (2 each)' : o.def.strive ? 'Targets' : 'X ='}</span>
+        <button aria-label="Lower X" disabled={xNow <= (o.def.paidTimes ? 0 : 1)} onclick={() => (xChoice = xNow - 1)} data-testid="x-minus">−</button>
         <b data-testid="x-value">{xNow}</b>
         <button aria-label="Raise X" disabled={xNow >= xMax} onclick={() => (xChoice = xNow + 1)} data-testid="x-plus">+</button>
         <span class="dim small">up to {xMax}</span>
