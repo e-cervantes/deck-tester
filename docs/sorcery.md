@@ -13,10 +13,10 @@ Every unique mechanic on the 152 sorceries of the fully supported precons, who m
 | … with a seeded phone test | 65 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 60 |
-| Cards reached by the soaks | 52 |
+| Cards reached by the soaks | 55 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.86.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 41, 53, 56, 59, 60, 65, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.87.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 41, 42, 53, 56, 59, 60, 65, 67, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -62,12 +62,12 @@ None.
 | `resolveTo` | Where the spell goes after it resolves, instead of the graveyard. | — | Chronomantic Escape; Genesis Ultimatum; Reconstruct History; Rousing Refrain; Ultimate Nullification | — | 2 of 5 cards |
 | `retrace` | Retrace: castable from your graveyard by discarding a land card as well (Throes of Chaos). | cast from the graveyard, then the land card to discard | Throes of Chaos | Throes of Chaos (costDiscard), Throes of Chaos (retrace) | — |
 | `sacToCast` | An additional cost: sacrifice a creature that matches (Ultimate Nullification). | creature to sacrifice on the cast screen | Rite of Oblivion; Ultimate Nullification | Rite of Oblivion (sacToCast), Ultimate Nullification (sacToCast) | — |
-| `selfReduce` | This spell costs {n} less for each thing counted. | — | Blasphemous Act; Fast Forward; Furygale Flocking; Own the Day; Thoughtcast (+2) | — | 2 of 7 cards |
+| `selfReduce` | This spell costs {n} less for each thing counted. | — | Blasphemous Act; Fast Forward; Furygale Flocking; Own the Day; Thoughtcast (+2) | — | 3 of 7 cards |
 | `selfReduceIf` | Costs `n` less while an opponent has `oppGy` or more cards in their graveyard (Into the Story). | — | Game Over | — | — |
 | `strive` | Strive: this much more mana for each target beyond the first; X is the number of targets (Twinflame). | how many targets on the cast screen, then each further target | Twinflame | Twinflame (strive) | 1 of 1 cards |
 | `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Aether Gale; Ancestral Communion; Cemetery Recruitment; Chandra's Ignition; Clan Defiance (+36) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 16 of 41 cards |
 | `uncounterable` | Can't be countered. | — | Supreme Verdict | — | — |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Animist's Awakening; Clan Defiance; Curse of the Swine; Entrancing Melody; Expansion Algorithm (+11) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 6 of 16 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Animist's Awakening; Clan Defiance; Curse of the Swine; Entrancing Melody; Expansion Algorithm (+11) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 7 of 16 cards |
 | `xLife` | As an additional cost, pay X life (Toxic Deluge): X is paid in life, not mana. | X, paid as life, on the cast screen | Toxic Deluge | Toxic Deluge (xLife) | 1 of 1 cards |
 
 ### Effects (116)
@@ -140,13 +140,13 @@ None.
 | `pilgrimage` | sacrifice a creature; if you do, draw, then put a creature card and/or a land card from your hand onto the battlefield. Sacrifice a creature (chosen); if you do, draw, then put a creature card and/or a land card from your hand onto the battlefield. | up-to choice (sacrifice) | Yuna's Decision | Yuna's Decision (sacrifice), Yuna's Decision (toBattlefield) | 1 of 1 cards |
 | `ponder` | look at the top three and reorder them, or shuffle. Ponder: look at the top three, keep them in the best order or shuffle (the engine decides). | up-to choice | Ponder | Ponder's order | 1 of 1 cards |
 | `predation` | for each opposing creature, make a 4/4 Beast that fights it. For each creature your opponents control, make a 4/4 Beast that fights it. | — | Ezuri's Predation | — | — |
-| `proliferateX` | proliferate X times. Proliferate X times (Expansion Algorithm). | up-to choice | Expansion Algorithm | Expansion Algorithm (proliferate) | — |
+| `proliferateX` | proliferate X times. Proliferate X times (Expansion Algorithm). | up-to choice | Expansion Algorithm | Expansion Algorithm (proliferate) | 1 of 1 cards |
 | `pump` | +1/+0 until end of turn | target | Flame On!; Hunter's Prowess; Primal Might | Turtle Lair (pump), Deekah, Fractal Theorist (pump) | — |
 | `pumpAll` | your creatures gain haste until end of turn | up-to choice | Battle of Wolf 359; Circle of Power; Mutilate; Overwhelming Stampede | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 2 of 4 cards |
 | `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Lessons from Life | Curzon Dax, Bound by Blood (toBattlefield), Growth Spiral (toBattlefield), Jefferies Tube (toBattlefield), Lt. Arex, Ever-Adapting (toBattlefield), U.S.S. Farragut, Bold Explorer (toBattlefield), Lessons from Life (toBattlefield), Eureka Moment (toBattlefield), Zimone, Quandrix Prodigy (toBattlefield) | 1 of 1 cards |
 | `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Cultivate; Farseek; Kodama's Reach; Migration Path; Nature's Lore (+3) | Ash Barrens landcycling, Assassin's Trophy (ramp) | 5 of 8 cards |
 | `reanimate` | reanimate | target | Defy Death; Reanimate; Sevinne's Reclamation; Unfinished Business | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | 2 of 4 cards |
-| `reanimateAll` | return all other matching creature cards from your graveyard to the battlefield. Return all other matching creature cards from your graveyard to the battlefield. | — | The Promise of Kahless | — | — |
+| `reanimateAll` | return all other matching creature cards from your graveyard to the battlefield. Return all other matching creature cards from your graveyard to the battlefield. | — | The Promise of Kahless | — | 1 of 1 cards |
 | `reattachGear` | return up to 2 Aura and/or Equipment cards attached to it. Return up to n Aura and/or Equipment cards from your graveyard attached to the target creature. | target; up-to choice | Unfinished Business | Unfinished Business (reattach) | — |
 | `reckoning` | each creature deals damage to itself equal to its power. Wave of Reckoning: each creature deals damage to itself equal to its power. | — | Wave of Reckoning | — | 1 of 1 cards |
 | `refrain` | add {R} for each card in that player's hand; you keep this mana until end of turn. Add {R} for each card in the target player's hand; it stays until end of turn (Rousing Refrain). | target | Rousing Refrain | — | 1 of 1 cards |
@@ -163,7 +163,7 @@ None.
 | `ritual` | add mana. Untap up to n of your lands (mana that is added and spent at once). | — | Mana Geyser | — | — |
 | `sacColored` | each player sacrifices all coloured permanents. Each player sacrifices every coloured permanent they control. | — | All Is Dust | — | — |
 | `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices their weakest creature. | sacrifice choice | Necrotic Hex; Syphon Flesh | greatest-power sacrifice | — |
-| `sacThen` | you may sacrifice another creature; if you do:. You may sacrifice another creature (matching the filter); the rest of the ability happens only if you do. | up-to choice (sacThen) | The Promise of Kahless | Kor, Cause of Vengeance (sacThen), The Promise of Kahless (sacThen) | — |
+| `sacThen` | you may sacrifice another creature; if you do:. You may sacrifice another creature (matching the filter); the rest of the ability happens only if you do. | up-to choice (sacThen) | The Promise of Kahless | Kor, Cause of Vengeance (sacThen), The Promise of Kahless (sacThen) | 1 of 1 cards |
 | `seizeDay` | untap it; an additional combat follows this main phase. Untap the target creature; an additional combat follows this main phase (Seize the Day). | target | Own the Day; Seize the Day | — | 1 of 2 cards |
 | `shrinkAll` | all creatures get -X/-X until end of turn. All creatures get -X/-X until end of turn (X from the spell). | — | Toxic Deluge | — | 1 of 1 cards |
 | `stampede` | each player votes wild or free: creatures from your library for wild votes, permanents from your hand for free votes. Council's dilemma, wild or free (Selvala's Stampede). | up-to choice (vote) | Selvala's Stampede | Selvala's Stampede (vote) | — |
@@ -188,7 +188,7 @@ None.
 | `westCoast` | draw X; with X of 5 or more, cast a Hero spell from your hand for free. Draw X; with X of 5 or more you may cast a Hero spell from your hand for free (West Coast Expansion). | up-to choice | West Coast Expansion | West Coast Expansion (freeCast), West Coast Expansion (westCoast) | — |
 | `wheelMay` | each player may discard their hand and draw 7. Each player may discard their hand and draw `n`; `damage` to each opponent who did. | up-to choice | Snort | Ruin Grinder | 1 of 1 cards |
 | `worldAtWar` | an extra combat after the second main phase, untapping the attackers. An extra combat after the second main phase; creatures that attacked this turn untap as it begins. | — | World at War | — | — |
-| `wrath` | destroy all creatures | — | Cleansing Nova; Day of Judgment; Game Over; Rout; Supreme Verdict (+2) | — | — |
+| `wrath` | destroy all creatures | — | Cleansing Nova; Day of Judgment; Game Over; Rout; Supreme Verdict (+2) | — | 1 of 7 cards |
 | `wrathGain` | destroy all creatures; gain 1 life for each one destroyed. Destroy all creatures; you gain 1 life for each one destroyed (Avenge). | — | Avenge | — | — |
 
 ### Triggers (5)
@@ -252,7 +252,7 @@ None.
 | Entrancing Melody | `steal`, `target`, `xCost` | — | Entrancing Melody (steal) | — |
 | Excavation Technique | `demonstrate`, `destroy`, `cast` (trigger), `may` (trigger), `target`, `treasure` | — | Excavation Technique (mayDo), Excavation Technique (demonstrateTo), Excavation Technique (demonstrate) | — |
 | Exorcise | `exile`, `target` | — | — | — |
-| Expansion Algorithm | `proliferateX`, `xCost` | — | Expansion Algorithm (proliferate) | — |
+| Expansion Algorithm | `proliferateX`, `xCost` | — | Expansion Algorithm (proliferate) | Yes |
 | Expressive Iteration | `expressive` | — | Expressive Iteration (expressiveHand), Expressive Iteration (expressiveExile) | Yes |
 | Exsanguinate | `lose`, `xCost` | — | Exsanguinate (xCost) | Yes |
 | Extract Power | `extractPower` | — | Extract Power (extractPower) | — |
@@ -338,7 +338,7 @@ None.
 | Syphon Mind | `syphon` | — | Syphon Mind (syphon) | Yes |
 | Taunt from the Rampart | `taunt` | — | — | — |
 | Terramorph | `ramp`, `rebound` | — | — | — |
-| The Promise of Kahless | `reanimateAll`, `sacThen` | — | The Promise of Kahless (sacThen) | — |
+| The Promise of Kahless | `reanimateAll`, `sacThen` | — | The Promise of Kahless (sacThen) | Yes |
 | Thoughtcast | `draw`, `selfReduce` | — | — | Yes |
 | Three Visits | `ramp` | — | — | Yes |
 | Throes of Chaos | `cascade`, `retrace`, `cast` (trigger) | — | Throes of Chaos (costDiscard), Throes of Chaos (freeCast), Throes of Chaos (retrace) | — |
@@ -350,7 +350,7 @@ None.
 | Ultimate Nullification | `nullify`, `resolveTo`, `sacToCast` | — | Ultimate Nullification (sacToCast) | — |
 | Unfinished Business | `reanimate`, `reattachGear`, `target` | — | Unfinished Business (reattach) | — |
 | Vandalblast | `destroy`, `destroyOppArtifacts`, `modes`, `target` | — | — | Yes |
-| Vanquish the Horde | `selfReduce`, `wrath` | — | — | — |
+| Vanquish the Horde | `selfReduce`, `wrath` | — | — | Yes |
 | Vindicate | `destroy`, `target` | — | — | — |
 | Volcanic Salvo | `damage`, `extraTargets`, `modeTarget`, `selfReduce` | — | Volcanic Salvo (extraTargets) | — |
 | Volcanic Torrent | `cascade`, `cast` (trigger), `torrent` | — | — | Yes |
