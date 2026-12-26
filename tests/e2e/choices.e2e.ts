@@ -491,3 +491,45 @@ describe('phone: a card you play from another player', () => {
     await g.done();
   });
 });
+
+describe('phone: Quandrix Unlimited', () => {
+  it('pays life for mana after Channel, 5 at a time (605.1a)', async () => {
+    const c = { deck: 'QuandrixUnlimited_SOC', seed: 7334, actions: 407 };
+    const session = seeded(c);
+    if (session.state.decider !== 0 || !manaActions(session.state, 0).some((a) => a.type === 'ChannelMana' && a.n === 5)) throw new Error(`seed ${c.seed}, action ${c.actions} has no Channel mana`);
+    const life = session.state.players[0]!.life;
+    const g = await open(JSON.stringify(session.toShared()));
+    await g.page.getByTestId('my-mana').tap();
+    const row = g.page.getByTestId('channel-mana');
+    expect(await row.innerText()).toContain(`life ${life}`);
+    await row.getByRole('button', { name: 'Pay 5 life for 5 colorless mana' }).tap();
+    await g.saved([{ type: 'ChannelMana', n: 5 }]);
+    // The sheet closes after each payment, as it does after tapping a land.
+    await g.page.getByTestId('my-mana').tap();
+    expect(await row.innerText()).toContain(`life ${life - 5}`);
+    expect(await g.page.getByTestId('pool-total').innerText()).toBe('5');
+    await g.done();
+  });
+
+  it('asks you to pay {2} or have your spell countered (Quandrix Charm)', async () => {
+    const c = { deck: 'QuandrixUnlimited_SOC', seed: 7645, actions: 627 };
+    const session = seeded(c);
+    const ask = session.state.upToAsks[0];
+    if (!ask?.unless || ask.player !== 0 || ask.sourceName !== 'Quandrix Charm') throw new Error(`seed ${c.seed}, action ${c.actions} does not ask to pay for Quandrix Charm`);
+    const save = JSON.stringify(session.toShared());
+    const g = await open(save);
+    const sheet = g.page.getByRole('dialog');
+    await sheet.waitFor();
+    expect(await sheet.innerText()).toContain('is countered');
+    expect(await sheet.innerText()).not.toContain('has ward');
+    if (session.legal().some((a) => a.type === 'UpToChoice' && a.x === 1)) {
+      await g.page.getByTestId('ward-pay').tap();
+      await g.saved([{ type: 'UpToChoice', x: 1 }]);
+    } else expect(await g.page.getByTestId('ward-short').count()).toBe(1);
+    await g.done();
+    const no = await open(save);
+    await no.page.getByTestId('ward-decline').tap();
+    await no.saved([{ type: 'UpToChoice' }]);
+    await no.done();
+  });
+});

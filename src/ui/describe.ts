@@ -44,7 +44,7 @@ const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
     case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
-    case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life`;
+    case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.half ? 'half X' : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life${e.half ? `, rounded ${e.half}` : ''}`;
     case 'gainStat': return e.of === 'mv' ? "gain life equal to that card's mana value" : "gain life equal to that creature's toughness";
     case 'gainColors': return "gain 1 life for each of the spell's colours";
     case 'lifeFromLibrary': return 'your life total becomes the number of cards in your library';
@@ -61,7 +61,7 @@ const effectText = (e: Effect): string => {
     case 'finalePump': return `if X is ${e.min} or more, creatures you control get +X/+X and gain haste until end of turn`;
     case 'rule': return e.text;
     case 'drain': return e.lost ? `each opponent loses ${e.n} life; you gain life equal to the life lost` : `each opponent loses ${e.n} life and you gain ${e.n} life`;
-    case 'draw': return `draw ${e.n}`;
+    case 'draw': return `draw ${e.byX && !e.n ? (e.half ? `half X cards, rounded ${e.half}` : 'X') : e.n}`;
     case 'destroy': return 'destroy';
     case 'exile': return 'exile';
     case 'wrath': return 'destroy all creatures';
@@ -427,6 +427,33 @@ const effectText = (e: Effect): string => {
     case 'belanna': return 'reveal the top card: an artifact draws a card, otherwise two +1/+1 counters here';
     case 'resuspend': return `exile it with ${e.time} time counters (suspended)`;
     case 'squad': return 'a token copy of this for each time squad was paid';
+    case 'fractal': return `create ${e.name ?? 'a 0/0 Fractal'} with ${e.charge ? 'a +1/+1 counter for each study counter on this' : e.lands ? 'a +1/+1 counter for each land you control' : e.byX ? 'X +1/+1 counters' : `${e.n} +1/+1 counters`}${e.attach ? ' and attach this to it' : ''}`;
+    case 'proliferateX': return 'proliferate X times';
+    case 'nexusMove': return 'move all counters from it onto another nonland permanent you control';
+    case 'nexusDraw': return 'remove all counters from it; draw a card for each one removed';
+    case 'oozeDouble': return 'double the +1/+1 counters on any number of other creatures';
+    case 'channel': return 'until end of turn, you may pay 1 life for {C} any time';
+    case 'prepareIf': return `if its power is ${e.power} or more, this becomes prepared`;
+    case 'countersPicks': return `${e.n === 1 ? 'a +1/+1 counter' : `${e.n} +1/+1 counters`} on each target${e.keywords?.length ? `; they gain ${e.keywords.join(', ')} until end of turn` : ''}`;
+    case 'swine': return 'exile X target creatures; the controller of each gets a 2/2 Boar';
+    case 'drawCasts': return "draw a card for each time that player has cast a commander from the command zone";
+    case 'drawLands': return `draw a card (two with ${e.at} or more lands)`;
+    case 'counterForCard': return 'remove a +1/+1 counter from this to draw a card';
+    case 'doubleX': return 'double the value of X';
+    case 'flashTurn': return 'you may cast spells this turn as though they had flash';
+    case 'bounceEach': return `return all ${e.filter.token ? 'creature tokens' : e.filter.nontoken ? 'nontoken creatures' : 'matching creatures'} to their owners' hands`;
+    case 'hypothesis': return "you may put a +1/+1 counter on a creature, then choose odd or even: creatures with such power return to their owners' hands";
+    case 'revealLands': return `reveal ${e.until ? 'until X lands' : 'the top X cards'}; the lands go onto the battlefield tapped`;
+    case 'treasuresTapped': return 'create X tapped Treasures';
+    case 'counterUnless': return `counter it unless its controller pays {${e.n}}`;
+    case 'gyShuffle': return `that player shuffles up to ${e.count} target cards from their graveyard into their library`;
+    case 'tanazir': return "your other creatures' base power and toughness become this creature's until end of turn";
+    case 'oversimplify': return 'exile all creatures; each player gets a Fractal with counters equal to the total power they lost';
+    case 'hexproofModified': return 'your Auras, Equipment and modified creatures gain hexproof until end of turn';
+    case 'biomass': return 'your creatures have base power and toughness X/X until end of turn';
+    case 'basePT': return `base power and toughness ${e.power}/${e.toughness} until end of turn`;
+    case 'fightPick': return "it fights target creature you don't control";
+    case 'divideCounters': return 'distribute X +1/+1 counters among your creatures';
     case 'mutagen': return `make ${e.n === 1 ? 'a Mutagen token' : `${e.n} Mutagen tokens`}`;
     case 'doublePlus': return `double the +1/+1 counters on ${e.host ? 'the enchanted creature' : 'this'}${e.drawAt ? `; draw a card if its power is ${e.drawAt} or more` : ''}`;
     case 'countersCards': return `${e.n === 1 ? 'a +1/+1 counter' : `${e.n} +1/+1 counters`} on each of those creatures`;
@@ -499,7 +526,10 @@ const effectText = (e: Effect): string => {
     case 'factOrFiction': return 'reveal the top five cards; an opponent makes two piles, and you put one into your hand and the other into your graveyard';
     case 'copyNextSpell': return "copy your next instant or sorcery spell this turn once for each time you've cast your commander from the command zone";
     case 'mirrorwing': return 'the caster copies that spell for each other creature they control that it could target';
-    case 'ifX': return `${EFFECT_TEXT(e.otherwise[0] as Effect)} (${EFFECT_TEXT(e.then[0] as Effect)} if the spell's mana value is ${e.min} or more)`;
+    case 'ifX': {
+      const [then, other] = [e.then.map(EFFECT_TEXT).join(', then '), e.otherwise.map(EFFECT_TEXT).join(', then ')];
+      return other ? `${other} (${then} if the spell's mana value is ${e.min} or more)` : `if X is ${e.min} or more, ${then}`;
+    }
     case 'mirrorMyriad': return 'this becomes a copy of it with myriad until end of turn';
     case 'flocking': return 'for each opponent, two hasty 3/3 flying Elementals that attack that opponent this turn if able';
     case 'exileCopyCast': return 'exile it and copy it; you may cast the copy without paying its mana cost';
@@ -662,6 +692,13 @@ function tmntSummary(def: CardDef): string[] {
   if (def.graveyardTuck) out.push("Shuffled into its owner's library from the graveyard");
   if (def.drawDouble) out.push('Your triggers from drawing happen twice');
   if (def.foodMana) out.push('Your Foods tap and are sacrificed for a mana of any colour');
+  if (def.firstXReduce) out.push('Your first spell with {X} each turn costs {1} less for each +1/+1 counter on this');
+  if (def.extraCounter) out.push('One more +1/+1 counter whenever any are put on your permanents');
+  if (def.protectMulti) out.push('Protection from multicolored');
+  if (def.keywordsAt) out.push(`With ${def.keywordsAt.counters} or more +1/+1 counters: ${def.keywordsAt.keywords.join(', ')}`);
+  if (def.xCounters === 2) out.push('Enters with twice X +1/+1 counters');
+  if (def.mana?.xCharge) out.push('Or taps for {C} for each charge counter, only for costs that contain {X}');
+  if (def.mana?.noTap) out.push('Its mana costs a charge counter instead of tapping, once each turn');
   if (def.artifactManaCounters) out.push('Creatures you cast enter with a +1/+1 counter for each mana from artifacts spent');
   return out;
 }

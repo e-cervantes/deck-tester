@@ -63,6 +63,15 @@
     </section>
   </div>
   <div class="small dim">A source that offers several colors counts once toward the available total. Pooled mana is spent first.</div>
+  {#if actions.some(a => a.type === 'ChannelMana')}
+    <h4 class="display">Channel</h4>
+    <div class="source" data-testid="channel-mana">
+      <div class="grow">Until end of turn, pay 1 life for {@render gem('C')} as often as you like <small>(life {player.life})</small></div>
+      {#each actions as a}
+        {#if a.type === 'ChannelMana'}<button onclick={() => onTap?.(a)} aria-label={`Pay ${a.n} life for ${a.n} colorless mana`}>Pay {a.n} life</button>{/if}
+      {/each}
+    </div>
+  {/if}
   {#if ready.total}
     <h4 class="display">Untapped sources</h4>
     {#each player.battlefield.filter(id => ready.byId[id]) as id (id)}

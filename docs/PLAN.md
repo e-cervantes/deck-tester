@@ -908,3 +908,16 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - Other cards that work now: Essence Warden, Zendikar Resurgent, Vitu-Ghazi Guildmage, Wayfaring Temple, Spawnwrithe, Giant Adephage, Jaspera Sentinel, Holdout Settlement, Blood Seeker.
 - **Bots** time Finale, Storm Herd, populate and Halo Fountain, and don't pay Aetherflux Reservoir's 50 life unless they survive it.
 - Tests: `tests/engine/hatsunemiku.test.ts` and 37 phone tests in `tests/e2e/choice-cases.ts`, one or more for each new choice. Ten seeded situations moved.
+
+## Round 72 – Secrets of Strixhaven: Quandrix Unlimited (v0.88.0)
+
+- **Quandrix Unlimited** (Secrets of Strixhaven Commander, 2026) is the 26th deck at 100%. Its commander is Zimone, Infinite Analyst. 50 of its 87 different nonbasic cards were missing. They are compiled in `src/data/quandrix.ts`.
+- **New mechanics:** "your first spell with {X} each turn" (cost and triggers), X target creatures, X as the target's mana value (202.3e), doubling X of a spell on the stack (Unbound Flourishing), copies of activated abilities with {X}, Fractals with counters, base power (613.4b), modified creatures by the full rule (700.9), Channel, flash for a turn, skulk (702.118b), protection from multicolored (702.16), blocks limited to greater power, prime numbers of lands, and mana that only pays for {X} (Elementalist's Palette) or comes from counters without tapping (Mana Bloom).
+- **Changed for every deck:**
+  - A creature is modified with any kind of counter, or with an Equipment another player controls (700.9).
+  - A spell whose targets are all picked after casting does nothing once none of them is legal (608.2b).
+  - An adventure or omen has the colours of its own mana cost (202.2).
+  - Bots cast creatures with {X} for more when they can.
+- **Choices asked:** which creature gets Zimone's Hypothesis's counter and then odd or even, how Grove's Bounty is divided, what Expansion Algorithm proliferates, whose counters Kinetic Ooze doubles, the targets of Curse of the Swine, Run the Play, Silkguard, Decisive Denial, Nexus Mentality and Quandrix Command, and "you may" for Owlin Spiralmancer, Ingenious Prodigy, Tanazir Quandrix and The Goose Mother.
+- **Bots** score spells with {X} by what X buys, use Channel only at high life, and counter with Decisive Denial, Quandrix Charm and Quandrix Command.
+- Tests: `tests/engine/quandrixunlimited.test.ts` (50), and 32 cases in `tests/e2e/choice-cases.ts` with two more phone tests (Channel and paying for Quandrix Charm). Older phone cases whose games changed moved to new seeds.

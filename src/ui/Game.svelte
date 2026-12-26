@@ -636,6 +636,7 @@
       case 'SacrificeChoice': return 'Sacrifice this creature';
       case 'TapChoice': return 'Tap this creature';
       case 'TapMana': return tapLong(gs, a);
+      case 'ChannelMana': return `Channel: pay ${a.n} life for ${a.n} colourless mana`;
       case 'Ninjutsu': {
         const att = gs.combat?.attackers.find((x) => x.id === a.attacker);
         return `Ninjutsu ${costText(obj(a.id).def.ninjutsu ?? { generic: 0 })}: return ${short(obj(a.attacker))} to your hand; ${short(obj(a.id))} enters tapped and attacking ${att ? names[att.target] : ''}`.trim();
@@ -1577,7 +1578,7 @@
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myUpTo}
-      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'divide' ? myUpTo.goal === 'distribute' ? `distribute ${myUpTo.n} +1/+1 counter${myUpTo.n === 1 ? '' : 's'}` : `divide ${myUpTo.n} damage` : myUpTo.what === 'search' ? 'choose a card' : myUpTo.what === 'payX' ? (myUpTo.goal === 'payLife' ? 'pay any amount of life' : 'pay X?') : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'divide' ? myUpTo.goal === 'divideCounters' ? `distribute ${myUpTo.n} counters` : myUpTo.goal === 'distribute' ? `distribute ${myUpTo.n} +1/+1 counter${myUpTo.n === 1 ? '' : 's'}` : `divide ${myUpTo.n} damage` : myUpTo.what === 'search' ? 'choose a card' : myUpTo.what === 'payX' ? (myUpTo.goal === 'payLife' ? 'pay any amount of life' : 'pay X?') : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
       <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
@@ -1722,10 +1723,12 @@
   {@const used = Object.values(divideAlloc).filter((x) => x > 0).length}
   {@const fight = myUpTo.goal === 'combatDamage' ? myUpTo.source : undefined}
   {@const short1 = fight === undefined ? 0 : ids.reduce((n, id) => n + (id === myUpTo.trampleTo ? 0 : Math.max(0, lethalDamage(gs, id, fight) - (divideAlloc[id] ?? 0))), 0)}
-  {@const counters = myUpTo.goal === 'distribute'}
-  <Sheet title={counters ? `${myUpTo.sourceName} — up to ${total} +1/+1 counter${total === 1 ? '' : 's'}` : `${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  {@const counters = myUpTo.goal === 'distribute' || myUpTo.goal === 'divideCounters'}
+  <Sheet title={counters ? `${myUpTo.sourceName} — ${myUpTo.goal === 'distribute' ? 'up to' : 'distribute'} ${total} +1/+1 counter${total === 1 ? '' : 's'}` : `${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     {#if fight !== undefined}
     <p class="dim small" data-testid="combat-split">{myUpTo.sourceName} deals {total} combat damage: divide it as you choose{myUpTo.trampleTo !== undefined ? '. It tramples: once every blocker has lethal damage, the rest may go to what it attacks' : ' among its blockers'} ({total - given} left). Tap a card to see it.</p>
+    {:else if myUpTo.goal === 'divideCounters'}
+    <p class="dim small">Distribute {total} +1/+1 counter{total === 1 ? '' : 's'} among any number of creatures you control ({total - given} left). Tap a card to see it.</p>
     {:else}
     {#if counters}<p class="dim small" data-testid="distribute-prompt">Distribute up to {total} +1/+1 counter{total === 1 ? '' : 's'} among any number of other target creatures ({total - given} left). Tap a card to see it.</p>{:else}
     <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>{/if}
@@ -1878,8 +1881,8 @@
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
   {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
   {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
-  <Sheet title={`${myUpTo.sourceName} — ward`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">{myUpTo.sourceName} has ward. Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
+  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.unless ? 'pay or be countered' : 'ward'}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    <p class="dim small">{myUpTo.unless ? '' : `${myUpTo.sourceName} has ward. `}Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
     {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
       <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">Pay {wardCost}</button>
     {:else}
@@ -2080,9 +2083,9 @@
 {:else if sheet?.kind === 'card' && sheetCard}
   {@const o = sheetCard}
   {@const allOpts = optionsFor(o.id)}
-  {@const xMax = Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
+  {@const xMax = o.def.spell?.mvX ? 0 : Math.max(0, ...allOpts.map((a) => (a.type === 'Cast' && a.x !== undefined ? a.x : 0)))}
   {@const xNow = Math.min(xChoice ?? xMax, xMax)}
-  {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow))}
+  {@const opts = allOpts.filter((a) => !(a.type === 'Cast' && a.x !== undefined && a.x !== xNow && !o.def.spell?.mvX))}
   {@const other = o.frontDef ?? o.def.back}
   {@const shown = other && otherFace === o.id ? other : o.def}
   {const lines = $derived(shown.text ? shown.text.split('\n') : rulesSummary(shown))}

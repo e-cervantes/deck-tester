@@ -142,6 +142,8 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
 
 /** "You may" effects whose own words need more than the ability text. */
 const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
+  counterForCard: ['Remove a +1/+1 counter from this to draw a card?', 'Remove it and draw'],
+  tanazir: ["Until end of turn, your other creatures' base power and toughness become equal to this creature's power and toughness?", 'Change them'],
   titanDraw: ['Draw a card for each creature you control that shares a creature type with this one? If you do, you discard a card.', 'Draw'],
   exileDiscarded: ['Exile the card you discarded with this permanent?', 'Exile it'],
   redrawHand: ['Put your hand on the bottom of your library, then draw as many cards?', 'Replace my hand'],
@@ -228,6 +230,9 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'chosen': return 'Choose for this permanent as it enters.';
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
+    case 'hypothesis': return 'You may put a +1/+1 counter on a creature. After that you choose odd or even, and each creature with such power returns to its owner\'s hand.';
+    case 'parity': return 'Choose odd or even. Each creature with power of that kind returns to its owner\'s hand (0 is even).';
+    case 'doublePlus': return 'Double the number of +1/+1 counters on any number of these creatures.';
     case 'redirect': return `Choose what ${subject ?? 'the creature'} attacks.`;
     case 'demonstrateTo': return 'Demonstrate: choose the opponent who also copies the spell.';
     case 'giftTo': return 'Gift: choose the opponent who draws a card.';

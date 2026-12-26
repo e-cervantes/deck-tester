@@ -18,6 +18,8 @@ Before you change how a rule works, look it up again: the [Magic rules page](htt
 | 709.5 Rooms, 702.145 daybound | | The mechanics are built. Dazzling Theater // Prop Room works; every other Room and every daybound card in the deck files still has text the engine can't read, so they are flagged. |
 | 712.4 Meld | | Only Gisela and Bruna into Brisela, the one pair in the deck files. |
 | 702.150 Compleated | | Built with Phyrexian mana, but the one card with it is flagged for its other text. |
+| 107.3 Spells with {X} | X can be 0. | A spell isn't offered with X = 0, because it would do nothing or die at once. Exceptions: squad, replicate and Entrancing Melody (a token has mana value 0). |
+| 603.3d Kinetic Ooze | With X of 10 or more, the creatures whose counters double are targets, chosen as the ability goes on the stack. | They are chosen when it resolves. |
 | Scute Swarm | No limit. | It stops making copies of itself at 100, to keep the game playable. |
 
 ## Audit lines that were wrong
