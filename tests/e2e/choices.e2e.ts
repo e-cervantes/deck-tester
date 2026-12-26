@@ -9,9 +9,10 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { makeBot } from '../../src/ai';
-import { budgetFits, convokeFits, copyClash, delveFits, manaActions, type Action, type PendingUpTo } from '../../src/engine';
+import { budgetFits, convokeFits, copyClash, delveFits, manaActions, xActions, type Action, type PendingUpTo } from '../../src/engine';
 import { Session } from '../../src/ui/session';
 import { ordered } from '../../src/ui/table';
+import { ambush } from './ambush';
 import { ACTION_CASES, CHOICE_CASES, type ActionCase, type ChoiceCase } from './choice-cases';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -40,7 +41,7 @@ afterAll(async () => {
 });
 
 /** Four copies of the deck, played by bots up to a decision of seat 0. */
-function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold' | 'late' | 'answer' | 'attack'>): Session {
+function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold' | 'late' | 'answer' | 'attack'> & Pick<ChoiceCase, 'ambush'>): Session {
   const session = Session.resume({ v: 1, seed: c.seed, level: 1, decks: Array(4).fill(c.deck), actions: [] }, cards, decks);
   const human = makeBot(1, 31);
   while (session.actions.length < c.actions) {
@@ -63,6 +64,14 @@ function seeded(c: Pick<ChoiceCase, 'seed' | 'deck' | 'actions' | 'play' | 'hold
         const last = Math.max(...mine.map((a) => (a.type === 'Activate' ? a.ability : 0)));
         mine = mine.filter((a) => a.type !== 'Activate' || (now.active === 0 && (a.ability > 0 || now.step === 'main2') && a.ability === (now.turn % 8 < 4 ? 0 : last)));
         legal = legal.filter((a) => a.type !== 'Activate' || name(a) !== c.play);
+      }
+      if (c.ambush) {
+        const plan = ambush(session, c.ambush, legal);
+        legal = plan.legal;
+        if (plan.act) {
+          session.apply(plan.act);
+          continue;
+        }
       }
       const gifts = mine.filter((a) => a.type === 'Cast' && a.gift);
       const wish = mine.length ? (human(session.state, gifts.length ? gifts : mine) ?? mine[mine.length - 1]) : undefined;
@@ -321,7 +330,8 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       const id = c.want.id as number;
       await tapCard(page, session, id);
       const sheet = page.getByRole('dialog').first();
-      if (c.x !== undefined) {
+      if (c.x === 0 && session.state.players[0]!.hand.includes(id)) expect(await page.locator(`.hand .slot.can[data-hid="${id}"]`).count()).toBe(1);
+      if (c.x !== undefined && (c.x > 0 || (await sheet.getByTestId('x-value').count()))) {
         // The sheet starts at the largest X: lower it.
         for (let k = 0; k < 30 && Number(await sheet.getByTestId('x-value').innerText()) > c.x; k++) await sheet.getByTestId('x-minus').tap();
         expect(await sheet.getByTestId('x-value').innerText()).toBe(String(c.x));
@@ -358,7 +368,7 @@ describe('phone: other choices the player makes', () => {
       const legal = [...session.legal(), ...manaActions(session.state, 0)];
       const fits = (a: Action) => Object.entries(c.want).every(([k, v]) => JSON.stringify((a as unknown as Record<string, unknown>)[k]) === JSON.stringify(v));
       const smaller = legal.some((a) => a.type === 'Cast' && a.id === c.want.id && a.x !== undefined && c.x !== undefined && a.x > c.x);
-      if (session.state.decider !== 0 || (c.x === undefined ? !legal.some(fits) : !smaller)) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);
+      if (session.state.decider !== 0 || (c.x === undefined ? !legal.some(fits) : c.x === 0 ? !xActions(session.state, 0).some(fits) : !smaller)) throw new Error(`seed ${c.seed}, action ${c.actions} of ${c.deck} does not offer ${JSON.stringify(c.want)} (${c.card})`);
       const save = JSON.stringify(session.toShared());
       const g = await open(save);
       await g.saved([await answer(g.page, session, c)]);
@@ -388,6 +398,25 @@ describe('phone: other choices the player makes', () => {
       }
     });
   }
+});
+
+describe('phone: two Jace tokens', () => {
+  it('shows their loyalty in the choice, and stacks them on the table only when it is the same (empower Jace)', async () => {
+    const c = CHOICE_CASES.find((x) => x.goal === 'empowerPick')!;
+    const { save, left, session } = question(c);
+    const loyalty = left.map((id) => session.state.objects[id]!.loyalty);
+    expect(loyalty).toEqual([2, 1]);
+    const g = await open(save);
+    const tiles = g.page.locator('.my-half [data-name="Jace"]');
+    expect(await g.page.getByTestId('upto-option').allInnerTexts()).toEqual(loyalty.map((n) => expect.stringContaining(`loyalty ${n}`)));
+    expect(await tiles.count()).toBe(2);
+    // The one with less gets the counter: now they are alike.
+    await g.page.getByTestId('upto-option').last().tap();
+    await g.page.getByTestId('upto-done').tap();
+    await g.saved([{ type: 'UpToChoice', id: left.at(-1) }]);
+    await expect.poll(() => tiles.count()).toBe(1);
+    await g.done();
+  });
 });
 
 describe('phone: copying a legendary creature you control', () => {

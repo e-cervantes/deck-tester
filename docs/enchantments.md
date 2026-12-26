@@ -12,7 +12,7 @@ Every unique mechanic on the 120 enchantments and planeswalkers of the fully sup
 | Mechanics with a player choice | 18 |
 | … with a seeded phone test | 18 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 43 |
+| Cards in a seeded phone test | 44 |
 | Cards reached by the soaks | 77 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
@@ -67,14 +67,14 @@ None.
 | `room` | Room (709.5): its two halves; each has a door, and only unlocked halves have their name, cost and abilities. | which half to cast, and when to unlock the other door | Dazzling Theater // Prop Room | Dazzling Theater // Prop Room (omen), Dazzling Theater // Prop Room (room) | 1 of 1 cards |
 | `saga` | A Saga with read ahead: chapter abilities in order. | — | Age of Ultron; Balance of Terror; Kang Dynasty; Sins of the Father; Song of Freyalise (+3) | — | 5 of 8 cards |
 | `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Age of Ultron; Annie Joins Up; Archnemesis; Balance of Terror; Cleric Class (+21) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 18 of 26 cards |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Champions from Beyond; Endless Foot Assault; Lattice Library; Mana Bloom | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost), Epic Experiment (xCost) | 1 of 4 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Champions from Beyond; Endless Foot Assault; Lattice Library; Mana Bloom | Everflowing Chalice (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost), Epic Experiment (xCost) | 1 of 4 cards |
 
 ### Effects (97)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Frontier Siege; Jaya Ballard | Mage-Ring Network (removeChargeX), Jaya Ballard (addPool) | 2 of 2 cards |
-| `amass` | amass Zombies 1. Amass: put counters on an Army you control (made first if there is none), which becomes this creature type too. | — | Dreadhorde Invasion | — | 1 of 1 cards |
+| `amass` | amass Zombies 1. Amass: put counters on an Army you control (made first if there is none), which becomes this creature type too. | — | Dreadhorde Invasion | Dreadhorde Invasion (amassPick) | 1 of 1 cards |
 | `animate` | becomes a 3/3 Elemental creature with hexproof until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Sarkhan, the Dragonspeaker | Restless Spire (animate), Restless Anchorage (animate), Lumbering Falls (animate) | 1 of 1 cards |
 | `animosity` | +1/+0 for each other attacker sharing a creature type. The subject gets +1/+0 for each other attacking creature that shares a creature type with it. | — | Shared Animosity | — | — |
 | `assimilate` | assimilate it (yours, a Borg artifact creature with a +1/+1 counter). Assimilate: the target creature card (or permanent) comes under your control with a +1/+1 counter as a Borg artifact creature. | target | The Best of Both Worlds | — | 1 of 1 cards |
@@ -105,7 +105,7 @@ None.
 | `draw` | Draw cards. | target | Archnemesis; Black Market Connections; Bred for the Hunt; Champions from Beyond; Colossal Majesty (+19) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw), Garruk, Primal Hunter (draw) | 14 of 24 cards |
 | `dynasty` | tap and goad that creature; its combat damage to a player draws you a card. Tap the target, goad it; until your next turn its combat damage to a player draws you a card (Kang Dynasty). | target | Kang Dynasty | — | 1 of 1 cards |
 | `emblem` | emblem: creatures you control get +2/+2 and have flying. You get an emblem. | — | Daretti, Scrap Savant; Elspeth, Sun's Champion; Jaya Ballard; Sarkhan, the Dragonspeaker | Jaya Ballard (emblem) | 4 of 4 cards |
-| `empowerJace` | empower Jace 1. Put N loyalty counters on a Jace token you control, made first if there is none. | — | Plan for All Outcomes | Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry), Fatehold Charm (modes) | — |
+| `empowerJace` | empower Jace 1. Put N loyalty counters on a Jace token you control, made first if there is none. | — | Plan for All Outcomes | Plan for All Outcomes (empowerPick), Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry), Fatehold Charm (modes) | — |
 | `enchantPlayer` | you may it enchants the attacking player. Archnemesis: it enchants that player now (the attacking player, or the target). | — | Archnemesis | Archnemesis (mayDo) | 1 of 1 cards |
 | `exile` | exile | target | Jace, Multiverse Architect | Jace, Multiverse Architect (exile), Incubation // Incongruity (omen) | 1 of 1 cards |
 | `explore` | it explores. The subject (or the source) explores. | — | Path of Discovery | Lieutenant Hikaru Sulu (explore) | 1 of 1 cards |
@@ -262,7 +262,7 @@ None.
 | Determined Iteration | `populate`, `combatStart` (trigger) | — | Determined Iteration (populate) | Yes |
 | Divine Visitation | `divineVisitation` | — | — | — |
 | Dragon Tempest | `damage`, `subjectBoost`, `creatureEtb` (trigger), `target` | — | — | Yes |
-| Dreadhorde Invasion | `amass`, `lose`, `subjectKeywords`, `creatureAttacks` (trigger), `upkeep` (trigger) | — | — | Yes |
+| Dreadhorde Invasion | `amass`, `lose`, `subjectKeywords`, `creatureAttacks` (trigger), `upkeep` (trigger) | — | Dreadhorde Invasion (amassPick) | Yes |
 | Duelist's Heritage | `pump`, `anyAttack` (trigger), `mayTarget` (trigger), `target` | — | — | Yes |
 | Elemental Bond | `draw`, `creatureEtb` (trigger) | — | — | Yes |
 | Elspeth, Sun's Champion | `destroyAll`, `emblem`, `loyalty`, `token` | — | — | Yes |
@@ -314,7 +314,7 @@ None.
 | Paradox Zone | `charge`, `entersCharge`, `fractal`, `endStep` (trigger) | — | — | Yes |
 | Path of Discovery | `explore`, `creatureEtb` (trigger) | — | — | Yes |
 | Phyrexian Arena | `draw`, `lose`, `upkeep` (trigger) | — | — | Yes |
-| Plan for All Outcomes | `detour`, `empowerJace`, `cast` (trigger), `etb` (trigger), `mayTarget` (trigger), `target` | — | Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry) | — |
+| Plan for All Outcomes | `detour`, `empowerJace`, `cast` (trigger), `etb` (trigger), `mayTarget` (trigger), `target` | — | Plan for All Outcomes (empowerPick), Plan for All Outcomes (empowerJace), Plan for All Outcomes (scry) | — |
 | Primal Empathy | `primalEmpathy`, `upkeep` (trigger) | — | Primal Empathy (empathy) | Yes |
 | Primary Research | `draw`, `reanimate`, `endStep` (trigger), `etb` (trigger), `target` | — | Primary Research (reanimate) | — |
 | Propaganda | `attackTax` | — | — | Yes |

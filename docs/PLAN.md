@@ -983,3 +983,12 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The log now has a line for each creature that dies, with its size and controller, and for each amass, with the Army's new size.
 - The phone log and the footer's last line use "You" and "Bot 1" instead of P0 and P1, as the desktop history did (`logLine` in `src/ui/table.ts`). Both show the last 120 lines (80 before).
 - Tests: a scenario test for a new Army after the old one dies, a wording test, and a phone test that reads the log.
+
+## Round 79 – X = 0, unpaid multikicker and {C} costs (v0.95.0)
+
+- X can be 0 (107.3a, 601.2b) and multikicker can be paid no times (702.33c). Batroc the Leaper couldn't be cast with two or three lands, Everflowing Chalice couldn't be cast for {0}, and Altered Ego always needed one mana more. `xActions` now lists these casts for the player; `legalActions`, and so the bots, still gets the largest X only.
+- When X = 0 is all a player can pay for, the hand marks the card as playable and the app stops for it only if that does something useful (`worthAtZero`); the sheet offers it for every {X} spell.
+- `{C}` in a cost is `Cost.C` (107.4c) and is paid only with colorless mana. `payFrom` tries the colours first and then the other way round, so a pain land goes where it is needed. 17 cards changed, all in the unfinished Eldrazi decks.
+- The sheet says "Kick once", "Kick 2 times" or "without kicking". The old test for the label (`xTimes === 2`) also called the X of Hangarback Walker, which costs {X}{X}, a kick.
+- The choices for a second Army (amass) and a second Jace token (empower Jace) had no test at all, although the to-do list said so. They now have engine tests and seeded phone tests: `tests/e2e/ambush.ts` plays seat 0 to them. A copied Jace has no loyalty and a copied Army is 0/0, so plain copies die (704.5f, 704.5i): the second Jace comes from Fatehold Charm while an opponent's Teferi's Reproach has the first phased out, and the Armies are Venser's copies under Elspeth's +2/+2 emblem.
+- Those tests found two bugs. The choice showed both Jace tokens as "Jace (planeswalker)", and now shows their loyalty; and the table stacked tokens with different loyalty as one.

@@ -1,3 +1,5 @@
+import type { Ambush } from './ambush';
+
 /** One saved game for each kind of up-to choice. `doc` is the printed card and `keys` the mechanics, for docs/instant.md and the other generated files. */
 export interface ChoiceCase {
   title: string;
@@ -22,6 +24,8 @@ export interface ChoiceCase {
   answer?: true;
   /** It also attacks with that card. */
   attack?: true;
+  /** Seat 0 plays for a second Jace token or Army (see ambush.ts). */
+  ambush?: Ambush;
   /** What the sheet says instead of the card's name. */
   shows?: string;
   /** How many to tap (default: all of an exact choice, else up to two). */
@@ -303,6 +307,8 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: "splits an opponent's Fact or Fiction into two piles", card: 'Fact or Fiction', deck: 'MultiverseReforged_FRC', seed: 7002, actions: 295, goal: 'fofSplit', keys: ['factOrFiction'], play: "White Sun's Twilight" },
   { title: 'chooses a pile of Fact or Fiction', card: 'Fact or Fiction', deck: 'MultiverseReforged_FRC', seed: 3122, actions: 43, goal: 'fofPick', keys: ['factOrFiction'], must: true, play: 'Archfiend of Despair' },
   { title: 'chooses the cards discarded for Occult Epiphany', card: 'Occult Epiphany', deck: 'MultiverseReforged_FRC', seed: 1001, actions: 49, goal: 'epiphany', keys: ['occultEpiphany'], must: true, play: 'Ginger, Queen of Sweets' },
+  { title: 'chooses the Jace token that gets the loyalty (empower Jace)', card: 'Plan for All Outcomes', deck: 'MultiverseReforged_FRC', seed: 313280, actions: 470, goal: 'empowerPick', keys: ['empowerJace'], ambush: 'jace', must: true },
+  { title: 'chooses the Army that gets the counters (amass)', card: 'Dreadhorde Invasion', deck: 'MultiverseReforged_FRC', seed: 703842, actions: 871, goal: 'amassPick', keys: ['amass'], ambush: 'army', must: true },
   { title: 'orders the cards Proteus Staff puts on the bottom', card: 'Proteus Staff', deck: 'MultiverseReforged_FRC', seed: 33001, actions: 812, goal: 'bottomOrder', keys: ['proteus'] },
   { title: 'chooses the card The Ur-Sphinx casts', card: 'The Ur-Sphinx', deck: 'MultiverseReforged_FRC', seed: 7010, actions: 579, goal: 'urPick', keys: ['urMill'], play: 'The Ur-Sphinx' },
   { title: 'casts the card chosen for The Ur-Sphinx', card: 'The Ur-Sphinx', deck: 'MultiverseReforged_FRC', seed: 7010, actions: 580, goal: 'freeCast', keys: ['urMill'], play: 'The Ur-Sphinx' },
@@ -333,24 +339,24 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'uses or keeps the ability of Leonardo, the Balance for this turn', card: 'Leonardo, the Balance', deck: 'TurtlePower_TMC', seed: 7037, actions: 137, goal: 'mayDo', keys: ['countersEach'] },
   { title: "puts a counter on the creature chosen for Zimone's Hypothesis", card: "Zimone's Hypothesis", deck: 'QuandrixUnlimited_SOC', seed: 7601, actions: 250, goal: 'hypothesis', keys: ['hypothesis'] },
   { title: "chooses odd or even for Zimone's Hypothesis", card: "Zimone's Hypothesis", deck: 'QuandrixUnlimited_SOC', seed: 7601, actions: 251, goal: 'parity', keys: ['hypothesis'], must: true },
-  { title: 'doubles the counters on the chosen creatures (Kinetic Ooze)', card: 'Kinetic Ooze', deck: 'QuandrixUnlimited_SOC', seed: 110023, actions: 690, goal: 'doublePlus', keys: ['oozeDouble'] },
+  { title: 'doubles the counters on the chosen creatures (Kinetic Ooze)', card: 'Kinetic Ooze', deck: 'QuandrixUnlimited_SOC', seed: 41000, actions: 437, goal: 'doublePlus', keys: ['oozeDouble'] },
   { title: "distributes the counters of Grove's Bounty", card: "Grove's Bounty", deck: 'QuandrixUnlimited_SOC', seed: 150421, actions: 229, goal: 'divideCounters', keys: ['divideCounters'], doc: "Elusive Otter // Grove's Bounty", must: true },
-  { title: 'proliferates the chosen permanents with Expansion Algorithm', card: 'Expansion Algorithm', deck: 'QuandrixUnlimited_SOC', seed: 7624, actions: 145, goal: 'proliferate', keys: ['proliferateX'] },
-  { title: 'removes a counter to draw a card or not with Ingenious Prodigy', card: 'Ingenious Prodigy', deck: 'QuandrixUnlimited_SOC', seed: 7016, actions: 88, goal: 'mayDo', keys: ['counterForCard'] },
+  { title: 'proliferates the chosen permanents with Expansion Algorithm', card: 'Expansion Algorithm', deck: 'QuandrixUnlimited_SOC', seed: 7624, actions: 151, goal: 'proliferate', keys: ['proliferateX'] },
+  { title: 'removes a counter to draw a card or not with Ingenious Prodigy', card: 'Ingenious Prodigy', deck: 'QuandrixUnlimited_SOC', seed: 41000, actions: 62, goal: 'mayDo', keys: ['counterForCard'] },
   { title: 'copies the first spell with X or not with Owlin Spiralmancer', card: 'Owlin Spiralmancer', deck: 'QuandrixUnlimited_SOC', seed: 7605, actions: 198, goal: 'mayDo', keys: ['copySpell'] },
-  { title: 'changes the size of the other creatures or not with Tanazir Quandrix', card: 'Tanazir Quandrix', deck: 'QuandrixUnlimited_SOC', seed: 7324, actions: 257, goal: 'mayDo', keys: ['tanazir'] },
+  { title: 'changes the size of the other creatures or not with Tanazir Quandrix', card: 'Tanazir Quandrix', deck: 'QuandrixUnlimited_SOC', seed: 7324, actions: 307, goal: 'mayDo', keys: ['tanazir'] },
   { title: 'sacrifices a Food to draw or not with The Goose Mother', card: 'The Goose Mother', deck: 'QuandrixUnlimited_SOC', seed: 7036, actions: 244, goal: 'mayDo', keys: ['sacOneThen'] },
-  { title: 'chooses the Food The Goose Mother sacrifices', card: 'The Goose Mother', deck: 'QuandrixUnlimited_SOC', seed: 7351, actions: 393, goal: 'sacOne', keys: ['sacOneThen'], must: true },
+  { title: 'chooses the Food The Goose Mother sacrifices', card: 'The Goose Mother', deck: 'QuandrixUnlimited_SOC', seed: 7351, actions: 428, goal: 'sacOne', keys: ['sacOneThen'], must: true },
   { title: 'puts the chosen land onto the battlefield with Eureka Moment', card: 'Eureka Moment', deck: 'QuandrixUnlimited_SOC', seed: 7350, actions: 306, what: 'toBattlefield', keys: ['putHandUpTo'] },
-  { title: 'puts the chosen land onto the battlefield with Zimone, Quandrix Prodigy', card: 'Zimone, Quandrix Prodigy', deck: 'QuandrixUnlimited_SOC', seed: 7660, actions: 138, what: 'toBattlefield', keys: ['putHandUpTo'] },
+  { title: 'puts the chosen land onto the battlefield with Zimone, Quandrix Prodigy', card: 'Zimone, Quandrix Prodigy', deck: 'QuandrixUnlimited_SOC', seed: 7660, actions: 145, what: 'toBattlefield', keys: ['putHandUpTo'] },
   { title: 'takes the chosen land with Quandrix Apprentice', card: 'Quandrix Apprentice', deck: 'QuandrixUnlimited_SOC', seed: 7328, actions: 110, goal: 'take', keys: ['lookTakeAny'] },
   { title: 'orders the cards Quandrix Apprentice puts on the bottom', card: 'Quandrix Apprentice', deck: 'QuandrixUnlimited_SOC', seed: 7328, actions: 111, goal: 'bottomOrder', keys: ['lookTakeAny'] },
   { title: 'distributes up to that many counters with Lathiel', card: 'Lathiel, the Bounteous Dawn', deck: 'HatsuneMiku_SLD', seed: 110002, actions: 362, goal: 'distribute', keys: ['distribute'], play: 'Lathiel, the Bounteous Dawn' },
   { title: 'pays any amount of life for Phyrexian Processor', card: 'Phyrexian Processor', deck: 'HatsuneMiku_SLD', seed: 2030, actions: 181, goal: 'payLife', keys: ['entersPayLife'], play: 'Phyrexian Processor' },
   { title: 'untaps the chosen creatures for Halo Fountain', card: 'Halo Fountain', deck: 'HatsuneMiku_SLD', seed: 2051, actions: 324, goal: 'costUntap', keys: ['untapCreatures'], play: 'Halo Fountain', must: true },
-  { title: 'taps the chosen creatures for Grove of the Guardian', card: 'Grove of the Guardian', deck: 'HatsuneMiku_SLD', seed: 2006, actions: 664, goal: 'costTap', keys: ['tapFilter'], play: 'Grove of the Guardian', must: true },
+  { title: 'taps the chosen creatures for Grove of the Guardian', card: 'Grove of the Guardian', deck: 'HatsuneMiku_SLD', seed: 41000, actions: 397, goal: 'costTap', keys: ['tapFilter'], play: 'Grove of the Guardian', must: true },
   { title: 'taps the chosen creature for Springleaf Drum', card: 'Springleaf Drum', deck: 'HatsuneMiku_SLD', seed: 9002, actions: 358, goal: 'costTap', keys: ['tapFilter'], play: 'Springleaf Drum', must: true },
-  { title: 'populates the chosen token with Trostani', card: "Trostani, Selesnya's Voice", deck: 'HatsuneMiku_SLD', seed: 2006, actions: 595, goal: 'populate', keys: ['populate'], play: "Trostani, Selesnya's Voice", must: true },
+  { title: 'populates the chosen token with Trostani', card: "Trostani, Selesnya's Voice", deck: 'HatsuneMiku_SLD', seed: 41000, actions: 632, goal: 'populate', keys: ['populate'], play: "Trostani, Selesnya's Voice", must: true },
   { title: 'populates the chosen token with Growing Ranks', card: 'Growing Ranks', deck: 'HatsuneMiku_SLD', seed: 2004, actions: 302, goal: 'populate', keys: ['populate'], must: true },
   { title: 'populates the chosen token with Rootborn Defenses', card: 'Rootborn Defenses', deck: 'HatsuneMiku_SLD', seed: 2004, actions: 612, goal: 'populate', keys: ['populate'], play: 'Rootborn Defenses', must: true },
   { title: 'populates the chosen token with Sundering Growth', card: 'Sundering Growth', deck: 'HatsuneMiku_SLD', seed: 2004, actions: 612, goal: 'populate', keys: ['populate'], play: 'Sundering Growth', must: true },
@@ -358,7 +364,7 @@ export const CHOICE_CASES: ChoiceCase[] = [
   { title: 'finds the chosen creature card with Finale of Devastation', card: 'Finale of Devastation', deck: 'HatsuneMiku_SLD', seed: 2030, actions: 130, goal: 'finale', keys: ['finale'], play: 'Finale of Devastation' },
   { title: 'chooses what the Dinosaur of Ghalta and Mavren attacks', card: 'Ghalta and Mavren', deck: 'HatsuneMiku_SLD', seed: 9002, actions: 412, goal: 'dinoAttack', keys: ['ghalta'], play: 'Ghalta and Mavren', must: true },
   { title: 'chooses what a myriad token attacks (Conclave Evangelist)', card: 'Conclave Evangelist', deck: 'HatsuneMiku_SLD', seed: 2004, actions: 396, goal: 'myriad', keys: ['myriad'], play: 'Conclave Evangelist', must: true },
-  { title: 'gains life with Ancient Cornucopia or not', card: 'Ancient Cornucopia', deck: 'HatsuneMiku_SLD', seed: 110007, actions: 84, goal: 'mayDo', keys: ['gainColors', 't:may'] },
+  { title: 'gains life with Ancient Cornucopia or not', card: 'Ancient Cornucopia', deck: 'HatsuneMiku_SLD', seed: 110007, actions: 98, goal: 'mayDo', keys: ['gainColors', 't:may'] },
   { title: 'puts the counters of Nykthos Paragon or not', card: 'Nykthos Paragon', deck: 'HatsuneMiku_SLD', seed: 2012, actions: 775, goal: 'mayDo', keys: ['countersAllX', 't:may'] },
   { title: 'gains life with Suture Priest or not', card: 'Suture Priest', deck: 'HatsuneMiku_SLD', seed: 9021, actions: 583, goal: 'mayDo', keys: ['t:may'] },
   { title: 'demonstrates Healing Technique or not', card: 'Healing Technique', deck: 'HatsuneMiku_SLD', seed: 2004, actions: 501, goal: 'mayDo', keys: ['demonstrate'] },
@@ -408,7 +414,7 @@ export interface ActionCase extends Pick<ChoiceCase, 'title' | 'card' | 'deck' |
   want: Record<string, unknown>;
   /** The button on the card's sheet. */
   tap?: string;
-  /** X, set with the sheet's − button. */
+  /** X, set with the sheet's − button. 0 may be all the player can pay for: then the sheet has no − button. */
   x?: number;
   /** The question can be declined. */
   no?: true;
@@ -525,6 +531,9 @@ export const ACTION_CASES: ActionCase[] = [
   { title: 'casts the top card of the library (Summoning Materia)', card: 'Summoning Materia', deck: 'LimitBreakFinalFantasyVii_FIC', seed: 60007, actions: 367, keys: ['topCast'], want: { type: 'Cast', id: 62, gy: 'top' }, tap: 'top of your library', hold: 'Yuffie, Materia Hunter' },
   { title: 'plays the card Urianger Augurelt lets you play', card: 'Urianger Augurelt', deck: 'ScionsSpellcraftFinalFantasyXiv_FIC', seed: 7002, actions: 431, keys: ['uriangerPlay'], want: { type: 'PlayLand', id: 83 }, tap: 'Play as land', late: true, play: 'Urianger Augurelt' },
   { title: 'chooses a smaller X for Everflowing Chalice', card: 'Everflowing Chalice', deck: 'CounterBlitzFinalFantasyX_FIC', seed: 110004, actions: 213, keys: ['xCost'], want: { type: 'Cast', id: 78, x: 1 }, tap: 'X=|Kick ', x: 1, play: 'Everflowing Chalice' },
+  { title: 'casts Everflowing Chalice without kicking it, with no mana at all', card: 'Everflowing Chalice', deck: 'CounterBlitzFinalFantasyX_FIC', seed: 52008, actions: 4, keys: ['xCost'], want: { type: 'Cast', id: 78, x: 0 }, tap: 'without kicking', x: 0 },
+  { title: 'casts Batroc the Leaper without kicking him', card: 'Batroc the Leaper', deck: 'DoomPrevails_MSC', seed: 52002, actions: 82, keys: ['xCost'], want: { type: 'Cast', id: 13, x: 0 }, tap: 'without kicking', x: 0 },
+  { title: 'casts Altered Ego with X = 0 as a plain copy', card: 'Altered Ego', deck: 'CounterBlitzFinalFantasyX_FIC', seed: 52003, actions: 198, keys: ['xCost'], want: { type: 'Cast', id: 47, x: 0 }, tap: 'X=0', x: 0 },
   { title: 'chooses a smaller X for Pull from Tomorrow', card: 'Pull from Tomorrow', deck: 'KeenEngineering_FDC', seed: 7001, actions: 167, keys: ['xCost'], want: { type: 'Cast', id: 7, x: 1 }, tap: 'X=|Kick ', x: 1, hold: 'Mazemind Tome' },
   { title: 'chooses a smaller X for Blitzball Stadium', card: 'Blitzball Stadium', deck: 'CounterBlitzFinalFantasyX_FIC', seed: 110016, actions: 254, keys: ['xCost'], want: { type: 'Cast', id: 10, x: 1 }, tap: 'X=|Kick ', x: 1, play: 'Blitzball Stadium' },
   { title: 'chooses a smaller X for Zenith Festival', card: 'Zenith Festival', deck: 'TemurRoar_TDC', seed: 554, actions: 35, keys: ['xCost'], want: { type: 'Cast', id: 7, x: 1 }, tap: 'X=|Kick ', x: 1, play: 'Steel Hellkite' },
@@ -624,7 +633,7 @@ export const ACTION_CASES: ActionCase[] = [
   { title: 'chooses the target of Jhoira, Weatherlight Corsair', card: 'Jhoira, Weatherlight Corsair', deck: 'MultiverseReforged_FRC', seed: 7006, actions: 376, keys: ['jhoira'], want: { type: 'ChooseTarget' }, play: 'Archon of Cruelty' },
   { title: 'takes or declines the target of Plan for All Outcomes', card: 'Plan for All Outcomes', deck: 'MultiverseReforged_FRC', seed: 3094, actions: 51, keys: ['empowerJace'], want: { type: 'ChooseTarget' }, no: true, play: 'Gingerbrute' },
   { title: 'scries with Plan for All Outcomes', card: 'Plan for All Outcomes', deck: 'MultiverseReforged_FRC', seed: 96, actions: 55, keys: ['scry', 'empowerJace'], want: { type: 'ScryChoice' } },
-  { title: 'chooses where the explored card of a Map goes', card: 'Map', deck: 'MultiverseReforged_FRC', seed: 40002, actions: 669, keys: ['map', 'exploreTarget'], want: { type: 'ScryChoice' }, play: 'Restless Anchorage' },
+  { title: 'chooses where the explored card of a Map goes', card: 'Map', deck: 'MultiverseReforged_FRC', seed: 45017, actions: 439, keys: ['map', 'exploreTarget'], want: { type: 'ScryChoice' }, play: 'Restless Anchorage' },
   { title: 'uses a Map on the chosen creature', card: 'Map', deck: 'MultiverseReforged_FRC', seed: 7000, actions: 520, keys: ['map', 'exploreTarget'], want: { type: 'Activate', id: 100, ability: 0 }, play: 'Restless Anchorage' },
   { title: 'transforms an Incubator token', card: 'Incubator', deck: 'MultiverseReforged_FRC', seed: 12, actions: 383, keys: ['incubate', 'transform'], want: { type: 'Activate', id: 410, ability: 0 }, tap: '[Tt]ransform', hold: 'Jhoira, Weatherlight Corsair' },
   { title: 'swaps the chosen creature with Proteus Staff', card: 'Proteus Staff', deck: 'MultiverseReforged_FRC', seed: 110001, actions: 645, keys: ['proteus'], want: { type: 'Activate', id: 43, ability: 0 }, play: 'Akroma, Angel of Fury' },
@@ -662,29 +671,29 @@ export const ACTION_CASES: ActionCase[] = [
   { title: 'pays squad once for Roadkill Rodney', card: 'Roadkill Rodney', deck: 'TurtlePower_TMC', seed: 50017, actions: 505, keys: ['paidTimes', 'squad'], want: { type: 'Cast', id: 40, x: 1 }, x: 1, tap: 'Squad paid once', hold: 'Roadkill Rodney' },
   { title: 'casts Endless Foot Assault without squad', card: 'Endless Foot Assault', deck: 'TurtlePower_TMC', seed: 42000, actions: 480, keys: ['paidTimes', 'squad'], want: { type: 'Cast', id: 7, x: 0 }, x: 0, tap: 'without Squad', hold: 'Endless Foot Assault' },
   { title: 'pays replicate once for Super Combo', card: 'Super Combo', deck: 'TurtlePower_TMC', seed: 52015, actions: 152, keys: ['paidTimes'], want: { type: 'Cast', id: 33, x: 1 }, x: 1, tap: 'Replicate paid once', hold: 'Super Combo' },
-  { title: 'chooses or declines what Kinetic Ooze destroys', card: 'Kinetic Ooze', deck: 'QuandrixUnlimited_SOC', seed: 7607, actions: 168, keys: ['destroy'], want: { type: 'ChooseTarget' }, no: true },
+  { title: 'chooses or declines what Kinetic Ooze destroys', card: 'Kinetic Ooze', deck: 'QuandrixUnlimited_SOC', seed: 7607, actions: 170, keys: ['destroy'], want: { type: 'ChooseTarget' }, no: true },
   { title: 'chooses the creature whose counters Tanazir Quandrix doubles', card: 'Tanazir Quandrix', deck: 'QuandrixUnlimited_SOC', seed: 7006, actions: 301, keys: ['doublePlus'], want: { type: 'ChooseTarget' } },
   { title: 'chooses the creature Yavimaya Bloomsage grows', card: 'Yavimaya Bloomsage // Channel', deck: 'QuandrixUnlimited_SOC', seed: 7006, actions: 424, keys: ['prepareIf'], want: { type: 'ChooseTarget' } },
   { title: 'chooses each creature for Curse of the Swine', card: 'Curse of the Swine', deck: 'QuandrixUnlimited_SOC', seed: 7604, actions: 122, keys: ['swine'], want: { type: 'PickTarget' } },
   { title: 'chooses the creature to fight with Decisive Denial', card: 'Decisive Denial', deck: 'QuandrixUnlimited_SOC', seed: 7621, actions: 90, keys: ['fightPick'], want: { type: 'PickTarget' } },
   { title: 'chooses the permanent that gets the counters of Nexus Mentality', card: 'Nexus Mentality', deck: 'QuandrixUnlimited_SOC', seed: 7662, actions: 340, keys: ['nexusMove'], want: { type: 'PickTarget' } },
-  { title: 'chooses the other targets of Quandrix Command', card: 'Quandrix Command', deck: 'QuandrixUnlimited_SOC', seed: 7603, actions: 126, keys: ['gyShuffle'], want: { type: 'PickTarget' } },
+  { title: 'chooses the other targets of Quandrix Command', card: 'Quandrix Command', deck: 'QuandrixUnlimited_SOC', seed: 41000, actions: 321, keys: ['gyShuffle'], want: { type: 'PickTarget' } },
   { title: 'chooses or leaves out creatures for Run the Play', card: 'Run the Play', deck: 'QuandrixUnlimited_SOC', seed: 7368, actions: 332, keys: ['countersPicks'], want: { type: 'PickTarget' }, no: true },
-  { title: 'chooses or leaves out creatures for Silkguard', card: 'Silkguard', deck: 'QuandrixUnlimited_SOC', seed: 7633, actions: 152, keys: ['countersPicks', 'hexproofModified'], want: { type: 'PickTarget' }, no: true },
+  { title: 'chooses or leaves out creatures for Silkguard', card: 'Silkguard', deck: 'QuandrixUnlimited_SOC', seed: 7633, actions: 187, keys: ['countersPicks', 'hexproofModified'], want: { type: 'PickTarget' }, no: true },
   { title: 'chooses creature tokens or nontoken creatures for Perplexing Test', card: 'Perplexing Test', deck: 'QuandrixUnlimited_SOC', seed: 7628, actions: 56, keys: ['modes', 'bounceEach'], want: { type: 'Cast', id: 21, mode: 1 } },
   { title: 'casts Entrancing Melody for the mana value of its target', card: 'Entrancing Melody', deck: 'QuandrixUnlimited_SOC', seed: 7018, actions: 50, keys: ['steal'], want: { type: 'Cast', id: 20 } },
-  { title: 'casts Primo, the Unbounded with a smaller X', card: 'Primo, the Unbounded', deck: 'QuandrixUnlimited_SOC', seed: 7011, actions: 614, keys: ['x'], want: { type: 'Cast', id: 1 }, x: 1 },
+  { title: 'casts Primo, the Unbounded with a smaller X', card: 'Primo, the Unbounded', deck: 'QuandrixUnlimited_SOC', seed: 41003, actions: 197, keys: ['x'], want: { type: 'Cast', id: 1 }, x: 1 },
   { title: 'casts Curse of the Swine with a smaller X', card: 'Curse of the Swine', deck: 'QuandrixUnlimited_SOC', seed: 42000, actions: 125, keys: ['x'], want: { type: 'Cast', id: 18 }, x: 1 },
-  { title: 'chooses the target of Ozolith, the Shattered Spire', card: 'Ozolith, the Shattered Spire', deck: 'QuandrixUnlimited_SOC', seed: 7609, actions: 67, keys: ['counters'], want: { type: 'Activate', id: 33, ability: 0 } },
-  { title: 'moves a counter from Benevolent Hydra to the chosen creature', card: 'Benevolent Hydra', deck: 'QuandrixUnlimited_SOC', seed: 3110, actions: 579, keys: ['counters'], want: { type: 'Activate', id: 15 } },
+  { title: 'chooses the target of Ozolith, the Shattered Spire', card: 'Ozolith, the Shattered Spire', deck: 'QuandrixUnlimited_SOC', seed: 7609, actions: 93, keys: ['counters'], want: { type: 'Activate', id: 33, ability: 0 } },
+  { title: 'moves a counter from Benevolent Hydra to the chosen creature', card: 'Benevolent Hydra', deck: 'QuandrixUnlimited_SOC', seed: 41001, actions: 422, keys: ['counters'], want: { type: 'Activate', id: 15 } },
   { title: 'chooses the token Deekah, Fractal Theorist makes unblockable', card: 'Deekah, Fractal Theorist', deck: 'QuandrixUnlimited_SOC', seed: 3115, actions: 303, keys: ['pump'], want: { type: 'Activate', id: 19 } },
   { title: "gives spells flash with Alchemist's Refuge", card: "Alchemist's Refuge", deck: 'QuandrixUnlimited_SOC', seed: 7017, actions: 76, keys: ['flashTurn'], want: { type: 'Activate', id: 51, ability: 0 }, tap: 'flash' },
   { title: 'takes a counter from Mana Bloom for mana', card: 'Mana Bloom', deck: 'QuandrixUnlimited_SOC', seed: 7605, actions: 37, keys: ['mana'], want: { type: 'TapMana', id: 31, color: 'U' }, tap: 'blue|{U}|\bU\b' },
   { title: 'chooses the colour of mana from Springleaf Drum', card: 'Springleaf Drum', deck: 'HatsuneMiku_SLD', seed: 2041, actions: 90, keys: ['poolAny'], want: { type: 'Activate', id: 75, ability: 0, color: 'W' }, tap: 'white mana' },
-  { title: 'chooses the colour and the creature sacrificed for mana from Lazotep Quarry', card: 'Lazotep Quarry', deck: 'HatsuneMiku_SLD', seed: 2003, actions: 103, keys: ['poolAny', 'sacCreature'], want: { type: 'Activate', id: 49, ability: 0, sac: 31, color: 'W' }, tap: 'white mana' },
+  { title: 'chooses the colour and the creature sacrificed for mana from Lazotep Quarry', card: 'Lazotep Quarry', deck: 'HatsuneMiku_SLD', seed: 41000, actions: 392, keys: ['poolAny', 'sacCreature'], want: { type: 'Activate', id: 49, ability: 0, sac: 32, color: 'W' }, tap: 'white mana' },
   { title: 'exiles the chosen creature card with Lazotep Quarry', card: 'Lazotep Quarry', deck: 'HatsuneMiku_SLD', seed: 2039, actions: 455, keys: ['xTargetMv', 'a:xCost', 'zombieCopy'], want: { type: 'Activate', id: 49, ability: 1, target: { t: 'object', id: 43 }, x: 2 }, play: 'Lazotep Quarry', tap: 'X=2' },
   { title: 'chooses the targets of Pest Infestation or stops', card: 'Pest Infestation', deck: 'HatsuneMiku_SLD', seed: 2002, actions: 541, keys: ['xTargets'], want: { type: 'PickTarget' }, play: 'Pest Infestation', no: true },
-  { title: 'chooses the mode of Ghalta and Mavren', card: 'Ghalta and Mavren', deck: 'HatsuneMiku_SLD', seed: 2006, actions: 686, keys: ['pickOne'], want: { type: 'ChooseMode' } },
+  { title: 'chooses the mode of Ghalta and Mavren', card: 'Ghalta and Mavren', deck: 'HatsuneMiku_SLD', seed: 2006, actions: 701, keys: ['pickOne'], want: { type: 'ChooseMode' } },
   { title: 'chooses the creature card Cleric Class returns at level 3', card: 'Cleric Class', deck: 'HatsuneMiku_SLD', seed: 2002, actions: 389, keys: ['t:levelUp', 'target'], want: { type: 'ChooseTarget' }, play: 'Cleric Class' },
   { title: 'gains a level of Cleric Class', card: 'Cleric Class', deck: 'HatsuneMiku_SLD', seed: 2002, actions: 383, keys: ['level', 'levelTo'], want: { type: 'Activate', id: 57, ability: 0 } },
   { title: 'casts the Prop Room half of the Room', card: 'Dazzling Theater // Prop Room', deck: 'HatsuneMiku_SLD', seed: 2002, actions: 535, keys: ['omen', 'room'], want: { type: 'Cast', id: 16, omen: true }, tap: 'Prop Room' },
@@ -720,7 +729,7 @@ export const ACTION_CASES: ActionCase[] = [
   { title: 'makes Hydra Broodmaster monstrous for the chosen X', card: 'Hydra Broodmaster', deck: 'QuantumQuandrix_C21', seed: 5140, actions: 417, keys: ['a:xCost', 'monstrosity', 't:monstrous'], want: { type: 'Activate', id: 16, ability: 0, x: 3 }, play: 'Hydra Broodmaster', tap: 'X=3' },
   { title: 'exiles the chosen creature card with Sequence Engine', card: 'Sequence Engine', deck: 'QuantumQuandrix_C21', seed: 5009, actions: 369, keys: ['xTargetMv', 'fractal'], want: { type: 'Activate', id: 48, ability: 0, x: 3 }, play: 'Sequence Engine' },
   { title: 'removes all counters from Geometric Nexus for a Fractal', card: 'Geometric Nexus', deck: 'QuantumQuandrix_C21', seed: 5006, actions: 416, keys: ['removeChargeAll', 'fractal'], want: { type: 'Activate', id: 49, ability: 0 }, play: 'Geometric Nexus' },
-  { title: 'shoots a creature with flying with Arashi for the chosen X', card: 'Arashi, the Sky Asunder', deck: 'QuantumQuandrix_C21', seed: 5016, actions: 390, keys: ['a:xCost', 'damage'], want: { type: 'Activate', id: 12, ability: 0, x: 2 }, play: 'Arashi, the Sky Asunder' },
+  { title: 'shoots a creature with flying with Arashi for the chosen X', card: 'Arashi, the Sky Asunder', deck: 'QuantumQuandrix_C21', seed: 5016, actions: 404, keys: ['a:xCost', 'damage'], want: { type: 'Activate', id: 12, ability: 0, x: 2 }, play: 'Arashi, the Sky Asunder' },
   { title: 'discards Arashi for damage to each creature with flying', card: 'Arashi, the Sky Asunder', deck: 'QuantumQuandrix_C21', seed: 5003, actions: 275, keys: ['fromHand', 'a:xCost', 'sweep'], want: { type: 'Activate', id: 12, ability: 1, x: 2 }, tap: 'X=2' },
   { title: 'casts the Incongruity half of the card', card: 'Incubation // Incongruity', deck: 'QuantumQuandrix_C21', seed: 5003, actions: 179, keys: ['omen', 'exile'], want: { type: 'Cast', id: 38, omen: true }, tap: 'Incongruity' },
   { title: 'chooses the target of Krosan Grip', card: 'Krosan Grip', deck: 'QuantumQuandrix_C21', seed: 5005, actions: 68, keys: ['splitSecond', 'destroy'], want: { type: 'Cast', id: 46 } },

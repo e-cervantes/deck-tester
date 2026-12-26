@@ -10,6 +10,8 @@ export interface Cost {
   B?: number;
   R?: number;
   G?: number;
+  /** {C}: payable only with colorless mana (107.4c). */
+  C?: number;
   /** Hybrid symbols: one of these colours each, or two generic mana ('2', as in {2/W}). */
   hybrid?: (Color | '2')[][];
   /** How many of the coloured symbols are Phyrexian: each can be paid with 2 life instead (107.4f). */

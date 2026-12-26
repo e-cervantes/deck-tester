@@ -479,6 +479,38 @@ describe('triggers', () => {
     expect(hasKeyword(s.objects[z!]!, 'lifelink')).toBe(true);
   });
 
+  it('amass asks which Army gets the counters when you control two (701.47a)', () => {
+    const s0 = board();
+    give(s0, 0, card('Dreadhorde Invasion'), 'battlefield');
+    const army = (n: number) => {
+      const id = give(s0, 0, creature('Zombie Army', 0, 0, { typeLine: 'Token Creature — Zombie Army' }), 'battlefield');
+      s0.objects[id]!.counters = n;
+      return id;
+    };
+    const [big, small] = [army(3), army(1)];
+    let s = run(s0, (x) => x.upToAsks.length > 0);
+    expect(s.upToAsks[0]).toMatchObject({ player: 0, goal: 'amassPick', exact: true });
+    expect(legalActions(s)).toEqual([big, small].map((id) => ({ type: 'UpToChoice', id })));
+    s = resolveAll(act(s, { type: 'UpToChoice', id: small }));
+    expect(stats(s, big)).toEqual([3, 3]);
+    expect(stats(s, small)).toEqual([2, 2]);
+    expect(field(s, 'Zombie Army')).toHaveLength(2);
+  });
+
+  it('empower Jace asks which Jace token gets the loyalty when you control two (701.71a)', () => {
+    let s = board(16);
+    s = resolveAll(start(s, give(s, 0, card('Fatehold Charm')), (a) => a.mode === 0));
+    const [first] = field(s, 'Jace');
+    const second = give(s, 0, s.objects[first!]!.def, 'battlefield');
+    s.objects[second]!.isToken = true;
+    s.objects[second]!.loyalty = 1;
+    s = settleTo(start(s, give(s, 0, card('Fatehold Charm')), (a) => a.mode === 0));
+    expect(s.upToAsks[0]).toMatchObject({ player: 0, goal: 'empowerPick', exact: true });
+    s = resolveAll(act(s, find(s, (a) => a.type === 'UpToChoice' && a.id === second)));
+    expect(s.objects[first!]!.loyalty).toBe(2);
+    expect(s.objects[second]!.loyalty).toBe(3);
+  });
+
   it('Dreadhorde Invasion starts a new Army after the old one dies, and the history says so (701.47a)', () => {
     let s = board();
     s.logging = true;
