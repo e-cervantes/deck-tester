@@ -1554,6 +1554,18 @@ describe('phone portrait UI', () => {
       await g.done();
     });
 
+    // The creature has the ability, not the Equipment: with nothing equipped nothing triggers (113.3c).
+    it("doesn't trigger Astrologian's Planisphere while nothing is equipped", async () => {
+      const g = await openSave(effectSave(59, 702, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      await g.page.locator('.hand .can [data-name="Arcane Signet"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.did({ type: 'Cast', id: 72 });
+      const shown = async () => (await g.page.getByTestId('stack-effect').allInnerTexts()).join(' ') + (await g.page.getByRole('dialog').allInnerTexts()).join(' ');
+      expect(await g.page.locator('[data-name="Astrologian\'s Planisphere"]').count()).toBeGreaterThan(0);
+      expect(await shown()).not.toMatch(/\+1\/\+1 counter|Planisphere/);
+      await g.done();
+    });
+
     it('puts the two chosen cards of Dig Through Time into the hand', async () => {
       const g = await openSave(effectSave(2, 285, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
       await g.page.locator('.hand .can [data-name="Dig Through Time"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });

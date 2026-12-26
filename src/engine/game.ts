@@ -1144,6 +1144,22 @@ const trigsOf = (o: GameObject): Trigger[] => (o.tempTriggers ? [...(o.def.trigg
 const commanderCasts = (s: GameState, p: Player): number => Object.values(s.objects).reduce((n, c) => n + (c.isCommander && (c.realOwner ?? c.owner) === p.id ? c.castCount : 0), 0);
 
 /** Queue every trigger of type `on` among a player's battlefield permanents. */
+/** The triggered abilities Equipment and Auras give to what they are attached to ("equipped creature has ..."), by that permanent (702.6a, 303.4). */
+function givenTriggers(s: GameState): Map<number, Trigger[]> | undefined {
+  let out: Map<number, Trigger[]> | undefined;
+  for (const q of s.players) {
+    if (q.eliminated) continue;
+    for (const id of q.battlefield) {
+      const g = obj(s, id);
+      const ts = g.def.grants?.triggers;
+      if (!ts || g.attachedTo === undefined) continue;
+      out ??= new Map();
+      out.set(g.attachedTo, [...(out.get(g.attachedTo) ?? []), ...ts]);
+    }
+  }
+  return out;
+}
+
 function fireOn(
   s: GameState,
   controller: number,
@@ -1156,10 +1172,11 @@ function fireOn(
   /** Only this permanent's triggers (it entered at the same time as the subject). */
   only?: number,
 ): void {
+  const given = givenTriggers(s);
   for (const id of player(s, controller).battlefield) {
     if (only !== undefined && id !== only) continue;
     const o = obj(s, id);
-    for (const t of o.def.triggers ?? []) {
+    for (const t of [...(o.def.triggers ?? []), ...(given?.get(id) ?? [])]) {
       if (t.on !== on) continue;
       if (on === 'endStep' && t.who === 'opp') continue;
       if (t.fromGraveyard) continue;
@@ -7202,11 +7219,12 @@ function castEvents(s: GameState, p: Player, o: GameObject, x: number | undefine
   }
   if (o.def.type !== 'creature') p.noncreatureCast = { turn: s.turn, n: p.noncreatureCast?.turn === s.turn ? p.noncreatureCast.n + 1 : 1 };
   if (o.def.type !== 'creature' && p.mogCopyTurn === s.turn) copyBestToken(s, p);
+  const given = givenTriggers(s);
   for (const q of s.players) {
     if (q.eliminated) continue;
     for (const id of q.battlefield) {
       const src = obj(s, id);
-      for (const t of src.def.triggers ?? []) {
+      for (const t of [...(src.def.triggers ?? []), ...(given?.get(id) ?? [])]) {
         if (t.on !== 'cast' || t.castSelf) continue;
         if (t.offTurn && s.active === p.id) continue;
         if (t.casterSpellN !== undefined && p.spellsTurn?.n !== t.casterSpellN) continue;

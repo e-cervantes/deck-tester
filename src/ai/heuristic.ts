@@ -385,7 +385,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       }
       if (host.owner !== me) return -1;
       // Level Up: counters when it enters and whenever the creature attacks.
-      const grows = d.triggers?.some((x) => x.effects.some((e) => e.k === 'countersHost' || e.k === 'doublePlus')) ? 5 + host.counters : 0;
+      const grows = d.triggers?.some((x) => x.effects.some((e) => e.k === 'countersHost' || e.k === 'doublePlus')) || g.triggers?.length ? 5 + host.counters : 0;
       const gain = (g.power ?? 0) * 2 + (g.toughness ?? 0) + (g.keywords?.length ?? 0) * 2 + grows;
       return gain > 0 ? 3.5 + gain * 0.4 + creatureValue(s, host) * 0.1 : -1;
     }

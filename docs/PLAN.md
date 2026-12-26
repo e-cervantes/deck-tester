@@ -971,3 +971,8 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The rest are single cards: see the tests' names.
 - `HoldChoice` and `GameState.holdAsks` are gone: Grasp of Fate asks like every other "for each opponent" target.
 - Tests: `tests/engine/card-audit.test.ts` (77).
+
+## Round 77 – Abilities given by Equipment (v0.93.0)
+
+- Astrologian's Planisphere triggered while nothing was equipped (reported by the player). "Equipped creature has 'Whenever ...'" is an ability of the creature, so it now comes from `grants.triggers`: the equipped creature is the source, its controller is "you", and moving the Equipment in response doesn't move the counter (113.3c, 113.7a).
+- A new Equipment or Aura that gives such an ability uses `grants.triggers`, never its own `triggers`. The other Equipment and Auras of the 100% decks were checked for the same mistake: none had it.

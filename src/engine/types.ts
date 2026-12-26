@@ -2168,6 +2168,8 @@ export interface CardDef {
     mutate?: [number, number];
     /** The creature gains this creature type. */
     addSubtype?: string;
+    /** The creature has these triggered abilities: it is their source and its controller is "you" (Astrologian's Planisphere). */
+    triggers?: Trigger[];
     /** +power/+toughness for each thing counted (the controller of the Aura or Equipment counts). */
     perCount?: { count: Count; power: number; toughness: number };
     /** Protection from these colours. */
