@@ -472,6 +472,72 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
 /** The worth of a player's best creature token, 0 without one. */
 const bestToken = (s: GameState, me: number): number => Math.max(0, ...creaturesOf(s, me).filter((c) => c.isToken).map((c) => creatureValue(s, c)));
 
+/** What a permanent is worth to its controller. */
+const permanentValue = (s: GameState, o: GameObject): number => (isCreature(o) ? creatureValue(s, o) : o.isToken ? 1 : 2 + mv(o.def));
+
+/** Creatures a player gladly gives up: small tokens. */
+const fodder = (s: GameState, me: number): GameObject[] => creaturesOf(s, me).filter((c) => c.isToken && creatureValue(s, c) <= 4);
+
+/** Spells of Witherbloom Pestilence: sweeps, sacrifices and copies for what died. */
+function scoreWitherbloom(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef, me: number): number | null {
+  const p = s.players[me] as Player;
+  const eff = castEffects(d, a);
+  const has = (k: string) => eff.some((e) => e.k === k);
+  const foes = s.players.filter((q) => q.id !== me && !q.eliminated);
+  const lost = (hit: (o: GameObject) => boolean, of: Player[]) => of.flatMap((q) => q.battlefield).map((id) => obj(s, id)).filter(hit).reduce((n, o) => n + permanentValue(s, o), 0);
+  if (d.sacAny === 'x') {
+    const cheap = fodder(s, me);
+    const prey = foes.flatMap((q) => q.battlefield).map((id) => obj(s, id)).filter((o) => (d.spell?.xTargets?.target === 'creature' ? isCreature(o) : o.def.type !== 'land')).map((o) => permanentValue(s, o)).sort((x, y) => y - x);
+    const worth = prey.slice(0, cheap.length).reduce((n, v) => n + v, 0);
+    return cheap.length && worth >= 7 ? 4 + worth * 0.3 : -1;
+  }
+  if (d.sacAny === 'copies') return s.step === 'main2' && p.life > 8 ? 4 + fodder(s, me).length : -1;
+  if (d.triggers?.some((t) => t.gravestorm)) return a.target?.t === 'player' && a.target.id === me && p.life > 8 ? 2.5 + (s.fallen?.turn === s.turn ? s.fallen.n * 2 : 0) : -1;
+  if (has('cullingRitual')) {
+    const hit = (o: GameObject) => o.def.type !== 'land' && mv(o.def) <= 2;
+    const gain = lost(hit, foes) - lost(hit, [p]);
+    return gain >= 8 ? 5 + gain * 0.2 : -1;
+  }
+  if (has('eachSac') && has('brewBack')) return foes.some((q) => creaturesOf(s, q.id).length) && (fodder(s, me).length || !creaturesOf(s, me).length) ? 6 : -1;
+  if (d.spell?.pick === 'any' && d.spell.modes?.some((m) => m.effects.some((e) => e.k === 'loseCounters'))) {
+    // Final Act: with the creatures, and with everything it doesn't lose anything by.
+    if (!has('wrath') || !has('loseCounters') || has('exileAllGraveyards') !== (p.graveyard.length <= Math.max(0, ...foes.map((q) => q.graveyard.length)))) return -1;
+    const gain = lost((o) => isCreature(o) || (has('destroyAllTypes') && o.def.type === 'planeswalker'), foes) - lost((o) => isCreature(o) || o.def.type === 'planeswalker', [p]);
+    return gain >= 12 ? 5 + gain * 0.15 + eff.length * 0.1 : -1;
+  }
+  if (d.spell?.pick === 'any' && d.spell.modes?.length === 5 && d.spell.modes.every((m) => m.effects[0]?.k === 'destroy')) {
+    // Casualties of War: every kind of permanent an opponent has.
+    const chosen = modeOptions(d.spell)[a.mode ?? 0];
+    const kinds = [chosen, ...(chosen?.extraTargets ?? [])];
+    const theirs = foes.flatMap((q) => q.battlefield).map((id) => obj(s, id));
+    const fine = kinds.every((k) => theirs.some((o) => (k?.target === 'creature' ? isCreature(o) : k?.target === 'artifact' ? isArtifact(o.def) : o.def.type === k?.targetFilter?.type)));
+    return fine && kinds.length >= 2 ? 4 + kinds.length * 1.5 : -1;
+  }
+  return null;
+}
+
+/** Abilities of Witherbloom Pestilence. */
+function scoreBloomAbility(s: GameState, a: Extract<Action, { type: 'Activate' }>, ab: NonNullable<CardDef['activated']>[number], p: Player): number | null {
+  const eff = ab.effects;
+  const has = (k: string) => eff.some((e) => e.k === k);
+  const given = a.sac !== undefined ? obj(s, a.sac) : null;
+  const target = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+  // Dina, Essence Brewer: a creature it can do without for life, counters and a card.
+  if (has('countersX') && has('gain') && ab.sacCreature) return given && target && target.id !== given.id && !given.isCommander && creatureValue(s, given) <= 6 ? 3 + creatureStats(s, given)[0] * 0.4 + creatureValue(s, target) * 0.02 : -1;
+  // Priest of Forgotten Gods
+  if (has('losePicks')) return fodder(s, p.id).length >= 2 ? 5 : -1;
+  if (ab.sacCreature && eff.some((e) => e.k === 'ramp')) return given && given.isToken && creatureValue(s, given) <= 4 ? 4 : -1;
+  // Feral Appetite: a creature card out of another player's graveyard for a Pest.
+  if (eff[0]?.k === 'exileCard' && eff[0].ifCreature) return s.step === 'main2' && target && target.owner !== p.id && target.def.type === 'creature' ? 2.5 + mv(target.def) * 0.1 : -1;
+  if (eff.length === 1 && eff[0]?.k === 'food' && ab.tap) return s.step === 'main2' ? 2 : -1;
+  if (has('untapOwnLands')) {
+    const tapped = p.battlefield.filter((id) => obj(s, id).def.type === 'land' && obj(s, id).tapped).length;
+    return p.life >= 25 && tapped >= 5 && p.hand.some((id) => obj(s, id).def.type !== 'land' && mv(obj(s, id).def) <= tapped) ? 5 : -1;
+  }
+  if (ab.sacrifice && ab.targetFilter?.artifactOrEnchantment && eff[0]?.k === 'exile') return target && target.owner !== p.id && mv(target.def) >= 3 ? 3 + mv(target.def) * 0.3 : -1;
+  return null;
+}
+
 /** Spells whose worth isn't in their kind (Prismari Artistry). Null: score it like any other. */
 function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef, me: number): number | null {
   if (d.type !== 'instant' && d.type !== 'sorcery') return null;
@@ -485,6 +551,8 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     const team = creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick);
     return a.alt && s.step === 'main1' && team.length >= 4 ? 5 + team.length * 0.3 : -1;
   }
+  const bloom = scoreWitherbloom(s, a, d, me);
+  if (bloom !== null) return bloom;
   // Eldrazi Confluence: +3/-3 on something it kills and two Scions, else three Scions.
   if (obj(s, a.id).def.spell?.pick === 3) {
     const kill = target && target.owner !== me && isCreature(target) && toughness(s, target) <= 3 && creatureValue(s, target) >= 7;
@@ -642,6 +710,8 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
     if (c.owner !== me) return c.isToken && creatureValue(s, c) >= 7 ? 3 + creatureValue(s, c) * 0.2 : -1;
     return s.step === 'main2' && !c.isToken && !c.baseDef && c.def.triggers?.some((t) => t.on === 'etb') ? 2.5 + mv(c.def) * 0.2 : -1;
   }
+  const bloom = scoreBloomAbility(s, a, ab, p);
+  if (bloom !== null) return bloom;
   // Turtle Power!: its Mutagens, free Treasures, Oozes, doubled counters and the Turtle lands.
   if (ab.tap && !ab.mana && !ab.sacrifice && !ab.sacCreature && o.def.type === 'artifact' && eff.length === 1 && eff[0]!.k === 'treasure') return 6;
   if (eff.some((e) => e.k === 'doubleOn') && ab.sacCreature?.filter?.token) return own && own.counters >= 2 && a.sac !== undefined && creatureValue(s, obj(s, a.sac)) < 4 ? 2 + own.counters * 0.5 : -1;

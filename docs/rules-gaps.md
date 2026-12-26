@@ -20,6 +20,7 @@ Before you change how a rule works, look it up again: the [Magic rules page](htt
 | 712.4 Meld | | Only Gisela and Bruna into Brisela, the one pair in the deck files. |
 | 702.150 Compleated | | Built with Phyrexian mana, but the one card with it is flagged for its other text. |
 | 601.2c Strive with no targets | "Any number of target creatures" can be none. | A strive spell needs at least one target. |
+| 101.4 Choices by several players | Players choose in turn order, then it happens at once. | "Each player sacrifices" works this way since v0.100.0. Lorehold Charm's "each opponent sacrifices a nontoken artifact" still resolves one opponent at a time. |
 | Scute Swarm | No limit. | It stops making copies of itself at 100, to keep the game playable. |
 
 ## Audit lines that were wrong

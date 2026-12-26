@@ -151,6 +151,11 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   loreExile: 'Choose the instant or sorcery card to exile from your graveyard. Its mana value is this creature\'s power and toughness.',
   devilsPick: 'Choose an instant or sorcery card from your graveyard to exile. The player who controls the ability may cast a copy of it.',
   radiantOrder: 'A copy is made for each of these. The copies resolve in the order you choose; the ones you leave out come after.',
+  devour: 'Devour: sacrifice any number of creatures. This creature enters with +1/+1 counters for each.',
+  sacAny: 'Cost: choose the creatures you sacrifice for this spell.',
+  escape: 'Escape: choose the cards to exile from your graveyard.',
+  eachSac: 'Choose the permanent you sacrifice. All players sacrifice at the same time.',
+  brewBack: 'You may return the permanent card you choose from your graveyard to your hand.',
   pileCast: 'You may cast a spell from this pile without paying its mana cost. The rest go to your hand.',
 };
 
@@ -185,6 +190,7 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   catchUpPlains: ['An opponent controls more lands than you. Search your library for a Plains and put it onto the battlefield tapped?', 'Search'],
   copyIfGy: ['Copy this spell? The copy may have a new target.', 'Copy it'],
   toHandSelf: ['Return this card from your graveyard to your hand?', 'Return it'],
+  returnSelf: ['Return this card from your graveyard to the battlefield?', 'Return it'],
   belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
 };
 
@@ -254,6 +260,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'voteTime': return 'For each past vote the caster mills a card, and each of their opponents takes damage equal to its mana value. For each present vote the caster exiles their top card and may play it.';
     case 'poolColor': return 'Choose the colour of the mana.';
     case 'poolMix': return 'Choose the colours of the mana.';
+    case 'cullSplit': return 'You get {B} or {G} for each permanent destroyed. Choose how much of each.';
     case 'riot': return 'It enters with your choice of a +1/+1 counter or haste.';
     case 'chosen': return subject ? `Choose as ${subject} resolves.` : 'Choose for this permanent as it enters.';
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";

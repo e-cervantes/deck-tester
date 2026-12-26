@@ -1032,3 +1032,22 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
 - **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
 - Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.
+
+## Round 84 – Secrets of Strixhaven: Witherbloom Pestilence (v0.100.0)
+
+- **Witherbloom Pestilence** (Secrets of Strixhaven Commander, 2026) is the 30th deck at 100%. Its commander is Dina, Essence Brewer. 42 of its cards were missing. They are compiled in `src/data/witherbloom.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+- **New mechanics:**
+  - Devour (702.82), escape (702.138), gravestorm (702.69), ascend and the city's blessing (702.131), decayed (702.147) and shadow (702.28).
+  - "Whenever a player sacrifices a permanent" (Mazirek, Merchant of Venom).
+  - Creatures sacrificed as a cost to cast a spell: X of them (Immoral Bargain) or any number (Plumb the Forbidden).
+  - Triggers that work from the graveyard: Nether Traitor and Bloodghast. If the card has changed zones by the time the trigger resolves, it doesn't come back (400.7).
+  - "Any number of target players" (Priest of Forgotten Gods).
+- **Changed for every deck:**
+  - "Each player sacrifices a creature": the players choose in turn order, and then all the creatures go at the same time (101.4). They used to go one by one as each player chose.
+  - Permanents sacrificed together for a cost see each other die (603.10a).
+  - A Saga that finishes, and a permanent given up to All Is Dust, count as sacrificed (714.4).
+  - An activated ability built from an effect with a target filter keeps the filter. No finished card was affected.
+  - Sifter of Skulls no longer makes a Scion for its own death ("another").
+- **Choices asked:** see "Goals added in v0.100.0" in `docs/MECHANICS.md`.
+- **Bots** give up small tokens for value, cast Immoral Bargain, Casualties of War, Culling Ritual and Final Act when the other players lose clearly more, and never sacrifice their commander to Dina.
+- Tests: `tests/engine/witherbloom.test.ts` (63) and 49 cases for the deck in `tests/e2e/choice-cases.ts`. Seven older phone tests whose games changed moved to new positions.

@@ -269,18 +269,21 @@ describe('player choices', () => {
     giveLands(s, 0, ['B', 'B', 'B']);
     s = act(s, find(s, (x) => x.type === 'Cast' && x.id === bag));
     while (!s.sacrifices.length) s = act(s, { type: 'PassPriority' });
-    // Seat 1 had no choice: its only creature went at once. Seats 0 and 2 choose.
-    expect(s.players[1]!.graveyard).toContain(lone);
+    // Seat 1 has no choice. Seats 0 and 2 choose, and nothing goes before both have (101.4).
+    expect(s.players[1]!.battlefield).toContain(lone);
     expect(s.sacrifices.map((x) => x.player)).toEqual([0, 2]);
     expect(s.decider).toBe(0);
     const options = legalActions(s).map((x) => (x as { id: number }).id);
     expect(new Set(options)).toEqual(new Set([big, small, bag]));
     s = act(s, { type: 'SacrificeChoice', id: big });
-    expect(s.players[0]!.graveyard).toContain(big);
-    expect(s.players[0]!.battlefield).toContain(small);
+    expect(s.players[0]!.battlefield).toContain(big);
     // The bot takes the engine's pick (its least valuable creature) first in the list.
     expect(s.decider).toBe(2);
     s = act(s, legalActions(s)[0] as Action);
+    // Now all of them go together.
+    expect(s.players[0]!.graveyard).toContain(big);
+    expect(s.players[0]!.battlefield).toContain(small);
+    expect(s.players[1]!.graveyard).toContain(lone);
     expect(s.players[2]!.graveyard).toContain(b2);
     expect(s.players[2]!.battlefield).toContain(b1);
     expect(s.sacrifices).toEqual([]);

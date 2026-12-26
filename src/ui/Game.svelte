@@ -583,6 +583,7 @@
           a.harmonize !== undefined ? ` with harmonize, tapping ${short(obj(a.harmonize))} (−${creatureStats(gs, obj(a.harmonize))[0]})` :
           a.gy === 'flashback' && o.def.harmonize ? ' with harmonize' :
           a.gy === 'flashback' ? ` with flashback (${costText(o.def.flashback ?? o.def.cost)}${!desktop && o.def.flashbackLife ? ' + ' + o.def.flashbackLife + ' life' : ''})` :
+          a.gy === 'escape' ? ` with escape (${costText(o.def.escape?.cost ?? o.def.cost)} and exile ${o.def.escape?.exile ?? 0} other cards from your graveyard)` :
           a.gy === 'mayhem' ? ` with mayhem (${costText(o.def.mayhem ?? o.def.cost)})` :
           a.gy === 'blitz' || a.gy === 'blitzGy' ? ` with blitz${a.gy === 'blitzGy' ? ' from graveyard' : ''} (${costText(o.def.blitz?.cost ?? o.def.cost)})` :
           a.gy === 'exile' && o.preparedBy !== undefined ? ` a copy (${costText(o.def.cost)})` :
@@ -1309,6 +1310,7 @@
     <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}><span class="zone-name">Exile</span>{#if !desktop}<span class="abbr">EX</span>{/if} {pl.exile.length}</button>
     {#if pl.phased?.length}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-phased`} aria-label={`${names[seat]}'s phased-out permanents: ${pl.phased.length}`}>{desktop ? 'Phased out' : 'PH'} {pl.phased.length}</button>{/if}
     {#if pl.poison}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-poison`} aria-label={`${names[seat]}: ${pl.poison} poison counters`}>☠ {pl.poison}</button>{/if}
+    {#if pl.blessing}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-blessing`} aria-label={`${names[seat]}: the city's blessing`}>City</button>{/if}
     {#if pl.experience}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-experience`} aria-label={`${names[seat]}: ${pl.experience} experience counters`}>XP {pl.experience}</button>{/if}
     {#if pl.sealed}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-sealed`} aria-label={`${names[seat]} has protection from everything`}>🛡</button>{/if}
   </div>
@@ -2523,6 +2525,7 @@
       {/if}
     {/if}
     {#if player.poison}<div data-testid="seat-poison">Poison counters · {player.poison}/10</div>{/if}
+    {#if player.blessing}<div data-testid="seat-blessing">The city’s blessing, for the rest of the game</div>{/if}
     {#if player.experience}<div data-testid="seat-experience">Experience counters · {player.experience}</div>{/if}
     {#if player.nextSpellCut?.turn === gs.turn}<div>The next spell this turn costs {player.nextSpellCut.n} less</div>{/if}
     {#if player.sealed}<div data-testid="seat-sealed">Protection from everything, and their life total can’t change, until their next turn.</div>{/if}

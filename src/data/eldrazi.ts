@@ -112,13 +112,13 @@ export function eldraziLine(line: string, out: LineOut): boolean {
   else if (/^Whenever a land an opponent controls enters, that player exiles the top two cards of their library and you draw two cards$/.test(l)) triggers.push({ on: 'oppLandEtb', subjectPlayer: true, effects: [{ k: 'exileTopCard', n: 2, target: true }, { k: 'draw', n: 2 }] });
   else if (/^Whenever another colorless creature you control enters, ~ deals 1 damage to each opponent$/.test(l)) triggers.push({ on: 'creatureEtb', filter: { colorless: true }, effects: [{ k: 'lose', who: 'eachOpp', n: 1, dealt: true }] });
   else if (/^When ~ enters, you may put two cards your opponents own from exile into their owners' graveyards\. If you do, counter target spell$/.test(l)) triggers.push({ on: 'etb', target: 'spell', effects: [{ k: 'process', n: 2, may: 'all' }, { k: 'counter' }] });
-  else if ((m = /^(When ~ leaves the battlefield|When ~ enters|Whenever another nontoken creature you control dies|Whenever you cast a colorless spell|At the beginning of your upkeep), (?:you may )?(create .+)$/.exec(l)) && broodOf(m[2] as string)) {
+  else if ((m = /^(When ~ leaves the battlefield|When ~ enters|Whenever (?:~ or )?another nontoken creature you control dies|Whenever you cast a colorless spell|At the beginning of your upkeep), (?:you may )?(create .+)$/.exec(l)) && broodOf(m[2] as string)) {
     const token = broodOf(m[2] as string) as Effect;
     if (m[1] === 'When ~ leaves the battlefield') triggers.push({ on: 'leavesField', effects: [token] });
     else if (m[1] === 'When ~ enters') triggers.push({ on: 'etb', effects: [token] });
     else if (m[1] === 'Whenever you cast a colorless spell') triggers.push({ on: 'cast', filter: { colorless: true }, effects: [token] });
     else if (m[1] === 'At the beginning of your upkeep') triggers.push({ on: 'upkeep', effects: [{ ...token, may: true }] });
-    else triggers.push({ on: 'anyDies', yours: true, filter: { nontoken: true }, effects: [token] });
+    else triggers.push({ on: 'anyDies', yours: true, ...(/^Whenever another/.test(l) ? { notSelf: true } : {}), filter: { nontoken: true }, effects: [/you may create/.test(l) ? ({ ...token, may: true } as Effect) : token] });
   }
 
   // Activated abilities

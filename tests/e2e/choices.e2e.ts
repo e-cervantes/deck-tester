@@ -329,6 +329,13 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
       await page.getByTestId('search-options').locator('button.primary').filter({ hasText: a.name }).first().tap();
       return { type: 'SearchChoice', name: a.name };
     }
+    case 'SacrificeChoice': {
+      expect(await page.getByTestId('sacrifice-prompt').count()).toBe(1);
+      const a = of('SacrificeChoice').at(-1)!;
+      await tapCard(page, session, a.id);
+      await page.getByRole('button', { name: 'Sacrifice this creature' }).tap();
+      return { type: 'SacrificeChoice', id: a.id };
+    }
     default: {
       const id = c.want.id as number;
       await tapCard(page, session, id);
@@ -339,7 +346,8 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
         for (let k = 0; k < 30 && Number(await sheet.getByTestId('x-value').innerText()) > c.x; k++) await sheet.getByTestId('x-minus').tap();
         expect(await sheet.getByTestId('x-value').innerText()).toBe(String(c.x));
       }
-      if (typeof c.want.mode === 'number' && c.want.gy === undefined && !c.tap && (await sheet.getByTestId('mode-option').count())) {
+      if (c.modes) for (const m of c.modes) await sheet.getByTestId('mode-option').nth(m).tap();
+      else if (typeof c.want.mode === 'number' && c.want.gy === undefined && !c.tap && (await sheet.getByTestId('mode-option').count())) {
         await sheet.getByTestId('mode-option').nth(c.want.mode).tap();
       }
       const button = sheet.locator('button.primary:enabled').filter({ hasText: new RegExp(c.tap ?? '.') });

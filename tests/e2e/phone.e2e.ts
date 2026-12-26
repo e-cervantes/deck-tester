@@ -1730,14 +1730,14 @@ describe('phone portrait UI', () => {
 
   it('Bojuka Bog offers every player, yourself included', async () => {
     // Wretched Ranks in all four seats: our Bojuka Bog's trigger waits for its target.
-    const { page, clean } = await openLands(effectSave(4, 418, 'WretchedRanks_FDC'));
+    const { page, clean } = await openLands(effectSave(4, 423, 'WretchedRanks_FDC'));
     const choice = page.getByTestId('target-choice');
     await choice.waitFor({ timeout: 5000 });
     const options = choice.locator('button.primary');
     expect(await options.count()).toBe(4);
     await options.filter({ hasText: /you/i }).first().tap();
     await page.waitForTimeout(300);
-    expect(await actionAt(page, 418)).toMatchObject({ type: 'ChooseTarget', target: { t: 'player', id: 0 } });
+    expect(await actionAt(page, 423)).toMatchObject({ type: 'ChooseTarget', target: { t: 'player', id: 0 } });
     await clean();
   });
 
