@@ -32,7 +32,7 @@ import type { Bot } from '../engine/bot';
 
 export type BotLevel = 1 | 2;
 
-const mv = (d: CardDef) => d.cost.generic + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0) + (d.cost.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
+const mv = (d: CardDef) => d.cost.generic + (d.cost.C ?? 0) + COLORS.reduce((n, c) => n + (d.cost[c] ?? 0), 0) + (d.cost.hybrid ?? []).reduce((n, h) => n + (h.includes('2') ? 2 : 1), 0);
 const obj = (s: GameState, id: number): GameObject => s.objects[id] as GameObject;
 const isCreature = (o: GameObject) => o.def.type === 'creature';
 
@@ -344,6 +344,20 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   if (castEffects(base, a).some((e) => e.k === 'exileGraveyard') && a.target?.t === 'player' && a.target.id === me) return -1;
   const own = scoreSpecial(s, a, d, me);
   if (own !== null) return own;
+  // Eldrazi Incursion: a kicker with something to hit, and emerge without giving up a good creature.
+  const foes = s.players.filter((q) => q.id !== me && !q.eliminated);
+  const kicks = a.kicks ? ((a.kicks & 1 && foes.some((q) => q.battlefield.some((id) => ['artifact', 'enchantment'].includes(obj(s, id).def.type))) ? 2.5 : 0) + (a.kicks & 2 && foes.some((q) => creaturesOf(s, q.id).length) ? 2 : 0)) || -2 : 0;
+  if (a.emerge && a.sac !== undefined) {
+    const given = obj(s, a.sac);
+    if (given.isCommander || creatureValue(s, given) >= 9) return -1;
+    return 5 + cost * 0.8 + (d.power + d.toughness) * 0.5 - creatureValue(s, given) * 0.6;
+  }
+  if (d.attach && d.grants?.imprison) {
+    const host = a.target?.t === 'object' ? obj(s, a.target.id) : undefined;
+    if (!host || host.owner === me || host.def.type === 'land') return -1;
+    const val = isCreature(host) ? creatureValue(s, host) + (host.isCommander ? 3 : 0) : 9;
+    return val >= 9 ? 4 + val * 0.6 : -1;
+  }
 
   switch (kind) {
     case 'mana':
@@ -359,6 +373,7 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
       if (d.triggers?.some((t) => t.on === 'etb')) sc += 1.5;
       // The bigger the X, the better.
       if (d.xCounters) sc += (a.x ?? 0) * 0.8;
+      sc += kicks;
       return sc;
     }
     case 'draw':
@@ -465,6 +480,16 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
   const has = (k: string) => eff.some((e) => e.k === k);
   const target = a.target?.t === 'object' ? s.objects[a.target.id] : undefined;
   const foes = s.players.filter((q) => q.id !== me && !q.eliminated);
+  // Protection from each color: for the whole team, when it attacks.
+  if (has('protectColors') || d.altCost?.overload) {
+    const team = creaturesOf(s, me).filter((c) => !c.tapped && !c.summoningSick);
+    return a.alt && s.step === 'main1' && team.length >= 4 ? 5 + team.length * 0.3 : -1;
+  }
+  // Eldrazi Confluence: +3/-3 on something it kills and two Scions, else three Scions.
+  if (obj(s, a.id).def.spell?.pick === 3) {
+    const kill = target && target.owner !== me && isCreature(target) && toughness(s, target) <= 3 && creatureValue(s, target) >= 7;
+    return a.mode === 5 ? (kill ? 6 + creatureValue(s, target) * 0.1 : -1) : a.mode === 9 ? 4 : -1;
+  }
   // Mirrorwing Dragon would copy a harmful spell onto the bot's own creatures.
   if (target?.def.triggers?.some((t) => t.on === 'onlyTargeted') && ['removal', 'burn'].includes(kindOf(d)) && creaturesOf(s, me).length) return -1;
   // Looting and Treasures aimed at a player: the bot itself.
@@ -610,6 +635,13 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const eff = ab.effects;
   const own = a.target?.t === 'object' && obj(s, a.target.id).owner === me ? obj(s, a.target.id) : null;
+  // Eldrazi Displacer: a creature of its own that enters again (it comes back tapped, so after combat), or an opponent's big token for good.
+  if (eff.some((e) => e.k === 'blinkTarget')) {
+    const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+    if (!c) return -1;
+    if (c.owner !== me) return c.isToken && creatureValue(s, c) >= 7 ? 3 + creatureValue(s, c) * 0.2 : -1;
+    return s.step === 'main2' && !c.isToken && !c.baseDef && c.def.triggers?.some((t) => t.on === 'etb') ? 2.5 + mv(c.def) * 0.2 : -1;
+  }
   // Turtle Power!: its Mutagens, free Treasures, Oozes, doubled counters and the Turtle lands.
   if (ab.tap && !ab.mana && !ab.sacrifice && !ab.sacCreature && o.def.type === 'artifact' && eff.length === 1 && eff[0]!.k === 'treasure') return 6;
   if (eff.some((e) => e.k === 'doubleOn') && ab.sacCreature?.filter?.token) return own && own.counters >= 2 && a.sac !== undefined && creatureValue(s, obj(s, a.sac)) < 4 ? 2 + own.counters * 0.5 : -1;

@@ -33,6 +33,23 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "The hand action in the card's sheet shows the cost (`Activate`, instant speed). For Arashi, choose X with the X buttons.",
     engine: ["a:fromHand"],
   },
+  annihilator: {
+    rules:
+      "Annihilator N: whenever this creature attacks, the defending player sacrifices N permanents (702.86a). Several instances each trigger (702.86b).",
+    app: "Before blocks, a sheet asks the defending player which permanents to sacrifice (up-to choice, goal `annihilate`). The creature's sheet shows the number it has now.",
+    engine: ["f:annihilator", "e:annihilator", "e:giveAnnihilator"],
+  },
+  devoid: {
+    rules: "This card has no color, in every zone (702.114a). Its color identity doesn't change.",
+    app: "Automatic: the card is colorless for every card that asks about colors.",
+    engine: ["f:devoid"],
+  },
+  emerge: {
+    rules:
+      "You may cast this by paying its emerge cost and sacrificing a creature. The cost is reduced by generic mana equal to that creature's mana value (702.119a).",
+    app: "One Cast option for each creature you could sacrifice; it shows the emerge cost, the reduction and the creature.",
+    engine: ["f:emerge"],
+  },
   graft: {
     rules:
       "Graft N: this enters with N +1/+1 counters. Whenever another creature enters, you may move a +1/+1 counter from this onto it (702.58a).",
@@ -337,8 +354,8 @@ export const NOTES: Record<string, MechanicNote> = {
   kicker: {
     rules:
       "You may pay an additional kicker cost as you cast it for an extra effect.",
-    app: 'A separate "Kicked" cast option.',
-    engine: ["f:kicker"],
+    app: 'A separate "Kicked" cast option. A card with two kickers has one option for each kicker and one for both (702.33c).',
+    engine: ["f:kicker", "f:kickers"],
   },
   landcycling: {
     rules:
@@ -400,8 +417,8 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   overload: {
     rules: 'Cast it for its overload cost to change "target" to "each".',
-    app: 'A separate "Overload" cast option.',
-    engine: ["e:destroyOppArtifacts"],
+    app: 'A separate "with overload" cast option. It has no targets (702.96a).',
+    engine: ["e:destroyOppArtifacts", "f:altCost"],
   },
   partner: {
     rules: "You can have two commanders if both have partner.",

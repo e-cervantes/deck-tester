@@ -130,6 +130,14 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
   plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
   auraHost: 'This Aura enters the battlefield without being cast: choose what it enchants.',
+  annihilate: 'Annihilator: choose the permanents you sacrifice.',
+  benthic: 'Choose a creature of this player. You will create a copy of one of the chosen creatures, as big as all of them together.',
+  benthicModel: 'Choose the creature to copy. The token is a colorless Eldrazi with the total power and toughness of the chosen creatures.',
+  aberration: 'Sacrifice any number of these creatures (base power or toughness 1 or less). You create a 4/4 flying, vigilant Eldrazi Angel for each.',
+  switchPT: 'Switch the power and toughness of the creatures you choose until end of turn.',
+  monument: 'Choose the creature you sacrifice.',
+  sower: 'Put any number of these exiled land cards onto the battlefield under your control.',
+  process: "Choose two exiled cards to put into their owners' graveyards. Then the target spell is countered.",
   handBottom: 'Choose a card from your hand to put on the bottom of your library.',
   urPick: 'You may cast one of the cards this player milled without paying its mana cost.',
   fofSplit: 'Choose the cards of the first pile. The others are the second pile. The caster puts one pile into their hand and the other into their graveyard.',
@@ -148,6 +156,8 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
 
 /** "You may" effects whose own words need more than the ability text. */
 const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
+  returnBlast: ['Exile this card from your graveyard? If you do, it deals 5 damage to each creature.', 'Exile it'],
+  process: ["Put two exiled cards your opponents own into their owners' graveyards? If you do, the target spell is countered.", 'Counter the spell'],
   counterForCard: ['Remove a +1/+1 counter from this to draw a card?', 'Remove it and draw'],
   graft: ['Move a +1/+1 counter from this onto the creature that entered?', 'Move the counter'],
   terastodon: ['Destroy the permanents you chose? The controller of each one creates a 3/3 Elephant for it.', 'Destroy them'],
@@ -203,7 +213,7 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>, name
 export function freeCastPrompt(free: FreeCast, name: string): { text: string; no: string } {
   const else_ = { exile: 'it stays in exile', hand: free.from === 'hand' ? 'it stays in your hand' : 'it goes to your hand', draw: 'you draw it', bottom: 'it goes to the bottom of the library', graveyard: 'it stays in the graveyard' }[free.no];
   const no = { exile: "Don't cast it", hand: free.from === 'hand' ? "Don't cast it" : 'Put it into my hand', draw: 'Draw it', bottom: 'Put it on the bottom', graveyard: "Don't cast it" }[free.no];
-  const what = free.copy ? (free.pay ? `You may pay {${costText(free.pay).split(' ').join('}{')}} to cast a copy of ${name}` : `You may cast a copy of ${name} without paying its mana cost`) : `You may cast ${name} without paying its mana cost`;
+  const what = free.life ? `You may cast ${name} by paying ${free.life} life instead of its mana cost` : free.copy ? (free.pay ? `You may pay {${costText(free.pay).split(' ').join('}{')}} to cast a copy of ${name}` : `You may cast a copy of ${name} without paying its mana cost`) : `You may cast ${name} without paying its mana cost`;
   return { text: `${what}. If you don't, ${else_}.${free.copier !== undefined ? ' If you do, an opponent copies it; if you don\'t, they draw a card.' : ''}${free.loseMv ? ' Its owner loses life equal to its mana value.' : ''}`, no };
 }
 
@@ -227,7 +237,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
     case 'jacePay': return { text: "Pay {2}? If you don't, your creatures can't attack that player's Jaces this turn.", yes: 'Pay {2}', no: "Don't pay" };
     case 'commandZone': return { text: `Put your commander into the command zone? Otherwise it stays in ${ask.zone === 'exile' ? 'exile' : `your ${ask.zone ?? 'graveyard'}`}.`, yes: 'Command zone', no: 'Leave it there' };
-    case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
+    case 'payTrigger': return { text: `Pay ${ask.resume?.item.ability.pay ? `{${costText(ask.resume.item.ability.pay).split(' ').join('}{')}}` : 'the cost of this ability'}? It does nothing if you don't.`, yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
 }
@@ -249,6 +259,8 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'readAhead': return "Read ahead: choose the chapter this Saga starts on. Skipped chapters don't trigger.";
     case 'counterAbility': return 'Choose the ability to counter.';
     case 'hypothesis': return 'You may put a +1/+1 counter on a creature. After that you choose odd or even, and each creature with such power returns to its owner\'s hand.';
+    case 'discord': return 'Choose odd or even. Creatures with a mana value of that kind can\'t block this turn (0 is even).';
+    case 'obliterate': return 'Choose a color. Each of your permanents is exiled unless it is colorless or only the color you choose.';
     case 'parity': return 'Choose odd or even. Each creature with power of that kind returns to its owner\'s hand (0 is even).';
     case 'doublePlus': return 'Double the number of +1/+1 counters on any number of these creatures.';
     case 'redirect': return `Choose what ${subject ?? 'the creature'} attacks.`;

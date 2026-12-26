@@ -20,6 +20,8 @@ export const AUTO: AutoPick[] = [
 export const RULES_GAPS: { card: string; gap: string }[] = [
   { card: "Crafty Cutpurse", gap: "When several players each have one this turn, they apply in turn order; the player who would create the tokens doesn't choose which goes first (616.1)." },
   { card: "Esix, Fractal Bloom", gap: "Applies after Divine Visitation and before Adrix and Nev, the order that is best for you; you don't choose it (616.1)." },
+  { card: "Ulamog's Nullifier", gap: "Face-down cards in exile are not offered as cards to put into a graveyard." },
+  { card: "Elder Deep-Fiend", gap: "The creature sacrificed for emerge pays no mana by itself first: to use a Scion's or another creature's mana before you sacrifice it, tap it by hand (601.2g)." },
   { card: "Kinetic Ooze", gap: "With X of 10 or more, you choose the creatures whose counters double when the ability resolves, not as targets when it triggers (603.3d)." },
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
 ];
@@ -30,6 +32,8 @@ export const RULES_GAPS: { card: string; gap: string }[] = [
  */
 export const PHONE: { title: string; card: string; keys: string[]; short: string }[] = [
   { title: "pays life for mana after Channel", card: "Yavimaya Bloomsage // Channel", keys: ["channel"], short: "Channel's mana" },
+  { title: "chooses the same mode of Eldrazi Confluence twice", card: "Eldrazi Confluence", keys: ["modes", "extraTargets", "pump"], short: "Eldrazi Confluence" },
+  { title: "taps Eldrazi Temple by hand", card: "Eldrazi Temple", keys: [], short: "Eldrazi Temple's mana" },
   { title: "asks you to pay {2} or have your spell countered", card: "Quandrix Charm", keys: ["counterUnless"], short: "paying for Quandrix Charm" },
   { title: "casts an instant during a selected upkeep", card: "Lightning Bolt", keys: ["damage", "target"], short: "Lightning Bolt in an upkeep" },
   { title: "orders Ponder's cards", card: "Ponder", keys: ["ponder"], short: "Ponder's order" },

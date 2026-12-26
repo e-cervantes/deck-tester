@@ -569,6 +569,19 @@ describe('card audit: targets are chosen as the spell or ability goes on the sta
     expect(casts(s, id).length).toBeGreaterThan(0);
   });
 
+  it('Temporal Tribulation exiles nothing while its second target is being chosen (601.2c)', () => {
+    let s = blankGame();
+    const id = give(s, 0, free('Temporal Tribulation'));
+    const [a, b, c] = [1, 2, 3].map(() => give(s, 0, card('Sol Ring'), 'battlefield')) as [number, number, number];
+    s = act(s, casts(s, id).find((x) => x.type === 'Cast' && x.target?.t === 'object' && x.target.id === a)!);
+    expect(s.upToAsks[0]!.goal).toBe('flicker');
+    expect(s.players[0]!.battlefield).toEqual(expect.arrayContaining([a, b, c]));
+    expect(s.players[0]!.exile).toEqual([]);
+    s = run(upTo(s, b));
+    expect(s.players[0]!.exile).toEqual(expect.arrayContaining([a, b]));
+    expect(s.players[0]!.battlefield).toContain(c);
+  });
+
   it('Christopher Pike needs two other creatures to target, and both are chosen (602.2b)', () => {
     let s = blankGame();
     giveLands(s, 0, ['W', 'U']);

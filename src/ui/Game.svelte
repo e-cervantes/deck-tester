@@ -25,6 +25,7 @@
     activationQuote,
     counterKind,
     modeOptions,
+    modeTriples,
     mayCards,
     budgetFits, convokeFits, copyClash, delveFits,
     pickOneOf,
@@ -559,6 +560,8 @@
         // "Choose two": the options are the pairs of bullets in order (1+2, 1+3, ..., 3+4), named with the card's own lines.
         const pairs = o.def.spell?.pick === 2 && bullets.length === (o.def.spell.modes?.length ?? 0)
           ? bullets.flatMap((x, i) => bullets.slice(i + 1).map((y) => `${x.replace(/\.$/, '')} + ${y.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())}`))
+          : o.def.spell?.pick === 3 && bullets.length === (o.def.spell.modes?.length ?? 0)
+          ? modeTriples(bullets.length).map((t) => t.map((i) => bullets[i]!.replace(/\.$/, '')).join(' + '))
           : null;
         const modeName = modeAb && a.mode !== undefined && pairs ? (pairs[a.mode] ?? abilityText(modeAb))
           : modeAb && a.mode !== undefined && bullets.length === modeOptions(o.def.spell).length ? bullets[a.mode] : modeAb ? abilityText(modeAb) : '';
@@ -583,12 +586,15 @@
           a.gy === 'top' ? ' from the top of your library' :
           a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.flash && o.def.flashExtra ? ` as though it had flash (${costText(o.def.flashExtra)} more)` :
+          a.kicked && o.def.kickers ? ` kicked (${o.def.kickers.filter((_, i) => (a.kicks ?? 0) & (1 << i)).map((k) => `+${costText(k)}`).join(' and ')})` :
+          a.emerge ? ` with emerge (${costText(o.def.emerge ?? o.def.cost)}, less ${manaValue(obj(a.sac!).def.cost)})` :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.morph ? ' face down, as a 2/2 creature ({3})' :
           a.alt && o.def.altCost?.impending ? ` with impending (${costText(o.def.altCost.mana)}, not a creature until its ${o.def.altCost.impending} time counters are gone)` :
           a.alt && o.def.altCost?.commander ? ' without paying its mana cost' :
           a.alt && o.def.altCost?.evoke ? ` with evoke (${costText(o.def.altCost.mana)}, then sacrifice it)` :
+          a.alt && o.def.altCost?.overload ? ` with overload (${costText(o.def.altCost.mana)}): each instead of target` :
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
         const given = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
@@ -761,7 +767,12 @@
   /** The bullets picked so far for a "choose two" spell on the open card sheet. */
   let pickedModes = $state<number[]>([]);
   /** Tick or untick mode i; `pick` is how many may be ticked (1: choosing another replaces it, 2: the oldest goes, 'any': no limit). */
-  function toggleMode(i: number, pick: 1 | 2 | 'any') {
+  function toggleMode(i: number, pick: 1 | 2 | 3 | 'any') {
+    // The same mode may be chosen again: a tap adds it, the minus button takes one away.
+    if (pick === 3) {
+      if (pickedModes.length < 3) pickedModes = [...pickedModes, i];
+      return;
+    }
     if (pickedModes.includes(i)) pickedModes = pickedModes.filter((x) => x !== i);
     else if (pick === 1) pickedModes = [i];
     else if (pick === 2 && pickedModes.length >= 2) pickedModes = [pickedModes[1]!, i];
@@ -770,9 +781,10 @@
   /** modeOptions lists the pairs in order (1+2, 1+3, ..., 3+4): the index of pair i<j among n modes. */
   const pairIndex = (i: number, j: number, n: number) => i * n - (i * (i + 1)) / 2 + (j - i - 1);
   /** The engine's mode index for the ticked modes, or null while the choice is incomplete. */
-  function modeIndex(picked: number[], pick: 1 | 2 | 'any', n: number): number | null {
+  function modeIndex(picked: number[], pick: 1 | 2 | 3 | 'any', n: number): number | null {
     const t = picked.slice().sort((x, y) => x - y);
     if (pick === 1) return t.length === 1 ? t[0]! : null;
+    if (pick === 3) return t.length === 3 ? modeTriples(n).findIndex((x) => x.join() === t.join()) : null;
     if (pick === 2) return t.length === 2 ? pairIndex(t[0]!, t[1]!, n) : null;
     return t.length ? t.reduce((m, i) => m | (1 << i), 0) - 1 : null;
   }
@@ -1286,6 +1298,7 @@
     <button onclick={() => (sheet = { kind: 'zone', zone: seat, part: 'exile' })} data-testid={`${who}-exile`} aria-label={`${names[seat]}'s exile: ${pl.exile.length}`}><span class="zone-name">Exile</span>{#if !desktop}<span class="abbr">EX</span>{/if} {pl.exile.length}</button>
     {#if pl.phased?.length}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-phased`} aria-label={`${names[seat]}'s phased-out permanents: ${pl.phased.length}`}>{desktop ? 'Phased out' : 'PH'} {pl.phased.length}</button>{/if}
     {#if pl.poison}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-poison`} aria-label={`${names[seat]}: ${pl.poison} poison counters`}>☠ {pl.poison}</button>{/if}
+    {#if pl.experience}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-experience`} aria-label={`${names[seat]}: ${pl.experience} experience counters`}>XP {pl.experience}</button>{/if}
     {#if pl.sealed}<button onclick={() => (sheet = { kind: 'seat', zone: seat })} data-testid={`${who}-sealed`} aria-label={`${names[seat]} has protection from everything`}>🛡</button>{/if}
   </div>
 {/snippet}
@@ -1881,14 +1894,14 @@
     <button class="ghost" onclick={() => { playPick = null; void act({ type: 'UpToChoice' }); }} data-testid="play-none">{freeText?.no ?? "Don't play it"}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
-  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : ''].filter(Boolean).join(' and ')}
+  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : '', myUpTo.wardSac ? `a permanent with mana value ${myUpTo.wardSac.minMv ?? 0} or more` : ''].filter(Boolean).join(' and ')}
   {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
   <Sheet title={`${myUpTo.sourceName} — ${myUpTo.unless ? 'pay or be countered' : 'ward'}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">{myUpTo.unless ? '' : `${myUpTo.sourceName} has ward. `}Pay {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
+    <p class="dim small">{myUpTo.unless ? '' : `${myUpTo.sourceName} has ward. `}{myUpTo.wardSac ? 'Sacrifice' : 'Pay'} {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
     {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
-      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">Pay {wardCost}</button>
+      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">{myUpTo.wardSac ? 'Sacrifice' : 'Pay'} {wardCost}</button>
     {:else}
-      <p class="dim small" data-testid="ward-short">You can't pay {wardCost} now.</p>
+      <p class="dim small" data-testid="ward-short">You can't {myUpTo.wardSac ? 'sacrifice' : 'pay'} {wardCost} now.</p>
     {/if}
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="ward-decline">Don't pay</button>
   </Sheet>
@@ -1928,7 +1941,7 @@
           {@const q = gs.players[-id - 1]!}
           <div class="holdrow">
             <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
-              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : myUpTo.goal === 'proliferate' ? `${q.poison ?? 0} poison counter${q.poison === 1 ? '' : 's'}` : `life ${q.life}`})</span></span>
+              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : myUpTo.goal === 'proliferate' ? [q.poison ? `${q.poison} poison` : '', q.experience ? `${q.experience} experience` : ''].filter(Boolean).join(', ') : `life ${q.life}`})</span></span>
             </button>
           </div>
         {:else}
@@ -2007,7 +2020,7 @@
   </Sheet>
 {:else if myPickAsk && pickHidden !== pickKey(myPickAsk)}
   <Sheet title={`${myPickAsk.item.sourceName} — target ${myPickAsk.kind}`} onClose={() => (pickHidden = pickKey(myPickAsk))}>
-    {@const modeNo = /\(mode (\d+)\)$/.exec(myPickAsk.kind)?.[1]}
+    {@const modeNo = /\(mode (\d+)(?:, choice \d+)?\)$/.exec(myPickAsk.kind)?.[1]}
     {@const modeText = modeNo ? bulletsOf(gs.objects[myPickAsk.item.source]?.def ?? {})[Number(modeNo) - 1] : undefined}
     <p class="dim small" data-testid="pick-kind">Choose target {myPickAsk.kind}{modeText ? `: ${modeText}` : '.'}</p>
     {#if !desktop && myPickAsk.item.ability.extraTargets}
@@ -2228,7 +2241,7 @@
       </div>
     {/if}
     {@const spellModes = o.def.spell?.modes ?? []}
-    {@const pick = (o.def.spell?.pick ?? 1) as 1 | 2 | 'any'}
+    {@const pick = (o.def.spell?.pick ?? 1) as 1 | 2 | 3 | 'any'}
     {@const modeCasts = spellModes.length ? opts.filter((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && a.mode !== undefined && a.gy === undefined) : []}
     {@const actTargeted = opts.filter((a): a is Extract<Action, { type: 'Activate' }> => a.type === 'Activate' && !!a.target)}
     {@const actGroups = groupBy(actTargeted, actKey).filter(([, xs]) => xs.length > 1)}
@@ -2239,15 +2252,19 @@
       {@const bl = bulletsOf(o.def)}
       {@const idx = modeIndex(pickedModes, pick, n)}
       {@const chosen = idx === null ? [] : modeCasts.filter((a) => a.mode === idx)}
-      {@const need = pick === 2 ? 2 - pickedModes.length : pickedModes.length ? 0 : 1}
-      <div class="grouphead">{pick === 2 ? 'Choose two' : pick === 'any' ? 'Choose one or more' : 'Choose one'}</div>
+      {@const need = pick === 2 || pick === 3 ? pick - pickedModes.length : pickedModes.length ? 0 : 1}
+      <div class="grouphead">{pick === 2 ? 'Choose two' : pick === 3 ? 'Choose three: the same one can be chosen again' : pick === 'any' ? 'Choose one or more' : 'Choose one'}</div>
       <div class="modepick" data-testid="mode-pick">
         {#each spellModes as m, i}
           {@const usable = pick !== 1 || modeCasts.some((a) => a.mode === i)}
-          <button class="modeopt" class:on={pickedModes.includes(i)} aria-pressed={pickedModes.includes(i)} disabled={!usable} onclick={() => toggleMode(i, pick)} data-testid="mode-option">
-            <span class="tick" class:radio={pick === 1}>{pickedModes.includes(i) ? '✓' : ''}</span>
+          {@const times = pickedModes.filter((x) => x === i).length}
+          <button class="modeopt" class:on={times > 0} aria-pressed={times > 0} disabled={!usable || (pick === 3 && pickedModes.length >= 3)} onclick={() => toggleMode(i, pick)} data-testid="mode-option">
+            <span class="tick" class:radio={pick === 1}>{times ? (pick === 3 ? `×${times}` : '✓') : ''}</span>
             <span>{bl.length === n ? bl[i] : abilityText(m)}{m.extraCost && !(bl.length === n && /\{/.test(bl[i] ?? '')) ? ` (+${costText(m.extraCost)})` : ''}{#if !usable}<span class="small dim"> · no legal target</span>{/if}</span>
           </button>
+          {#if pick === 3 && times}
+            <button class="ghost small" onclick={() => (pickedModes = pickedModes.filter((_, k) => k !== pickedModes.indexOf(i)))} data-testid="mode-less" aria-label={`Choose this mode once less: ${bl[i] ?? ''}`}>− one less</button>
+          {/if}
         {/each}
       </div>
       {#if idx !== null && !o.def.spell?.escalate && modeOptions(o.def.spell)[idx]?.extraTargets?.length}
@@ -2491,6 +2508,8 @@
       {/if}
     {/if}
     {#if player.poison}<div data-testid="seat-poison">Poison counters · {player.poison}/10</div>{/if}
+    {#if player.experience}<div data-testid="seat-experience">Experience counters · {player.experience}</div>{/if}
+    {#if player.nextSpellCut?.turn === gs.turn}<div>The next spell this turn costs {player.nextSpellCut.n} less</div>{/if}
     {#if player.sealed}<div data-testid="seat-sealed">Protection from everything, and their life total can’t change, until their next turn.</div>{/if}
     {#if player.typeWards?.length}<div>Protection from {player.typeWards.map((w) => `${w.toLowerCase()}s`).join(' and ')}</div>{/if}
     {#if player.emblems?.includes('elspeth')}<div>Emblem · Creatures you control get +2/+2 and have flying</div>{/if}

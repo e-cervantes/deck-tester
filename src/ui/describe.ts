@@ -8,6 +8,7 @@ export function costText(c: Cost): string {
   const parts: string[] = [];
   if (c.generic) parts.push(`${c.generic}`);
   for (const k of ['W', 'U', 'B', 'R', 'G'] as const) for (let i = 0; i < (c[k] ?? 0); i++) parts.push(k);
+  for (let i = 0; i < (c.C ?? 0); i++) parts.push('C');
   for (const h of c.hybrid ?? []) parts.push(h.join('/'));
   return parts.join(' ') || '0';
 }
@@ -42,6 +43,27 @@ const EFFECT_TEXT = (e: Effect): string => {
 
 const effectText = (e: Effect): string => {
   switch (e.k) {
+    case 'annihilator': return `the defending player sacrifices ${e.n} permanent${e.n === 1 ? '' : 's'}`;
+    case 'giveAnnihilator': return `your ${e.filter.subtypeAny?.map((x) => `${x}s`).join(' and ') ?? 'creatures'} gain ${[...(e.keywords ?? []), `annihilator ${e.n}`].join(' and ')} until end of turn`;
+    case 'experience': return `you get ${e.n === 1 ? 'an experience counter' : `${e.n} experience counters`}`;
+    case 'copyAllMine': return 'copy all spells you control, then all other activated and triggered abilities you control';
+    case 'protectColors': return `${e.each ? 'each creature you control' : 'target'} gains protection from each color until end of turn`;
+    case 'obliterate': return "each player chooses a color, then exile each permanent that isn't colorless or only its controller's color";
+    case 'benthic': return "choose a creature of each opponent and create a colorless Eldrazi copy of one with their total power and toughness";
+    case 'aberration': return 'sacrifice any number of creatures with base power or toughness 1 or less and create that many 4/4 flying, vigilant Eldrazi Angels';
+    case 'mindrender': return 'that player exiles cards until a nonland card; you may cast it by paying life equal to its mana value';
+    case 'discord': return "choose odd or even: creatures with such a mana value can't block this turn";
+    case 'stripCounters': return 'remove all counters from the target; your next spell this turn costs {1} less for each';
+    case 'blinkTarget': return `exile the target, then return it to the battlefield${e.tapped ? ' tapped' : ''} under its owner's control`;
+    case 'switchUpTo': return 'switch the power and toughness of any number of target creatures until end of turn';
+    case 'uginExile': return 'exile your top card face down and look at it; create a 2/2 Spirit, and get the card when that token leaves';
+    case 'release': return "put the exiled card into its owner's hand";
+    case 'monument': return "sacrifice a creature, or this if you can't";
+    case 'sower': return "that player exiles their top four cards; put any number of their exiled land cards onto the battlefield under your control";
+    case 'returnBlast': return `exile this from your graveyard and deal ${e.n} damage to each creature`;
+    case 'process': return `put ${e.n} exiled cards your opponents own into their graveyards`;
+    case 'exileTopCard': return `${e.target ? 'that player exiles' : 'exile'} the top ${e.n === 1 ? 'card' : `${e.n} cards`} of ${e.target ? 'their' : 'your'} library`;
+    case 'sufferPast': return 'exile the chosen cards; that player loses 1 life and you gain 1 life for each';
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
     case 'lose': return e.dealt ? `${e.n || 'X'} damage to ${e.who === 'you' ? 'you' : e.who === 'target' ? 'target player' : 'each opponent'}` : e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target player loses ${e.n} life`;
     case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.half ? 'half X' : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life${e.half ? `, rounded ${e.half}` : ''}`;
@@ -750,12 +772,20 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.anthems?.some((x) => x.filter?.noAbilities)) out.push('Your creatures with no abilities get +1/+1');
   out.push(...tmntSummary(def));
   if (def.ward) out.push(`Ward ${def.ward}`);
+  if (def.wardSac) out.push(`Ward: sacrifice a permanent with mana value ${def.wardSac.minMv ?? 0} or more`);
+  if (def.annihilator) out.push(`Annihilator ${def.annihilator}`);
+  if (def.emerge) out.push(`Emerge ${costText(def.emerge)}: sacrifice a creature and pay this less its mana value`);
+  if (def.kickers) out.push(`Kicker ${def.kickers.map(costText).join(' and/or ')}`);
+  if (def.altCost?.overload) out.push(`Overload ${costText(def.altCost.mana)}: ${abilityText(def.altCost.overload)}`);
+  if (def.bloodthirst) out.push(`Your other colorless creatures have bloodthirst ${def.bloodthirst.n}`);
+  if (def.reducePips) out.push('Spells of the chosen type cost {W}{U}{B}{R}{G} less (coloured mana only)');
+  if (def.untapsAlways) out.push("Untaps during each other player's untap step");
   if (def.improvise) out.push('Improvise');
   if (def.toxic) out.push(`Toxic ${def.toxic}`);
   if (def.altCost?.impending) out.push(`Impending ${def.altCost.impending} (${costText(def.altCost.mana)})`);
   if (def.morph) out.push(`Morph ${costText(def.morph)}`);
   if (def.attackTax) out.push(`Creatures can't attack you unless their controller pays ${def.attackTax} each`);
-  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : def.spell.pick === 'any' ? 'one or more' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
+  if (def.spell?.modes) out.push(`Choose ${def.spell.pick === 2 ? 'two' : def.spell.pick === 3 ? 'three (repeats allowed)' : def.spell.pick === 'any' ? 'one or more' : 'one'}: ` + def.spell.modes.map(abilityText).join(' / '));
   else if (def.spell) out.push(abilityText(def.spell));
   if (def.attach) out.push(`Enchants ${def.attach.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
   if (def.grants) {
@@ -763,9 +793,11 @@ export function rulesSummary(def: CardDef): string[] {
     const bits = [
       g.power || g.toughness ? `${(g.power ?? 0) >= 0 ? '+' : ''}${g.power ?? 0}/${(g.toughness ?? 0) >= 0 ? '+' : ''}${g.toughness ?? 0}` : '',
       ...(g.keywords ?? []),
+      g.annihilator ? `annihilator ${g.annihilator}` : '',
+      g.imprison ? 'becomes a colorless land with "{T}: Add {C}" and nothing else' : '',
       g.cantAttack && g.cantBlock ? "can't attack or block" : g.cantAttack ? "can't attack" : g.cantBlock ? "can't block" : '',
     ].filter(Boolean);
-    out.push(`Attached creature: ${bits.join(', ')}`);
+    out.push(`Attached ${def.attach === 'creatureLandWalker' ? 'permanent' : 'creature'}: ${bits.join(', ')}`);
   }
   if (def.loyalty !== undefined) out.push(`Loyalty ${def.loyalty}`);
   for (const t of def.triggers ?? []) out.push(`${t.on}: ${abilityText(t)}`);
@@ -790,7 +822,7 @@ const manaSymbol = (c: string) => (c === 'C' ? '◇' : c);
 export function limitWords(f: CardFilter | undefined, chosen?: string): string {
   const kind = f?.subtype ?? (f?.chosen ? chosen : undefined);
   if (f?.typeAny) return f.typeAny.join(' and ');
-  return [f?.legendary ? 'legendary' : '', kind ?? '', f?.type === 'creature' ? 'creature' : ''].filter(Boolean).join(' ');
+  return [f?.devoid ? 'devoid' : '', f?.colorless ? 'colorless' : '', f?.legendary ? 'legendary' : '', kind ?? '', f?.type === 'creature' ? 'creature' : ''].filter(Boolean).join(' ');
 }
 
 /** Extra mana of the first colour from Mirari's Wake or Vorinclex. */
@@ -804,6 +836,7 @@ export function tapShort(gs: GameState, a: TapAction): string {
   if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${`${manaSymbol(a.color)} `.repeat(extraMana(gs, a))}${manaSymbol(a.color)}${a.color2 ? ` ${manaSymbol(a.color2)}` : ''}`;
   if (a.color2) return `${extraMana(gs, a) ? `${a.color} ${a.color}` : a.color} + ${a.color2}`;
   const o = gs.objects[a.id];
+  if (a.limited && o?.def.mana?.boost) return `${'◇'.repeat(o.def.mana.boost.amount)} (${limitWords(o.def.mana.boost.only)})`;
   return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor ?? LENT, o?.chosen)})` : ''}`;
 }
 
@@ -811,8 +844,10 @@ export function tapShort(gs: GameState, a: TapAction): string {
 export function tapLong(gs: GameState, a: TapAction): string {
   if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add ${`{${a.color}}`.repeat(1 + extraMana(gs, a))}${a.color2 ? `{${a.color2}}` : ''}`;
   if (a.color2) return `Tap for ${`{${a.color}}`.repeat(1 + extraMana(gs, a))}{${a.color2}}`;
-  if (a.color === 'C') return 'Tap for colourless mana';
   const o = gs.objects[a.id];
   const m = o?.def.mana;
-  return `Tap for {${a.color}}${a.limited ? `, only for ${limitWords(m?.anyFor ?? LENT, o?.chosen)} spells${m?.anyForAbilities ? ' and abilities' : ''}` : ''}`;
+  if (a.limited && m?.boost) return `Tap for ${'{C}'.repeat(m.boost.amount)}, only for ${limitWords(m.boost.only)} spells${m.boost.abilities ? ' and abilities' : ''}`;
+  if (m?.sacOnly) return 'Sacrifice for colourless mana';
+  if (a.color === 'C') return 'Tap for colourless mana';
+  return `Tap${m?.uncharge ? ' and remove a charge counter' : m?.payLife ? ' and pay 1 life' : ''} for {${a.color}}${a.limited ? `, only for ${limitWords(m?.anyFor ?? LENT, o?.chosen)} spells${m?.anyForAbilities ? ' and abilities' : ''}` : ''}`;
 }
