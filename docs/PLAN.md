@@ -941,3 +941,4 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Hatsune Miku:** Finale of Devastation asks whether to search the library or only the graveyard, and shuffles only a library it searched (701.23). Halo Fountain can be activated with a creature that is still untapped but taps for the mana (601.2g).
 - **Choices asked:** see "Goals added in v0.90.0" in `docs/MECHANICS.md`.
 - **Bots** cast X spells for as much as they can, use Seething Song and the Network only when a card in hand needs it, copy the biggest spells with their Wizards, and keep Aetherspouts for an attack that would nearly kill them.
+- Tests: `tests/engine/prismariperformance.test.ts` (41), 34 cases for the deck and one for Finale of Devastation in `tests/e2e/choice-cases.ts`. Seven older phone cases whose games changed moved to new seeds.
