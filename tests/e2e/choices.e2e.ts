@@ -270,6 +270,12 @@ async function tapCard(page: any, session: Session, id: number) {
     [`.my-half [data-oids~="${id}"] ${named}`],
     [`.my-half [data-peek="${id}"]`],
   ];
+  const owner = session.state.objects[id]!.owner;
+  if (owner !== 0 && session.state.players[owner]!.battlefield.includes(id)) {
+    // An opponent's permanent: show that opponent's half of the table first.
+    await page.getByTestId(`opp-${owner}`).tap({ timeout: 5000 });
+    spots.splice(0, spots.length, [`.opp-half [data-oids~="${id}"] ${named}`]);
+  }
   for (const [selector, how] of spots) {
     if (!(await page.locator(selector).count())) continue;
     await page.locator(selector).last().tap({ timeout: 5000, ...how });

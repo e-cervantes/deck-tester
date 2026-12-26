@@ -1032,3 +1032,17 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
 - **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
 - Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.
+
+## Round 85 – Lorwyn Eclipsed: Blight Curse (v0.101.0)
+
+- **Blight Curse** (Lorwyn Eclipsed Commander, 2026) is the 30th deck at 100%. Its commander is Auntie Ool, Cursewretch. 48 of its different cards were missing. They are compiled in `src/data/blight.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+- **New mechanics:**
+  - -1/-1 counters: they cancel +1/+1 counters in pairs as a state-based action (122.3, 704.5q), proliferate can add them, and cards count or remove them. Permanents enter with them, and abilities add or remove them as a cost.
+  - Blight N (701.68) as an effect, as a ward cost and as an optional additional cost. Without a creature it can't be paid (701.68b).
+  - Wither (702.80), persist (702.79), exalted (702.83), clash (701.30) and unpreventable damage (615.12).
+  - Triggers when -1/-1 counters are put on a creature: once per counter, once per event, or only when you put them there (122.6a). Counters given as a creature enters count too.
+  - An ability only opponents may activate (Oft-Nabbed Goat), life and toughness exchanged (Tree of Perdition, 119.7), a permanent that is only a Treasure from then on (Vraska).
+- **Changed for every deck:** "Whenever another creature dies" no longer sees the source's own death (Pitiless Plunderer, Sifter of Skulls, Poison-Tip Archer and others). Ward triggers that are set off while another question is open go on the stack at once. Creatures with ward can be chosen when damage or counters are divided, and their ward triggers (601.2c, 702.21a).
+- **Choices asked:** see "Goals added in v0.101.0" in `docs/MECHANICS.md`.
+- **Bots** blight a creature they can spare, prefer one that survives, and stop making tokens when Flourishing Defenses and Blowfly Infestation would go on for ever.
+- Tests: `tests/engine/blight.test.ts` (48) and 59 cases for the deck in `tests/e2e/choice-cases.ts`.

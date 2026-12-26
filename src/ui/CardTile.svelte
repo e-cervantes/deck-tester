@@ -9,6 +9,8 @@
     tapped?: boolean;
     sick?: boolean;
     counters?: number;
+    /** -1/-1 counters. */
+    minus?: number;
     charge?: number;
     loyalty?: number;
     /** Shield counters. */
@@ -32,7 +34,7 @@
     commander?: boolean;
     onclick?: () => void;
   }
-  let { def, tapped = false, sick = false, counters = 0, charge, loyalty, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
+  let { def, tapped = false, sick = false, counters = 0, minus = 0, charge, loyalty, shield = 0, damage = 0, power, toughness, creature, selected = false, attacking = false, battlefield = false, fullCard = false, size = 'md', showImages = true, count = 1, note = '', commander = false, onclick }: Props = $props();
   const inspect = getInspector();
   const isC = $derived(creature ?? def.type === 'creature');
   const mobileField = $derived(fullCard && battlefield);
@@ -41,7 +43,7 @@
   const description = $derived(mobileField ? [
     commander && 'Commander', tapped && 'Tapped', count > 1 && `${count} copies`,
     isC && `${power ?? def.power}/${(toughness ?? def.toughness) - damage}`,
-    counters && `+${counters} counters`, shield && `${shield} shield counters`,
+    counters && `+${counters} counters`, minus && `${minus} -1/-1 counters`, shield && `${shield} shield counters`,
     loyalty !== undefined && `${loyalty} loyalty`,
     progress !== undefined && (kind ? `${progress} ${kind} ${charge === 1 ? 'counter' : 'counters'}` : `${def.station ? 'Station' : 'Counters'} ${progress}`), note,
   ].filter(Boolean).join(', ') : undefined);
@@ -121,6 +123,7 @@
       {#if loyalty !== undefined}<span class="loyalty" data-testid="loyalty">◆ {loyalty}</span>{/if}
       {#if progress !== undefined}<span class="charge" data-testid="charge">{kind ? `${progress} ${kind}` : progress}</span>{/if}
       {#if counters > 0}<span class="bonus">+{counters}</span>{/if}
+      {#if minus > 0}<span class="bonus minus" title="-1/-1 counters">−{minus}</span>{/if}
       {#if isC}<span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>{/if}
     </span>
     {#if note}<span class="note">{note}</span>{/if}
@@ -133,7 +136,7 @@
     {#if isC}
       <span class="pt {pt}" class:hurt={damage > 0}>{power ?? def.power}/{(toughness ?? def.toughness) - damage}</span>
     {/if}
-    {#if counters > 0}<span class="badge counters">+{counters}</span>{/if}
+    {#if counters > 0}<span class="badge counters">+{counters}</span>{:else if minus > 0}<span class="badge counters minus" title="-1/-1 counters">−{minus}</span>{/if}
     {#if shield > 0}<span class="badge shield" title="Shield counters">🛡{shield > 1 ? shield : ''}</span>{/if}
     {#if count > 1}<span class="badge count">×{count}</span>{/if}
     {#if commander}<span class="crown" title="Commander" aria-label="Commander">👑</span>{/if}
@@ -170,6 +173,7 @@
   .pt.hurt { color: var(--bad); }
   .badge { position: absolute; z-index: 2; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 0 4px; background: #000c; }
   .badge.counters { left: 2px; bottom: 2px; color: var(--good); }
+  .badge.counters.minus, .bonus.minus { color: var(--bad, #ff8a80); }
   /* Small cards are too narrow for both side by side: the counters go above the power and toughness. */
   .tile.sm:not(.battlefield):has(.pt) .badge.counters { bottom: 19px; }
   .badge.shield { left: 2px; top: 2px; color: #9fd0ff; }

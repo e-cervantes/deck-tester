@@ -593,6 +593,7 @@
           a.flash && o.def.flashExtra ? ` as though it had flash (${costText(o.def.flashExtra)} more)` :
           a.kicked && o.def.kickers ? ` kicked (${o.def.kickers.filter((_, i) => (a.kicks ?? 0) & (1 << i)).map((k) => `+${costText(k)}`).join(' and ')})` :
           a.emerge ? ` with emerge (${costText(o.def.emerge ?? o.def.cost)}, less ${manaValue(obj(a.sac!).def.cost)})` :
+          a.kicked && o.def.kickBlight ? ` and blight ${o.def.kickBlight}` :
           a.kicked ? ` kicked (+${costText(o.def.kicker ?? { generic: 0 })})` :
           a.gift ? ' with the gift promised' :
           a.morph ? ' face down, as a 2/2 creature ({3})' :
@@ -633,7 +634,7 @@
         const crew = a.crew ? `Crew with ${a.crew.map((id) => `${short(obj(id))} (${creatureStats(gs, obj(id))[0]})`).join(' + ')}` : '';
         const color = a.color ? ` · ${COLOR_WORDS[a.color]} mana` : '';
         const x = a.x !== undefined ? ` · X=${a.x}${ab?.xTimes ? ` (${ab.xTimes * a.x} mana, and ${costText(ab.mana ?? { generic: 0 })})` : ''}` : '';
-        return `${loy}${crew || equip || (ab ? abilityText(ab) || 'Activate' : 'Activate')}${x}${color}${sac}${t}`;
+        return `${loy}${crew || equip || (ab ? `${ab.removeMinus ? 'Remove a -1/-1 counter: ' : ab.putMinus ? 'Put a -1/-1 counter on this: ' : ''}${abilityText(ab) || 'Activate'}` : 'Activate')}${x}${color}${sac}${t}`;
       }
       case 'ChooseTarget': return targetLabel(gs, names, a.target);
       case 'DeclineTarget': return 'Choose no target';
@@ -1076,7 +1077,7 @@
   function tileStats(c: GameObject) {
     const creature = isCreature(c);
     const [power, toughness] = creature ? creatureStats(gs, c) : [undefined, undefined];
-    return { counters: c.counters, creature, power, toughness };
+    return { counters: c.counters, minus: c.minus, creature, power, toughness };
   }
   function stacksOf(list: GameObject[]): Stack[] {
     const out: Stack[] = [];
@@ -1088,7 +1089,7 @@
       }
       const atk = gs.combat?.attackers.find((a) => a.id === o.id);
       const blk = gs.combat?.blocks.find((x) => x.blocker === o.id);
-      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.loyalty, o.loyaltyUsed, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', desktop ? '' : atk?.pw ?? '-', blk?.attacker ?? '-'].join('|');
+      const key = [o.def.name, o.summoningSick, o.tapped, o.counters, o.minus, o.loyalty, o.loyaltyUsed, o.damage, desktop ? '' : o.shield, desktop ? '' : o.charge, creatureStats(gs, o).join('/'), atk?.target ?? '-', desktop ? '' : atk?.pw ?? '-', blk?.attacker ?? '-'].join('|');
       const hit = seen.get(key);
       if (hit) {
         hit.n++;
@@ -1287,7 +1288,7 @@
           <CardTile fullCard={!desktop} def={a.def} tapped={false} size={size} {showImages} note={exiled ? 'exiled' : ''} onclick={() => tapCard(a.id)} />
         </span>
       {/each}
-      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
+      <CardTile battlefield fullCard={!desktop} def={o.def} tapped={o.tapped} sick={o.summoningSick} counters={o.counters} minus={o.minus} shield={o.shield ?? 0} damage={o.damage} charge={o.charge}
         loyalty={!desktop && o.def.type === 'planeswalker' ? o.loyalty : undefined}
         creature={fieldCreature(o)} power={fieldCreature(o) ? creatureStats(gs, o)[0] : undefined} toughness={fieldCreature(o) ? creatureStats(gs, o)[1] : undefined}
         attacking={attackingIds.has(o.id)} selected={sacrificeIds.has(o.id) || stackTargets.has(o.id)} count={st.n} note={combatNote(o)} commander={o.isCommander}
@@ -1835,7 +1836,7 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.goal === 'chosen' ? (myUpTo.resume ? myUpTo.sourceName : undefined) : myUpTo.goal === 'dackTo' ? gs.objects[myUpTo.source ?? -1]?.def.name : myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
+    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.goal === 'chosen' ? (myUpTo.resume ? myUpTo.sourceName : undefined) : myUpTo.goal === 'dackTo' || myUpTo.goal === 'stripKind' ? gs.objects[myUpTo.source ?? -1]?.def.name : myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
     {#if myUpTo.attack && gs.objects[myUpTo.attack.id]}
       {@const atk = obj(myUpTo.attack.id)}
       <div class="holdrow" data-testid="name-attacker">
@@ -1905,14 +1906,16 @@
     <button class="ghost" onclick={() => { playPick = null; void act({ type: 'UpToChoice' }); }} data-testid="play-none">{freeText?.no ?? "Don't play it"}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'ward' && upToHidden !== upToKey(myUpTo)}
-  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : '', myUpTo.wardSac ? `a permanent with mana value ${myUpTo.wardSac.minMv ?? 0} or more` : ''].filter(Boolean).join(' and ')}
+  {@const wardCost = [myUpTo.xCost ? costText(myUpTo.xCost) : '', myUpTo.wardLife ? `${myUpTo.wardLife} life` : '', myUpTo.wardSac ? `a permanent with mana value ${myUpTo.wardSac.minMv ?? 0} or more` : '', myUpTo.wardBlight ? `blight ${myUpTo.wardBlight}` : ''].filter(Boolean).join(' and ')}
+  {@const wardVerb = myUpTo.wardSac ? 'Sacrifice ' : myUpTo.wardBlight ? '' : 'Pay '}
+  {@const wardSay = (wardVerb + wardCost).replace(/^./, (x) => x.toUpperCase())}
   {@const wardTarget = gs.stack.find((i) => i.id === myUpTo.wardItem)}
   <Sheet title={`${myUpTo.sourceName} — ${myUpTo.unless ? 'pay or be countered' : 'ward'}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">{myUpTo.unless ? '' : `${myUpTo.sourceName} has ward. `}{myUpTo.wardSac ? 'Sacrifice' : 'Pay'} {wardCost}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
+    <p class="dim small">{myUpTo.unless ? '' : `${myUpTo.sourceName} has ward. `}{wardSay}{myUpTo.wardBlight ? ` (put ${myUpTo.wardBlight} -1/-1 counters on a creature you control)` : ''}, or {wardTarget?.sourceName ?? 'your spell or ability'} is countered.</p>
     {#if legal.some((a) => a.type === 'UpToChoice' && a.x === 1)}
-      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">{myUpTo.wardSac ? 'Sacrifice' : 'Pay'} {wardCost}</button>
+      <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="ward-pay">{wardSay}</button>
     {:else}
-      <p class="dim small" data-testid="ward-short">You can't {myUpTo.wardSac ? 'sacrifice' : 'pay'} {wardCost} now.</p>
+      <p class="dim small" data-testid="ward-short">You can't {wardSay.replace(/^./, (x) => x.toLowerCase())} now.</p>
     {/if}
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="ward-decline">Don't pay</button>
   </Sheet>
@@ -2116,7 +2119,7 @@
           <div class="lane">
             {#each pile as id (id)}
               {@const c = obj(id)}
-              <CardTile def={c.def} tapped={c.tapped} size="xs" {showImages} selected={id === o.id} counters={c.counters} damage={c.damage}
+              <CardTile def={c.def} tapped={c.tapped} size="xs" {showImages} selected={id === o.id} counters={c.counters} minus={c.minus} damage={c.damage}
                 onclick={() => tapCard(id, sheet?.stack)} />
             {/each}
           </div>
@@ -2124,7 +2127,7 @@
       {/if}
     {/if}
     <div class="detail" class:compact={!desktop}>
-      <CardTile def={shown} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} damage={o.damage}
+      <CardTile def={shown} tapped={false} size={desktop ? 'lg' : 'md'} {showImages} counters={o.counters} minus={o.minus} damage={o.damage}
         creature={shown === o.def ? !!sheetCreature : undefined} power={sheetCreature && shown === o.def ? creatureStats(gs, o)[0] : undefined} toughness={sheetCreature && shown === o.def ? creatureStats(gs, o)[1] : undefined} />
       {#if desktop}
         <div class="grow rules">

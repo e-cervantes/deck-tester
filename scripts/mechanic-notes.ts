@@ -50,6 +50,42 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "One Cast option for each creature you could sacrifice; it shows the emerge cost, the reduction and the creature.",
     engine: ["f:emerge"],
   },
+  blight: {
+    rules:
+      "Blight N: put N -1/-1 counters on a creature you control (701.68a). With no creature you can't blight (701.68b). Ward\u2014Blight N and \"you may blight N\" are costs.",
+    app: "A sheet asks which of your creatures gets the counters (up-to choice, goal `blight`). For ward, first Pay or Don't (`wardBlight`). Burning Curiosity has a second Cast button that says \"and blight 1\".",
+    engine: ["e:blight", "f:wardBlight", "f:kickBlight"],
+  },
+  clash: {
+    rules:
+      "Clash with an opponent: you and that opponent each reveal your top card, and may put it on the bottom. You win with the greater mana value (701.30).",
+    app: "Choose the opponent (goal `clashWith`). Then each of you says whether the revealed card goes to the bottom, you first (`clashBottom`).",
+    engine: ["e:greed"],
+  },
+  compleated: {
+    rules:
+      "If you paid life for a Phyrexian mana symbol, this enters with two fewer loyalty counters for each one paid that way (702.150a).",
+    app: "One Cast button for mana and one for life, which shows the life paid. The loyalty counters follow by themselves.",
+    engine: ["f:compleated"],
+  },
+  exalted: {
+    rules:
+      "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn (702.83a). Each instance triggers separately.",
+    app: AUTO,
+    engine: ["f:exalted"],
+  },
+  persist: {
+    rules:
+      "When this dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it (702.79a).",
+    app: AUTO,
+    engine: ["f:persist", "e:returnSelf"],
+  },
+  wither: {
+    rules:
+      "Damage this deals to creatures is not marked: its controller puts that many -1/-1 counters on them (702.80a). Players still lose life.",
+    app: "Automatic. The counters show on the card as a \u2212N badge, and in its sheet.",
+    engine: ["k:wither", "f:allWither"],
+  },
   graft: {
     rules:
       "Graft N: this enters with N +1/+1 counters. Whenever another creature enters, you may move a +1/+1 counter from this onto it (702.58a).",

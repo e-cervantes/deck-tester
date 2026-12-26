@@ -21,6 +21,8 @@ export interface Cost {
 export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment' | 'planeswalker';
 
 export type Keyword =
+  /** Damage it deals to creatures is dealt in the form of -1/-1 counters (702.80). */
+  | 'wither'
   | 'flying'
   | 'reach'
   | 'haste'
@@ -86,6 +88,8 @@ export interface CopyMods {
 
 /** Picks cards by type, subtype, colour and size. Used by lords, cost reducers, triggers and sweepers. */
 export interface CardFilter {
+  /** Not this card. */
+  notId?: number;
   /** Has devoid (Corrupted Crossroads). */
   devoid?: boolean;
   maxToughness?: number;
@@ -162,7 +166,7 @@ export interface CardFilter {
   /** Artifact, legendary or Saga. */
   historic?: boolean;
   /** Has any counter ('any'), a +1/+1 counter ('plus'), or no counters at all ('none'). */
-  counters?: 'any' | 'plus' | 'none';
+  counters?: 'any' | 'plus' | 'minus' | 'none';
   /** Entered the battlefield this turn. */
   enteredThisTurn?: boolean;
   /** A card put into the graveyard from the battlefield this turn (Continue?). */
@@ -197,7 +201,7 @@ export interface Count {
 }
 
 /** Kinds of counters a permanent can have. */
-export type CounterKind = 'plus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore' | 'charge';
+export type CounterKind = 'plus' | 'minus' | 'stun' | 'cell' | 'shield' | 'loyalty' | 'lore' | 'charge';
 
 /** What an ability or spell must target. Chosen when it goes on the stack. */
 export type TargetSpec =
@@ -301,6 +305,50 @@ export type TargetSpec =
 export type Effect = XScaled &
   (
   /** Annihilator (702.86a): the target player sacrifices n permanents of their choice. */
+  /** Put N -1/-1 counters on the target, or on the source. */
+  | { k: 'minus'; n: number; self?: boolean }
+  /** N -1/-1 counters on each creature that matches (`other`: not the source). */
+  | { k: 'minusEach'; n: number; filter?: CardFilter; other?: boolean; /** Only the creatures your opponents control. */ opp?: boolean }
+  /** N -1/-1 counters on each of up to `count` target creatures. */
+  | { k: 'minusUpTo'; n: number; count: number }
+  /** Blight N (701.68). */
+  | { k: 'blight'; n: number }
+  /** Auntie Ool: a card if you control that creature, else its controller loses 1 life. */
+  | { k: 'auntie' }
+  /** The creature card that died goes onto the battlefield under your control. */
+  | { k: 'claimDead' }
+  /** Dread Tiller: a land card from your hand or graveyard onto the battlefield tapped. */
+  | { k: 'tillLand' }
+  /** Eventide's Shadow: any number of counters off permanents, a card and 1 life for each. */
+  | { k: 'stripAny' }
+  /** Up to N counters off the target permanent (Glissa Sunslayer). */
+  | { k: 'stripUpTo'; n: number }
+  /** Ferrafor: as many Saprolings as there are counters among the creatures the target player controls. */
+  | { k: 'ferrafor' }
+  /** Twice as many counters of each kind on the target. */
+  | { k: 'doubleKinds' }
+  /** Hoarder's Greed: lose 2, draw two, clash; again after a win. `foe`: who clashes with you. */
+  | { k: 'greed'; foe?: number }
+  /** Tree of Perdition: the target opponent's life total and this creature's toughness are exchanged. */
+  | { k: 'swapLife' }
+  /** The target is a Treasure artifact and nothing else from now on. */
+  | { k: 'becomeTreasure' }
+  /** The target player gets poison counters up to N. */
+  | { k: 'poisonTo'; n: number }
+  /** A tapped 2/2 Scarecrow for each charge counter the source had. */
+  | { k: 'scarecrows' }
+  /** Oft-Nabbed Goat: a card, control of it, a -1/-1 counter on it; and what happens when it dies. */
+  | { k: 'goat' }
+  | { k: 'goatDies' }
+  /** Puppeteer Clique: under your control with haste, exiled at your next end step. */
+  | { k: 'puppet' }
+  /** The Scorpion God: back to its owner's hand at the next end step. */
+  | { k: 'handAtEnd' }
+  /** The target and the picks (creature cards in graveyards) onto the battlefield under your control, each with N -1/-1 counters. */
+  | { k: 'raisePicks'; minus: number }
+  | { k: 'untapSelf' }
+  /** N charge counters on the source. */
+  | { k: 'chargeSelf'; n: number }
   | { k: 'annihilator'; n: number }
   /** Creatures you control that match gain annihilator n (and keywords) until end of turn (Azlask). */
   | { k: 'giveAnnihilator'; n: number; filter: CardFilter; keywords?: Keyword[] }
@@ -542,11 +590,11 @@ export type Effect = XScaled &
   /** Ward: the targeting player pays (the up-to ask 'ward') or the stack item whose id is the trigger's `x` is countered. */
   | { k: 'ward' }
   | { k: 'bounce' }
-  | { k: 'reanimate'; counterIf?: { subtype: string; n: number }; tapped?: boolean; /** Under your control, from any graveyard; `loseMv`: you lose life equal to its mana value. */ mine?: boolean; loseMv?: boolean }
+  | { k: 'reanimate'; /** With this many -1/-1 counters. */ minus?: number; counterIf?: { subtype: string; n: number }; tapped?: boolean; /** Under your control, from any graveyard; `loseMv`: you lose life equal to its mana value. */ mine?: boolean; loseMv?: boolean }
   /** Attach the source (an Equipment) to the target creature. */
   | { k: 'attach' }
   /** Damage to every matching creature (and optionally each opponent). */
-  | { k: 'sweep'; n: number; filter?: CardFilter; opponents?: boolean; walkers?: boolean; /** Not the source itself. */ other?: boolean; /** Only opponents' creatures, which are also tapped (Thundermaw Hellkite). */ oppTap?: boolean }
+  | { k: 'sweep'; n: number; filter?: CardFilter; /** Only the creatures your opponents control. */ opp?: boolean; opponents?: boolean; walkers?: boolean; /** Not the source itself. */ other?: boolean; /** Only opponents' creatures, which are also tapped (Thundermaw Hellkite). */ oppTap?: boolean }
   /** Destroy every matching creature (a filterless wrath is `wrath`). */
   | { k: 'destroyAll'; filter: CardFilter; countersSelf?: boolean; /** You gain this much life for each creature destroyed (Ob Nixilis, the Ascended). */ gainEach?: number }
   /** Target opponent, or each opponent, sacrifices their weakest creature. */
@@ -610,7 +658,7 @@ export type Effect = XScaled &
   /** Each player draws a card, then discards a card. */
   | { k: 'eachLoot' }
   /** Return the source from the graveyard to the battlefield with counters. */
-  | { k: 'returnSelf'; counters: number; tapped?: boolean; /** Attacking the player the first attacker attacks (Interceptor). */ attacking?: boolean }
+  | { k: 'returnSelf'; counters: number; /** With this many -1/-1 counters (persist). */ minus?: number; tapped?: boolean; /** Attacking the player the first attacker attacks (Interceptor). */ attacking?: boolean }
   /** If the gift was promised, return a creature card of your choice from your graveyard to hand. */
   | { k: 'regrowBest' }
   /** Sacrifice lands you do not need, then draw that many cards (God-Eternal Bontu). */
@@ -807,7 +855,7 @@ export type Effect = XScaled &
   /** The source gains a keyword until end of turn. */
   | { k: 'selfKeyword'; keyword: Keyword }
   /** n damage divided as its controller chooses among up to `max` targets (`walkers`: planeswalkers too; `players`: players too), opponents' only unless `any`. */
-  | { k: 'divide'; n: number; max: number; walkers?: boolean; players?: boolean; any?: boolean }
+  | { k: 'divide'; n: number; max: number; walkers?: boolean; players?: boolean; any?: boolean; /** X damage (Fire Covenant). */ ofX?: boolean }
   /** Monstrosity n: if the source isn't monstrous, n +1/+1 counters and it becomes monstrous; otherwise the rest of the ability does nothing. */
   | { k: 'monstrosity'; n: number }
   /** Damage to each opponent equal to the number of cards in their hand (Stormbreath Dragon). */
@@ -1462,7 +1510,7 @@ export type Effect = XScaled &
   /** Meld: with a permanent named `with` you own and control too, exile both and put them onto the battlefield as `into`. */
   | { k: 'meld'; with: string; into: CardDef }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
-  | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
+  | { k: 'impulse'; n: number; /** This many instead when the spell was kicked. */ kickedN?: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
   | { k: 'discover'; castMv: number; maxMv?: number; treasureDiff?: boolean }
   /** The target creature you control deals damage equal to its power to each other creature and each opponent. */
@@ -1707,10 +1755,12 @@ export interface Ability {
 }
 
 export type RuleTrigger =
-  | 'draw' | 'crown' | 'suspendTick' | 'suspendCast' | 'rebound' | 'upkeepDraws' | 'turnOver' | 'counters' | 'sacrifice' | 'exile' | 'toCommand'
+  | 'gyToHand' | 'draw' | 'crown' | 'suspendTick' | 'suspendCast' | 'rebound' | 'upkeepDraws' | 'turnOver' | 'counters' | 'sacrifice' | 'exile' | 'toCommand'
   | 'seaweed' | 'discardHand' | 'toBottom' | 'returnTo' | 'returns' | 'giftBack' | 'burnExiled' | 'toHand' | 'treasures' | 'vengeance' | 'burnOthers' | 'pump' | 'jewel' | 'untap' | 'seatDraws' | 'ninjutsu' | 'landLock';
 
 export type TriggerOn =
+  /** One or more -1/-1 counters are put on a creature, anyone's (subject: that creature). */
+  | 'minusPut'
   /** The source leaves the battlefield, wherever it goes. */
   | 'leavesField'
   /** This creature deals combat damage to anything: a player, a planeswalker or a creature (Living Lore). */
@@ -1834,6 +1884,10 @@ export type TriggerOn =
   | 'youActivateX';
 
 export interface Trigger extends Ability {
+  /** minusPut: only when its controller puts them there (Hapatra). */
+  byYou?: boolean;
+  /** anyDies: remembers how many counters the creature had, as the greatest mana value of the target (Puca's Covenant). */
+  mvUpToCounters?: boolean;
   /** anyEtb: the effect's target player is whoever controls the creature that entered (Suture Priest). */
   subjectPlayer?: boolean;
   on: TriggerOn;
@@ -1878,7 +1932,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { /** It was kicked with its first (1) or second (2) kicker. */ kickedWith?: 1 | 2; /** You gained at least this much life this turn. */ gainedAtLeast?: number; /** The source isn't a token. */ notToken?: boolean; /** It is your turn. */ yourTurn?: boolean; /** You attacked this turn (raid). */ attacked?: boolean; /** attacks: the source attacks a player, not a planeswalker. */ attacksPlayer?: boolean; /** You cast an instant or sorcery spell this turn. */ instantCast?: boolean; /** The source (a Class) has at least this level. */ level?: number; /** At least this many artifact and/or creature cards in your graveyard. */ gyArtCreatures?: number; /** A player has this many cards in hand or fewer. */ anyHandAtMost?: number; /** You control at least this many Plains. */ plains?: number; /** At least one of your attackers matches (Alibou). */ attackerMatch?: CardFilter; /** Only during the declare attackers step (Portal Mage, Tuvok). */ attackersStep?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean; /** permLeaves: only when it goes to a graveyard. */ toGraveyard?: boolean; /** A card left your graveyard this turn (Gau). */ gyLeft?: boolean; /** youAttack: a legendary creature is among the attackers (Interceptor). */ legendaryAttacker?: boolean; /** A player lost at least this much life this turn (Y'shtola). */ playerLost?: number; /** oppDraw: not during the drawing player's turn (Tataru). */ notTheirTurn?: boolean; /** cast: your second spell this turn (Alphinaud). */ secondSpell?: boolean; /** youAttack: at least this many attackers, or one of this subtype (Champions from Beyond, Hermes). */ attackers?: number; attackerSubtype?: string; /** An opponent controls more lands than you (Dora Milaje Elite). */ oppMoreLands?: boolean; /** There is no monarch. */ noMonarch?: boolean; /** You control an artifact with at least this mana value (W'Kabi). */ artifactMv?: number; /** youAttack: your commander is among the attackers. */ commanderAttacks?: boolean; /** oppAttacksYou: at least this many creatures attack you. */ attackersAtYou?: number; /** equippedAttacks: the equipped creature attacks the monarch (its target is limited to that player's permanents). */ attacksMonarch?: boolean; /** etb: the permanent was cast (King Solomon's Frogs). */ wasCast?: boolean; /** etb: you cast it from your hand (Radiant Performer). */ handCast?: boolean; /** You cast a noncreature spell this turn. */ noncreatureCast?: boolean; /** Negative Zone Portal: four or more creature cards exiled with it. */ portalFour?: boolean; /** youAttack: exactly this many attackers (Love on the Battlefield). */ exactAttackers?: number; /** oppDraw: the drawing opponent's second card this turn (Black Widow). */ theirSecondDraw?: boolean; /** anyDies: the source dealt damage to the dying creature this turn (Hawkeye). */ hitBySelf?: boolean; /** youDraw: your third card this turn (Astrologian's Planisphere). */ thirdDraw?: boolean; /** A land entered under your control this turn (Zimone, All-Questioning). */ landIn?: boolean; /** You control a prime number of lands. */ primeLands?: boolean; /** The source has no charge counters (Mana Bloom). */ noCharge?: boolean; /** The source has a +1/+1 counter (Ingenious Prodigy). */ plusOn?: boolean };
+  cond?: { /** It was kicked with its first (1) or second (2) kicker. */ kickedWith?: 1 | 2; /** dies: it had a -1/-1 counter on it. */ hadMinus?: boolean; /** You gained at least this much life this turn. */ gainedAtLeast?: number; /** The source isn't a token. */ notToken?: boolean; /** It is your turn. */ yourTurn?: boolean; /** You attacked this turn (raid). */ attacked?: boolean; /** attacks: the source attacks a player, not a planeswalker. */ attacksPlayer?: boolean; /** You cast an instant or sorcery spell this turn. */ instantCast?: boolean; /** The source (a Class) has at least this level. */ level?: number; /** At least this many artifact and/or creature cards in your graveyard. */ gyArtCreatures?: number; /** A player has this many cards in hand or fewer. */ anyHandAtMost?: number; /** You control at least this many Plains. */ plains?: number; /** At least one of your attackers matches (Alibou). */ attackerMatch?: CardFilter; /** Only during the declare attackers step (Portal Mage, Tuvok). */ attackersStep?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean; /** permLeaves: only when it goes to a graveyard. */ toGraveyard?: boolean; /** A card left your graveyard this turn (Gau). */ gyLeft?: boolean; /** youAttack: a legendary creature is among the attackers (Interceptor). */ legendaryAttacker?: boolean; /** A player lost at least this much life this turn (Y'shtola). */ playerLost?: number; /** oppDraw: not during the drawing player's turn (Tataru). */ notTheirTurn?: boolean; /** cast: your second spell this turn (Alphinaud). */ secondSpell?: boolean; /** youAttack: at least this many attackers, or one of this subtype (Champions from Beyond, Hermes). */ attackers?: number; attackerSubtype?: string; /** An opponent controls more lands than you (Dora Milaje Elite). */ oppMoreLands?: boolean; /** There is no monarch. */ noMonarch?: boolean; /** You control an artifact with at least this mana value (W'Kabi). */ artifactMv?: number; /** youAttack: your commander is among the attackers. */ commanderAttacks?: boolean; /** oppAttacksYou: at least this many creatures attack you. */ attackersAtYou?: number; /** equippedAttacks: the equipped creature attacks the monarch (its target is limited to that player's permanents). */ attacksMonarch?: boolean; /** etb: the permanent was cast (King Solomon's Frogs). */ wasCast?: boolean; /** etb: you cast it from your hand (Radiant Performer). */ handCast?: boolean; /** You cast a noncreature spell this turn. */ noncreatureCast?: boolean; /** Negative Zone Portal: four or more creature cards exiled with it. */ portalFour?: boolean; /** youAttack: exactly this many attackers (Love on the Battlefield). */ exactAttackers?: number; /** oppDraw: the drawing opponent's second card this turn (Black Widow). */ theirSecondDraw?: boolean; /** anyDies: the source dealt damage to the dying creature this turn (Hawkeye). */ hitBySelf?: boolean; /** youDraw: your third card this turn (Astrologian's Planisphere). */ thirdDraw?: boolean; /** A land entered under your control this turn (Zimone, All-Questioning). */ landIn?: boolean; /** You control a prime number of lands. */ primeLands?: boolean; /** The source has no charge counters (Mana Bloom). */ noCharge?: boolean; /** The source has a +1/+1 counter (Ingenious Prodigy). */ plusOn?: boolean };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -1928,7 +1982,7 @@ export interface Trigger extends Ability {
   /** combatDamage with `once`: the trigger remembers every matching creature that dealt that player damage (Heroes in a Half Shell). */
   collect?: boolean;
   /** dies: X is the creature's last +1/+1 counters or power (Chasm Skulker, Rampant Rejuvenator). */
-  lastKnown?: 'counters' | 'power';
+  lastKnown?: 'counters' | 'power' | 'minus';
   /** creatureEtb: evolve, only when the entering creature has greater power or toughness than this one. */
   evolve?: boolean;
   /** countersAdded: once for each counter put on it (Fathom Mage). */
@@ -1936,6 +1990,12 @@ export interface Trigger extends Ability {
 }
 
 export interface Activated extends Ability {
+  /** Only opponents of its controller may activate it (Oft-Nabbed Goat). */
+  byOpp?: boolean;
+  /** Cost: remove a -1/-1 counter from the source. */
+  removeMinus?: boolean;
+  /** Cost: put this many -1/-1 counters on the source. */
+  putMinus?: number;
   /** "Up to one target": it can be activated without one (Key to the City). */
   upToOne?: boolean;
   /** Untap this many tapped creatures you control (Halo Fountain). */
@@ -2054,6 +2114,8 @@ export interface PoolTag {
 
 /** A permanent that taps for mana. `any` means any colour in the player's commander identity. */
 export interface ManaSource {
+  /** Its mana ability also takes a -1/-1 counter off it (Channeler Initiate). */
+  unminus?: boolean;
   /** Pyromancer's Goggles: a red instant or sorcery spell this mana is spent on is copied. */
   goggles?: boolean;
   /** Elementalist's Palette: a second mana ability, {C} for each charge counter on it, only for costs that contain {X}. */
@@ -2155,6 +2217,8 @@ export interface CardDef {
   untapsAlways?: boolean;
   /** Ward—Sacrifice a permanent that matches. */
   wardSac?: CardFilter;
+  /** Ward—Blight N. */
+  wardBlight?: number;
   /** `topCast` gives nothing else to the spell (Mystic Forge; Thundermane Dragon gives haste). */
   topCastPlain?: boolean;
   id: string;
@@ -2360,6 +2424,22 @@ export interface CardDef {
   typeWard?: boolean;
   /** Creatures you control can't have -1/-1 counters put on them (nothing here puts any). */
   noMinusCounters?: boolean;
+  /** Enters with this many -1/-1 counters. */
+  entersMinus?: number;
+  /** Persist (702.79). */
+  persist?: boolean;
+  /** Exalted (702.83): one for each instance. */
+  exalted?: number;
+  /** All damage is dealt as though its source had wither; damage can't be prevented; players can't gain life (Everlasting Torment). */
+  allWither?: boolean;
+  noPrevent?: boolean;
+  noGain?: boolean;
+  /** Creatures your opponents control with counters on them can't attack or block (Kulrath Knight). */
+  counterLock?: boolean;
+  /** Spells you control can't be countered (Chimil). */
+  spellsUncounterable?: boolean;
+  /** The kicker is "you may blight N" (Burning Curiosity). */
+  kickBlight?: number;
   noLegendRule?: { creature?: boolean; token?: boolean; subtype?: string };
   /** Gift a card: you may promise it when casting. */
   gift?: boolean;
@@ -2528,7 +2608,7 @@ export interface CardDef {
   /** Castable from your graveyard by discarding a card as well (Dragon Man). */
   gyDiscard?: boolean;
   /** Where the spell goes after it resolves, instead of the graveyard. */
-  resolveTo?: 'bottom' | 'exile';
+  resolveTo?: 'bottom' | 'exile' | 'library';
   /** Black Bolt: its "becomes the target of an opponent's spell or ability" trigger. */
   lethalVoice?: boolean;
   /** Station: a Spacecraft that is an artifact creature with at least this many charge counters. */
@@ -2684,6 +2764,23 @@ export interface GameObject {
   summoningSick: boolean;
   /** +1/+1 counters. */
   counters: number;
+  /** -1/-1 counters. */
+  minus?: number;
+  /** It had this many -1/-1 counters when it last left the battlefield. */
+  lastMinus?: number;
+  /** -1/-1 counters it enters with, put on it by an effect. */
+  bonusMinus?: number;
+  /** Damage from a source with deathtouch and wither since the last check (704.5h): nothing is marked on it. */
+  withered?: boolean;
+  /** Its base toughness was set for good (Tree of Perdition), and when. */
+  fixedT?: number;
+  fixedAt?: number;
+  /** How often its "you may create a token" was asked this turn. */
+  mayRuns?: { turn: number; n: number };
+  /** Keywords it has for as long as it stays on the battlefield ("it gains haste"). */
+  gained?: Keyword[];
+  /** Exiled at the beginning of this player's next end step (Puppeteer Clique). */
+  exileOwn?: number;
   /** Until-end-of-turn modifiers. */
   modPower: number;
   modToughness: number;
@@ -3280,6 +3377,8 @@ export interface GameState {
   returns?: number[];
   /** Cards in graveyards that return to the battlefield under this player's control at the next end step (Avacyn, Angel of Horror). */
   comebacks?: { id: number; to: number }[];
+  /** Cards in graveyards that go back to their owner's hand at the next end step (The Scorpion God); `at`: the object it was. */
+  handBacks?: { id: number; to: number; at: number }[];
   /** World at War: the extra combat after the second main phase untaps the creatures that attacked this turn. */
   warUntap?: number;
   /** Cards that go to the bottom of their owner's library at the next end step, their controller drawing a card (U.S.S. Farragut). */
@@ -3374,6 +3473,7 @@ export interface PendingSearch {
 /** "Up to N creatures" (+1/+1 counters, Kujata's damage or can't-block): the player picks them one by one, or stops early. */
 /** What a generic up-to ask ('cards', 'may' or 'name') is for. */
 export type UpToGoal =
+  | 'blight' | 'minusUpTo' | 'tillLand' | 'stripAny' | 'stripKind' | 'clashWith' | 'clashBottom'
   | 'annihilate' | 'obliterate' | 'benthic' | 'benthicModel' | 'aberration' | 'discord' | 'switchPT' | 'monument' | 'sower' | 'process'
   | 'celes' | 'throw' | 'rejoin' | 'tragic' | 'espers' | 'coinExile' | 'coinPick' | 'blueMage' | 'dig' | 'herb'
   | 'wakandaField' | 'wakandaHand' | 'tchaka' | 'communion' | 'heroToField' | 'witch' | 'westCoast' | 'indestructible'
@@ -3478,6 +3578,8 @@ export interface PendingUpTo {
   wardItem?: number;
   wardLife?: number;
   wardSac?: CardFilter;
+  /** Ward—Blight N. */
+  wardBlight?: number;
   /** 'ward': not ward but a spell's own "unless its controller pays" (Quandrix Charm). */
   unless?: boolean;
   /** 'payX': the mana paid besides X, the largest X payable and the engine's pick. */

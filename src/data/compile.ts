@@ -28,6 +28,7 @@ import { prismariEffect, prismariLine } from './prismari';
 import { realityEffect, realityLine } from './reality';
 import { quandrixEffect, quandrixLine } from './quandrix';
 import { eldraziEffect, eldraziLine } from './eldrazi';
+import { blightEffect, blightLine } from './blight';
 import { quantumEffect, quantumLine } from './quantum';
 import { tmntEffect, tmntLine } from './tmnt';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
@@ -695,7 +696,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text) ?? prismariEffect(text) ?? quantumEffect(text) ?? eldraziEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text) ?? prismariEffect(text) ?? quantumEffect(text) ?? eldraziEffect(text) ?? blightEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1051,7 +1052,7 @@ interface CostInfo {
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
 /** Sagas without read ahead whose chapters are all supported: they start at chapter I. */
-const PLAIN_SAGAS = new Set(['Kang Dynasty', 'Age of Ultron', 'Unification', 'Balance of Terror', 'Sins of the Father', 'The Best of Both Worlds', 'Song of Freyalise']);
+const PLAIN_SAGAS = new Set(['Kang Dynasty', 'Age of Ultron', 'Unification', 'Balance of Terror', 'Sins of the Father', 'The Best of Both Worlds', 'Song of Freyalise', 'Binding the Old Gods']);
 
 /** Omen halves (MTGJSON deck files carry only the creature face): cast from hand as a sorcery, then shuffled into the library. */
 const OMENS: Record<string, CardDef> = {
@@ -1610,6 +1611,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (mikuLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (eldraziLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
+    if (blightLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (quantumLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (prismariLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
@@ -2013,6 +2015,13 @@ export function compileCard(raw: RawCard): Compiled {
     if (/^\{1\}, Sacrifice an artifact creature: Draw a card\.?$/i.test(line)) {
       activated.push({ mana: { generic: 1 }, tap: false, sacCreature: { filter: { artifact: true }, other: false }, effects: [{ k: 'draw', n: 1 }] });
       continue;
+    }
+    if (raw.name === 'Binding the Old Gods') {
+      const chapter = blightEffect(line);
+      if (chapter) {
+        (def.saga ??= []).push(chapter);
+        continue;
+      }
     }
     if (PLAIN_SAGAS.has(raw.name) && /^Assimilate target nonartifact creature an opponent controls\.?(?: \(.*\))?$/i.test(line)) {
       (def.saga ??= []).push({ target: 'opponentCreature', targetFilter: { nonartifact: true }, effects: [{ k: 'assimilate' }] });
@@ -5452,6 +5461,19 @@ export function compileCard(raw: RawCard): Compiled {
       triggers.push({ on: 'endStep', cond: { greatestPower: true }, effects: [{ k: 'draw', n: 2 }] });
       continue;
     }
+    if (/^whenever ~ deals combat damage to a player, choose one —$/i.test(line)) {
+      // The mode's own target is chosen after the mode.
+      const parsed: NonNullable<ReturnType<typeof parseEffects>>[] = [];
+      while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
+        const bullet = (allLines[++li] as string).replace(/^•\s*/, '');
+        const p = parseEffects(bullet);
+        if (p) parsed.push(p);
+        else issues.push(`• ${bullet}`);
+      }
+      if (parsed.length >= 2)
+        triggers.push({ on: 'combatDamage', effects: [{ k: 'pickOne', targets: parsed.map((p) => (p.target ? { target: p.target, ...(p.targetFilter ? { targetFilter: p.targetFilter } : {}) } : null)), options: parsed.map((p) => p.effects) }] });
+      continue;
+    }
     if (/^whenever ~ attacks or blocks, choose one —$/i.test(line)) {
       const options: Effect[][] = [];
       while (li + 1 < allLines.length && (allLines[li + 1] as string).startsWith('•')) {
@@ -5929,6 +5951,8 @@ export function compileCard(raw: RawCard): Compiled {
   };
   hits([def.spell, def.saga, triggers, activated]);
   if (keywords.size) def.keywords = [...new Set([...(def.keywords ?? []), ...keywords])];
+  // "Whenever another ... dies" doesn't see the source's own death.
+  if (/whenever another [^.]*\bdies\b/i.test(raw.text ?? '')) for (const t of triggers) if (t.on === 'anyDies' && !t.includeSelf) t.notSelf = true;
   if (triggers.length) def.triggers = triggers;
   if (activated.length) def.activated = activated;
   if (parsedCost.approx) issues.push('hybrid or phyrexian mana approximated');

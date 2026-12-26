@@ -8,7 +8,7 @@ export function landStacks(lands: GameObject[], separate: (id: number) => boolea
   const result: Stack[] = [];
   const groups = new Map<string, Stack>();
   for (const o of lands) {
-    const group = o.def.basic && !o.counters && !o.shield && !separate(o.id);
+    const group = o.def.basic && !o.counters && !o.minus && !o.shield && !separate(o.id);
     const key = o.def.name + (o.tapped ? ':tapped' : ':ready');
     const existing = group && groups.get(key);
     if (existing) {
@@ -141,6 +141,10 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   handBottom: 'Choose a card from your hand to put on the bottom of your library.',
   urPick: 'You may cast one of the cards this player milled without paying its mana cost.',
   fofSplit: 'Choose the cards of the first pile. The others are the second pile. The caster puts one pile into their hand and the other into their graveyard.',
+  blight: 'Blight: choose the creature of yours that gets the -1/-1 counters.',
+  minusUpTo: 'Choose the creatures that get a -1/-1 counter, or none.',
+  tillLand: 'You may put a land card from your hand or graveyard onto the battlefield tapped.',
+  stripAny: 'Choose the permanents to remove counters from. You draw a card and lose 1 life for each counter removed.',
   amassPick: 'Amass: choose the Army that gets the +1/+1 counters.',
   empowerPick: 'Empower: choose the Jace token that gets the loyalty counters.',
   epiphany: 'Choose the cards to discard. You create a 1/1 flying Spirit for each card type among them.',
@@ -156,6 +160,8 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
 
 /** "You may" effects whose own words need more than the ability text. */
 const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
+  claimDead: ['Put the creature that died onto the battlefield under your control?', 'Take it'],
+  regrow: ['Return the target card from your graveyard to your hand? You may do this once each turn.', 'Return it'],
   returnBlast: ['Exile this card from your graveyard? If you do, it deals 5 damage to each creature.', 'Exile it'],
   process: ["Put two exiled cards your opponents own into their owners' graveyards? If you do, the target spell is countered.", 'Counter the spell'],
   counterForCard: ['Remove a +1/+1 counter from this to draw a card?', 'Remove it and draw'],
@@ -236,6 +242,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
     case 'jacePay': return { text: "Pay {2}? If you don't, your creatures can't attack that player's Jaces this turn.", yes: 'Pay {2}', no: "Don't pay" };
+    case 'clashBottom': return { text: 'Clash: put the card you revealed on the bottom of your library? Otherwise it stays on top.', yes: 'Bottom', no: 'Keep it on top' };
     case 'commandZone': return { text: `Put your commander into the command zone? Otherwise it stays in ${ask.zone === 'exile' ? 'exile' : `your ${ask.zone ?? 'graveyard'}`}.`, yes: 'Command zone', no: 'Leave it there' };
     case 'payTrigger': return { text: `Pay ${ask.resume?.item.ability.pay ? `{${costText(ask.resume.item.ability.pay).split(' ').join('}{')}}` : 'the cost of this ability'}? It does nothing if you don't.`, yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
@@ -276,6 +283,8 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'stormsinger': return 'Choose what the copy of this token attacks.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';
     case 'counterKind': return 'Choose the kind of counter to remove.';
+    case 'stripKind': return `Choose how many counters to remove from ${subject ?? 'this permanent'}.`;
+    case 'clashWith': return 'Clash: choose the opponent who reveals a card with you. The higher mana value wins.';
     case 'moveKind': return 'Choose the kind of counter to move.';
     case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';

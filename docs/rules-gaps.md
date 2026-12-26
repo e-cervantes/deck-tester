@@ -13,12 +13,10 @@ Before you change how a rule works, look it up again: the [Magic rules page](htt
 | 103.5 Bots' mulligans | With more than two players only the first mulligan is free. | A bot in a pod redraws up to twice for free. In a two-player game each redraw costs it a card. |
 | 616.1 Replacement effects | The affected player chooses the order. | A fixed order that is best for that player in the cases that exist (another prevention effect is used before a shield counter). When tokens are created: Crafty Cutpurse first (616.1b; those of several players in turn order), then Divine Visitation, Esix and Adrix and Nev. Nobody is asked. |
 | 613 Layers | All continuous effects apply in layers. | Timestamps decide between effects that set the size, and between gaining and losing a keyword. Other effects apply in a fixed order. |
-| 122.3, 704.5q Counters | +1/+1 and -1/-1 counters are separate kinds until they cancel. | One signed number. They cancel before anyone can act, so only a card that looks between the two would notice. |
 | 106.5 "Any color" without colours | A land that makes mana of a color in your commander's color identity makes nothing for a colourless commander. | It makes one mana that pays generic costs, never {C}; tapped by hand it counts as {C}. |
 | 508.1, 509.1 Declaring | All attackers are declared at once, then all blockers. | You tap them one at a time, and can take one back. Nothing triggers and nobody can act until you are done, so the result is the same. |
 | 709.5 Rooms, 702.145 daybound | | The mechanics are built. Dazzling Theater // Prop Room works; every other Room and every daybound card in the deck files still has text the engine can't read, so they are flagged. |
 | 712.4 Meld | | Only Gisela and Bruna into Brisela, the one pair in the deck files. |
-| 702.150 Compleated | | Built with Phyrexian mana, but the one card with it is flagged for its other text. |
 | 601.2c Strive with no targets | "Any number of target creatures" can be none. | A strive spell needs at least one target. |
 | Scute Swarm | No limit. | It stops making copies of itself at 100, to keep the game playable. |
 
