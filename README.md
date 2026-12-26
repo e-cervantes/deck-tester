@@ -2,7 +2,7 @@
 
 Offline Commander deck tester with AI opponents. Unofficial fan project, free and non-commercial, not affiliated with or endorsed by Wizards of the Coast.
 
-You play seat 1 of a four-player Commander pod against three bots, on a phone or desktop, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md). Rules of every Magic format: [docs/formats](docs/formats/README.md).
+You play seat 1 of a four-player Commander pod against three bots, or Commander 1v1 against one, on a phone or desktop, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md). Rules of every Magic format: [docs/formats](docs/formats/README.md).
 
 ## Status
 
