@@ -1,5 +1,5 @@
 {
-  "version": "0.97.0",
+  "version": "0.98.0",
   "turns": 40,
   "seeds": {
     "normal": [
@@ -192,7 +192,9 @@
       412,
       423,
       434,
-      445
+      445,
+      460,
+      489
     ]
   },
   "cards": [
@@ -593,6 +595,7 @@
     "Inspiring Statuary",
     "Interceptor, Shadow's Hound",
     "Into the Story",
+    "Inversion Behemoth",
     "Invisible Force Field",
     "Invisible Woman",
     "Irma, Part-Time Mutant",
@@ -845,6 +848,7 @@
     "Seething Song",
     "Segovian Angel",
     "Seize the Day",
+    "Selective Obliteration",
     "Selesnya Sanctuary",
     "Selesnya Signet",
     "Selfless Spirit",

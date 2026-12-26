@@ -5,7 +5,7 @@ import type { Action } from '../engine';
 export interface SharedGame {
   v: 1;
   seed: number;
-  /** Deck ids per seat; seat 0 is the human. */
+  /** Deck ids per seat (four, or two for 1v1); seat 0 is the human. */
   decks: string[];
   level: 1 | 2 | 3;
   actions: Action[];

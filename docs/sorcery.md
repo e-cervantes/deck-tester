@@ -13,10 +13,10 @@ Every unique mechanic on the 179 sorceries of the fully supported precons, who m
 | … with a seeded phone test | 30 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
 | Cards in a seeded phone test | 75 |
-| Cards reached by the soaks | 105 |
+| Cards reached by the soaks | 106 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.97.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506, 25, 54, 83, 311, 322, 333, 344, 355, 112, 141, 170, 199, 228, 257, 286, 315, 373, 401, 412, 423, 434, 445 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.98.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 51, 53, 54, 56, 59, 60, 63, 65, 67, 76, 79, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9301, 9302, 9303, 9304, 9305, 9401, 9402, 9403, 9404, 9405, 9501, 9502, 9503, 9504, 9505, 9601, 9602, 9603, 9604, 9605 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506, 25, 54, 83, 311, 322, 333, 344, 355, 112, 141, 170, 199, 228, 257, 286, 315, 373, 401, 412, 423, 434, 445, 460, 489 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -145,7 +145,7 @@ None.
 | `noAttackYou` | creatures can't attack you until your next turn. Until your next turn, creatures can't attack you. | — | Chronomantic Escape | — | — |
 | `novaFlame` | it deals damage equal to its power to each other creature. The target deals damage equal to its power to each other creature (Nova Flame). | target | Nova Flame | — | 1 of 1 cards |
 | `nullify` | exile all creatures and graveyards. Exile all creatures and graveyards (Ultimate Nullification). | — | Ultimate Nullification | — | — |
-| `obliterate` | each player chooses a color, then exile each permanent that isn't colorless or only its controller's color. Selective Obliteration: each player chooses a colour (`chosen`: seat and colour so far), then what isn't colourless or only that colour is exiled. | — | Selective Obliteration | Selective Obliteration (obliterate) | — |
+| `obliterate` | each player chooses a color, then exile each permanent that isn't colorless or only its controller's color. Selective Obliteration: each player chooses a colour (`chosen`: seat and colour so far), then what isn't colourless or only that colour is exiled. | — | Selective Obliteration | Selective Obliteration (obliterate) | 1 of 1 cards |
 | `oppDraw` | each opponent draws 1. Each other player draws n cards. | — | Cut a Deal | — | 1 of 1 cards |
 | `oversimplify` | exile all creatures; each player gets a Fractal with counters equal to the total power they lost. Exile every creature; each player makes a Fractal with the total power they lost in counters (Oversimplify). | — | Oversimplify | — | — |
 | `palisade` | choose a creature type; return all other creatures to their hands. Choose a creature type (the engine picks yours most common); return all other creatures to their owners' hands. | creature type on the cast screen | Raise the Palisade | Raise the Palisade (palisade) | — |
@@ -361,7 +361,7 @@ None.
 | Secret Rendezvous | `draw`, `target` | — | — | Yes |
 | Seize the Day | `flashback`, `seizeDay`, `target` | — | — | Yes |
 | Seize the Spoils | `draw`, `extraDiscard`, `treasure` | — | — | — |
-| Selective Obliteration | `obliterate` | — | Selective Obliteration (obliterate) | — |
+| Selective Obliteration | `obliterate` | — | Selective Obliteration (obliterate) | Yes |
 | Selvala's Stampede | `stampede` | — | Selvala's Stampede (vote) | Yes |
 | Serum Visions | `draw`, `scry` | — | — | Yes |
 | Sevinne's Reclamation | `copyIfGy`, `flashback`, `reanimate`, `may` (trigger), `target` | — | Sevinne's Reclamation (mayDo), Sevinne's Reclamation (copyIfGy) | Yes |

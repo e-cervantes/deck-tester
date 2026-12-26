@@ -1000,7 +1000,15 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The choices for a second Army (amass) and a second Jace token (empower Jace) had no test at all, although the to-do list said so. They now have engine tests and seeded phone tests: `tests/e2e/ambush.ts` plays seat 0 to them. A copied Jace has no loyalty and a copied Army is 0/0, so plain copies die (704.5f, 704.5i): the second Jace comes from Fatehold Charm while an opponent's Teferi's Reproach has the first phased out, and the Armies are Venser's copies under Elspeth's +2/+2 emblem.
 - Those tests found two bugs. The choice showed both Jace tokens as "Jace (planeswalker)", and now shows their loyalty; and the table stacked tokens with different loyalty as one.
 
-## Round 81 – Modern Horizons 3: Eldrazi Incursion (v0.97.0)
+## Round 81 – Commander 1v1 against a bot (v0.97.0)
+
+- The landing page has a switch, 4 players or 1v1. It is remembered, and the bots that sit out keep their decks. A saved 1v1 game says so.
+- Two-player rules, checked against the Comprehensive Rules of 6 November 2026: the player who goes first skips the draw step of their first turn (103.8a), and no mulligan is free (103.5c, `mulliganCost`). A bot's automatic redraw costs it a card as well. Games with more players are unchanged.
+- Desktop: the one opponent gets the whole width.
+- `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
+- Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.
+
+## Round 82 – Modern Horizons 3: Eldrazi Incursion (v0.98.0)
 
 - **Eldrazi Incursion** (Modern Horizons 3, 2024) is the 29th deck at 100%. Its commander is Ulalek, Fused Atrocity. 52 of its 94 different cards were missing. They are compiled in `src/data/eldrazi.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
 - **New mechanics:**
@@ -1013,7 +1021,7 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
   - Cards with devoid are colorless for every effect that looks at colours.
   - Cost reductions and taxes also change alternative costs: overload, flashback, emerge and the like (601.2f).
 - **Star Trek decks:** Temporal Tribulation exiled its first target while its second target was still being chosen. Now nothing happens before it resolves (601.2c).
-- **Choices asked:** see "Goals added in v0.97.0" in `docs/MECHANICS.md`.
+- **Choices asked:** see "Goals added in v0.98.0" in `docs/MECHANICS.md`.
 - **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
 - **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
 - Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.

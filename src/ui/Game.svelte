@@ -22,6 +22,7 @@
     creatureStats,
     isCreature,
     legalActions,
+    mulliganCost,
     activationQuote,
     counterKind,
     modeOptions,
@@ -136,6 +137,7 @@
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
   const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...[...(i.picks ?? []), ...aimedAt(i)].filter((id) => id >= 0)])));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
+  const firstFree = $derived(mulliganCost(gs, 1) === 0);
   /** Putting cards back: tap a card to preview it, mark the ones to put back, then confirm. */
   let putPick = $state<number[]>([]);
   let peek = $state<number | null>(null);
@@ -1418,7 +1420,7 @@
       {@render stackPanel()}
       <TableHistory log={gs.log} {names} />
     </aside>
-    <header class="opponents">
+    <header class="opponents" style:--opps={oppSeats.length}>
       {#each oppSeats as p (p.id)}
         <div class="opponent" class:active={p.id === gs.active} class:out={p.eliminated}>
           <button class="avatar" data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life, player details`}
@@ -1488,7 +1490,7 @@
       <div class="combatbar" data-testid="combat" role="status">{#each combatLines as l}<div>{l}</div>{/each}</div>
     {/if}
     {#if desktop}
-      <div class="opponents">
+      <div class="opponents" style:--opps={oppSeats.length}>
         {#each oppSeats as p (p.id)}
           <div class="half opp-half" class:active={p.id === gs.active} aria-label={`${names[p.id]} battlefield`} data-testid={`board-${p.id}`}>
             {@render board(boardOf(p), false, `opp-${p.id}`)}
@@ -1655,11 +1657,11 @@
       <h2>Opening hand</h2>
       <p class="dim small">
         {#if myMulligan.putBack}
-          You took {myMulligan.taken} mulligans (the first is free): choose {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put on the bottom of your library. Tap a card to see it.
+          You took {myMulligan.taken} mulligan{myMulligan.taken === 1 ? '' : 's'}{firstFree ? ' (the first is free)' : ''}: choose {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put on the bottom of your library. Tap a card to see it.
         {:else if myMulligan.taken === 0}
-          {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Your first mulligan is free.
+          {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. {firstFree ? 'Your first mulligan is free.' : 'With two players no mulligan is free: each one puts a card back.'}
         {:else}
-          Mulligan {myMulligan.taken} · {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Keeping puts {myMulligan.taken - 1} card{myMulligan.taken - 1 === 1 ? '' : 's'} back.
+          Mulligan {myMulligan.taken} · {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Keeping puts {mulliganCost(gs, myMulligan.taken)} card{mulliganCost(gs, myMulligan.taken) === 1 ? '' : 's'} back.
         {/if}
       </p>
       <div class="mullcards">
@@ -1687,7 +1689,7 @@
           <button class="grow primary" onclick={() => act({ type: 'Keep' })} data-testid="keep">Keep</button>
           {#if legal.some((a) => a.type === 'Mulligan')}
             <button class="grow" onclick={() => act({ type: 'Mulligan' })} data-testid="mulligan-again">
-              Mulligan{myMulligan.taken === 0 ? ' (free)' : ` (put ${myMulligan.taken} back)`}
+              Mulligan{mulliganCost(gs, myMulligan.taken + 1) === 0 ? ' (free)' : ` (put ${mulliganCost(gs, myMulligan.taken + 1)} back)`}
             </button>
           {/if}
         </div>
@@ -3144,7 +3146,7 @@
   .activity .item { padding: 9px 0; gap: 8px; overflow-wrap: anywhere; }
   .activity .item:hover { background: #ffffff0b; }
   .activity .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 18px 12px; text-align: center; margin: 0; }
-  .opponents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+  .opponents { display: grid; grid-template-columns: repeat(var(--opps), minmax(0, 1fr)); gap: 6px; min-height: 0; }
   header.opponents { grid-area: top; padding: 8px var(--edge) 0; }
   .opponent {
     display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px;

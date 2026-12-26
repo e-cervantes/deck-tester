@@ -31,7 +31,7 @@
   const SPEED = 'deck-tester:speed';
   const saved = (() => {
     try {
-      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 | 3 };
+      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 | 3; players?: 2 | 4 };
     } catch {
       return {};
     }
@@ -51,6 +51,9 @@
   }
   let slots = $state<string[]>(saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaultSlots());
   let level = $state<1 | 2 | 3>(saved.level ?? 2);
+  let players = $state<2 | 4>(saved.players === 2 ? 2 : 4);
+  /** The decks that play. The other bots keep theirs for the next game with four players. */
+  const seats = $derived(slots.slice(0, players));
   let speed = $state<string>(localStorage.getItem(SPEED) || 'normal');
   /** Seat whose deck is being picked, or null when the picker is closed. */
   let picking = $state<number | null>(null);
@@ -66,7 +69,7 @@
   const portrait = (d: DeckEntry | undefined) => lib.cards[d?.commanders[0] ?? '']?.scryfallId;
 
   function persist() {
-    localStorage.setItem(SAVED, JSON.stringify({ slots, level }));
+    localStorage.setItem(SAVED, JSON.stringify({ slots, level, players }));
   }
 
   function pick(id: string) {
@@ -80,15 +83,15 @@
   function shuffle() {
     const pool = decks().filter((d) => d.id !== slots[0] && !locked(d) && d.kind === 'precon' && deckCoverage(d, lib.cards).fully);
     if (pool.length === 0) return;
-    for (let i = 1; i < 4; i++) slots[i] = pool[Math.floor(Math.random() * pool.length)]!.id;
+    for (let i = 1; i < players; i++) slots[i] = pool[Math.floor(Math.random() * pool.length)]!.id;
     persist();
   }
 
   function start() {
-    if (!slots.every(open)) return;
+    if (!seats.every(open)) return;
     persist();
-    const custom = slots.map(deckById).filter((d): d is DeckEntry => !!d && d.id.startsWith('custom-'));
-    onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...slots], level, actions: [], custom, mulligan: true });
+    const custom = seats.map(deckById).filter((d): d is DeckEntry => !!d && d.id.startsWith('custom-'));
+    onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...seats], level, actions: [], custom, mulligan: true });
   }
 
   function setSpeed(s: string) {
@@ -113,7 +116,7 @@
     busy = true;
     const ids = new Set<string>();
     const portraits = new Set<string>();
-    for (const id of slots) {
+    for (const id of seats) {
       const d = deckById(id);
       if (!d) continue;
       const art = portrait(d);
@@ -165,7 +168,7 @@
     <button class="ghost icon" onclick={() => (menu = true)} aria-label="Open menu" data-testid="menu-button">☰</button>
     <div class="grow">
       <h1 class="display">Deck Tester</h1>
-      <p class="dim small">Commander pod vs 3 bots. Works offline.</p>
+      <p class="dim small">{players === 2 ? 'Commander 1v1 vs 1 bot' : 'Commander pod vs 3 bots'}. Works offline.</p>
     </div>
   </header>
   {#if notice}<p class="chip good">{notice}</p>{/if}
@@ -182,6 +185,11 @@
     </section>
   {/if}
 
+  <div class="row seg mode" role="radiogroup" aria-label="Players">
+    <button class="grow" class:primary={players === 4} role="radio" aria-checked={players === 4} onclick={() => ((players = 4), persist())}>4 players</button>
+    <button class="grow" class:primary={players === 2} role="radio" aria-checked={players === 2} onclick={() => ((players = 2), persist())}>1v1</button>
+  </div>
+
   <button class="card mydeck" onclick={() => (picking = 0)} data-testid="my-deck" aria-label={`Your deck: ${shortName(mine)}. Tap to change.`}>
     <CommanderArt id={portrait(mine)} identity={mine?.identity ?? []} />
     <span class="grow info">
@@ -196,13 +204,13 @@
     </span>
   </button>
 
-  <section class="card opps" aria-label="Opponents">
+  <section class="card opps" aria-label={players === 2 ? 'Opponent' : 'Opponents'}>
     <div class="row">
-      <span class="label grow">Opponents</span>
-      <button class="ghost small" onclick={shuffle} aria-label="Random opponents">⤨ Shuffle</button>
+      <span class="label grow">{players === 2 ? 'Opponent' : 'Opponents'}</span>
+      <button class="ghost small" onclick={shuffle} aria-label={players === 2 ? 'Random opponent' : 'Random opponents'}>⤨ Shuffle</button>
     </div>
-    <div class="pod">
-      {#each slots.slice(1).map(deckById) as deck, index}
+    <div class="pod" style:--opps={players - 1}>
+      {#each seats.slice(1).map(deckById) as deck, index}
         <button class="opp" onclick={() => (picking = index + 1)} aria-label={`Bot ${index + 1}: ${shortName(deck)}. Tap to change.`}>
           <CommanderArt id={portrait(deck)} identity={deck?.identity ?? []} />
           <span class="seatno">Bot {index + 1}</span>
@@ -214,9 +222,9 @@
       {/each}
     </div>
     <div class="row seg" role="radiogroup" aria-label="Bot level">
-      <button class="grow" class:primary={level === 1} role="radio" aria-checked={level === 1} onclick={() => ((level = 1), persist())}>Normal bots</button>
-      <button class="grow" class:primary={level === 2} role="radio" aria-checked={level === 2} onclick={() => ((level = 2), persist())}>Smart bots</button>
-      <button class="grow" class:primary={level === 3} role="radio" aria-checked={level === 3} onclick={() => ((level = 3), persist())}>Expert bots</button>
+      <button class="grow" class:primary={level === 1} role="radio" aria-checked={level === 1} onclick={() => ((level = 1), persist())}>Normal bot{players === 2 ? '' : 's'}</button>
+      <button class="grow" class:primary={level === 2} role="radio" aria-checked={level === 2} onclick={() => ((level = 2), persist())}>Smart bot{players === 2 ? '' : 's'}</button>
+      <button class="grow" class:primary={level === 3} role="radio" aria-checked={level === 3} onclick={() => ((level = 3), persist())}>Expert bot{players === 2 ? '' : 's'}</button>
     </div>
   </section>
 
@@ -225,7 +233,7 @@
   </footer>
 
   <div class="startbar">
-    <button class="primary gilded display startbtn" onclick={start} disabled={slots.some((id) => !open(id))}>Start game</button>
+    <button class="primary gilded display startbtn" onclick={start} disabled={seats.some((id) => !open(id))}>Start game</button>
   </div>
 </main>
 
@@ -244,7 +252,7 @@
   <div class="sect">Settings</div>
   <TableSettings />
   <button class="item" disabled={busy} onclick={downloadImages}>⬇ Download card images</button>
-  <div class="small dim sub">Saves the images of all four chosen decks for offline play.</div>
+  <div class="small dim sub">Saves the images of {players === 2 ? 'both' : 'all four'} chosen decks for offline play.</div>
   <div class="sub">
     <div class="small dim">Game speed</div>
     <div class="row seg">
@@ -292,7 +300,7 @@
   .change, .seatno { position: absolute; top: 8px; background: #070915cf; border: 1px solid #ffffff30; border-radius: 6px; padding: 4px 7px; }
   .change { right: 8px; color: #ffe0a3; font-size: 12px; }
   .opps { display: flex; flex-direction: column; gap: 8px; padding: 0; border: none; background: transparent; }
-  .pod { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .pod { display: grid; grid-template-columns: repeat(var(--opps),minmax(0,1fr)); gap: 7px; }
   .opp { display: flex; align-items: end; min-height: clamp(120px, 19svh, 165px); }
   .seatno { left: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
   .caption { width: 100%; gap: 5px; padding: 32px 7px 9px; background: linear-gradient(transparent, #090e18ed 50%); }
@@ -316,7 +324,8 @@
       grid-template-columns: 1.15fr 1fr; gap: 22px 28px;
       background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--accent) 14%, transparent), transparent);
     }
-    .top, main > p, .resume, footer { grid-column: 1 / -1; }
+    .top, main > p, .resume, footer, .mode { grid-column: 1 / -1; }
+    .mode { justify-self: center; width: 360px; }
     .top { gap: 16px; }
     h1 { font-size: 32px; }
     .mydeck { display: flex; border-radius: 20px; }

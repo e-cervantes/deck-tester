@@ -318,7 +318,7 @@ Card-specific names printed before an ability or on a mode (flavor words, mostly
 ## 2. Turn, priority and passing
 
 - **Steps:** untap, upkeep, draw, main 1, combat (beginning, attackers, blockers, damage, end), main 2, end, cleanup. `GameState.step`; `decider` is the seat that must act now, `active` the seat whose turn it is.
-- **Opening hand** (`GameState.mulligan`): `Keep` or `Mulligan` (the first one is free), then `PutBack` one card at a time for each extra mulligan. Everyone decides first, then those who want to mulligan do so together, round by round (103.5). Cards put back go to the bottom of the library. Screen: hand with Keep / Mulligan buttons (`keep`, `mulligan-again`), then "Tap N cards to put back" with `toggle-put` and `confirm-put`.
+- **Opening hand** (`GameState.mulligan`): `Keep` or `Mulligan` (the first one is free with more than two players, 103.5c), then `PutBack` one card at a time for each extra mulligan. Everyone decides first, then those who want to mulligan do so together, round by round (103.5). Cards put back go to the bottom of the library. Screen: hand with Keep / Mulligan buttons (`keep`, `mulligan-again`), then "Tap N cards to put back" with `toggle-put` and `confirm-put`.
 - **Passing:** `PassPriority` ("Pass priority"), `PassMain` ("To combat" in main 1, "End turn" in main 2, "Extra combat" when another combat follows), `DoneAttacking` ("Done attacking" / "Skip attack"), `DoneBlocking` ("Done blocking"; not offered while one creature blocks an attacker with menace: the footer then says so and offers "Take back"). It is the footer's `primary` button.
 - **Auto-pass** (`Session.autoAction`), and nothing else is skipped for the human:
   - passing priority when that is the only action, unless an opponent's spell targets something or aims at you or yours (the player sees it first);
@@ -612,7 +612,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `name` | `riot` (Skarrgan Hellkite: a +1/+1 counter or haste, as it enters, 702.136a), `moveKind` (Nesting Grounds, Resourceful Defense, Rikku: which kind of counter moves, when the permanent has more than one), `chosen` (Kindred Dominance: the creature type; Borg Incursion: the colour; both as the spell resolves) |
 | `cards` | `gyExile` (Stonespeaker Crystal: any number of players, you included, as targets) |
 
-**Goals added in v0.97.0 (Eldrazi Incursion):**
+**Goals added in v0.98.0 (Eldrazi Incursion):**
 
 | `what` | Goals |
 |---|---|
@@ -626,7 +626,7 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `Cast` with `kicks` | Wastescape Battlemage: the first kicker, the second or both (702.33c) |
 | `Cast` with `mode` 0–9 | Eldrazi Confluence: choose three, the same mode as often as you like (700.2d, `modeTriples`). Tap a mode again to add it, "one less" takes it away |
 
-**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Since v0.97.0, cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
+**Colorless mana** ({C}, 107.4c, v0.96.0): {C} in a cost is paid only with colorless mana, and a {C/W} symbol with colorless or white (107.4e). Since v0.98.0, cost reductions and taxes also apply to alternative costs such as overload, flashback and emerge (601.2f).
 
 **Scions and Spawns:** their mana ability has no tap symbol, so a tapped or new one can still be sacrificed for {C}. The engine uses them last when it pays for you; tap one by hand to choose it.
 

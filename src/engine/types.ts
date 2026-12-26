@@ -3328,7 +3328,7 @@ export interface GameState {
   modeAsks: number[];
   /**
    * Before the first turn: seats still choosing whether to keep their opening hand. `taken` counts
-   * mulligans so far (the first is free); `putBack` is how many cards are still to go back.
+   * mulligans so far (the first is free with more than two players); `putBack` is how many cards are still to go back.
    */
   mulligan: { seats: number[]; /** Seats that take a mulligan once everyone has decided. */ going: number[]; taken: number; putBack: number } | null;
   /** Day and night (731): neither until something makes it day. */
@@ -3605,7 +3605,7 @@ export type Action =
   | { type: 'Ninjutsu'; id: number; attacker: number }
   /** Opening hand: keep it. */
   | { type: 'Keep' }
-  /** Opening hand: shuffle it away and draw a new one (the first is free, then one card goes back per extra mulligan). */
+  /** Opening hand: shuffle it away and draw a new one (the first is free with more than two players, then one card goes back per extra mulligan). */
   | { type: 'Mulligan' }
   /** After keeping a mulligan: put this card on the bottom of the library. */
   | { type: 'PutBack'; id: number }
@@ -3665,7 +3665,7 @@ export interface GameConfig {
   commanders?: (CardDef | CardDef[] | undefined)[];
   startingLife?: number;
   handSize?: number;
-  /** Redraw up to twice (free) when the opening hand has fewer than 2 or more than 5 lands. Default true. */
+  /** Redraw up to twice (free with more than two players) when the opening hand has fewer than 2 or more than 5 lands. Default true. */
   autoMulligan?: boolean;
   /** Seats that see their opening hand and choose Keep or Mulligan themselves (no automatic redraw for them). */
   chooseMulligan?: number[];
