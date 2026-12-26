@@ -24,6 +24,17 @@ Choices printed on the card that you do not get. *Picks* means the app chooses f
 
 None.
 
+Other differences from the printed card found on the way (rules, not choices):
+
+- **Boon Reflection**: The card says: doubles life gain only. Here: it doubles your card draws too: a draw of 2 drew 4.
+- **Kenrith's Transformation**: The card says: the creature is just a green Elk. Here: it keeps its old colour and creature types: a black Zombie still got bonuses for both.
+- **Eye of Nidhogg**: The card says: the creature is just a black Dragon. Here: it keeps its old colour and creature types.
+- **Warleader's Call**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Together Forever**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **SOLDIER Military Program**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Resourceful Defense**: The counters leave the first permanent as a cost, not when the ability resolves; if the second target is gone, they are lost.
+- **Court of Grace**: The upkeep trigger looks at whether you are the monarch when it triggers, not when it resolves.
+
 ## 2. Choices with no seeded phone test
 
 You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. "Soaks" lists cards with the mechanic that a soak used.

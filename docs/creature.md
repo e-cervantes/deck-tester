@@ -29,6 +29,27 @@ Other differences from the printed card found on the way (rules, not choices):
 
 - **Crafty Cutpurse**: When several players each have one this turn, they apply in turn order; the player who would create the tokens doesn't choose which goes first (616.1).
 - **Kinetic Ooze**: With X of 10 or more, you choose the creatures whose counters double when the ability resolves, not as targets when it triggers (603.3d).
+- **Acidic Slime**: The card says: destroy target artifact, enchantment or land. Here: it can destroy any permanent, creatures included.
+- **Whisperer of the Wilds**: The card says: {G}, or {G}{G} only with a creature of power 4 or more. Here: it always makes {G}{G}.
+- **Dora Milaje Elite**: The card says: legendary permanents you control gain indestructible. Here: only legendary creatures do.
+- **Parapet Thrasher**: The card says: choose one that hasn't been chosen this turn. Here: the same mode can be chosen again the same turn.
+- **Grateful Apparition**: The card says: triggers on combat damage to a player or planeswalker. Here: damage to a planeswalker doesn't trigger it.
+- **Firespitter Whelp**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Gagh Slinger**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Midnight Reaper**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Generous Patron**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Summon: Ixion**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Angel of the Ruins**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Armory Automaton**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Galvanizing Tenor**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Guardian of Faith**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Loaming Shaman**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Mordant Dragon**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Summon: Kujata**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Summon: Magus Sisters**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Skarrgan Hellkite**: Riot is a trigger after it enters, not part of entering, so opponents can respond (702.136).
+- **Stormbreath Dragon**: The damage happens with the monstrosity ability, not as a separate trigger.
+- **Loyal Retainers**: It can be used only when you could cast a sorcery, not at any time in your turn before attackers.
 
 ## 2. Choices with no seeded phone test
 

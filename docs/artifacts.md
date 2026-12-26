@@ -24,6 +24,30 @@ Choices printed on the card that you do not get. *Picks* means the app chooses f
 
 None.
 
+Other differences from the printed card found on the way (rules, not choices):
+
+- **S.S. Botany Bay**: The card says: with 8 charge counters it is a 3/5 creature. Here: it never becomes a creature (722.2).
+- **U.S.S. Defiant, Mirror Migrant**: The card says: with 8 charge counters it is a 5/5 creature. Here: it never becomes a creature (722.2).
+- **Borg Scout Sphere**: The card says: artifact creatures have flying only with 6 or more charge counters. Here: they have flying from the start (722.2).
+- **Class-4 Tactical Cube**: The card says: artifact creatures get +1/+1 only with 7 or more charge counters. Here: they get +1/+1 from the start (722.2).
+- **Command Chair**: The card says: X is the greatest mana value among commanders you control. Here: a commander in the command zone counts too.
+- **Scourglass**: The card says: activate only during your upkeep. Here: you can use it only in your main phase.
+- **K'Vort-Class Raider**: The card says: on your turn this Spacecraft and your creatures have hexproof. Here: it doesn't have hexproof itself while it isn't a creature.
+- **Orb of Dragonkind**: The card says: two mana in any combination of colours. Here: both are the same colour, so it can't pay {R}{G}.
+- **Stonespeaker Crystal**: The card says: exile any number of target players' graveyards. Here: it always exiles every opponent's graveyard; you can't choose, or pick your own.
+- **Key to the City**: The card says: up to one target creature. Here: you can't use it without a creature to target.
+- **Graaz, Unstoppable Juggernaut**: The card says: your other creatures are Juggernauts too. Here: they get 5/3 and the rules of Juggernauts, but not the creature type.
+- **Arcade Cabinet**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Blitzball Stadium**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Blue Mage's Cane**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Perpetual Timepiece**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Sword of Light and Shadow**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Angel of the Ruins**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Armory Automaton**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Avengers Quinjet**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **K't'inga-Class Battle Cruiser**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Vic Fontaine, One Night Only**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+
 ## 2. Choices with no seeded phone test
 
 You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. "Soaks" lists cards with the mechanic that a soak used.

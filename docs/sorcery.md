@@ -27,6 +27,17 @@ None.
 Other differences from the printed card found on the way (rules, not choices):
 
 - **Painful Truths**: Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first.
+- **Exsanguinate**: The card says: you gain life equal to the life lost. Here: you gain nothing: opponents went 40 to 28 and you stayed at 40.
+- **The Promise of Kahless**: The card says: returns all other Klingon and Warrior creature cards. Here: the creature you just sacrificed comes back too.
+- **Clan Defiance**: The card says: X damage to target player or planeswalker. Here: it can't target planeswalkers.
+- **Excavation Technique**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Primal Might**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Reconstruct History**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Unfinished Business**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Yuna's Decision**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Dismantling Wave**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Ancestral Communion**: The copy isn't a spell on the stack: you pick a second card as the first resolves.
+- **Kindred Dominance**: The creature type is chosen as you cast it, not as it resolves.
 
 ## 2. Choices with no seeded phone test
 

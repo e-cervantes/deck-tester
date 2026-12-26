@@ -28,6 +28,34 @@ None.
 Other differences from the printed card found on the way (rules, not choices):
 
 - **Esix, Fractal Bloom**: Applies after Divine Visitation and before Adrix and Nev, the order that is best for you; you don't choose it (616.1).
+- **Ao, the Dawn Sky**: The card says: counters on each creature or Vehicle you control. Here: vehicles that aren't creatures get none.
+- **Lady Loki, Agent of Chaos**: The card says: your first instant, sorcery or Villain spell each turn. Here: if you cast one before Loki arrived, the next one still counts as the first.
+- **Stilt-Man, Towering Terror**: The card says: the stolen permanent can't be sacrificed. Here: it can be sacrificed.
+- **Ghoulcaller Gisa**: The card says: creates black Zombies. Here: the Zombies are colourless.
+- **Reg Barclay, Fidgety Fantasist**: The card says: the copy is an Illusion artifact too. Here: the copy isn't an artifact.
+- **Yuffie, Materia Hunter**: The card says: gain control of target noncreature artifact. Here: it can't target your own artifact.
+- **Graaz, Unstoppable Juggernaut**: The card says: your other creatures are Juggernauts too. Here: they get 5/3 and the rules of Juggernauts, but not the creature type.
+- **Curzon Dax, Bound by Blood**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Papalymo Totolymo**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Ro Laren, Double Agent**: Its damage is built as life loss, so preventing damage doesn't stop it (120.3).
+- **Martok, Hero of the Empire**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Beverly Crusher, Ship's Doctor**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Rishkar, Peema Renegade**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Vic Fontaine, One Night Only**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Drakuseth, Maw of Flames**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Krile Baldesion**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Fleet Captain Christopher Pike**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Batroc the Leaper**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Chancellor Gorkon**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Mister Fantastic**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **T'Pring, Never Parted**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Tidus, Yuna's Guardian**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Tuvok, Chief Tactical Officer**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Umaro, Raging Yeti**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Wakka, Devoted Guardian**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Rikku, Resourceful Guardian**: The counter leaves the opponent's creature as a cost, not when the ability resolves, and that creature isn't a target.
+- **Sin, Unending Cataclysm**: Removing counters is a trigger after it enters, not part of entering, so opponents can respond (614.1c).
+- **General Leo Cristophe**: One trigger is built as two: ordered the other way, the returned creature isn't counted, and the counters still come when the target is gone (ruling).
 
 ## 2. Choices with no seeded phone test
 

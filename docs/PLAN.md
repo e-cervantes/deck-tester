@@ -957,3 +957,8 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Choices asked:** see "Goals added in v0.91.0" in `docs/MECHANICS.md`.
 - **Bots** level up, save up counters on Geometric Nexus, use the largest useful X, and answer a good creature spell with Theoretical Duplication.
 - Tests: `tests/engine/quantumquandrix.test.ts` (46) and 31 cases in `tests/e2e/choice-cases.ts`. Three older phone cases whose games changed moved to new seeds.
+
+## Round 76 – Card text audit (v0.92.0)
+
+- All 1,571 cards of the 28 decks at 100% were compared with their official text and rulings. 113 differ. They are listed in `docs/card-audit.md`, most serious first, and item 33 of `claude-todo.md` tracks the fixes.
+- No rules changed in this version.

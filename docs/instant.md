@@ -24,6 +24,34 @@ Choices printed on the card that you do not get. *Picks* means the app chooses f
 
 None.
 
+Other differences from the printed card found on the way (rules, not choices):
+
+- **An Offer You Can't Refuse**: The card says: the countered spell's controller creates two Treasures. Here: you, the caster, get the Treasures.
+- **Heroic Intervention**: The card says: permanents you control gain hexproof and indestructible. Here: only creatures get hexproof.
+- **Grand Crescendo**: The card says: creatures you control gain indestructible. Here: all your permanents do.
+- **Lifestream's Blessing**: The card says: X is fixed as you cast it (ruling). Here: x is counted on resolution: with the 5/5 destroyed in response you drew 0 cards, not 5.
+- **Provoke the Trolls**: The card says: +5/+0 only if the creature is dealt damage this way. Here: it gets +5/+0 even when the damage was prevented.
+- **Boros Charm**: The card says: 4 damage to target player or planeswalker. Here: it can't target planeswalkers.
+- **Hunter's Insight**: The card says: triggers on combat damage to a player or planeswalker. Here: damage to a planeswalker draws nothing.
+- **Pongify**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Stroke of Midnight**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Bovine Intervention**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Resculpt**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Assassin's Trophy**: What the permanent's controller gets comes before the permanent is destroyed or exiled, not after (608.2c).
+- **Clever Concealment**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Invisible Force Field**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Protection Magic**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Return to Dust**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Temporal Tribulation**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Sublime Epiphany**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Consumed by Greed**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Espers to Magicite**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Yuna's Whistle**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Cloud's Limit Break**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Heroic Sacrifice**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Assimilate the Wounded**: All or some of its targets are chosen when it resolves, not as it goes on the stack (601.2c, 603.3d).
+- **Borg Incursion**: The colour is chosen as you cast it, not as it resolves.
+
 ## 2. Choices with no seeded phone test
 
 You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. "Soaks" lists cards with the mechanic that a soak used.

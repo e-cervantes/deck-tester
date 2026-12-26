@@ -24,6 +24,12 @@ Choices printed on the card that you do not get. *Picks* means the app chooses f
 
 None.
 
+Other differences from the printed card found on the way (rules, not choices):
+
+- **Witch's Clinic**: The card says: target commander gains lifelink. Here: only commanders that are creatures can be targeted.
+- **Haven of the Spirit Dragon**: The card says: return a Dragon creature card or an Ugin planeswalker card. Here: it can't return Ugin.
+- **Nesting Grounds**: The counter leaves the first permanent as a cost, not when the ability resolves; if the second target is gone, the counter is lost (ruling).
+
 ## 2. Choices with no seeded phone test
 
 You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. "Soaks" lists cards with the mechanic that a soak used.
