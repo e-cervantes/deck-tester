@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, copyPrompt, mobilePrompt, commandersOf, namePrompt, optionColor, ordered, origin, visibleExile, type Stack } from './table';
+  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, groupHeading, handOffset, landStacks, logLine, mayPrompt, copyPrompt, mobilePrompt, commandersOf, namePrompt, optionColor, ordered, origin, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -1060,6 +1060,12 @@
   });
   const isAttached = (o: GameObject) => o.attachedTo !== undefined && attachments.get(o.attachedTo)?.includes(o) === true;
 
+  /** What a small card in a sheet shows: its counters, and its power and toughness with everything counted. */
+  function tileStats(c: GameObject) {
+    const creature = isCreature(c);
+    const [power, toughness] = creature ? creatureStats(gs, c) : [undefined, undefined];
+    return { counters: c.counters, creature, power, toughness };
+  }
   function stacksOf(list: GameObject[]): Stack[] {
     const out: Stack[] = [];
     const seen = new Map<string, Stack>();
@@ -1741,7 +1747,7 @@
         {@const c = id >= 0 ? obj(id) : null}
         {@const v = divideAlloc[id] ?? 0}
         <div class="holdrow">
-          {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
+          {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
           <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
           <div class="xpick">
             <button aria-label={counters ? 'Fewer counters' : 'Less damage'} disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
@@ -1768,7 +1774,7 @@
         {#each gs.combat.attackers as a (a.id)}
           {@const c = obj(a.id)}
           <div class="holdrow">
-            <CardTile def={c.def} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+            <CardTile def={c.def} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
             <span class="grow">{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}, attacking {a.target === HUMAN ? 'you' : names[a.target]})</span></span>
           </div>
         {/each}
@@ -1803,7 +1809,7 @@
     <p class="dim small" data-testid="move-prompt">Move how many {kind}s from {from?.def.name} onto {to?.def.name}?</p>
     <div class="holdrow">
       {#each [from, to] as c, k (k)}
-        {#if c}<CardTile def={c.def} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{#if !k}<span aria-hidden="true">→</span>{/if}{/if}
+        {#if c}<CardTile def={c.def} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{#if !k}<span aria-hidden="true">→</span>{/if}{/if}
       {/each}
     </div>
     <div class="xpick">
@@ -1820,7 +1826,7 @@
     {#if myUpTo.attack && gs.objects[myUpTo.attack.id]}
       {@const atk = obj(myUpTo.attack.id)}
       <div class="holdrow" data-testid="name-attacker">
-        <CardTile def={atk.def} size="sm" {showImages} counters={atk.counters} onclick={() => preview(atk.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+        <CardTile def={atk.def} size="sm" {showImages} {...tileStats(atk)} onclick={() => preview(atk.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
         <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, HUMAN, names)})</span></span>
       </div>
     {/if}
@@ -1924,11 +1930,14 @@
       {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
       {upToMust ? `Choose ${upToMust}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
+      {#if groupHeading(gs, myUpTo, 0, HUMAN, names)}<span data-testid="upto-others">You may choose other players' cards too, but you don't have to.</span>{/if}
       {#if myUpTo.aim}<span data-testid="upto-aim">These are targets: you choose them now, and it happens when {myUpTo.sourceName} resolves.</span>{/if}
     </p>
     <div class="holdlist" data-testid="upto-options">
-      {#each myUpTo.left as id (id)}
+      {#each myUpTo.left as id, at (id)}
         {@const on = upToPicked.includes(id)}
+        {@const heading = groupHeading(gs, myUpTo, at, HUMAN, names)}
+        {#if heading}<h3 class="holdhead" data-testid="upto-heading">{heading}</h3>{/if}
         {#if id < 0}
           {@const q = gs.players[-id - 1]!}
           <div class="holdrow">
@@ -1939,7 +1948,7 @@
         {:else}
         {@const c = obj(id)}
         <div class="holdrow">
-          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
+          <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && ((myUpTo.max > 1 && upToPicked.length >= myUpTo.max) || !budgetFits(gs, myUpTo, [...upToPicked, id]))} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
             <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({myUpTo.what === 'legend' ? `${origin(c)} · ` : ''}{choiceDetails(gs, c, HUMAN, names)}{myUpTo.what === 'legend' && isCreature(c) && c.summoningSick ? ' · just arrived' : ''})</span>{#if myUpTo.what === 'copy' && copyClash(gs, myUpTo, id)}<span class="small" style="display: block" data-testid="copy-clash">You already control this legend: you'll keep only one.</span>{/if}</span>
           </button>
@@ -2034,7 +2043,7 @@
           {@const c = obj(a.id)}
           {@const ownerSeat = gs.players.find((q) => q.battlefield.includes(c.id))?.id ?? c.owner}
           <div class="holdrow">
-            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
+            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(c.id, () => (pickHidden = pickKey(myPickAsk)), () => (pickHidden = null))} />
             <button class="primary grow" onclick={() => act(a)}>{c.def.name} <span class="small">({names[ownerSeat]})</span></button>
           </div>
         {/if}
@@ -2505,7 +2514,7 @@
       <b>Phased out · back as {seat === HUMAN ? 'your' : 'their'} next turn begins</b>
       <div class="holdrow wrap" data-testid="seat-phased">
         {#each player.phased as id (id)}
-          <CardTile def={obj(id).def} tapped={obj(id).tapped} size="sm" {showImages} counters={obj(id).counters} onclick={() => tapCard(id)} />
+          <CardTile def={obj(id).def} tapped={obj(id).tapped} size="sm" {showImages} {...tileStats(obj(id))} onclick={() => tapCard(id)} />
         {/each}
       </div>
     {/if}
@@ -3036,6 +3045,7 @@
   .mull { position: fixed; z-index: 16; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 96vw); max-height: 92%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 40px #000c; text-align: center; }
   .mull h2 { margin: 0; font-size: 18px; }
   .holdlist { display: flex; flex-direction: column; gap: 6px; }
+  .holdhead { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--gold); }
   .holdrow { display: flex; gap: 8px; align-items: center; }
   .holdrow.wrap { flex-wrap: wrap; }
   .attached.heldcard { filter: saturate(0.5) brightness(0.8); }

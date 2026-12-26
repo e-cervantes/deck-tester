@@ -1007,3 +1007,10 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - Desktop: the one opponent gets the whole width.
 - `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
 - Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.
+
+## Round 82 – Whose cards a proliferate lists (v0.98.0)
+
+- A player asked why Bot 1's Bane of Progress was in their proliferate (Tidus). The rules are right: any permanent or player with a counter can be chosen (701.34a), but the sheet didn't say so.
+- When other players' cards are listed, each owner's cards get a heading ("Your cards", "Bot 1's cards – tick only to give them more counters"; `groupHeading` in `src/ui/table.ts`), and the text says you don't have to choose them. Nothing is ticked at first, as before.
+- Small cards in choice sheets showed the printed power and toughness, with the counters badge on top of the power. They now show the real size (`tileStats`), with the counters above it.
+- Tests: `groupHeading`, and a phone test with a seeded Counter Blitz game.

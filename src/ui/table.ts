@@ -374,6 +374,20 @@ export function choiceDetails(gs: GameState, c: GameObject, viewer: number, name
   return out.join(' · ');
 }
 
+/**
+ * Proliferate may choose any permanent or player with a counter, opponents' too (701.34a). When it does, each
+ * owner's cards get a heading; this is the one above the row at `at`, if a new group starts there.
+ */
+export function groupHeading(gs: GameState, ask: { goal?: UpToGoal; left: number[] }, at: number, viewer: number, names: string[]): string | undefined {
+  if (ask.goal !== 'proliferate') return undefined;
+  const group = (id: number) => (id < 0 ? 'players' : gs.objects[id]!.owner);
+  if (ask.left.every((id) => group(id) === viewer)) return undefined;
+  const here = group(ask.left[at]!);
+  if (at > 0 && group(ask.left[at - 1]!) === here) return undefined;
+  if (here === 'players') return 'Players';
+  return here === viewer ? 'Your cards' : `${names[here]}'s cards – tick only to give them more counters`;
+}
+
 /** A line of the game log for a player: "T32 P3: ..." with the seats' names. */
 export function logLine(line: string, names: readonly string[]): { turn?: string; player?: string; text: string } {
   const m = /^T(\d+) P(\d+): (.*)$/s.exec(line);

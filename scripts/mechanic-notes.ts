@@ -623,7 +623,7 @@ export const NOTES: Record<string, MechanicNote> = {
   proliferate: {
     rules:
       "Choose any number of permanents and players with counters; give each another counter of each kind already there.",
-    app: "A sheet lists every permanent with counters, opponents' too: choose any number (goal `proliferate`). Players have no counters in this app.",
+    app: "A sheet lists every permanent with counters, opponents' too (701.34a) under each owner's own heading: choose any number (goal `proliferate`). Players with poison counters are listed too.",
     engine: ["e:proliferate"],
     status: "partial",
   },
