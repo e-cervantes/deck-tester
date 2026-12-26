@@ -44,6 +44,16 @@ d('shipped data', () => {
       const tl = c.typeLine ?? '';
       if (tl.includes('—')) for (const w of tl.split('—')[1]!.trim().split(/\s+/)) known.add(w);
     }
+    // Token types too: Eldrazi Scions and Spawn are printed on no card of these decks.
+    const tokens = (o: unknown): void => {
+      if (Array.isArray(o)) o.forEach(tokens);
+      else if (o && typeof o === 'object') {
+        const e = o as { k?: string; subtypes?: string[] };
+        if (e.k === 'token') for (const w of e.subtypes ?? []) known.add(w);
+        Object.values(o).forEach(tokens);
+      }
+    };
+    tokens(Object.values(lib));
     const bad: string[] = [];
     const walk = (o: unknown, name: string): void => {
       if (Array.isArray(o)) o.forEach((x) => walk(x, name));

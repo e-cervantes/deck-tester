@@ -1,4 +1,4 @@
-import { attackedThisTurn, creatureStats, hasKeyword, isCreature, type GameObject, type GameState, type Keyword } from '../engine';
+import { annihilators, attackedThisTurn, creatureStats, hasKeyword, isCreature, type GameObject, type GameState, type Keyword } from '../engine';
 
 const KEYWORDS: [Keyword, string][] = [
   ['flying', 'Flying'],
@@ -11,6 +11,7 @@ const KEYWORDS: [Keyword, string][] = [
   ['firstStrike', 'First strike'],
   ['doubleStrike', 'Double strike'],
   ['defender', 'Defender'],
+  ['cantAttack', "Can't attack this turn"],
   ['hexproof', 'Hexproof'],
   ['indestructible', 'Indestructible'],
   ['menace', 'Menace'],
@@ -71,9 +72,11 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
       if (g.cantBlock) bits.push("can't block");
       parts.push(`${a.def.name}: ${bits.join(', ') || 'attached'}`);
     }
+    if (o.switched) parts.push('Power and toughness switched until end of turn');
     if (o.modPower || o.modToughness) parts.push(`${pt(o.modPower, o.modToughness)} until end of turn`);
-    const restP = p - bp - o.counters - knownP - o.modPower;
-    const restT = t - bt - o.counters - knownT - o.modToughness;
+    const [np, nt] = o.switched ? [t, p] : [p, t];
+    const restP = np - bp - o.counters - knownP - o.modPower;
+    const restT = nt - bt - o.counters - knownT - o.modToughness;
     if (restP || restT) parts.push(`${pt(restP, restT)} from other effects (lords, anthems, counts)`);
     if (o.damage) parts.push(`${o.damage} damage marked`);
   }
@@ -110,6 +113,7 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.goalTurn !== undefined) flags.push('Draws a card per kind of counter when it deals combat damage to a player this turn');
   if (o.blank) flags.push('Has lost all abilities');
   if (o.dormant && o.def.altCost?.impending) flags.push(`Impending: not a creature until its last time counter is removed (${o.charge ?? 0} left)`);
+  for (const n of annihilators(s, o)) flags.push(`Annihilator ${n}: when it attacks, the defending player sacrifices ${n} permanent${n === 1 ? '' : 's'}`);
   if (o.def.toxic && !o.blank) flags.push(`Toxic ${o.def.toxic}`);
   const wards = isCreature(o) ? s.players[o.owner]?.typeWards : undefined;
   if (wards?.length) flags.push(`Protection from ${wards.map((w) => `${w.toLowerCase()}s`).join(' and ')}`);

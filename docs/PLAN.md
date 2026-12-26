@@ -1014,3 +1014,21 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - When other players' cards are listed, each owner's cards get a heading ("Your cards", "Bot 1's cards – tick only to give them more counters"; `groupHeading` in `src/ui/table.ts`), and the text says you don't have to choose them. Nothing is ticked at first, as before.
 - Small cards in choice sheets showed the printed power and toughness, with the counters badge on top of the power. They now show the real size (`tileStats`), with the counters above it.
 - Tests: `groupHeading`, and a phone test with a seeded Counter Blitz game.
+
+## Round 83 – Modern Horizons 3: Eldrazi Incursion (v0.99.0)
+
+- **Eldrazi Incursion** (Modern Horizons 3, 2024) is the 29th deck at 100%. Its commander is Ulalek, Fused Atrocity. 52 of its 94 different cards were missing. They are compiled in `src/data/eldrazi.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+- **New mechanics:**
+  - Annihilator (702.86), devoid (702.114), emerge (702.119), overload on a card that says "target" (702.96), two kickers on one card (702.33c), bloodthirst given to other creatures (702.54) and experience counters (122.1).
+  - Ulalek copies every spell, activated and triggered ability you control (707.10); copies may get new targets.
+  - Scions and Spawns, whose mana ability only sacrifices, and lands whose mana is limited (Eldrazi Temple, Shrine of the Forsaken Gods, Corrupted Crossroads).
+  - Switched power and toughness (613.4d), a permanent that becomes a colorless land (Imprisoned in the Moon), ward paid with a sacrifice, "choose three" with repeats (700.2d), Morophon's reduction of coloured mana only, and casting from the top of the library with Mystic Forge.
+- **Changed for every deck:**
+  - {C} costs (v0.96.0, 107.4c) now also work with filter lands, charge lands, Scions and Spawns and lands with limited mana, and hybrid {C/W} symbols take colorless mana or that colour (107.4e).
+  - Cards with devoid are colorless for every effect that looks at colours.
+  - Cost reductions and taxes also change alternative costs: overload, flashback, emerge and the like (601.2f).
+- **Star Trek decks:** Temporal Tribulation exiled its first target while its second target was still being chosen. Now nothing happens before it resolves (601.2c).
+- **Choices asked:** see "Goals added in v0.99.0" in `docs/MECHANICS.md`.
+- **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
+- **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
+- Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.
