@@ -84,7 +84,7 @@ export function give(
   s: GameState,
   seat: number,
   def: CardDef,
-  zone: 'hand' | 'battlefield' | 'graveyard' | 'library' = 'hand',
+  zone: 'hand' | 'battlefield' | 'graveyard' | 'library' | 'exile' = 'hand',
   opts: { ready?: boolean; token?: boolean } = {},
 ): number {
   const id = s.nextObjectId++;

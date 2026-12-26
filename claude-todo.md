@@ -13,7 +13,7 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 24. ~~Auto-picks found by the v0.74.0 and v0.75.0 audits: 118 cards chose something for the player.~~ Done in v0.76.0: all of them ask now, and v0.77.0 added how many cards delve exiles.
 25. ~~The same audit for enchantments, planeswalkers and lands that are not artifacts or creatures.~~ Done in v0.78.0 (`docs/enchantments.md`, `docs/lands.md`): 20 of the 241 cards chose something or differed from the card, and all are fixed.
 26. ~~Rules that differ from the card, found by the same audit (`RULES_GAPS` in `scripts/card-type-notes.ts`).~~ Done in v0.76.0. Converge pays with as many colours as it can; tap mana by hand to pay with fewer.
-29. Magma Opus divides its 4 damage as it resolves. The rules divide it as it is cast, so an opponent would know the targets before responding.
+29. ~~Magma Opus divides its 4 damage as it resolves. The rules divide it as it is cast, so an opponent would know the targets before responding.~~ Done in v0.84.0.
 
 ## Engine: lands still played differently (`docs/MECHANICS.md`, section 3, "Lands")
 

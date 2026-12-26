@@ -460,3 +460,34 @@ describe('phone: combat steps', () => {
     await g.done();
   });
 });
+
+describe('phone: a card you play from another player', () => {
+  it("asks you, not its owner, when an opponent's creature you cast enters (Tombstone, Career Criminal)", async () => {
+    // 608.3a: it enters under your control, so its enters trigger is yours and returns a card from your graveyard.
+    const c = { deck: 'DoomPrevails_MSC', seed: 308, actions: 766 };
+    const session = seeded(c);
+    const s = session.state;
+    const legal = session.legal().filter((a) => a.type === 'ChooseTarget');
+    const item = s.stack.find((i) => legal[0]?.type === 'ChooseTarget' && i.id === legal[0].item);
+    const card = item && s.objects[item.source];
+    if (card?.def.name !== 'Tombstone, Career Criminal' || card.owner !== 0 || !card.realOwner) throw new Error(`seed ${c.seed}, action ${c.actions} is not at the target of an opponent's Tombstone that you cast`);
+    const g = await open(JSON.stringify(session.toShared()));
+    const rows = g.page.getByTestId('target-choice').locator('button.primary');
+    expect(await rows.count()).toBe(legal.length);
+    const last = legal.at(-1)!;
+    const id = last.type === 'ChooseTarget' && last.target.t === 'object' ? last.target.id : -1;
+    expect(s.players[0]!.graveyard).toContain(id);
+    const name = s.objects[id]!.def.name;
+    const before = await g.page.locator(`.hand [data-name="${name}"]`).count();
+    await rows.last().tap();
+    await g.saved([{ type: 'ChooseTarget', target: { t: 'object', id } }]);
+    // The card comes to your hand once the bots pass.
+    for (let k = 0; k < 6 && (await g.page.locator(`.hand [data-name="${name}"]`).count()) === before; k++) {
+      const pass = g.page.locator('[data-testid=primary]:enabled').filter({ hasText: 'Pass priority' });
+      if (await pass.count()) await pass.tap({ timeout: 2000 }).catch(() => {});
+      await g.page.waitForTimeout(500);
+    }
+    expect(await g.page.locator(`.hand [data-name="${name}"]`).count()).toBe(before + 1);
+    await g.done();
+  });
+});

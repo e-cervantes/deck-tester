@@ -1169,7 +1169,8 @@ function place(s: GameState, id: number, to: ZoneName, from: ZoneName | 'stack',
   }
   if (from === 'exile' && o.rebound) o.rebound = undefined;
   if (from === 'graveyard' && o.advGyUntil !== undefined) o.advGyUntil = undefined;
-  if (from === 'graveyard') leftGraveyard(s, player(s, o.owner), [id]);
+  // The graveyard it leaves is its owner's, whoever controls it now.
+  if (from === 'graveyard') leftGraveyard(s, player(s, o.realOwner ?? o.owner), [id]);
   if (to === 'graveyard' && from === 'battlefield' && o.def.type === 'creature' && !o.isToken) {
     const dq = player(s, o.realOwner ?? o.owner);
     dq.diedIds = { turn: s.turn, ids: [...(dq.diedIds?.turn === s.turn ? dq.diedIds.ids : []), id] };
@@ -5316,9 +5317,8 @@ export function applyAction(
         p.prayed = { turn: s.turn, ids: [...(p.prayed?.turn === s.turn ? p.prayed.ids : []), via.id] };
         if (via.def.pray?.paragon) lo.paragon = true;
       }
-      move(s, action.id, fromExile ? 'exile' : fromGy ? 'graveyard' : fromTop ? 'library' : 'hand', 'battlefield');
-      // A land from another player's exile (Klaw, Extract Power) enters under your control.
-      if (lo.owner !== p.id) gainControl(s, lo, p.id);
+      // A land from another player's exile (Klaw, Extract Power) enters under your control (110.2a).
+      putUnder(s, action.id, fromExile ? 'exile' : fromGy ? 'graveyard' : fromTop ? 'library' : 'hand', p.id);
       p.landsPlayed++;
       log(s, `plays ${obj(s, action.id).def.name}`);
       if (fromExile) fireOn(s, p.id, 'playFromExile');
@@ -6763,21 +6763,16 @@ function resolveTop(s: GameState): void {
     } else {
       o.wasCast = true;
       const extra = (o.bonusCounters ?? 0) + (o.def.xCounters ? (item.x ?? 0) : 0);
-      const theirs = o.owner !== item.controller;
-      o.bonusCounters = theirs ? undefined : extra;
+      o.bonusCounters = extra;
       if (item.impending) o.dormant = true;
+      // It enters under the control of whoever cast it (608.3a), so its enters triggers and choices are theirs (603.3a).
+      if (o.owner !== item.controller) {
+        o.realOwner = o.realOwner ?? o.owner;
+        if (o.realOwner === item.controller) o.realOwner = undefined;
+        o.owner = item.controller;
+      }
       place(s, id, 'battlefield', 'stack');
       if (item.impending && onBattlefield(s, o)) o.charge = item.impending;
-      if (theirs) {
-        gainControl(s, o, item.controller);
-        // Its new controller chooses what it copies.
-        const at = s.upToAsks.findIndex((a) => a.what === 'copy' && a.source === id && a.entering);
-        if (at >= 0) {
-          s.upToAsks.splice(at, 1);
-          if (!askEnterCopy(s, o, item.controller, 'stack')) entered(s, o, 'stack');
-        }
-        if (onBattlefield(s, o)) addCounters(s, o, extra, item.controller);
-      }
       if (item.enterTapped) o.tapped = true;
       if (onBattlefield(s, o)) {
         if (item.haste) o.tempKeywords = [...o.tempKeywords, 'haste'];
@@ -8365,8 +8360,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       }
       case 'reanimate': {
         if (tObj && player(s, tObj.owner).graveyard.includes(tObj.id)) {
-          move(s, tObj.id, 'graveyard', 'battlefield');
-          if (e.mine && onBattlefield(s, tObj) && tObj.owner !== me.id) gainControl(s, tObj, me.id);
+          putUnder(s, tObj.id, 'graveyard', e.mine ? me.id : tObj.owner);
           if (e.tapped && onBattlefield(s, tObj)) tObj.tapped = true;
           if (e.loseMv) loseLife(s, me.id, manaValue(tObj.def.cost));
           if (e.counterIf && onBattlefield(s, tObj) && subs(tObj).includes(e.counterIf.subtype)) addCounters(s, tObj, e.counterIf.n);
@@ -9100,8 +9094,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
           for (const id of [...q.graveyard]) {
             const c = obj(s, id);
             if (c.def.type !== 'creature') continue;
-            move(s, id, 'graveyard', 'battlefield');
-            if (onBattlefield(s, c) && c.owner !== me.id) gainControl(s, c, me.id);
+            putUnder(s, id, 'graveyard', me.id);
           }
         }
         break;
@@ -9359,8 +9352,7 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
       case 'journey': {
         const dead = item.subject !== undefined ? s.objects[item.subject] : undefined;
         if (dead && player(s, dead.owner).graveyard.includes(dead.id)) {
-          move(s, dead.id, 'graveyard', 'battlefield');
-          if (onBattlefield(s, dead) && dead.owner !== me.id) gainControl(s, dead, me.id);
+          putUnder(s, dead.id, 'graveyard', me.id);
         }
         const src = s.objects[item.source];
         if (src?.def.back && player(s, src.owner).graveyard.includes(src.id)) {
