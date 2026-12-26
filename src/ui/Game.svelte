@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, optionColor, ordered, visibleExile, type Stack } from './table';
+  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, copyPrompt, mobilePrompt, commandersOf, namePrompt, optionColor, ordered, origin, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -17,7 +17,7 @@
   import MobileFeedback from './MobileFeedback.svelte';
   import CombatLinks from './CombatLinks.svelte';
   import TableEffects from './TableEffects.svelte';
-  import { combatMarks, resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
+  import { combatMarks, damageDealt, resolvedSpell, leavingPermanents, libraryMoves, playLeaves, playLibraryMoves, showAgain, type Leave } from './fx';
   import {
     creatureStats,
     isCreature,
@@ -26,10 +26,13 @@
     counterKind,
     modeOptions,
     mayCards,
-    budgetFits, convokeFits, delveFits,
+    budgetFits, convokeFits, copyClash, delveFits,
     pickOneOf,
     explainUnavailable,
     hasKeyword,
+    lethalDamage,
+    sameAction,
+    suggestDivision,
     mustAttackNow,
     manaActions,
     xActions,
@@ -209,7 +212,9 @@
     const a = gs.upToAsks[0]!;
     return { ...a, left: legal.flatMap((x) => (x.type === 'UpToChoice' && x.id !== undefined ? [x.id] : [])) };
   });
-  const choicePrompt = $derived(myUpTo && (!desktop || myUpTo.what === 'legend' || myUpTo.what === 'cards') ? mobilePrompt(myUpTo) : '');
+  /** The rules leave no "none": this many must be chosen. */
+  const upToMust = $derived(!myUpTo ? 0 : myUpTo.what === 'legend' ? 1 : myUpTo.exact ? Math.min(myUpTo.max, myUpTo.left.length) : 0);
+  const choicePrompt = $derived(myUpTo?.what === 'copy' ? copyPrompt(myUpTo) : myUpTo && (!desktop || myUpTo.what === 'legend' || myUpTo.what === 'cards') ? mobilePrompt(myUpTo) : '');
   let upToHidden = $state<string | null>(null);
   const upToKey = (a: { sourceName: string; chosen: number[] }) => `${a.sourceName}:${a.chosen.length}:${gs.log.length}`;
   const scryKey = (a: { sourceName: string; top: number[]; bottom: number[] }) => `${a.sourceName}:${a.top.length}:${a.bottom.length}:${gs.log.length}`;
@@ -373,11 +378,13 @@
   /** Each attacker and what it hits (its first blocker, else the player it attacks), as on-screen elements. */
   function combatLunges(prev: GameState, next: GameState): { from: HTMLElement; to: HTMLElement }[] {
     const c = prev.combat;
-    if (replay || !c || c.damageDone || !c.attackers.length || LUNGE_MS[speed] === 0) return [];
-    if (next.combat && !next.combat.damageDone) return [];
+    const step = damageDealt(prev, next);
+    if (replay || !c || !step || !c.attackers.length || LUNGE_MS[speed] === 0) return [];
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return [];
     const out: { from: HTMLElement; to: HTMLElement }[] = [];
     for (const a of c.attackers) {
+      // Only those that deal damage in this step strike.
+      if (step === 'first' ? !next.combat?.struck?.includes(a.id) : c.struck?.includes(a.id) && prev.objects[a.id] && !hasKeyword(prev.objects[a.id]!, 'doubleStrike')) continue;
       const from = document.querySelector<HTMLElement>(`[data-oids~="${a.id}"]`);
       const blocker = c.blocks.find((b) => b.attacker === a.id)?.blocker;
       const guard = blocker !== undefined ? document.querySelector<HTMLElement>(`[data-oids~="${blocker}"]`) : null;
@@ -563,6 +570,7 @@
         const mode = modeAb ? `: ${modeName}${modeAb.extraCost ? ` (+${costText(modeAb.extraCost)})` : ''}` : '';
         const named = a.choose ? ` · name ${COLOR_WORDS[a.choose] ?? a.choose}` : '';
         const paid = a.payLife ? ` · pay ${o.def.discardOrLife} life` : o.def.discardOrLife ? ' · discard a card' : '';
+        const phy = a.phy ? ` · pay ${2 * a.phy} life for Phyrexian mana` : '';
         const how =
           a.omen && o.def.adventure && o.def.omen ? ` ${o.def.omen.name} (${costText(o.def.omen.cost)})` :
           a.fuse && o.def.fuse ? ` both halves, fused (${costText(o.def.fuse.cost)})` :
@@ -589,7 +597,7 @@
           a.alt ? ' for its alternate cost' : '';
         const biter = a.with !== undefined ? ` · ${short(obj(a.with))} (${creatureStats(gs, obj(a.with))[0]} power) deals the damage` : '';
         const given = a.sac !== undefined ? ` · sacrifice ${obj(a.sac).def.name} (${creatureStats(gs, obj(a.sac)).join('/')})` : '';
-        return `Cast${how}${x}${tax}${mode}${named}${paid}${given}${t}${biter}`;
+        return `Cast${how}${x}${tax}${mode}${named}${paid}${phy}${given}${t}${biter}`;
       }
       case 'Activate': {
         const ab = (obj(a.id).def.activated ?? [])[a.ability];
@@ -690,7 +698,7 @@
   }
 
   const optionsFor = (id: number) =>
-    [...legal, ...xOpts, ...manual, ...undo].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell' || a.type === 'Ninjutsu') && a.id === id || (a.type === 'Block' && a.blocker === id));
+    [...legal, ...xOpts, ...manual, ...undo.filter((u) => !legal.some((a) => sameAction(a, u)))].filter((a) => ((a.type === 'Discard' || a.type === 'SacrificeChoice' || a.type === 'TapChoice' || a.type === 'TapMana' || a.type === 'Unattack') && a.id === id) || (a.type === 'Unblock' && a.blocker === id) || (a.type === 'PlayLand' || a.type === 'Cast' || a.type === 'Activate' || a.type === 'Attack' || a.type === 'Foretell' || a.type === 'Ninjutsu') && a.id === id || (a.type === 'Block' && a.blocker === id));
 
   const primary = $derived.by(() => {
     const p = legal.find((a) => ['PassPriority', 'PassMain', 'DoneAttacking', 'DoneBlocking'].includes(a.type));
@@ -698,7 +706,7 @@
     const label =
       p.type === 'PassPriority' ? 'Pass priority' :
       p.type === 'DoneAttacking' ? (gs.combat?.attackers.length ? 'Done attacking' : 'Skip attack') :
-      p.type === 'DoneBlocking' ? (gs.active === HUMAN ? 'No ninjutsu' : 'Done blocking') :
+      p.type === 'DoneBlocking' ? 'Done blocking' :
       gs.step === 'main1' ? 'To combat' :
       !desktop && gs.combatAfterMain === gs.turn ? 'Extra combat' : 'End turn';
     return { a: p, label };
@@ -713,6 +721,13 @@
     if (gs.step !== 'attackers' || legal.some((a) => a.type === 'DoneAttacking')) return null;
     const a = legal.find((x): x is Extract<Action, { type: 'Attack' }> => x.type === 'Attack' && mustAttackNow(gs, obj(x.id)));
     return a ? obj(a.id) : null;
+  });
+
+  /** One creature blocks an attacker with menace: a second one must join, or the block is taken back. */
+  const loneBlock = $derived.by(() => {
+    const a = legal.find((x): x is Extract<Action, { type: 'Unblock' }> => x.type === 'Unblock');
+    const b = a && gs.combat?.blocks.find((x) => x.blocker === a.blocker);
+    return a && b ? { a, attacker: obj(b.attacker) } : null;
   });
 
   /** Take back every attacker declared so far (those with an attack tax paid stay). */
@@ -784,8 +799,17 @@
   let upToPicked = $state<number[]>([]);
   /** Divided damage being assigned on the divide sheet: target id (players are -(seat+1)) to damage. */
   let divideAlloc = $state<Record<number, number>>({});
+  /** A combat damage split starts from the engine's suggestion; the player changes it from there. */
+  $effect(() => {
+    const ask = myUpTo;
+    if (ask?.what === 'divide' && ask.goal === 'combatDamage') divideAlloc = suggestDivision(gs, ask);
+    // The order of triggers seldom matters: the engine's order is ticked already.
+    else if (ask?.goal === 'triggerOrder') namePick = 0;
+  });
   async function confirmDivide() {
-    const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0);
+    // Tramplers assign to what they attack only after every blocker has lethal damage.
+    const last = String(myUpTo?.trampleTo);
+    const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0).sort((a, b) => Number(a[0] === last) - Number(b[0] === last));
     divideAlloc = {};
     try {
       for (const [id, n] of parts) if (gs.upToAsks.length) session.apply({ type: 'UpToChoice', id: Number(id), x: n });
@@ -1362,7 +1386,7 @@
     <MobileFeedback bind:this={feedback} />
   {/if}
   {#if desktop}
-    <CardInspector card={inspected ?? session.cfg.commanders?.[HUMAN] ?? me.hand.map(obj)[0]?.def} {showImages} />
+    <CardInspector card={inspected ?? commandersOf(session.cfg.commanders, HUMAN)[0] ?? me.hand.map(obj)[0]?.def} {showImages} />
     <aside class="activity" aria-label="Match activity">
       <div class="tools">
         <span class="display">Table</span>
@@ -1376,7 +1400,7 @@
         <div class="opponent" class:active={p.id === gs.active} class:out={p.eliminated}>
           <button class="avatar" data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life, player details`}
             onclick={() => (sheet = { kind: 'seat', zone: p.id })}>
-            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
+            <CommanderSeal player={p} commander={commandersOf(session.cfg.commanders, p.id)[0]} {showImages} active={gs.active === p.id} />
             <b class="portrait-label" data-testid={`opp-${p.id}-life`}>{p.life}</b>
             {#each floatsFor(p.id) as f (f.key)}
               <span class="life-ring" class:gain={f.n > 0}></span>
@@ -1400,7 +1424,7 @@
         <button class="seat" role="tab" data-drop={'player-' + p.id} class:aimable={targets.has('player-' + p.id)} class:locked={hovered === 'player-' + p.id} aria-selected={oppId === p.id} class:focus={oppId === p.id} class:active={gs.active === p.id} class:out={p.eliminated}
           onclick={() => (focus = p.id)} data-testid={`opp-${p.id}`} aria-label={`${names[p.id]}, ${p.life} life`}>
           <span class="avatar">
-            <CommanderSeal player={p} commander={session.cfg.commanders?.[p.id]} {showImages} active={gs.active === p.id} />
+            <CommanderSeal player={p} commander={commandersOf(session.cfg.commanders, p.id)[0]} {showImages} active={gs.active === p.id} />
             <span class="portrait-label">{p.life}</span>
             {#each floatsFor(p.id) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat" class:gain={f.n > 0} data-testid="life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
           </span>
@@ -1481,7 +1505,7 @@
   <section class="me">
     <div class="mybadges">
       <button class="avatar me-avatar" data-drop={'player-' + HUMAN} class:aimable={targets.has('player-' + HUMAN)} class:locked={hovered === 'player-' + HUMAN} aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
-        <CommanderSeal player={me} commander={session.cfg.commanders?.[HUMAN]} {showImages} active={gs.active === HUMAN} />
+        <CommanderSeal player={me} commander={commandersOf(session.cfg.commanders, HUMAN)[0]} {showImages} active={gs.active === HUMAN} />
         <span class="lifebadge mine" data-testid="my-life">{me.life}
           {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
         </span>
@@ -1525,7 +1549,7 @@
   <footer class="actions">
     <button class="phases" data-testid="phase-track" onclick={() => (sheet = { kind: 'phases' })}
       aria-label={`Turn ${gs.turn}, ${names[gs.active]}, ${priorityWindow?.label ?? phase.label}. Show turn phases`}>
-      <span class="turn">T{gs.turn} · {names[gs.active]} {#if !priorityWindow}<b>{phase.label}</b>{/if}</span>
+      <span class="turn">T{gs.turn} · {names[gs.active]}{gs.dayNight ? ` · ${gs.dayNight}` : ''} {#if !priorityWindow}<b>{phase.label}</b>{/if}</span>
       {#if priorityWindow}
         <span class="window-label" data-testid="priority-window" aria-current="step">{priorityWindow.label}</span>
       {:else}
@@ -1548,7 +1572,7 @@
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myUpTo}
-      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'divide' ? `divide ${myUpTo.n} damage` : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
       <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
@@ -1587,6 +1611,9 @@
     {:else if myTurn && mustAttack}
       <b class="result discardask" data-testid="must-attack">{short(mustAttack)} must attack: choose whom</b>
       <button class="primary orb" onclick={() => tapCard(mustAttack.id)} data-testid="primary-must-attack">Choose</button>
+    {:else if myTurn && loneBlock}
+      <b class="result discardask" data-testid="lone-block">{short(loneBlock.attacker)} has menace: add a second blocker</b>
+      <button class="primary orb" onclick={() => act(loneBlock.a)} data-testid="primary-unblock">Take back</button>
     {:else if myTurn && primary}
       {#if gs.step === 'attackers' && undo.length}
         <button class="secondary" onclick={cancelAttacks} data-testid="cancel-attacks">Cancel attacks</button>
@@ -1608,7 +1635,7 @@
       <h2>Opening hand</h2>
       <p class="dim small">
         {#if myMulligan.putBack}
-          You took {myMulligan.taken} mulligans (the first is free): choose {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put back into your library (it is shuffled afterwards). Tap a card to see it.
+          You took {myMulligan.taken} mulligans (the first is free): choose {myMulligan.putBack} card{myMulligan.putBack > 1 ? 's' : ''} to put on the bottom of your library. Tap a card to see it.
         {:else if myMulligan.taken === 0}
           {me.hand.filter((id) => obj(id).def.type === 'land').length} lands. Your first mulligan is free.
         {:else}
@@ -1684,12 +1711,18 @@
     <button class="primary" disabled={!sel} onclick={() => { const a = sel; if (a) { triggerMode = null; act(a); } }} data-testid="confirm-mode">{sel ? 'Confirm' : 'Choose an option'}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'divide' && upToHidden !== upToKey(myUpTo)}
-  {@const ids = [...new Set(myUpTo.left)]}
+  {@const ids = [...new Set(myUpTo.goal === 'combatDamage' ? myUpTo.candidates : myUpTo.left)]}
   {@const total = myUpTo.n - myUpTo.chosen.length}
   {@const given = Object.values(divideAlloc).reduce((x, y) => x + y, 0)}
   {@const used = Object.values(divideAlloc).filter((x) => x > 0).length}
+  {@const fight = myUpTo.goal === 'combatDamage' ? myUpTo.source : undefined}
+  {@const short1 = fight === undefined ? 0 : ids.reduce((n, id) => n + (id === myUpTo.trampleTo ? 0 : Math.max(0, lethalDamage(gs, id, fight) - (divideAlloc[id] ?? 0))), 0)}
   <Sheet title={`${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    {#if fight !== undefined}
+    <p class="dim small" data-testid="combat-split">{myUpTo.sourceName} deals {total} combat damage: divide it as you choose{myUpTo.trampleTo !== undefined ? '. It tramples: once every blocker has lethal damage, the rest may go to what it attacks' : ' among its blockers'} ({total - given} left). Tap a card to see it.</p>
+    {:else}
     <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>
+    {/if}
     <div class="holdlist" data-testid="divide-options">
       {#each ids as id (id)}
         {@const c = id >= 0 ? obj(id) : null}
@@ -1700,12 +1733,12 @@
           <div class="xpick">
             <button aria-label="Less damage" disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
             <b data-testid="divide-value">{v}</b>
-            <button aria-label="More damage" disabled={given >= total || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
+            <button aria-label="More damage" disabled={given >= total || (id === myUpTo.trampleTo && short1 > 0) || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
           </div>
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={given !== total} onclick={confirmDivide} data-testid="divide-done">{given === total ? 'Confirm' : `Assign ${total - given} more`}</button>
+    <button class="primary" disabled={given !== total || (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0)} onclick={confirmDivide} data-testid="divide-done">{given === total ? (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0 ? 'Blockers need lethal damage first' : 'Confirm') : `Assign ${total - given} more`}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'vote' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — vote`} onClose={() => (upToHidden = upToKey(myUpTo))}>
@@ -1797,6 +1830,11 @@
         {/each}
       </div>
     {/if}
+    {#if myUpTo.goal === 'triggerOrder'}
+      {#each [...new Map((myUpTo.keys ?? []).map((k) => gs.pending.find((t) => t.key === k)).filter((t) => !!t).map((t) => [t.label, t])).values()] as t (t.key)}
+        <p class="small" style:margin="2px 0" data-testid="trigger-line"><b>{t.label ?? t.sourceName}</b>: {abilityText(t.ability)}</p>
+      {/each}
+    {/if}
     <div class="holdlist" data-testid="name-options">
       {#each myUpTo.names ?? [] as label, k (k)}
         {@const swatch = optionColor(label)}
@@ -1857,14 +1895,14 @@
     <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
-  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : myUpTo.exact ? `choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : myUpTo.what === 'legend' ? 'keep one' : upToMust ? `choose ${upToMust}` : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     <p class="dim small">
       {#if choicePrompt}
         {choicePrompt}
       {:else}
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'copy' && myUpTo.copyTemp ? `${myUpTo.sourceName} may become a copy of this creature until end of turn, keeping its name and becoming legendary.` : myUpTo.what === 'copy' && myUpTo.copyMods ? `${myUpTo.sourceName} may enter as a copy of the ${myUpTo.candidates.every((id) => obj(id).def.type === 'creature') ? 'creature' : 'artifact'} you choose${myUpTo.copyMods.addTypes?.length ? `, also a ${myUpTo.copyMods.addTypes.join(' ')}` : ''}${myUpTo.copyMods.addKeywords?.length ? ` with ${myUpTo.copyMods.addKeywords.join(', ')}` : ''}.` : myUpTo.what === 'copy' ? (myUpTo.keepName ? `${myUpTo.sourceName} may become a copy of this creature, keeping its name, vigilance and this ability.` : `${myUpTo.sourceName} may enter as a copy of the ${myUpTo.candidates.every((id) => obj(id).def.type === 'creature') ? 'creature' : 'artifact'} you choose.`) : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
-      {myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
+      {upToMust ? `Choose ${upToMust}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
     </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id (id)}
@@ -1881,7 +1919,7 @@
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && ((myUpTo.max > 1 && upToPicked.length >= myUpTo.max) || !budgetFits(gs, myUpTo, [...upToPicked, id]))} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
-            <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({choiceDetails(gs, c, HUMAN, names)})</span></span>
+            <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({myUpTo.what === 'legend' ? `${origin(c)} · ` : ''}{choiceDetails(gs, c, HUMAN, names)}{myUpTo.what === 'legend' && isCreature(c) && c.summoningSick ? ' · just arrived' : ''})</span>{#if myUpTo.what === 'copy' && copyClash(gs, myUpTo, id)}<span class="small" style="display: block" data-testid="copy-clash">You already control this legend: you'll keep only one.</span>{/if}</span>
           </button>
         </div>
         {/if}
@@ -1899,7 +1937,7 @@
     {#if myUpTo.goal === 'convoke' && upToPicked.length === myUpTo.max && !convokeFits(gs, myUpTo, upToPicked)}
       <p class="dim small" data-testid="convoke-short">These creatures can't pay the coloured mana this spell still needs ({(myUpTo.pips ?? []).map((c) => `{${c}}`).join('')}).</p>
     {/if}
-    <button class="primary" disabled={(myUpTo.goal === 'convoke' && !convokeFits(gs, myUpTo, upToPicked)) || (myUpTo.goal === 'delve' && !delveFits(gs, myUpTo, upToPicked.length)) || (((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? `Confirm (${upToPicked.length})` : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.exact ? `Choose ${Math.min(myUpTo.max, myUpTo.left.length)}` : 'Choose none'}</button>
+    <button class="primary" disabled={(myUpTo.goal === 'convoke' && !convokeFits(gs, myUpTo, upToPicked)) || (myUpTo.goal === 'delve' && !delveFits(gs, myUpTo, upToPicked.length)) || (((myUpTo.what === 'keep' && myUpTo.caster !== undefined) || myUpTo.what === 'legend') && !upToPicked.length) || (myUpTo.what === 'putBack' && upToPicked.length < myUpTo.max) || (!!myUpTo.exact && upToPicked.length < Math.min(myUpTo.max, myUpTo.left.length))} onclick={() => confirmUpTo(myUpTo.max)} data-testid="upto-done">{upToPicked.length ? (myUpTo.what === 'legend' ? 'Keep this one' : `Confirm (${upToPicked.length})`) : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Lose ${myUpTo.n} life` : myUpTo.what === 'punish' ? `Take ${myUpTo.n} damage` : myUpTo.what === 'legend' ? 'Choose the one to keep' : upToMust ? `Choose ${upToMust}` : 'Choose none'}</button>
   </Sheet>
 {:else if myScry && scryHidden !== scryKey(myScry)}
   <Sheet title={`${myScry.sourceName} — ${myScry.toGraveyard ? 'surveil' : 'scry'} ${myScry.cards.length}`} onClose={() => (scryHidden = scryKey(myScry))}>
@@ -2406,12 +2444,13 @@
 {:else if sheet?.kind === 'seat' && sheet.zone !== undefined}
   {const seat = $derived(sheet.zone)}
   {const player = $derived(gs.players[seat]!)}
-  {const commander = $derived(session.cfg.commanders?.[seat])}
+  {const commanders = $derived(commandersOf(session.cfg.commanders, seat))}
+  {const commander = $derived(commanders[0])}
   <Sheet title={`${names[seat]} · ${player.life} life`} onClose={() => (sheet = null)}>
     <div class="profile" data-testid="seat-details">
       <span class="avatar"><CommanderSeal {player} {commander} {showImages} active={gs.active === seat} /></span>
       <div class="grow">
-        <b class="display">{commander?.name ?? deckNames[seat]}</b>
+        <b class="display">{commanders.map((c) => c.name).join(' and ') || deckNames[seat]}</b>
         <div class="small dim">{deckNames[seat]}{player.monarch ? ' · Monarch' : ''}{player.eliminated ? ' · Out' : gs.active === seat ? ' · Active' : ''}</div>
         <div class="small">Hand {player.hand.length} · Library {player.library.length} · Graveyard {player.graveyard.length}</div>
       </div>

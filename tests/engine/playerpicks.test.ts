@@ -168,13 +168,15 @@ describe('older targets and modes', () => {
     const b = give(s, 2, creature('B', 4, 4), 'battlefield');
     const onslaught = give(s, 0, card('Monstrous Onslaught'));
     s = act(s, find(s, (x) => x.type === 'Cast' && x.id === onslaught));
-    s = cloneState(s);
-    s.players[0]!.battlefield = s.players[0]!.battlefield.filter((x) => x !== big);
-    s.players[0]!.graveyard.push(big);
-    s = until(s);
+    // Divided as the spell is cast (601.2d), not as it resolves.
     expect(ask(s)).toMatchObject({ what: 'divide', n: 5 });
     s = act(s, { type: 'UpToChoice', id: a, x: 1 });
     s = act(s, { type: 'UpToChoice', id: b, x: 4 });
+    expect(s.objects[b]!.damage).toBe(0);
+    s = cloneState(s);
+    s.players[0]!.battlefield = s.players[0]!.battlefield.filter((x) => x !== big);
+    s.players[0]!.graveyard.push(big);
+    s = resolveAll(s);
     expect(s.objects[a]!.damage).toBe(1);
     expect(s.players[2]!.graveyard).toContain(b);
   });

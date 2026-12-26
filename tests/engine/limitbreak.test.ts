@@ -420,13 +420,12 @@ describe('Limit Break: creatures and enchantments', () => {
     giveLands(s, 0, ['R', 'R']);
     s = act(s, { type: 'PassMain' });
     s = resolveAll(act(act(s, { type: 'Attack', id: scout, target: 1 }), { type: 'DoneAttacking' }));
-    while (s.combat!.pendingDefenders[0] !== 0) s = act(s, { type: 'DoneBlocking' });
+    while (s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     s = resolveAll(act(s, find(s, (x) => x.type === 'Ninjutsu' && x.id === yuffie && x.attacker === scout)));
     expect(s.players[0]!.hand).toContain(scout);
     expect(s.players[0]!.battlefield).toContain(ring);
     expect(s.objects[ring]!.realOwner).toBe(1);
     expect(s.objects[hammer]!.attachedTo).toBe(yuffie);
-    s = act(s, { type: 'DoneBlocking' });
     expect(s.players[1]!.life).toBe(40 - 13);
     // Yuffie leaves: the Sol Ring goes back.
     s = resolveAll(s);

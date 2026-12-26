@@ -247,7 +247,7 @@ describe('Fall from Favor', () => {
     // Run through to seat 1's turn: the Bear stays tapped.
     s = act(s, { type: 'PassMain' });
     s = act(s, { type: 'DoneAttacking' });
-    s = act(s, { type: 'PassMain' });
+    s = resolveAll(act(s, { type: 'PassMain' }));
     expect(s.active).toBe(1);
     expect(s.objects[victim]!.tapped).toBe(true);
   });
@@ -319,8 +319,10 @@ describe('Misleading Signpost', () => {
     const sp = give(s, 0, art('Signpost', 1, { keywords: ['flash'], triggers: [{ on: 'etb', target: 'attackingCreature', effects: [{ k: 'redirect' }] }] }));
     giveLands(s, 0, ['G']);
     s = toAttackers(s);
-    expect(legalActions(s).some((a) => a.type === 'Cast')).toBe(false);
+    // At the beginning of combat it can be cast, but it finds no attacker yet.
     s = act(s, { type: 'Attack', id: bear, target: 1 });
+    expect(legalActions(s).some((a) => a.type === 'Cast')).toBe(false);
+    s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === sp)));
     expect(s.combat!.attackers[0]!.target).toBe(2);
   });

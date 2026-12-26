@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameObject } from '../../src/engine';
-import { freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, visibleExile, zoneResults } from '../../src/ui/table';
+import { copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -73,4 +73,22 @@ it('searches visible zone names and types newest first without exposing hidden c
   expect(zoneResults(cards, visible, ' forest ')).toEqual([]);
   expect(zoneResults(cards, visible, ' LAND ')).toEqual([cards[2], cards[0]]);
   expect(cards.map(c => c.id)).toEqual([1, 2, 3]);
+});
+
+describe('copies and the legend rule', () => {
+  it('says what a copy keeps, with the exceptions of the card', () => {
+    expect(copyPrompt({ sourceName: 'Cursed Mirror', copyTemp: true, copyMods: { addKeywords: ['haste'] } })).toBe('Cursed Mirror can become a copy of the one you choose until end of turn. It copies the name too. But it has haste.');
+    expect(copyPrompt({ sourceName: 'Altered Ego' })).toContain('It copies the name too');
+    expect(copyPrompt({ sourceName: 'Sarkhan', copyTemp: true, copyMods: { name: 'Sarkhan', legendary: true } })).toContain('it keeps its own name and it is legendary');
+    expect(copyPrompt({ sourceName: 'Spark Double', copyMods: { nonLegendary: true, plusCounter: true } })).toContain("it isn't legendary");
+  });
+
+  it('tells the card, a token and a temporary copy apart', () => {
+    const o = (x: object) => origin({ def: { id: 'a', name: 'Hero' }, ...x } as never);
+    expect(o({})).toBe('the card');
+    expect(o({ isToken: true })).toBe('token');
+    expect(o({ isCommander: true })).toBe('your commander');
+    expect(o({ isCommander: true, owner: 0, realOwner: 2 })).toBe("another player's commander");
+    expect(o({ baseDef: { id: 'm', name: 'Cursed Mirror' }, mirror: true })).toBe('Cursed Mirror as a copy until end of turn');
+  });
 });

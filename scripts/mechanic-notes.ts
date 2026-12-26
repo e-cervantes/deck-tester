@@ -157,7 +157,7 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   "first strike": {
     rules: "Deals combat damage before creatures without first strike.",
-    app: AUTO,
+    app: "Automatic: first-strike damage is its own step, with triggers and a chance to respond before regular damage.",
     engine: ["k:firstStrike"],
   },
   flash: {
@@ -219,7 +219,7 @@ export const NOTES: Record<string, MechanicNote> = {
   morph: {
     rules:
       "You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.",
-    app: "The cast sheet lists the face-down cast next to the normal one (`Cast.morph`). Face down it is a nameless 2/2 for everyone; only its owner's sheet names the card, and offers the morph cost as an ability. Turning it face up uses the stack here.",
+    app: "The cast sheet lists the face-down cast next to the normal one (`Cast.morph`). Face down it is a nameless 2/2 for everyone; only its owner's sheet names the card, and offers the morph cost as an ability. Turning it face up doesn't use the stack.",
     engine: ["f:morph", "e:faceUp"],
   },
   transform: {
@@ -337,7 +337,7 @@ export const NOTES: Record<string, MechanicNote> = {
   },
   menace: {
     rules: "Can't be blocked except by two or more creatures.",
-    app: "A single blocker can be declared, but it is removed when blocks are done (the attacker is then unblocked). The UI should warn about it.",
+    app: "It can be blocked only when two creatures can. With one blocker declared, the footer asks for a second one or offers \"Take back\"; blocks can't be finished before that.",
     engine: ["k:menace"],
   },
   mountaincycling: {
@@ -361,7 +361,7 @@ export const NOTES: Record<string, MechanicNote> = {
   ninjutsu: {
     rules:
       "{cost}, return an unblocked attacker you control to hand: put this card onto the battlefield tapped and attacking.",
-    app: 'After blocks, a "Ninjutsu" option in the hand card\'s sheet (`Ninjutsu` action); the footer says "No ninjutsu" to skip.',
+    app: 'After blocks, a "Ninjutsu" option in the hand card\'s sheet (`Ninjutsu` action); the attacker returns to your hand at once, and the ninja enters when the ability resolves. Pass priority to skip.',
     engine: ["f:ninjutsu"],
   },
   overload: {
@@ -446,7 +446,7 @@ export const NOTES: Record<string, MechanicNote> = {
   trample: {
     rules:
       "Combat damage beyond lethal to its blockers is dealt to the player.",
-    app: "Automatic: the engine assigns lethal damage to blockers in order and the rest to the player.",
+    app: "A sheet asks how to divide the damage (`divide`, goal `combatDamage`) when it has more power than lethal: every blocker needs lethal damage before the rest may go to what it attacks. It starts from the engine's suggestion.",
     engine: ["k:trample"],
   },
   typecycling: {
@@ -914,7 +914,7 @@ export const CONCEPTS: Concept[] = [
     test: /your commander|command zone/i,
     rules:
       "Your commander starts in the command zone; it costs {2} more each time you cast it from there; 21 combat damage from one commander loses the game.",
-    app: "Cast from the command zone (commander sheet); commander tax and damage are tracked.",
+    app: "Cast from the command zone (commander sheet); commander tax and damage are tracked. When it would leave the battlefield for good, a sheet asks whether it goes to the command zone (`may`, goal `commandZone`).",
   },
   {
     group: "Game concepts",
@@ -922,7 +922,7 @@ export const CONCEPTS: Concept[] = [
     test: /monarch/i,
     rules:
       "The monarch draws an extra card at their end step; dealing combat damage to the monarch takes it.",
-    app: AUTO,
+    app: "Automatic: the draw and the crown changing hands are triggers on the stack. If the monarch leaves the game, the active player becomes the monarch.",
     engine: ["e:monarch"],
   },
   {

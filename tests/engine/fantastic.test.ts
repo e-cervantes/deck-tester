@@ -146,7 +146,7 @@ describe('The Fantastic Four', () => {
     s = act(s, { type: 'DoneAttacking' });
     // The {R}{G}{W}{U} is paid automatically.
     s = settle(s);
-    while (s.step === 'blockers') s = act(s, { type: 'DoneBlocking' });
+    while (s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     s = resolveAll(s);
     const p = stats(s, torch)[0];
     expect(s.players[1]!.life).toBe(40 - p);

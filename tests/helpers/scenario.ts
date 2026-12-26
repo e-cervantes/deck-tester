@@ -68,6 +68,7 @@ export function blankGame(opts: Setup = {}): GameState {
   for (const p of s.players) {
     p.library.push(...p.hand);
     p.hand = [];
+    p.drawsThisTurn = 0; // the first turn's draw
   }
   s.active = 0;
   s.decider = 0;
@@ -146,7 +147,11 @@ export function giveLands(s: GameState, seat: number, colors: Color[]): void {
   for (const c of colors) give(s, seat, basic(c), 'battlefield', { ready: true });
 }
 
+const DECLARATIONS = new Set<Action['type']>(['PassMain', 'Attack', 'DoneAttacking', 'Block', 'DoneBlocking']);
+
 export function act(s: GameState, a: Action): GameState {
+  // Ending a main phase and declaring attackers or blockers come after the priority window before them: everyone passes in it first.
+  while (DECLARATIONS.has(a.type) && s.window && !s.stack.length && !s.upToAsks.length) s = applyAction(s, { type: 'PassPriority' });
   const next = applyAction(s, a);
   checkInvariants(next);
   return next;
@@ -174,6 +179,12 @@ export function cast(s: GameState, id: number, target?: Target): GameState {
   return resolveAll(act(s, a));
 }
 
+/** Divides combat damage among blockers the way the engine suggests. */
+export function divide(s: GameState): GameState {
+  while (s.upToAsks[0]?.goal === 'combatDamage') s = act(s, legalActions(s)[0] as Action);
+  return s;
+}
+
 /** Passes through combat for the active player: attack with the given creatures at one target. */
 export function attack(s: GameState, ids: number[], target: number, blocks: [number, number][] = []): GameState {
   s = act(s, { type: 'PassMain' });
@@ -183,6 +194,7 @@ export function attack(s: GameState, ids: number[], target: number, blocks: [num
   if (s.step === 'blockers') {
     for (const [blocker, attacker] of blocks) s = act(s, { type: 'Block', blocker, attacker });
     while (s.step === 'blockers' && s.status === 'playing' && s.combat?.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
+    s = divide(s);
   }
   return s;
 }

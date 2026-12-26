@@ -51,7 +51,10 @@ const pass = (s: GameState) => act(s, { type: "PassPriority" });
 function endTurn(s: GameState): GameState {
   s = act(s, { type: "PassMain" });
   s = act(s, { type: "DoneAttacking" });
-  return act(s, { type: "PassMain" });
+  s = act(s, { type: "PassMain" });
+  // Everyone passes at the end of the main phase.
+  while (s.window === "main") s = pass(s);
+  return s;
 }
 
 describe("priority windows", () => {

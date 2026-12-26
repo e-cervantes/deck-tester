@@ -78,7 +78,7 @@ export function checkInvariants(s: GameState): void {
     if (alive.length < 2) fail('game still playing with fewer than two players alive');
     const d = s.players[s.decider];
     if (!d || d.eliminated) fail('decider is missing or eliminated');
-    if (s.pending.length > 0) fail('triggers left pending between actions');
+    if (s.pending.length > 0 && !s.upToAsks.some((a) => a.goal === 'triggerOrder')) fail('triggers left pending between actions');
   } else if (s.status === 'won') {
     if (alive.length !== 1 || s.winner !== alive[0]?.id) fail('winner does not match survivor');
   } else if (alive.length !== 0 || s.winner !== null) {

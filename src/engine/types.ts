@@ -10,6 +10,8 @@ export interface Cost {
   G?: number;
   /** Hybrid symbols: one of these colours each, or two generic mana ('2', as in {2/W}). */
   hybrid?: (Color | '2')[][];
+  /** How many of the coloured symbols are Phyrexian: each can be paid with 2 life instead (107.4f). */
+  phyrexian?: Partial<Record<Color, number>>;
 }
 
 export type CardType = 'land' | 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment' | 'planeswalker';
@@ -262,7 +264,10 @@ export type Effect = XScaled &
   | { k: 'rummage'; n: number; /** The discard is not optional (Flush Out). */ must?: boolean; /** Then mill this many (Quintorius, History Chaser). */ mill?: number }
   | { k: 'lose'; n: number; who: 'you' | 'target' | 'eachOpp' }
   | { k: 'gain'; n: number }
-  | { k: 'drain'; n: number }
+  /** A triggered ability of the rules or of an effect that has no card text of its own (the monarch, suspend, "at the beginning of the next end step ..."). */
+  | { k: 'rule'; do: RuleTrigger; text: string; ids?: number[]; /** `GameObject.moves` of each id as it triggered: a card that left since is a new object. */ at?: number[]; n?: number; seat?: number; kw?: Keyword[] }
+  /** Each opponent loses n life and you gain n life once; `lost`: you gain life equal to the life lost this way. */
+  | { k: 'drain'; n: number; lost?: boolean }
   | { k: 'draw'; n: number; who?: 'you' | 'target' | 'targetOwner' }
   | { k: 'destroy' }
   | { k: 'exile'; lifeToController?: boolean; /** Only while you control this many artifacts (metalcraft). */ ifArtifacts?: number }
@@ -1196,6 +1201,10 @@ export type Effect = XScaled &
   | { k: 'manifest' }
   /** Turn a manifested card face up. */
   | { k: 'faceUp' }
+  /** Rooms: unlock this door (0 the left half, 1 the right). A special action, so it never uses the stack. */
+  | { k: 'unlock'; door: 0 | 1; name: string }
+  /** Meld: with a permanent named `with` you own and control too, exile both and put them onto the battlefield as `into`. */
+  | { k: 'meld'; with: string; into: CardDef }
   /** Exile the top n cards face up; you may play them until the end of this turn ('turn'), your next turn ('next'). `burn`: at the end step, n damage per card still exiled. */
   | { k: 'impulse'; n: number; until: 'turn' | 'next'; burn?: number; /** Exile X cards instead (X from the trigger: combat damage dealt). */ byTrigger?: boolean; /** Only spells may be cast from among them (no lands). */ spellsOnly?: boolean }
   /** Exile cards until a nonland card (mana value up to maxMv): cast it free when its mana value is at most castMv, else take it. Treasures for the difference when treasureDiff. */
@@ -1228,7 +1237,6 @@ export type Effect = XScaled &
   /** If the top card matches the filter, put it into your hand. */
   | { k: 'topToHand'; filter: CardFilter }
   /** As this artifact enters it may become a copy of the best creature until end of turn, with haste. */
-  | { k: 'mirror' }
   /** Untap up to n of your lands (mana that is added and spent at once). */
   | { k: 'ritual'; n: number; perTappedOppLand?: boolean }
   /** Return this card from your graveyard to your hand. */
@@ -1420,11 +1428,19 @@ export interface Ability {
   restOnDecline?: number;
   /** Narrows the targets of `target` further. */
   targetFilter?: CardFilter;
+  /** The trigger's "if" condition, checked again as it resolves (603.4). */
+  recheck?: NonNullable<Trigger['cond']>;
   /** Tiered: this mode costs this much more mana. */
   extraCost?: Cost;
 }
 
+export type RuleTrigger =
+  | 'draw' | 'crown' | 'suspendTick' | 'suspendCast' | 'rebound' | 'upkeepDraws' | 'turnOver' | 'counters' | 'sacrifice' | 'exile' | 'toCommand'
+  | 'discardHand' | 'toBottom' | 'returnTo' | 'returns' | 'giftBack' | 'burnExiled' | 'toHand' | 'treasures' | 'vengeance' | 'burnOthers' | 'pump' | 'jewel' | 'untap' | 'seatDraws' | 'ninjutsu';
+
 export type TriggerOn =
+  /** Rooms: this half's door is unlocked. */
+  | 'unlock'
   /** This permanent transforms into this face (Avacyn, the Purifier). */
   | 'transforms'
   | 'cast'
@@ -1956,6 +1972,16 @@ export interface CardDef {
   playerHexproof?: boolean;
   /** You can't lose the game and your opponents can't win. */
   cantLose?: boolean;
+  /** Daybound (the back face has nightbound): turned over only as day becomes night and night becomes day (702.145). */
+  daybound?: boolean;
+  /** Room (709.5): its two halves; each has a door, and only unlocked halves have their name, cost and abilities. */
+  room?: [CardDef, CardDef];
+  /** Brisela: opponents can't cast spells with this mana value or less. */
+  oppsNoCheap?: number;
+  /** A token copy of the back of a double-faced card: the front it can turn back to (707.8a). */
+  copyFront?: CardDef;
+  /** Compleated: enters with two fewer loyalty counters for each Phyrexian symbol paid with life. */
+  compleated?: boolean;
   /** All combat damage that would be dealt to this is prevented. */
   preventCombat?: boolean;
   /** Each time you would gain life, you gain this much more. */
@@ -1998,7 +2024,7 @@ export interface CardDef {
   /** It can be cast as though it had flash for this much more (Rout). */
   flashExtra?: Cost;
   /** Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). */
-  copyOf?: { /** Any artifact on the battlefield (Sculpting Steel). */ artifact?: boolean; ownPower?: number; own?: boolean; mods?: CopyMods; /** Copy a creature card in your graveyard that died this turn (Ezri Dax). */ diedThisTurn?: boolean; /** Copy a creature card in any graveyard (Voq). */ anyGraveyard?: boolean };
+  copyOf?: { /** Only until end of turn (Cursed Mirror). */ temp?: boolean; /** Your planeswalkers too (Spark Double). */ walkers?: boolean; /** Any artifact on the battlefield (Sculpting Steel). */ artifact?: boolean; ownPower?: number; own?: boolean; mods?: CopyMods; /** Copy a creature card in your graveyard that died this turn (Ezri Dax). */ diedThisTurn?: boolean; /** Copy a creature card in any graveyard (Voq). */ anyGraveyard?: boolean };
   /** The omen half of the card, cast from hand as a sorcery and then shuffled into its owner's library. */
   omen?: CardDef;
   /** This definition is an omen half being cast: the card goes back to its own face and into the library. */
@@ -2224,6 +2250,19 @@ export interface GameObject {
   /** Until-end-of-turn modifiers. */
   modPower: number;
   modToughness: number;
+  /** Rooms: which doors are unlocked. */
+  doors?: [boolean, boolean];
+  /** Melded (712.4): the other card, which is in exile under it and goes where this goes. */
+  melded?: number;
+  /** Timestamps (613.7): when it entered, when it was attached to `attachSeen`, and when `tmpBase` was set. */
+  stamp?: number;
+  attachAt?: number;
+  attachSeen?: number;
+  tmpBaseAt?: number;
+  /** "Loses flying" Equipment: how often the creature had gained each keyword until end of turn when this was attached; more since then win. */
+  lostSeen?: Record<string, number>;
+  /** How many times this card or token changed zones: after a move it is a new object. */
+  moves?: number;
   tempKeywords: Keyword[];
   deathtouched: boolean;
   isToken: boolean;
@@ -2276,6 +2315,8 @@ export interface GameObject {
   bonusCounters?: number;
   /** Waiting for its controller to choose what it enters as a copy of: state-based actions leave it alone. */
   copyPending?: boolean;
+  /** While it is a copy until end of turn: the lasting copy it already was, and is again afterwards. */
+  copyUnder?: CardDef;
   /** A noncreature permanent that is a creature until end of turn. */
   animated?: boolean;
   /** Territorial Hellkite: the player it attacked and the controller's turn count then; the player it must attack this turn. */
@@ -2332,8 +2373,6 @@ export interface GameObject {
   advGyUntil?: number;
   /** The Warring Triad: not a creature now (too few cards in the graveyard). */
   dormant?: boolean;
-  /** Gogo: a copy until end of turn (`baseDef` comes back at cleanup). */
-  copyEnd?: boolean;
   /** Sacrificed at the beginning of the next end step (blitz, Strago and Relm); `blitzDraw`: its controller draws when it dies. */
   sacEnd?: boolean;
   blitzDraw?: boolean;
@@ -2578,20 +2617,32 @@ export interface Combat {
   blocked: number[];
   /** Defending players still to declare blockers, in turn order. */
   pendingDefenders: number[];
-  /** The attacking player was already offered ninjutsu after blocks. */
-  ninjaAsked?: boolean;
+  /** Every defending player has declared blockers, and what triggers on that has triggered. */
+  blocksDone?: boolean;
   /** The priority window after blockers are declared was given. */
   blockWindow?: boolean;
-  /** Combat damage was dealt; the phase ends once its triggers have resolved. */
+  /** Creatures that dealt first-strike damage, set once that step is over (empty without one). */
+  struck?: number[];
+  /** The damage divisions for the next damage step were asked for. */
+  splitAsked?: boolean;
+  /** How each attacker divides its damage in the next damage step: [permanent or -(seat + 1), damage] pairs. */
+  split?: Record<number, [number, number][]>;
+  /** The end of combat step has begun. */
+  ending?: boolean;
+  /** Regular combat damage was dealt; the end of combat step follows once its triggers have resolved. */
   damageDone?: boolean;
-  /** She-Hulk's blocked-Hero counters were handed out. */
-  blockCounted?: boolean;
 }
 
 export type Target = { t: 'player'; id: number } | { t: 'object'; id: number } | { t: 'item'; id: number };
 
 export interface StackItem {
   id: number;
+  /** `GameObject.moves` of each object it targets, as it was targeted: one that changed zones since is a new object (400.7). */
+  seen?: Record<number, number>;
+  /** Phyrexian symbols paid with life (compleated planeswalkers enter with two fewer loyalty counters for each). */
+  phy?: number;
+  /** "Divided as you choose", decided as it went on the stack: [permanent or -(seat + 1), damage, the permanent's `moves`]. */
+  divided?: [number, number, number][];
   /** The kind of counter removed for the cost, put on the target by `addMovedCounter`. */
   moved?: CounterKind;
   kind: 'spell' | 'trigger' | 'ability';
@@ -2600,6 +2651,11 @@ export interface StackItem {
    * activated ability (Mister Fantastic); `from` is the id of the stack item it copied, which may already be gone.
    */
   copy?: { of: 'spell' | 'ability'; from: number };
+  /** A copy of a spell: the card face it copied, and whether that was kicked. */
+  face?: CardDef;
+  kicked?: boolean;
+  /** "When you cast this, copy it": the spell as it last was, when it left the stack first. */
+  copied?: StackItem;
   /** The color named for "add mana of any one color" (`Activate.color`). */
   color?: Color;
   /** Object that created the item (the card itself for spells). */
@@ -2678,6 +2734,11 @@ export interface PendingTrigger {
   spell?: number;
   /** The cards the trigger is about (cards that left a graveyard, were discarded or exiled with the source). */
   cards?: number[];
+  /** Set once its controller has ordered their simultaneous triggers: 1 resolves first. */
+  ord?: number;
+  key?: number;
+  /** Its name in that question: with a number when one permanent has two different abilities waiting. */
+  label?: string;
 }
 
 export type Status = 'playing' | 'won' | 'draw';
@@ -2715,11 +2776,12 @@ export interface GameState {
    * A priority window with an empty stack: each player in turn order, from the active player, may cast instants and
    * use abilities; when all pass, the game moves on. `upkeep` and `draw` come before the first main phase (the step
    * still reads `main1`), `attack` after attackers are declared, `block` after blockers are declared (before combat
-   * damage), and `end` is the end step (the step still reads `main2`). Players with nothing to do are passed for.
+   * damage), and `end` is the end step (the step still reads `main2`). `main` is the end of a main phase (the active player
+   * passed; when someone acts, the main phase goes on), `combat` the beginning of combat (before attackers are declared),
+   * `firstStrike` and `damage` follow each combat damage step, `endCombat` is the end of combat step, and `cleanup` only
+   * opens when something triggers or a state-based action happens in the cleanup step. Players with nothing to do are passed for.
    */
-  window?: 'upkeep' | 'draw' | 'attack' | 'block' | 'end';
-  /** The turn in progress is the game's first (its draw step draws nothing). */
-  firstTurn?: boolean;
+  window?: 'upkeep' | 'draw' | 'main' | 'combat' | 'attack' | 'block' | 'firstStrike' | 'damage' | 'endCombat' | 'end' | 'cleanup';
   players: Player[];
   objects: Record<number, GameObject>;
   nextObjectId: number;
@@ -2748,7 +2810,13 @@ export interface GameState {
    * Before the first turn: seats still choosing whether to keep their opening hand. `taken` counts
    * mulligans so far (the first is free); `putBack` is how many cards are still to go back.
    */
-  mulligan: { seats: number[]; taken: number; putBack: number } | null;
+  mulligan: { seats: number[]; /** Seats that take a mulligan once everyone has decided. */ going: number[]; taken: number; putBack: number } | null;
+  /** Day and night (731): neither until something makes it day. */
+  dayNight?: 'day' | 'night';
+  /** Spells the last active player cast on their own turn. */
+  castLastTurn?: number;
+  /** Commanders that just went to a graveyard, exile, a hand or a library: their owners are asked about the command zone. */
+  cmdMoved?: { id: number; zone: 'graveyard' | 'exile' | 'hand' | 'library' }[];
   /** Triggers waiting for their controller to pick a target (stack item ids). */
   targetAsks: number[];
   combat: Combat | null;
@@ -2797,7 +2865,7 @@ export type UpToGoal =
   | 'freePick' | 'meteor' | 'reattach' | 'take' | 'takeField' | 'grab' | 'shuriken' | 'unstash' | 'gyExile' | 'pumpPick'
   | 'bontu' | 'returnOwn' | 'demonstrateTo' | 'attachTo' | 'dragonAttack' | 'destroyOne' | 'valigarmanda' | 'tokenCopy' | 'bounceOwn' | 'spread' | 'sacOne'
   | 'krile' | 'chargeShip' | 'delve' | 'convoke' | 'improvise' | 'bottomOrder' | 'passCounters' | 'plusCost' | 'triadColor'
-  | 'gyEach' | 'becomeLeft' | 'aoField' | 'exilePlay' | 'echo' | 'voteTime'
+  | 'commandZone' | 'auraHost' | 'triggerOrder' | 'combatDamage' | 'gyEach' | 'becomeLeft' | 'aoField' | 'exilePlay' | 'echo' | 'voteTime'
   | 'spacecraft' | 'commander' | 'moveCount' | 'revealLand'
   | 'populate' | 'tokenModel' | 'castAmong' | 'calamity' | 'whichOpp' | 'plarggPick' | 'pilePick' | 'pileCast' | 'stormsinger' | 'newTargets' | 'costDiscard'
   | 'jacePay' | 'handBottom' | 'dackTo' | 'urPick' | 'fofSplit' | 'fofPick' | 'amassPick' | 'empowerPick' | 'epiphany';
@@ -2853,8 +2921,8 @@ export interface PendingUpTo {
   skipAll?: boolean;
   /** 'may' and 'cards': power, toughness and keywords given (pumpPick). */
   pump?: { power: number; toughness: number; keywords?: Keyword[] };
-  /** 'copy' until end of turn, as the permanent enters (Cursed Mirror): the copy's enter triggers happen. */
-  copyEnters?: boolean;
+  /** 'copy' as the permanent enters, and where it came from: it enters once this is answered (rule 707.5). */
+  entering?: 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'command' | 'stack';
   /** 'cards': exactly `max` must be chosen (or every candidate when there are fewer): no stopping early. */
   exact?: boolean;
   /** 'cards': cards chosen by earlier asks of the same chain (Rejoin the Fight, Tragic Arrogance), for the last one. 'name' (counterAbility): the stack item behind each name. */
@@ -2865,6 +2933,10 @@ export interface PendingUpTo {
   attack?: { id: number; to: { target: number; pw?: number }[] };
   /** 'may' (wheel): damage dealt to an opponent who says yes. */
   damage?: number;
+  /** 'triggerOrder': the pending triggers being ordered (`PendingTrigger.key`), in the order they would resolve. */
+  keys?: number[];
+  /** 'combatDamage': what a trampling attacker attacks; it takes damage only once every blocker has lethal damage. */
+  trampleTo?: number;
   /** 'divide': how many different targets may share the damage (`n` is the damage). */
   maxTargets?: number;
   /** 'zone': whose zone the cards are in (default the asking player). For 'assimilate' it is only a display hint, set when every card has the same owner: each card is looked for in its own owner's graveyard and exile. */
@@ -2890,7 +2962,7 @@ export interface PendingUpTo {
   voters?: number[];
   votes?: { wild: number; free: number };
   /** The candidates are cards in this zone of the asking player (not permanents). */
-  zone?: 'hand' | 'graveyard';
+  zone?: 'hand' | 'graveyard' | 'exile' | 'library';
   /** 'shield': also gain this much life. */
   gain?: number;
   /** 'toBattlefield': the cards enter tapped, get this many extra counters, or are U.S.S. Farragut's. */
@@ -3006,14 +3078,14 @@ export type Action =
   | { type: 'Keep' }
   /** Opening hand: shuffle it away and draw a new one (the first is free, then one card goes back per extra mulligan). */
   | { type: 'Mulligan' }
-  /** After keeping a mulligan: put this card back into the library (the library is shuffled once all are back). */
+  /** After keeping a mulligan: put this card on the bottom of the library. */
   | { type: 'PutBack'; id: number }
   /** The controller picks the target of a triggered ability as it goes on the stack. */
   | { type: 'ChooseTarget'; item: number; target: Target }
   /** "You may": choose no target, and the trigger does nothing. */
   | { type: 'DeclineTarget'; item: number }
-  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; /** Morph: face down, as a 2/2 creature for {3}. */ morph?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Modal double-faced card: its back face. */ back?: true; /** Split card: both halves. */ fuse?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Paid extra to cast it as though it had flash (Rout). */ flash?: true; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
-  | { type: 'Activate'; id: number; ability: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
+  | { type: 'Cast'; id: number; target?: Target; /** Bite: your creature that deals the damage. */ with?: number; x?: number; mode?: number; gy?: 'flashback' | 'static' | 'exile' | 'top' | 'foretell' | 'mayhem' | 'blitz' | 'blitzGy'; kicked?: true; gift?: true; alt?: true; /** Morph: face down, as a 2/2 creature for {3}. */ morph?: true; choose?: string; /** Cast the card's omen half. */ omen?: true; /** Modal double-faced card: its back face. */ back?: true; /** Split card: both halves. */ fuse?: true; /** Harmonize: the creature tapped to reduce the cost. */ harmonize?: number; /** Paid extra to cast it as though it had flash (Rout). */ flash?: true; /** Bitter Triumph: pay the extra cost with life instead of a discard. */ payLife?: true; /** Phyrexian mana symbols paid with 2 life each. */ phy?: number; /** The creature sacrificed to cast it (Ultimate Nullification). */ sac?: number }
+  | { type: 'Activate'; id: number; ability: number; /** Phyrexian mana symbols paid with 2 life each. */ phy?: number; target?: Target; x?: number; sac?: number; /** Crew: the creatures that tap. */ crew?: number[]; /** The permanent a counter is removed from (O'aka). */ from?: number; /** "Add mana of any one color": the color chosen (else the engine picks). */ color?: Color }
   | { type: 'PassPriority' }
   | { type: 'PassMain' }
   | { type: 'Attack'; id: number; target: number; /** Attack this planeswalker of the target player instead of the player. */ pw?: number }
@@ -3060,7 +3132,7 @@ export interface GameConfig {
   /** Library for each seat (without the commander). */
   decks: CardDef[][];
   /** Optional commander per seat. */
-  commanders?: (CardDef | undefined)[];
+  commanders?: (CardDef | CardDef[] | undefined)[];
   startingLife?: number;
   handSize?: number;
   /** Redraw up to twice (free) when the opening hand has fewer than 2 or more than 5 lands. Default true. */

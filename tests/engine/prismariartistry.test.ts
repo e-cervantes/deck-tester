@@ -131,7 +131,7 @@ describe('cast triggers', () => {
     expect(field(s, 'Leitmotif Composer')).toHaveLength(2);
     s = resolveAll(activate(s, l));
     s = act(s, { type: 'PassMain' });
-    s = act(s, find(s, (a) => a.type === 'Attack' && a.id === l && a.target === 1));
+    s = act(s, { type: 'Attack', id: l, target: 1 });
     s = act(s, { type: 'DoneAttacking' });
     s = run(s, (x) => x.step === 'blockers' || x.step === 'main2');
     if (s.step === 'blockers') expect(legalActions(s).some((a) => a.type === 'Block' && a.blocker === wall)).toBe(false);
@@ -396,7 +396,11 @@ describe('several targets', () => {
     const t = resolveAll(activate(s, opus));
     expect(field(t, 'Treasure')).toHaveLength(1);
     expect(t.players[0]!.graveyard).toContain(opus);
-    s = pick(pick(start(s, opus), a), b);
+    s = start(s, opus);
+    // The damage is divided and the targets are chosen as it is cast.
+    expect(s.upToAsks[0]).toMatchObject({ what: 'divide', n: 4 });
+    while (s.upToAsks[0]?.what === 'divide') s = act(s, legalActions(s)[0]!);
+    s = pick(pick(s, a), b);
     s = resolveAll(s);
     expect([a, b].map((id) => s.objects[id]!.tapped)).toEqual([true, true]);
     expect(stats(s, field(s, 'Elemental')[0]!)).toEqual([4, 4]);

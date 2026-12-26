@@ -553,6 +553,8 @@ describe('Strixhaven: magecraft', () => {
     giveLands(s, 0, ['W', 'W', 'W', 'W']);
     const tech = give(s, 0, card('Excavation Technique'), 'hand');
     s = act(s, find(s, (a) => a.type === 'Cast' && a.id === tech && a.target?.t === 'object' && s.objects[a.target.id]!.def.name === 'Target'));
+    // Magecraft and demonstrate trigger together: their order is asked first.
+    if (s.upToAsks[0]?.goal === 'triggerOrder') s = act(s, { type: 'UpToChoice', x: 0 });
     for (let n = 0; !s.upToAsks.length && n < 12; n++) s = act(s, { type: 'PassPriority' });
     s = act(s, { type: 'UpToChoice', x: 1 });
     // The opponent in seat 1 copies it too: their magecraft triggers for the copy only.

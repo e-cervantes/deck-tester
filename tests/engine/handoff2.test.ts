@@ -21,7 +21,7 @@ function walkerAttack(setup: (s: GameState) => void = () => {}) {
   s.objects[pw]!.loyalty = 10;
   setup(s);
   s = act(s, { type: 'PassMain' });
-  s = act(s, find(s, (a) => a.type === 'Attack' && a.id === scout && a.pw === pw));
+  s = act(s, { type: 'Attack', id: scout, target: 1, pw });
   return { s, scout, pw };
 }
 /** Finish combat without blocks. */
@@ -41,9 +41,13 @@ describe('attacks on planeswalkers that change', () => {
       giveLands(g, 0, ['R']);
     });
     s = resolveAll(act(s, { type: 'DoneAttacking' }));
-    while (s.combat!.pendingDefenders[0] !== 0) s = act(s, { type: 'DoneBlocking' });
+    while (s.combat!.pendingDefenders.length) s = act(s, { type: 'DoneBlocking' });
     s = act(s, find(s, (a) => a.type === 'Ninjutsu' && a.id === ninja && a.attacker === scout));
-    expect(s.combat!.attackers).toMatchObject([{ id: ninja, target: 1, pw }]);
+    // The attacker returned as a cost; the ability uses the stack.
+    expect(s.players[0]!.hand).toEqual([ninja, scout]);
+    s = act(s, { type: 'PassPriority' });
+    if (s.stack.length) s = resolveAll(s);
+    expect(s.players[0]!.battlefield).toContain(ninja);
     s = finish(s);
     expect(s.objects[pw]!.loyalty).toBe(7);
     expect(s.players[1]!.life).toBe(40);
@@ -56,10 +60,11 @@ describe('attacks on planeswalkers that change', () => {
       sign = give(g, 0, card('Misleading Signpost'), 'hand');
       giveLands(g, 0, ['U', 'U', 'U']);
     });
+    s = act(s, { type: 'DoneAttacking' });
     s = resolveAll(act(s, find(s, (a) => a.type === 'Cast' && a.id === sign)));
     expect(s.combat!.attackers[0]!.target).toBe(2);
     expect(s.combat!.attackers[0]!.pw).toBeUndefined();
-    s = finish(act(s, { type: 'DoneAttacking' }));
+    s = finish(s);
     expect(s.players[2]!.life).toBe(9);
     expect(s.objects[pw]!.loyalty).toBe(10);
   });

@@ -1,4 +1,4 @@
-import { creatureStats, isCreature, namedCounters, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
+import { creatureStats, isCreature, namedCounters, type CardDef, type Effect, type FreeCast, type GameObject, type GameState, type PendingUpTo, type UpToGoal } from '../engine';
 import { abilityText, costText } from './describe';
 
 export type Stack = { o: GameObject; n: number; ids: number[] };
@@ -129,6 +129,7 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   tokenModel: 'You may choose a token you control. Each other token you control becomes a copy of it.',
   castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
   plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
+  auraHost: 'This Aura enters the battlefield without being cast: choose what it enchants.',
   handBottom: 'Choose a card from your hand to put on the bottom of your library.',
   urPick: 'You may cast one of the cards this player milled without paying its mana cost.',
   fofSplit: 'Choose the cards of the first pile. The others are the second pile. The caster puts one pile into their hand and the other into their graveyard.',
@@ -203,9 +204,16 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };
     case 'jacePay': return { text: "Pay {2}? If you don't, your creatures can't attack that player's Jaces this turn.", yes: 'Pay {2}', no: "Don't pay" };
+    case 'commandZone': return { text: `Put your commander into the command zone? Otherwise it stays in ${ask.zone === 'exile' ? 'exile' : `your ${ask.zone ?? 'graveyard'}`}.`, yes: 'Command zone', no: 'Leave it there' };
     case 'payTrigger': return { text: 'Pay the cost of this ability? It does nothing if you don\'t.', yes: 'Pay', no: "Don't pay" };
     default: return { text: 'Do it?', yes: 'Yes', no: 'No' };
   }
+}
+
+/** A seat's commanders: two for a deck with partners. */
+export function commandersOf(commanders: (CardDef | CardDef[] | undefined)[] | undefined, seat: number): CardDef[] {
+  const c = commanders?.[seat];
+  return c ? (Array.isArray(c) ? c : [c]) : [];
 }
 
 /** The question a 'name' ask puts, by its goal. */
@@ -231,9 +239,34 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'counterKind': return 'Choose the kind of counter to remove.';
     case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';
+    case 'triggerOrder': return 'These abilities of yours triggered at the same time. Choose the order in which they resolve.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
+}
+
+/** What a copy choice does, with the card's own exceptions: everything else is copied, the name and "legendary" too. */
+export function copyPrompt(ask: Pick<PendingUpTo, 'sourceName' | 'copyMods' | 'keepName' | 'copyTemp'>): string {
+  const m = ask.copyMods;
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const but = [
+    (m?.name || ask.keepName) && 'it keeps its own name',
+    m?.legendary && 'it is legendary',
+    m?.nonLegendary && "it isn't legendary",
+    m?.addTypes?.length && `it is also a ${m.addTypes.join(' ')}`,
+    (m?.addKeywords?.length || ask.keepName) && `it has ${list(ask.keepName ? ['vigilance', 'this ability'] : m!.addKeywords!)}`,
+    m?.plusCounter && 'it gets an extra +1/+1 or loyalty counter',
+    m?.dynamicPT?.of === 'namedLands' && 'its power and toughness are the number of differently named lands you control',
+  ].filter((x): x is string => !!x);
+  return `${ask.sourceName} can become a copy of the one you choose${ask.copyTemp ? ' until end of turn' : ''}.${m?.name || ask.keepName ? '' : ' It copies the name too.'}${but.length ? ` But ${list(but)}.` : ''}`;
+}
+
+/** What tells two permanents with one name apart: the card, a token, or something that became a copy. */
+export function origin(c: GameObject): string {
+  const theirs = c.realOwner !== undefined && c.realOwner !== c.owner;
+  if (c.isCommander) return theirs ? "another player's commander" : 'your commander';
+  if (c.baseDef && c.def.id !== 'manifest' && !c.mutated && c.baseDef.id !== c.def.id) return `${c.baseDef.name} as a copy${c.mirror ? ' until end of turn' : ''}`;
+  return c.isToken ? 'token' : theirs ? "another player's card" : 'the card';
 }
 
 export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal; n?: number }): string {
@@ -248,7 +281,7 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'reselect': return 'Choose up to two attacking creatures. Then choose what each one attacks instead.';
     case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
     case 'search': return 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
-    case 'legend': return 'Legend rule: you control two legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
+    case 'legend': return 'Legend rule: you control two or more legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [
       `Put the chosen cards from your ${ask.zone ?? 'hand'} onto the battlefield${ask.tapped ? ' tapped' : ''}.`,

@@ -14,7 +14,7 @@ const ARTIFACT = { artifact: true } as const;
 const golem = (keyword: 'flying' | 'vigilance' | 'trample'): Effect => ({ k: 'token', n: 1, power: 3, toughness: 3, name: 'Golem', artifact: true, colors: [], keywords: [keyword] });
 const SPIRIT32: Effect = { k: 'token', n: 1, power: 3, toughness: 2, name: 'Spirit', colors: ['R', 'W'] };
 /** A permanent card (lands too) with mana value `maxMv` or less; an Aura would have nothing to enchant. */
-const permanentCard = (maxMv: number): CardFilter => ({ maxMv, notSubtype: 'Aura', typeAny: ['land', 'creature', 'artifact', 'enchantment', 'planeswalker'] });
+const permanentCard = (maxMv: number): CardFilter => ({ maxMv, typeAny: ['land', 'creature', 'artifact', 'enchantment', 'planeswalker'] });
 /** Guardian Scalelord's attack trigger, which backup also gives to another creature. */
 const SCALELORD: Trigger = { on: 'attacks', mvUpToPower: true, target: 'graveyardPermanent', effects: [{ k: 'reanimate' }] };
 const cost = (generic: number, colors: Partial<Record<Color, number>> = {}): Cost => ({ generic, ...colors });
