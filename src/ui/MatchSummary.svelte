@@ -2,7 +2,7 @@
   import { commandersOf } from './table';
   import { onMount } from 'svelte';
   import CommanderArt from './CommanderArt.svelte';
-  import { HUMAN, type Session } from './session';
+  import { type Session } from './session';
 
   let { session, names, decks, showImages, motion, onBoard, onShare, onRematch, onExit }: {
     session: Session;
@@ -18,8 +18,11 @@
 
   const game = $derived(session.state);
   const winner = $derived(game.winner);
-  const seat = $derived(winner ?? HUMAN);
-  const victory = $derived(winner === HUMAN);
+  const seat = $derived(winner ?? session.me);
+  const victory = $derived(winner === session.me);
+  const last = $derived(session.actions.at(-1));
+  const conceded = $derived(last?.type === 'Concede' ? last.seat : null);
+  const friend = $derived(!!session.game.friend);
   let dialog: HTMLDialogElement;
   let message = $state('');
   onMount(() => dialog.showModal());
@@ -36,6 +39,7 @@
       <h2 class="display">{game.status === 'draw' ? 'Draw' : victory ? 'Victory' : 'Defeat'}</h2>
       {#if game.status !== 'draw'}
         <strong>{victory ? 'You won' : `${names[seat]} won`} with {decks[seat]}</strong>
+        {#if conceded !== null}<span class="small" data-testid="conceded">{conceded === session.me ? 'You conceded' : `${names[conceded]} conceded`}</span>{/if}
       {/if}
     </div>
   </header>
@@ -55,7 +59,7 @@
     <p class="small dim">Spells cast, lands played and abilities activated.</p>
     <button class="primary gilded display" onclick={onRematch}>Play again</button>
     <div class="row">
-      <button class="grow" onclick={onExit}>Change decks</button>
+      <button class="grow" onclick={onExit}>{friend ? 'Leave' : 'Change decks'}</button>
       <button class="grow" onclick={async () => (message = (await onShare()) ? 'Replay link copied.' : 'Could not copy the replay link.')}>Replay link</button>
     </div>
     {#if message}<p role="status">{message}</p>{/if}

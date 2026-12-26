@@ -5,7 +5,7 @@ One file for each Magic format: decks, life, play rules and banned cards. Checke
 - **Official formats:** all 26 on [Wizards' formats page](https://magic.wizards.com/en/formats) are here, with the banned lists of 30 November 2026.
 - **Community formats:** their own sites could not be opened, so those rules come from search summaries and Scryfall. Check the format's site before an event.
 - **Rule numbers** such as 903.7 point to the [Comprehensive Rules, 6 November 2026](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.txt).
-- **What this app plays:** four-player [Commander](commander.md), and [Commander 1v1](commander-1v1.md) against a bot since v0.97.0. [MECHANICS.md](../MECHANICS.md) and [rules-gaps.md](../rules-gaps.md) describe how.
+- **What this app plays:** four-player [Commander](commander.md), and [Commander 1v1](commander-1v1.md) against a bot (since v0.97.0) or a friend (since v0.99.0). [MECHANICS.md](../MECHANICS.md) and [rules-gaps.md](../rules-gaps.md) describe how.
 
 Banned lists change several times a year. The next official announcement is due in early 2027.
 

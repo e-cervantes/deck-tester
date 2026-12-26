@@ -461,6 +461,8 @@ What each land does beyond tapping for mana, grouped by ability. Rules notes for
 
 ## 5. Choices the engine asks the player
 
+**Conceding** (104.3a) is not a choice the engine asks for: `Concede` can come at any time in a game with two players left, whoever decides, and `legalActions` does not list it (`canConcede`). The menu offers it.
+
 When one of these queues holds an entry for the human, the game waits. The footer must show the prompt, and the sheet (or the hand, for discards) must offer every listed action. A sheet the player closed must be reopenable from the footer's "Choose" button.
 
 | Queue (`GameState`) | Actions | What the player sees | Notes |

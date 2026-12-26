@@ -1,6 +1,6 @@
 # Commander 1v1
 
-Wizards' two-player Commander. It is not the same as [Duel Commander](duel-commander.md), which has its own rules and ban list. This app plays it against a bot: see [multiplayer.md](../multiplayer.md).
+Wizards' two-player Commander. It is not the same as [Duel Commander](duel-commander.md), which has its own rules and ban list. This app plays it against a bot or a friend: see [multiplayer.md](../multiplayer.md).
 
 ## Rules
 

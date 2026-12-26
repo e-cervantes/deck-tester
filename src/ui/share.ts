@@ -13,6 +13,15 @@ export interface SharedGame {
   custom?: DeckEntry[];
   /** Free text from "Report a bug". */
   note?: string;
+  /** A game against a friend on another phone. Its decks come along, as the other phone may not have them. */
+  friend?: {
+    /** Names this game, so that two phones know they mean the same one. */
+    id: string;
+    /** This phone's seat. */
+    seat: 0 | 1;
+    names: [string, string];
+    decks: [DeckEntry, DeckEntry];
+  };
   /** The human chooses Keep or Mulligan for the opening hand (games before this option replay without it). */
   mulligan?: true;
 }

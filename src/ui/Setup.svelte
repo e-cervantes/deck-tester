@@ -23,15 +23,17 @@
     notice?: string;
     resume?: Resumable | null;
     onStart: (g: SharedGame) => void;
+    /** Play a friend: host or join, with this deck and name. */
+    onFriend: (hosting: boolean, deckId: string, name: string) => void;
     onLibrary: (l: Library) => void;
   }
-  let { lib, notice = '', resume = null, onStart, onLibrary }: Props = $props();
+  let { lib, notice = '', resume = null, onStart, onFriend, onLibrary }: Props = $props();
 
   const SAVED = 'deck-tester:setup';
   const SPEED = 'deck-tester:speed';
   const saved = (() => {
     try {
-      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 | 3; players?: 2 | 4 };
+      return JSON.parse(localStorage.getItem(SAVED) ?? '{}') as { slots?: string[]; level?: 1 | 2 | 3; players?: 2 | 4; versus?: 'bot' | 'friend' };
     } catch {
       return {};
     }
@@ -52,8 +54,11 @@
   let slots = $state<string[]>(saved.slots?.length === 4 && saved.slots.every(open) ? saved.slots : defaultSlots());
   let level = $state<1 | 2 | 3>(saved.level ?? 2);
   let players = $state<2 | 4>(saved.players === 2 ? 2 : 4);
+  let versus = $state<'bot' | 'friend'>(saved.versus === 'friend' ? 'friend' : 'bot');
+  const friendly = $derived(players === 2 && versus === 'friend');
+  let name = $state(localStorage.getItem('deck-tester:name') ?? '');
   /** The decks that play. The other bots keep theirs for the next game with four players. */
-  const seats = $derived(slots.slice(0, players));
+  const seats = $derived(slots.slice(0, friendly ? 1 : players));
   let speed = $state<string>(localStorage.getItem(SPEED) || 'normal');
   /** Seat whose deck is being picked, or null when the picker is closed. */
   let picking = $state<number | null>(null);
@@ -69,7 +74,7 @@
   const portrait = (d: DeckEntry | undefined) => lib.cards[d?.commanders[0] ?? '']?.scryfallId;
 
   function persist() {
-    localStorage.setItem(SAVED, JSON.stringify({ slots, level, players }));
+    localStorage.setItem(SAVED, JSON.stringify({ slots, level, players, versus }));
   }
 
   function pick(id: string) {
@@ -92,6 +97,14 @@
     persist();
     const custom = seats.map(deckById).filter((d): d is DeckEntry => !!d && d.id.startsWith('custom-'));
     onStart({ v: 1, seed: Math.floor(Math.random() * 2 ** 31), decks: [...seats], level, actions: [], custom, mulligan: true });
+  }
+
+  function meet(hosting: boolean) {
+    if (!open(slots[0] as string)) return;
+    persist();
+    const called = name.trim().slice(0, 16);
+    localStorage.setItem('deck-tester:name', called);
+    onFriend(hosting, slots[0] as string, called || (hosting ? 'Host' : 'Guest'));
   }
 
   function setSpeed(s: string) {
@@ -168,7 +181,7 @@
     <button class="ghost icon" onclick={() => (menu = true)} aria-label="Open menu" data-testid="menu-button">☰</button>
     <div class="grow">
       <h1 class="display">Deck Tester</h1>
-      <p class="dim small">{players === 2 ? 'Commander 1v1 vs 1 bot' : 'Commander pod vs 3 bots'}. Works offline.</p>
+      <p class="dim small">{friendly ? 'Commander 1v1 vs a friend' : players === 2 ? 'Commander 1v1 vs 1 bot' : 'Commander pod vs 3 bots'}. Works offline.</p>
     </div>
   </header>
   {#if notice}<p class="chip good">{notice}</p>{/if}
@@ -189,6 +202,12 @@
     <button class="grow" class:primary={players === 4} role="radio" aria-checked={players === 4} onclick={() => ((players = 4), persist())}>4 players</button>
     <button class="grow" class:primary={players === 2} role="radio" aria-checked={players === 2} onclick={() => ((players = 2), persist())}>1v1</button>
   </div>
+  {#if players === 2}
+    <div class="row seg mode" role="radiogroup" aria-label="Play against">
+      <button class="grow" class:primary={versus === 'bot'} role="radio" aria-checked={versus === 'bot'} onclick={() => ((versus = 'bot'), persist())}>Bot</button>
+      <button class="grow" class:primary={versus === 'friend'} role="radio" aria-checked={versus === 'friend'} onclick={() => ((versus = 'friend'), persist())}>Friend</button>
+    </div>
+  {/if}
 
   <button class="card mydeck" onclick={() => (picking = 0)} data-testid="my-deck" aria-label={`Your deck: ${shortName(mine)}. Tap to change.`}>
     <CommanderArt id={portrait(mine)} identity={mine?.identity ?? []} />
@@ -204,6 +223,16 @@
     </span>
   </button>
 
+  {#if friendly}
+    <section class="card friend" aria-label="Friend" data-testid="friend-setup">
+      <label class="row">Your name <input class="grow" maxlength="16" bind:value={name} placeholder="Shown to your friend" autocomplete="off" /></label>
+      <div class="row">
+        <button class="primary gilded display grow" disabled={!open(slots[0] as string)} onclick={() => meet(true)}>Host</button>
+        <button class="primary gilded display grow" disabled={!open(slots[0] as string)} onclick={() => meet(false)}>Join</button>
+      </div>
+      <p class="small dim">Sit together on the same Wi-Fi, or join one phone's hotspot. One of you taps Host and the other Join, and you scan each other's code. No internet needed. Each phone holds the whole game, so play with people you trust.</p>
+    </section>
+  {:else}
   <section class="card opps" aria-label={players === 2 ? 'Opponent' : 'Opponents'}>
     <div class="row">
       <span class="label grow">{players === 2 ? 'Opponent' : 'Opponents'}</span>
@@ -227,14 +256,15 @@
       <button class="grow" class:primary={level === 3} role="radio" aria-checked={level === 3} onclick={() => ((level = 3), persist())}>Expert bot{players === 2 ? '' : 's'}</button>
     </div>
   </section>
+  {/if}
 
   <footer class="small dim">
     <span data-testid="version">v{__APP_VERSION__}</span> · Unofficial Fan Content · not endorsed by Wizards · <button class="linkish" onclick={() => ((menu = true), (about = true))}>About</button>
   </footer>
 
-  <div class="startbar">
+  {#if !friendly}<div class="startbar">
     <button class="primary gilded display startbtn" onclick={start} disabled={seats.some((id) => !open(id))}>Start game</button>
-  </div>
+  </div>{/if}
 </main>
 
 {#if picking !== null}
@@ -252,7 +282,7 @@
   <div class="sect">Settings</div>
   <TableSettings />
   <button class="item" disabled={busy} onclick={downloadImages}>⬇ Download card images</button>
-  <div class="small dim sub">Saves the images of {players === 2 ? 'both' : 'all four'} chosen decks for offline play.</div>
+  <div class="small dim sub">Saves the images of {friendly ? 'your deck' : players === 2 ? 'both chosen decks' : 'all four chosen decks'} for offline play.</div>
   <div class="sub">
     <div class="small dim">Game speed</div>
     <div class="row seg">
@@ -299,6 +329,10 @@
   .chips { gap: 8px; flex-wrap: wrap; margin-top: 5px; }
   .change, .seatno { position: absolute; top: 8px; background: #070915cf; border: 1px solid #ffffff30; border-radius: 6px; padding: 4px 7px; }
   .change { right: 8px; color: #ffe0a3; font-size: 12px; }
+  .friend { display: flex; flex-direction: column; gap: 12px; }
+  .friend p { margin: 0; }
+  .friend button { min-height: 54px; font-size: 17px; }
+  .friend input { min-width: 0; }
   .opps { display: flex; flex-direction: column; gap: 8px; padding: 0; border: none; background: transparent; }
   .pod { display: grid; grid-template-columns: repeat(var(--opps),minmax(0,1fr)); gap: 7px; }
   .opp { display: flex; align-items: end; min-height: clamp(120px, 19svh, 165px); }

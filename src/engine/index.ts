@@ -5,6 +5,7 @@ export {
   budgetFits, convokeFits, copyClash, delveFits, lethalDamage, suggestDivision,
   createGame,
   mulliganCost,
+  canConcede,
   legalActions,
   applyAction,
   findPayment,

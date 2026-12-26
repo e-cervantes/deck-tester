@@ -3500,6 +3500,8 @@ export type Action =
   | { type: 'Foretell'; id: number }
   /** After blocks: return the unblocked `attacker` to hand and put card `id` from hand onto the battlefield attacking. */
   | { type: 'Ninjutsu'; id: number; attacker: number }
+  /** Leave the game (104.3a), at any time and whoever decides. With two players left it ends the game. Not listed by legalActions. */
+  | { type: 'Concede'; seat: number }
   /** Opening hand: keep it. */
   | { type: 'Keep' }
   /** Opening hand: shuffle it away and draw a new one (the first is free with more than two players, then one card goes back per extra mulligan). */

@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { Combat } from '../engine';
-  import { HUMAN } from './session';
 
-  let { combat, opponent, animate, fast }: {
-    combat: Combat; opponent: number; animate: boolean; fast: boolean;
+  let { combat, me, opponent, animate, fast }: {
+    combat: Combat; me: number; opponent: number; animate: boolean; fast: boolean;
   } = $props();
 
   type Link = { key: string; block: boolean; path: string; x: number; y: number };
@@ -50,7 +49,7 @@
         if (blocker) connect(`b-${b.blocker}-${attack.id}`, blocker, attacker, true);
       }
       if (!animate || blocks.length || combat.blocked.includes(attack.id)) continue;
-      const target = attack.target === HUMAN ? '.me-avatar' : `[data-testid="opp-${attack.target}"] .avatar`;
+      const target = attack.target === me ? '.me-avatar' : `[data-testid="opp-${attack.target}"] .avatar`;
       const defender = attack.pw === undefined
         ? layer.parentElement?.querySelector(target)?.getBoundingClientRect()
         : card(attack.pw);
