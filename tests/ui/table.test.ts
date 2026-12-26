@@ -59,6 +59,9 @@ describe('mobile choice instructions', () => {
     const wheel = mayPrompt({ goal: 'wheel', n: 5, damage: 5 });
     expect(wheel.text).toContain('draw 5');
     expect(wheel.text).toContain('5 damage');
+    // Suture Priest: "you may have that player lose 1 life" names the player, as an opponent's creature set it off.
+    const priest = { item: { target: { t: 'player', id: 1 }, ability: { effects: [{ k: 'lose', n: 1, who: 'target', may: true }] } }, next: 0 } as never;
+    expect(mayPrompt({ goal: 'mayDo', n: 0, resume: priest }, ['You', 'Bot 1'])).toEqual({ text: 'Make Bot 1 lose 1 life?', yes: 'Bot 1 loses 1 life', no: "Don't" });
     expect(mayPrompt({ goal: 'replicate', n: 0 }).yes).toBe('Pay and copy');
     expect(mayPrompt({ goal: 'calamity', n: 9 })).toMatchObject({ yes: 'Exile another', no: 'Stop and cast' });
     expect(mayPrompt({ goal: 'calamity', n: 14 }).no).toBe('Stop');

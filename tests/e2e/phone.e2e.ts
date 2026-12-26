@@ -1491,6 +1491,19 @@ describe('phone portrait UI', () => {
       await g.done();
     });
 
+    it("says whose ability asks and who loses life when an opponent's creature sets off Suture Priest (603.5)", async () => {
+      // Hatsune Miku in all four seats: Bot 1's creature entered on Bot 1's turn, and our Suture Priest asks us.
+      const g = await openSave(effectSave(3214, 215, 'HatsuneMiku_SLD'));
+      await g.page.getByTestId('may-prompt').waitFor();
+      const source = await g.page.getByTestId('may-source').innerText();
+      expect(source).toContain('Your Suture Priest');
+      expect(source).toContain('you may have that player lose 1 life');
+      expect(await g.page.getByTestId('may-prompt').innerText()).toBe('Make Bot 1 lose 1 life?');
+      await g.page.getByRole('button', { name: 'Bot 1 loses 1 life' }).tap();
+      await g.did({ type: 'UpToChoice', x: 1 });
+      await g.done();
+    });
+
     it("sets Pavel Chekov's draws", async () => {
       const g = await openSave(effectSave(23, 315, 'LandingParty_TRC'));
       await g.sheet(/Pavel Chekov/).waitFor();

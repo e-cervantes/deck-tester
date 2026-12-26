@@ -174,7 +174,7 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   belanna: ['Reveal the top card of your library? If it is an artifact, you draw a card. Otherwise she gets two +1/+1 counters.', 'Reveal it'],
 };
 
-function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { text: string; yes: string; no: string } {
+function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>, names: readonly string[] = []): { text: string; yes: string; no: string } {
   const effects = ask.resume?.item.ability.effects ?? [];
   const e = effects[ask.resume?.next ?? 0];
   if (!e) return { text: 'Do it?', yes: 'Yes', no: 'No' };
@@ -184,6 +184,12 @@ function mayDoPrompt(ask: Partial<Pick<PendingUpTo, 'resume' | 'skipAll'>>): { t
     return { text: `Pay ${x} life to draw ${x} card${x === 1 ? '' : 's'}?`, yes: `Pay ${x} life`, no: "Don't pay" };
   }
   if (own) return { text: `${own[0]}${e.k === 'copySpell' && e.once ? ' You may do this once each turn.' : ''}`, yes: own[1], no: "Don't" };
+  // "You may have that player lose 1 life" (Suture Priest): say which player.
+  const target = ask.resume?.item.target;
+  if (e.k === 'lose' && e.who === 'target' && target?.t === 'player') {
+    const who = names[target.id] ?? 'that player';
+    return { text: `Make ${who} lose ${e.n} life?`, yes: `${who} loses ${e.n} life`, no: "Don't" };
+  }
   // The rest of the ability depends on it ("if you do"): say all of it.
   const said = abilityText({ effects: (ask.skipAll ? effects.slice(ask.resume?.next ?? 0) : [e]).map((x) => ({ ...x, may: undefined })) as Effect[] });
   return { text: `${said.charAt(0).toUpperCase()}${said.slice(1).replace(/\.$/, '')}?`, yes: 'Yes', no: "Don't" };
@@ -198,9 +204,9 @@ export function freeCastPrompt(free: FreeCast, name: string): { text: string; no
 }
 
 /** The question a yes/no ('may') ask puts, by its goal. */
-export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Partial<Pick<PendingUpTo, 'resume' | 'zone' | 'skipAll'>>): { text: string; yes: string; no: string } {
+export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Partial<Pick<PendingUpTo, 'resume' | 'zone' | 'skipAll'>>, names?: readonly string[]): { text: string; yes: string; no: string } {
   switch (ask.goal) {
-    case 'mayDo': return mayDoPrompt(ask);
+    case 'mayDo': return mayDoPrompt(ask, names);
     case 'toField': return { text: `Put the card onto the battlefield? Otherwise it goes to your hand.`, yes: 'Onto the battlefield', no: 'Into my hand' };
     case 'scholar': return { text: 'An opponent controls more lands than you. Put the Plains onto the battlefield tapped? Otherwise it goes to your hand.', yes: 'Onto the battlefield', no: 'Into my hand' };
     case 'wheel': return { text: `Discard your hand and draw ${ask.n} cards?${ask.damage ? ` If you do, you take ${ask.damage} damage (unless you cast it).` : ''}`, yes: 'Discard and draw', no: 'Keep my hand' };

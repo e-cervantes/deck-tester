@@ -683,7 +683,12 @@
 
   /** What a trigger or ability on the stack does: the card's own sentence when it can be matched, else the generated text. */
   function stackEffect(item: GameState['stack'][number]): string {
-    if (item.kind === 'spell') return '';
+    return item.kind === 'spell' ? '' : (printedSentence(item) ?? abilityText(item.ability));
+  }
+
+  /** The sentence printed on the card for this trigger or ability, when it can be matched. */
+  function printedSentence(item: GameState['stack'][number]): string | undefined {
+    if (item.kind === 'spell') return undefined;
     const def = gs.objects[item.source]?.def;
     const lines = (def?.text ?? '').split('\n').map((l) => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
     // Pending triggers rebuild the ability object, but share its effects list with the card.
@@ -696,7 +701,7 @@
       item.kind === 'trigger'
         ? (pickLine(def?.triggers, /^(?:[^—]{1,40} — )?(?:When|Whenever|At)\b/) ?? pickLine(def?.saga, /^[IV]+(?:, [IV]+)* —/))
         : pickLine(def?.activated, /^[^.]*?:\s/);
-    return own ?? abilityText(item.ability);
+    return own;
   }
 
   const optionsFor = (id: number) =>
@@ -1775,9 +1780,13 @@
     <button class="ghost" onclick={() => act({ type: 'UpToChoice' })} data-testid="endcombat-no">Keep fighting</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'may' && upToHidden !== upToKey(myUpTo)}
-  {@const q = mayPrompt(myUpTo)}
+  {@const q = mayPrompt(myUpTo, names)}
+  {@const asks = myUpTo.resume?.item}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="may-prompt">{q.text}</p>
+    {#if asks && asks.kind !== 'spell'}
+      <p class="dim small" data-testid="may-source">{asks.controller === HUMAN ? 'Your' : `${names[asks.controller]}'s`} {asks.sourceName}{printedSentence(asks) ? `: “${printedSentence(asks)}”` : ''}</p>
+    {/if}
+    <p data-testid="may-prompt">{q.text}</p>
     {#each mayCards(gs, myUpTo) as id (id)}
       <div class="holdrow" data-testid="may-card">
         <CardTile def={obj(id).def} size="sm" {showImages} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />

@@ -922,7 +922,13 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Bots** score spells with {X} by what X buys, use Channel only at high life, and counter with Decisive Denial, Quandrix Charm and Quandrix Command.
 - Tests: `tests/engine/quandrixunlimited.test.ts` (50), and 32 cases in `tests/e2e/choice-cases.ts` with two more phone tests (Channel and paying for Quandrix Charm). Older phone cases whose games changed moved to new seeds.
 
-## Round 73 – Commander 2021: Prismari Performance (v0.90.0)
+## Round 73 – Clearer yes/no questions (v0.89.0)
+
+- A player thought they were choosing for a bot: their own Suture Priest had triggered on Bot 1's Kinetic Ooze, and the sheet only said "Target loses 1?". It now says "Your Suture Priest", quotes the card's sentence, asks "Make Bot 1 lose 1 life?" and labels the button with the result. The rules part was right: the ability's controller chooses as it resolves (603.5).
+- Every yes/no sheet of a trigger or ability names its card's controller and quotes the card.
+- Tests: one phone test in `tests/e2e/phone.e2e.ts` and one in `tests/ui/table.test.ts`.
+
+## Round 74 – Commander 2021: Prismari Performance (v0.90.0)
 
 - **Prismari Performance** (Commander 2021, Strixhaven) is the 27th deck at 100%. Its commander is Zaffai, Thunder Conductor. 32 of its 81 different cards were missing. They are compiled in `src/data/prismari.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
 - **New mechanics:**

@@ -586,6 +586,8 @@ The sheet must say what happens to the chosen cards. Candidates can be on any ba
 | `Discard` with `encore` | Fiery Encore: the card to discard; a nonland card puts a damage trigger on the stack, which asks for its target |
 | `Activate` with `x` | Mage-Ring Network: how many storage counters to remove, one button for each number |
 
+**Whose question it is** (v0.89.0): every yes/no sheet of a trigger or ability says whose card asks ("Your Suture Priest") and quotes the card's sentence. A question about a player's life names that player. Your own triggers also ask during opponents' turns (603.5).
+
 **Channel** (`ChannelMana`, Yavimaya Bloomsage): until end of turn you may pay 1 life for {C} at any time, also while you have no other action. The mana sheet (tap your mana meter) has "Pay 1 life" and "Pay 5 life". It is listed by `manaActions`, not by `legalActions`.
 
 ## 6. Combat
