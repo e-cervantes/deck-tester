@@ -1482,7 +1482,7 @@ describe('phone portrait UI', () => {
     });
 
     it('asks before Ruin Grinder discards the hand', async () => {
-      const g = await openSave(effectSave(3, 640, 'RevivalTranceFinalFantasyVi_FIC'));
+      const g = await openSave(effectSave(38, 301, 'RevivalTranceFinalFantasyVi_FIC'));
       await g.page.getByTestId('may-prompt').waitFor();
       expect(await g.page.getByTestId('may-prompt').innerText()).toContain('Discard your hand and draw 7 cards');
       await g.page.getByTestId('may-yes').tap();

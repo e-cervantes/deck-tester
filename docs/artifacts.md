@@ -2,21 +2,21 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 251 artifacts of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Artifact creatures, Equipment, Vehicles, Spacecraft and artifact lands are included. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 261 artifacts of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Artifact creatures, Equipment, Vehicles, Spacecraft and artifact lands are included. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 251 |
-| Unique mechanics | 246 |
+| Cards | 261 |
+| Unique mechanics | 262 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 74 |
-| … with a seeded phone test | 74 |
+| Mechanics with a player choice | 76 |
+| … with a seeded phone test | 76 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 81 |
-| Cards reached by the soaks | 94 |
+| Cards in a seeded phone test | 88 |
+| Cards reached by the soaks | 98 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.85.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.86.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 41, 53, 56, 59, 60, 65, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -34,7 +34,7 @@ None.
 
 "Your choice" is — when the mechanic is automatic. **Picked for you** points to section 1. "Phone test" names the test that checks the mechanic, sometimes on a card of another type.
 
-### Casting, costs and card rules (51)
+### Casting, costs and card rules (55)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -43,6 +43,7 @@ None.
 | `anthems` | Extra static effects beyond `anthem` (a card with two lord lines). | — | Brudiclad, Telchor Engineer; Door of Destinies; Graaz, Unstoppable Juggernaut; Heraldic Banner | — | 2 of 4 cards |
 | `archive` | Alhammarret's Archive: life gain is doubled and draws (except the first in your draw step) are doubled. | — | Alhammarret's Archive | — | — |
 | `artifactCreatureMana` | Artifact creatures you control have "{T}: Add {C}" for artifact spells and abilities (Ambulatory Reactor). | — | Ambulatory Reactor | — | 1 of 1 cards |
+| `artifactManaCounters` | Your creatures enter with a +1/+1 counter for each mana from an artifact spent to cast them (Coin of Mastery). | — | Coin of Mastery | — | 1 of 1 cards |
 | `blockShrink` | Artifact creatures you control: whenever a creature blocks one, the blocker gets -1/-1 until end of turn (Extraction Integrant). | — | Extraction Integrant | — | — |
 | `cantBlock` | Cannot block. | — | Razorlash Transmogrant | — | — |
 | `cantLose` | You can't lose the game and your opponents can't win. | — | Darksteel Angel | — | — |
@@ -53,14 +54,16 @@ None.
 | `copyOf` | Limits and changes for entering as a copy (Deceptive Frostkite: your creatures with power 4+, a Dragon with flying too). | — | Cursed Mirror; Sculpting Steel | — | 2 of 2 cards |
 | `counterExile` | Exiled (and its controller gains life) once it has this many named counters (`GameObject.charge`). | — | Mazemind Tome | — | 1 of 1 cards |
 | `creatureIfGy` | It is a creature only while its controller has at least this many cards in the graveyard (The Warring Triad). | — | The Warring Triad | — | 1 of 1 cards |
+| `drawDouble` | Triggers of your permanents caused by a player drawing trigger an additional time (Krang). | — | Krang, the All-Powerful | — | — |
 | `dynamicPower` | Power equal to a count (toughness is printed). | — | Bronze Guardian; Dragon Man, Reformed Robot | — | 1 of 2 cards |
 | `dynamicPT` | Power and toughness equal to a count (characteristic-defining ability). | — | Darksteel Juggernaut; Master of Etherium; Psychosis Crawler | — | — |
 | `enterAsCopy` | It may enter as a copy of any creature on the battlefield (Altered Ego). | up-to choice (copy): what to copy, or nothing | Cursed Mirror; Sculpting Steel | Altered Ego (copy), Chameleon, Master of Disguise (copy), Colossal Clone Master (copy), Cursed Mirror (copy), Deceptive Frostkite (copy), Spark Double (copy), Sculpting Steel (copy) | 2 of 2 cards |
 | `enterBonus` | Matching creatures you control enter with additional +1/+1 counters (n each, or n per matching creature already there). | — | Dragonstorm Globe; Metallic Mimic | — | — |
 | `entersCharge` | Enters with this many charge counters (Reconnaissance Partition); 'x': X of them (Astral Cornucopia). | — | Astral Cornucopia; Everflowing Chalice; Reconnaissance Partition; Tome of Legends | — | 1 of 4 cards |
 | `entersTapped` | Enters tapped. | — | Charcoal Diamond; Command Chair; Fire Diamond; Marble Diamond; Nevinyrral's Disk | — | 2 of 5 cards |
+| `entersWith` | Enters with this many counters. | — | Big Mother Mouser | named counters | — |
 | `flashFor` | You may cast spells that match as though they had flash. | — | Shimmer Myr | — | — |
-| `grants` | What an Aura or Equipment gives the creature it is attached to. | — | Adaptive Omnitool; Astrologian's Planisphere; Basilisk Collar; Battlemage's Bracers; Behemoth Sledge (+30) | — | 12 of 35 cards |
+| `grants` | What an Aura or Equipment gives the creature it is attached to. | — | Adaptive Omnitool; Astrologian's Planisphere; Basilisk Collar; Battlemage's Bracers; Behemoth Sledge (+31) | — | 12 of 36 cards |
 | `gyDiscard` | Castable from your graveyard by discarding a card as well (Dragon Man). | discard choice | Dragon Man, Reformed Robot | Dragon Man, Reformed Robot (gyDiscard) | 1 of 1 cards |
 | `holdsExile` | Exiles permanents until it leaves the battlefield (Grasp of Fate). | — | Malfunctioning Holodeck; White Auracite | — | — |
 | `howling` | Howling Mine: while untapped, each player draws an extra card in their draw step. | — | Howling Mine | — | — |
@@ -70,38 +73,39 @@ None.
 | `jewel` | Whenever one or more creatures attack you unblocked, their controller draws three and gains control of it (Coveted Jewel). | — | Coveted Jewel | — | 1 of 1 cards |
 | `landsFromGy` | Its controller may play lands from their graveyard (Conduit of Worlds). | play it from the graveyard or not | Conduit of Worlds | Ancient Greenwarden (landsFromGy), Conduit of Worlds (landsFromGy) | — |
 | `lanternLands` | Chromatic Lantern: your lands tap for any colour. | — | Chromatic Lantern | — | 1 of 1 cards |
-| `mana` | Taps for mana (mana rocks). Paid automatically, or tapped by hand. | — | Ancient Den; Arcane Signet; Atarka Monument; Azorius Signet; Boros Locket (+50) | Study Hall (mana) | 30 of 55 cards |
+| `mana` | Taps for mana (mana rocks). Paid automatically, or tapped by hand. | — | Ancient Den; Arcane Signet; Atarka Monument; Azorius Signet; Boros Locket (+51) | Study Hall (mana) | 31 of 56 cards |
 | `noMaxHand` | You have no maximum hand size. | — | Thought Vessel | — | 1 of 1 cards |
 | `noMinusCounters` | Creatures you control can't have -1/-1 counters put on them (nothing here puts any). | — | Darksteel Angel | — | — |
+| `paidTimes` | Squad (702.157) and replicate (702.56): this may be paid any number of times as the spell is cast; the number is the Cast's X. | — | Roadkill Rodney | Roadkill Rodney (paidTimes), Endless Foot Assault (paidTimes), Super Combo (paidTimes) | 1 of 1 cards |
 | `preventFromOpp` | Prevent this much of the damage a source an opponent controls would deal to its controller (Heart-Shaped Herb). | — | Heart-Shaped Herb | — | 1 of 1 cards |
 | `reduce` | Cost reduction for spells you cast that match the filter (generic mana only). | — | Bontu's Monument; Etherium Sculptor; Foundry Inspector; Hazoret's Monument; Herald's Horn (+3) | — | 2 of 8 cards |
 | `reduceByArtifactMv` | Costs {X} less, X = the total mana value of noncreature artifacts you control (Metalwork Colossus). | — | Metalwork Colossus | — | 1 of 1 cards |
 | `selfReduce` | This spell costs {n} less for each thing counted. | — | Memory Guardian; Panther Robot; Spire Golem; Thought Monitor | — | 1 of 4 cards |
 | `silenceOpps` | While this Equipment is attached, your opponents can't cast spells during your turn. | — | Conqueror's Flail | — | — |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Adaptive Omnitool; Aether Spellbomb; Alibou, Ancient Witness; Angel of the Ruins; Assimilation Assessor (+84) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 33 of 89 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Adaptive Omnitool; Aether Spellbomb; Alibou, Ancient Witness; Angel of the Ruins; Arcade Cabinet (+89) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | 34 of 94 cards |
 | `topCast` | You may cast creature spells matching this from the top of your library; they gain haste (Thundermane Dragon). | cast it from the library or not | Summoning Materia | Augur of Autumn (topCast), Thundermane Dragon (topCast), Summoning Materia (topCast) | — |
 | `topCastAttached` | `topCast` works only while this Equipment is attached to a creature, and gives no haste. | — | Summoning Materia | — | — |
 | `unwinding` | Untap all artifacts you control during each other player's untap step (Unwinding Clock). | — | Unwinding Clock | — | — |
-| `vehicle` | Vehicle: a creature only while crewed. | crew set (see `crew`) | Avengers Quinjet; Cultivator's Caravan; Damocles Base, Sword of Kang; N'Yami-Class Mother Ship; Royal Talon Fighter Jet (+5) | — | 2 of 10 cards |
+| `vehicle` | Vehicle: a creature only while crewed. | crew set (see `crew`) | Avengers Quinjet; Cultivator's Caravan; Damocles Base, Sword of Kang; Mole Module; N'Yami-Class Mother Ship (+6) | — | 3 of 11 cards |
 | `ward` | Ward {n}: opposing spells and abilities that target this need n extra generic mana. | — | Bronze Guardian; Kappa Cannoneer; Malfunctioning Holodeck | — | — |
 | `wardArtifactCreatures` | One, Borg Evolved: artifact creatures you control (this one included) have ward {n}. | — | One, Borg Evolved | — | — |
 | `wardOthers` | Other artifacts you control have ward {n}. | — | Bronze Guardian | — | — |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Astral Cornucopia; Blitzball Stadium; Everflowing Chalice; Royal Talon Fighter Jet; Walking Ballista | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 1 of 5 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Astral Cornucopia; Blitzball Stadium; Everflowing Chalice; Roadkill Rodney; Royal Talon Fighter Jet (+1) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost) | 2 of 6 cards |
 | `xCounters` | Permanent enters with X +1/+1 counters. | — | Royal Talon Fighter Jet; Walking Ballista | — | — |
 | `xTimes` | {X}{X}: X is paid this many times (Walking Ballista). | — | Astral Cornucopia; Everflowing Chalice; Walking Ballista | — | — |
 
-### Effects (131)
+### Effects (141)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `addPoolAny` | add 1 mana of any color. Add one mana of the colour you need most. | colour on the ability | Relic of Legends | Relic of Legends (addPoolAny) | 1 of 1 cards |
 | `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Atarka Monument | Restless Spire (animate), Restless Anchorage (animate) | 1 of 1 cards |
-| `animateSelf` | you may this becomes an artifact creature until end of turn. The source Vehicle becomes an artifact creature until end of turn. | — | The Fantasticar | The Fantasticar (mayDo) | — |
+| `animateSelf` | you may this becomes an artifact creature until end of turn. The source Vehicle becomes an artifact creature until end of turn. | — | The Fantasticar | The Fantasticar (mayDo) | 1 of 1 cards |
 | `assessorAssimilate` | you may assimilate a creature card exiled with this. You may assimilate a creature card exiled with the source. | up-to choice (assimilate) | Assimilation Assessor | Assimilation Assessor (assimilate) | — |
 | `assessorExile` | exile target opponent's graveyard. Exile the target opponent's graveyard (linked to the source). | target | Assimilation Assessor | Assimilation Assessor (assimilate) | — |
-| `attach` | attach to target creature. Attach the source (an Equipment) to the target creature. | creature to equip | Adaptive Omnitool; Astrologian's Planisphere; Basilisk Collar; Battlemage's Bracers; Behemoth Sledge (+35) | Hero's Heirloom Equip, Behemoth Sledge Equip | 14 of 40 cards |
+| `attach` | attach to target creature. Attach the source (an Equipment) to the target creature. | creature to equip | Adaptive Omnitool; Astrologian's Planisphere; Basilisk Collar; Battlemage's Bracers; Behemoth Sledge (+36) | Hero's Heirloom Equip, Behemoth Sledge Equip, Level Up (auraHost) | 14 of 41 cards |
 | `attachSubjectTo` | attach that Equipment to it. Attach the subject Equipment to the target creature (Hammer of Nazahn). | target | Hammer of Nazahn | — | — |
-| `attachToken` | create a 1/1 Soldier token and attach this to it. Create a creature token and attach the source Equipment to it (Midnight Angel Armor). | — | Midnight Angel Armor | — | 1 of 1 cards |
+| `attachToken` | create a 1/1 Ninja token and attach this to it. Create a creature token and attach the source Equipment to it (Midnight Angel Armor). | — | Foot Chopper; Midnight Angel Armor | — | 1 of 2 cards |
 | `attachToSubject` | you may attach this to that creature. Attach the source (an Equipment) to the creature that set off the trigger. | — | Hero's Blade | Hero's Blade (mayDo) | — |
 | `attackingToken` | create a tapped and attacking 4/3 Spacecraft Illusion, exiled at end of combat. A token that is tapped and attacking the source's defender; exiled at the next end step. | — | U.S.S. Stargazer, Here and There | — | 1 of 1 cards |
 | `blinkSelf` | exile this, then return it. Exile the source, then return it to the battlefield (Kimoyo Beads' Prime Bead). | — | Kimoyo Beads | — | 1 of 1 cards |
@@ -123,14 +127,14 @@ None.
 | `copyAbility` | copy that ability (you may choose new targets). Copy the activated ability on the stack that set off the trigger (Battlemage's Bracers). | up-to choice | Battlemage's Bracers | Battlemage's Bracers (payTrigger) | 1 of 1 cards |
 | `copyHost` | create a token copy of the equipped creature. A token copy of the creature this Equipment is attached to (Helm of the Host). | — | Helm of the Host | — | — |
 | `copySpell` | copy that spell (a copy of a permanent spell becomes a token). A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). | up-to choice | Starfleet Communicator | Cosmic Crucible (mayDo) | 1 of 1 cards |
-| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | target | Jurati, Cordial Queen | Good King Mog XII (tokenCopy), Dack Fayden, Helping Hand (legend), Replication Technique (copyToken), Rionya, Fire Dancer (copyToken), Venser, Fervent Forger (pickOne) | — |
-| `counters` | you may +1 counter | target | Iron Man, Armored Avenger; Kappa Cannoneer; Walking Ballista | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target) | 1 of 3 cards |
+| `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | target | Jurati, Cordial Queen | Good King Mog XII (tokenCopy), Dack Fayden, Helping Hand (legend), Replication Technique (copyToken), Rionya, Fire Dancer (copyToken), Venser, Fervent Forger (pickOne), Here Comes a New Hero! (copyToken), Tempestra, Dame of Games (copyToken) | — |
+| `counters` | you may +1 counter | target | Dimension X Pizzasaur; Everything Pizza; Iron Man, Armored Avenger; Kappa Cannoneer; Walking Ballista | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target), Michelangelo, the Heart (counters) | 1 of 5 cards |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Iron Monger, Sadistic Tycoon; Steel Overseer | — | 2 of 2 cards |
 | `countersHost` | put 1 +1/+1 counter on the equipped creature. Put +1/+1 counters on the creature the source is attached to. | — | Astrologian's Planisphere | — | — |
-| `countersSelf` | +1 counter on this. +1/+1 counters on the source, whatever the ability targets. | — | Jocasta, Automaton Avenger; Vision, Synthezoid Avenger | — | 1 of 2 cards |
+| `countersSelf` | +1 counter on this. +1/+1 counters on the source, whatever the ability targets. | — | Jocasta, Automaton Avenger; Krang, the All-Powerful; Vision, Synthezoid Avenger | — | 1 of 3 cards |
 | `countersSubject` | put 1 +1/+1 counter on that creature. Put +1/+1 counters on the trigger's subject. | — | Supplementation Node | — | 1 of 1 cards |
-| `crew` | becomes a creature until end of turn. A Vehicle becomes a creature until end of turn. | crew set | Avengers Quinjet; Cultivator's Caravan; Damocles Base, Sword of Kang; N'Yami-Class Mother Ship; Royal Talon Fighter Jet (+4) | The Falcon, Airship Restored (crew), The Blackjack (crew), Avengers Quinjet (crew) | 2 of 9 cards |
-| `damage` | deal 2 damage | target | Alibou, Ancient Witness; Bosh, Iron Golem; Locutus, the One Who Speaks; Skysovereign, Consul Flagship; Tri-Sentinel, Act of Vengeance (+1) | Lightning Bolt in an upkeep, Balefire Liege (damage) | 2 of 6 cards |
+| `crew` | becomes a creature until end of turn. A Vehicle becomes a creature until end of turn. | crew set | Avengers Quinjet; Cultivator's Caravan; Damocles Base, Sword of Kang; Mole Module; N'Yami-Class Mother Ship (+5) | The Falcon, Airship Restored (crew), The Blackjack (crew), Avengers Quinjet (crew) | 2 of 10 cards |
+| `damage` | deal 2 damage | target | Alibou, Ancient Witness; Bosh, Iron Golem; Everything Pizza; Exploding Barrel; Locutus, the One Who Speaks (+3) | Lightning Bolt in an upkeep, Balefire Liege (damage) | 3 of 8 cards |
 | `damageOtherOpps` | if its power is 0 or more, the same damage to each other opponent. The damage just dealt (X) is dealt to each other opponent too, if the source has this much power. | — | U.S.S. Prometheus, Prototype | — | — |
 | `destroy` | destroy | target | Dispeller's Capsule; Meteor Golem; The Spear of Bashenga; U.S.S. Defiant, Tough Little Ship; Unstable Obelisk | White Orchid Phantom (destroy) | 1 of 5 cards |
 | `destroyAll` | destroy all creatures with mana value 3 or less. Destroy every matching creature (a filterless wrath is `wrath`). | — | U.S.S. Enterprise-E, Sovereign | — | — |
@@ -139,10 +143,12 @@ None.
 | `destroyMvDamaged` | destroy permanents with mana value X. Destroy each nonland permanent with mana value X controlled by a player this source dealt combat damage to this turn. | — | Steel Hellkite | — | — |
 | `diamond` | add one mana of a colour for each charge counter here. Add one mana of any one colour for each charge counter on the source. | colour on the ability | Astral Cornucopia; Queen's Diamond | Astral Cornucopia (diamond) | — |
 | `digArtifact` | look at the top 6, take an artifact. Look at the top n cards, put one artifact into your hand and the rest on the bottom in random order. | up-to choice | Adaptive Omnitool | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take) | — |
-| `discard` | discard 2 | discard choice | Currency Converter; Mask of Memory | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | 2 of 2 cards |
+| `discard` | discard 2 | target; discard choice | Currency Converter; Everything Pizza; Mask of Memory | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | 2 of 3 cards |
 | `discover` | Discover N: exile cards until a nonland card of mana value N or less; cast it free or put it into your hand. | up-to choice | Data, Exploring Humanity | Data, Exploring Humanity (freeCast), Breaching Dragonstorm (freeCast) | — |
+| `doubleOn` | double each kind of counter on it. Double each kind of counter on the target. | target | Arcade Cabinet | Arcade Cabinet (doubleOn) | — |
+| `doublePlus` | double the +1/+1 counters on the enchanted creature; draw a card if its power is 10 or more. Double the number of +1/+1 counters on the source, or on the creature it is attached to; then that creature's controller draws if its power is `drawAt` or more (Level Up). | — | Big Mother Mouser | — | — |
 | `drain` | each opponent loses 1 life and you gain 1 life. Each opponent loses n life and you gain n life once; `lost`: you gain life equal to the life lost this way. | — | Bontu's Monument | — | — |
-| `draw` | Draw cards. | target | Aether Spellbomb; Baleful Strix; Borg Scout Sphere; Boros Locket; Co-Option Adjutant (+33) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 19 of 38 cards |
+| `draw` | Draw cards. | target | Aether Spellbomb; Baleful Strix; Borg Scout Sphere; Boros Locket; Co-Option Adjutant (+34) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 19 of 39 cards |
 | `duplicate` | exile target creature and copy its stats. Exile the target creature; this becomes a copy of its power, toughness and creature types. | target | Duplicant | — | 1 of 1 cards |
 | `exile` | exile | target | Angel of the Ruins; King Solomon's Frogs | Jace, Multiverse Architect (exile) | 2 of 2 cards |
 | `exileCard` | exile target card from a graveyard. Exile the target card from a graveyard. | target | Soul-Guide Lantern | — | — |
@@ -150,10 +156,11 @@ None.
 | `exileExtra` | also exile up to 1 more artifacts or enchantments. Exile up to n more artifacts and enchantments of your choice besides the target. | target; up-to choice (exile) | Angel of the Ruins | Angel of the Ruins, Angel of the Ruins (exile) | 1 of 1 cards |
 | `exileHeld` | exile it until this leaves the battlefield. Exile the target until the source leaves the battlefield (Summon: Ixion). | target | Malfunctioning Holodeck; White Auracite | — | — |
 | `exileOppGraveyards` | exile each opponent's graveyard. Exile each opponent's graveyard. | up-to choice | Soul-Guide Lantern; Stonespeaker Crystal | Stonespeaker Crystal (gyExile) | — |
-| `fantasticar` | you may sacrifice this and create four 4/4 flying, haste Constructs. Sacrifice the source and create four 4/4 flying, haste Constructs (The Fantasticar). | — | The Fantasticar | The Fantasticar (mayDo) | — |
+| `fantasticar` | you may sacrifice this and create four 4/4 flying, haste Constructs. Sacrifice the source and create four 4/4 flying, haste Constructs (The Fantasticar). | — | The Fantasticar | The Fantasticar (mayDo) | 1 of 1 cards |
 | `flashNext` | your next spell of the chosen type this turn has flash. The next spell of the chosen type you cast this turn can be cast as though it had flash. | — | Progenitor's Icon | — | 1 of 1 cards |
 | `fromHandToField` | put a matching creature card from your hand onto the battlefield. Put a creature card that matches from your hand onto the battlefield (Avengers Quinjet). | up-to choice | Avengers Quinjet | Avengers Quinjet (heroToField) | — |
-| `gain` | gain 0 life | target | Forsaken Monument; Ginger, Queen of Sweets; Kimoyo Beads; Locutus, the One Who Speaks; Sword of Light and Shadow (+1) | — | 1 of 6 cards |
+| `gain` | gain 0 life | target | Dimension X Pizzasaur; Forsaken Monument; Ginger, Queen of Sweets; Kimoyo Beads; Locutus, the One Who Speaks (+2) | — | 1 of 7 cards |
+| `gainTarget` | target player gains 3 life. The target player gains n life (Everything Pizza). | target | Everything Pizza | — | — |
 | `gearhulk` | opponent lets you draw 3, or you mill 3 and deal their mana value. Combustible Gearhulk: the target opponent lets you draw three, or you mill three and it deals their total mana value to them. | target; up-to choice | Combustible Gearhulk | Combustible Gearhulk (gearhulk) | 1 of 1 cards |
 | `gingerbrute` | create a Gingerbrute token. Create a Gingerbrute token; its own ability: only creatures with haste can block it this turn. | — | Ginger, Queen of Sweets | Gingerbrute (gingerbrute) | — |
 | `goForGoal` | it can't be blocked this turn and draws a card per kind of counter on it when it deals combat damage to a player. Until end of turn the target can't be blocked and draws a card per kind of counter on it when it deals combat damage to a player. | target | Blitzball Stadium | Blitzball Stadium (counters) | 1 of 1 cards |
@@ -168,27 +175,31 @@ None.
 | `lookPut` | look at the top 5 cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order. Look at the top n cards: you may put a matching card onto the battlefield; the rest go to the bottom in a random order (Ureni). | up-to choice (fromTop) | The Sword of Kahless | The Sword of Kahless (fromTop), Ureni of the Unwritten (fromTop) | — |
 | `lookTake` | look at the top 4; take a Hero. `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). | up-to choice | Orb of Dragonkind | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take), Avengers Tower (bottomOrder), Avengers Tower (take) | 1 of 1 cards |
 | `lootCharge` | draw, then discard; a nonland discard puts two charge counters on an artifact. Draw a card, then discard one (the engine picks); a nonland discard puts two charge counters on your best artifact. | discard choice | Seven of Nine, Tertiary Adjunct | Seven of Nine, Tertiary Adjunct (lootCharge) | — |
-| `lose` | lose 3 life | — | Hive Mind Coprocessor; Infernal Idol; Psychosis Crawler; Scrawling Crawler | — | 1 of 4 cards |
+| `lose` | lose 3 life | — | Dimension X Pizzasaur; Hive Mind Coprocessor; Infernal Idol; Psychosis Crawler; Scrawling Crawler | — | 1 of 5 cards |
 | `mill` | mill 3 | — | Perpetual Timepiece; The Warring Triad | — | 1 of 2 cards |
+| `millTake` | mill 4, then put one of the matching cards into your hand. Mill cards, then put one that matches into your hand (Free the Fae). | up-to choice (toBattlefield) | Mole Module | Mole Module (toBattlefield) | — |
 | `mirrorTarget` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (Mirage Mirror). | target | Mirage Mirror | — | 1 of 1 cards |
+| `modeTarget` | One of several chosen modes starts: the next `n` effects use its own target (-1: the Cast's, else `picks[pick]`); skipped if that target is no longer legal. | target | Everything Pizza | Aether Gale (extraTargets), Magma Opus (extraTargets), Prismari Command (extraTargets), Volcanic Salvo (extraTargets), Everything Pizza (modeTarget) | — |
 | `monarch` | become the monarch | — | Ginger, Queen of Sweets; King Solomon's Frogs; The Spear of Bashenga | — | 1 of 3 cards |
+| `mutagen` | make a Mutagen token. Mutagen tokens (111.10v): "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery." | — | Roadkill Rodney | Mutagen (mutagen) | 1 of 1 cards |
 | `oppDraw` | each opponent draws 1. Each other player draws n cards. | — | Scrawling Crawler | — | — |
 | `pass` | do nothing. Do nothing (the "no" option of a choice). | — | Hive Mind Coprocessor | — | — |
 | `phaseOutSelf` | this phases out. The source phases out until your next turn (Vision). | target | U.S.S. Defiant, Mirror Migrant; Vision, Synthezoid Avenger | — | 1 of 2 cards |
 | `phaseOutTarget` | it phases out. The target phases out (until its controller's next untap step). | target | U.S.S. Defiant, Mirror Migrant | — | — |
 | `phoenixDown` | return a creature card tapped, or exile a Skeleton, Spirit or Zombie. Phoenix Down: return the target creature card (mana value 4 or less) tapped, or exile the target Skeleton, Spirit or Zombie. | target | Phoenix Down | — | — |
-| `pickOne` | choose one of several effects. The engine picks one of these effect lists ("choose one" on a trigger). | mode choice ("choose one") | Avengers Quinjet; Hive Mind Coprocessor; Kimoyo Beads; Vision, Synthezoid Avenger | Atsushi's mode, Venser, Fervent Forger (pickOne) | 2 of 4 cards |
+| `pickOne` | choose one of several effects. The engine picks one of these effect lists ("choose one" on a trigger). | mode choice ("choose one") | Avengers Quinjet; Hive Mind Coprocessor; Kimoyo Beads; Vision, Synthezoid Avenger | Atsushi's mode, Venser, Fervent Forger (pickOne), Lita, Little Orphan Amphibian (pickOne), Voracious Hydra (pickOne) | 2 of 4 cards |
+| `pizzasaur` | then destroy up to one target creature with mana value up to the number of counters among your permanents. When counters were put this way: destroy up to one target creature with mana value up to the counters among your permanents (Dimension X Pizzasaur). | target | Dimension X Pizzasaur | Dimension X Pizzasaur (pizzasaur) | — |
 | `planetKiller` | a +1/+1 counter here for each land that player controls. A +1/+1 counter on the source for each land the damaged player controls. | — | Planet Killer | — | — |
 | `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Command Chair; H.E.R.B.I.E., Lovable Robot; The Beacon of Kahless | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny) | — |
 | `portalExile` | exile that card from an opponent's graveyard; draw if it was a creature. Exile the target card from an opponent's graveyard; draw if it was a creature card (Negative Zone Portal). | target | Negative Zone Portal | — | — |
 | `portalFlip` | flip a coin; on a loss sacrifice this and return a card exiled with it. With four or more creature cards exiled with it, flip a coin; on a loss sacrifice it and return one of them at random (Negative Zone Portal). | — | Negative Zone Portal | — | — |
 | `proteus` | put it on the bottom of its owner's library; its controller puts the next creature card of theirs onto the battlefield. Proteus Staff. | target; up-to choice | Proteus Staff | Proteus Staff (bottomOrder), Proteus Staff (proteus) | — |
-| `pump` | +1/+0 until end of turn | target | Jefferies Tube; K't'inga-Class Battle Cruiser; Kappa Cannoneer; Key to the City; Rhonas's Monument (+4) | — | 3 of 9 cards |
+| `pump` | +1/+0 until end of turn | target | Jefferies Tube; K't'inga-Class Battle Cruiser; Kappa Cannoneer; Key to the City; Rhonas's Monument (+4) | Turtle Lair (pump) | 3 of 9 cards |
 | `pumpAll` | your creatures gain haste until end of turn | up-to choice | Korok, Liberated Rage; Shuttlecraft Galileo | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | — |
 | `pumpAlso` | the same for up to one other target. The target pump's "one or two targets": the same for up to one more, chosen (K't'inga, Vic Fontaine). | target; up-to choice | K't'inga-Class Battle Cruiser; Vic Fontaine, One Night Only | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | — |
 | `putArtifact` | put an artifact from hand onto the battlefield. You may put an artifact card from your hand onto the battlefield (the player chooses). | up-to choice (toBattlefield) | Master Transmuter | Master Transmuter (costReturn), Master Transmuter (toBattlefield) | 1 of 1 cards |
-| `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Jefferies Tube; U.S.S. Farragut, Bold Explorer | Curzon Dax, Bound by Blood (toBattlefield), Growth Spiral (toBattlefield), Jefferies Tube (toBattlefield), Lt. Arex, Ever-Adapting (toBattlefield), U.S.S. Farragut, Bold Explorer (toBattlefield) | — |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Angel of the Ruins; Archaeomancer's Map; Bitterthorn, Nissa's Animus; Burnished Hart; Mycosynth Wellspring (+6) | Ash Barrens landcycling | 7 of 11 cards |
+| `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Jefferies Tube; U.S.S. Farragut, Bold Explorer | Curzon Dax, Bound by Blood (toBattlefield), Growth Spiral (toBattlefield), Jefferies Tube (toBattlefield), Lt. Arex, Ever-Adapting (toBattlefield), U.S.S. Farragut, Bold Explorer (toBattlefield), Lessons from Life (toBattlefield) | — |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Angel of the Ruins; Archaeomancer's Map; Bitterthorn, Nissa's Animus; Burnished Hart; Everything Pizza (+7) | Ash Barrens landcycling, Assassin's Trophy (ramp) | 7 of 12 cards |
 | `reanimate` | reanimate | target | The Falcon, Airship Restored | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | 1 of 1 cards |
 | `reanimateFinal` | return it to the battlefield with a finality counter. Return the target artifact card from your graveyard to the battlefield with a finality counter. | target | Shuri's Fabricator | — | — |
 | `redirect` | you may choose another player or planeswalker for the creature to attack. The player chooses what the target attacking creature attacks instead: another player or planeswalker, or no change. | target; up-to choice | Misleading Signpost | Misleading Signpost | — |
@@ -201,22 +212,25 @@ None.
 | `returnSelf` | return this to the battlefield. Return the source from the graveyard to the battlefield with counters. | — | Razorlash Transmogrant; The Falcon, Airship Restored | Vanguard of the Restless (payTrigger), Rootha, Mercurial Artist (copyTargetSpell) | 1 of 2 cards |
 | `returnSubjectEnd` | it returns to the battlefield at the next end step. The subject (a sacrificed creature) returns to the battlefield at the beginning of the next end step. | — | The Guardian of Forever | — | 1 of 1 cards |
 | `rummage` | you may discard a card; if you do, draw 2. "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. | discard choice | Hazoret's Monument | Conspiracy Theorist (payTrigger), Transpose (rummage), Hazoret's Monument (rummage), Quicksmith Genius (rummage), Quintorius, History Chaser (rummage) | 1 of 1 cards |
+| `sacHostDraw` | you may sacrifice the equipped creature to draw cards equal to its power. Sacrifice the subject (the equipped creature) and draw cards equal to its power (Foot Chopper). | — | Foot Chopper | Foot Chopper (mayDo) | — |
 | `sacSelf` | sacrifice it. Sacrifice the source. | target | The Falcon, Airship Restored | — | 1 of 1 cards |
 | `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | target; scry / surveil | Alibou, Ancient Witness; Cait Sith, Fortune Teller; Mazemind Tome | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | 2 of 3 cards |
 | `shuriken` | tap the defender's strongest creature, +1/+1 counters for the power difference. Conformer Shuriken: tap the defending player's strongest untapped creature; counters on the attacker for the power difference. | up-to choice | Conformer Shuriken | Conformer Shuriken (shuriken) | — |
 | `soldiersPerCounters` | create a 1/1 Soldier for each +1/+1 counter on it. 1/1 white Soldiers, one for each +1/+1 counter on the source (Royal Talon Fighter Jet). | — | Royal Talon Fighter Jet | — | — |
 | `soulCounters` | a soul counter for each player who lost life this turn. Reaper's Scythe: a counter on the source for each player who lost life this turn. | — | Reaper's Scythe | — | 1 of 1 cards |
+| `squad` | a token copy of this for each time squad was paid. Squad: a token copy of the source for each time its squad cost was paid (X). | — | Roadkill Rodney | Roadkill Rodney (paidTimes), Endless Foot Assault (paidTimes) | 1 of 1 cards |
 | `station` | tap another creature: charge counters equal to its power. Station: put charge counters equal to the tapped creature's power (`item.x`) on the source. | creature to tap | Borg Scout Sphere; Class-4 Tactical Cube; I.K.S. Negh'Var, Imperial Flagship; K't'inga-Class Battle Cruiser; K'Vort-Class Raider (+13) | U.S.S. Stargazer pilot | 2 of 18 cards |
-| `supportUpTo` | a +1/+1 counter on each of up to 2 creatures. "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). | up-to choice | Blitzball Stadium | Beverly Crusher, Ship's Doctor (counters), Blitzball Stadium (counters), Generous Patron (counters), Martok, Hero of the Empire (counters), Summon: Ixion (counters), Together Forever (counters) | 1 of 1 cards |
+| `supportUpTo` | a +1/+1 counter on each of up to 2 creatures. "Put a +1/+1 counter on each of up to N target creatures" / support N: the controller chooses (own: only creatures they control; other: not the source). | up-to choice | Arcade Cabinet; Blitzball Stadium | Beverly Crusher, Ship's Doctor (counters), Blitzball Stadium (counters), Generous Patron (counters), Martok, Hero of the Empire (counters), Summon: Ixion (counters), Together Forever (counters) | 1 of 2 cards |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Coin of Fate; H.E.R.B.I.E., Lovable Robot | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
 | `suspend` | suspend a card with two time counters. Exile cards from the top until a nonland card; it gets two time counters and suspend (Kang Prime); or the target graveyard card (target). | target | Doom's Time Platform | Rousing Refrain (suspend) | 1 of 1 cards |
 | `tapMyr` | tap any number of Myr for +X/+0 and X damage. Tap any number of your untapped Myr (the player chooses): this gets +X/+0 and deals X damage to the player or planeswalker it attacks. | up-to choice | Myr Battlesphere | Myr Battlesphere | — |
 | `toHandSelf` | return this card to your hand. Return this card from your graveyard to your hand. | — | Metalwork Colossus | Squee, Goblin Nabob (mayDo) | 1 of 1 cards |
-| `token` | make 1 1/1 Shapeshifter | — | Brudiclad, Telchor Engineer; Class-4 Tactical Cube; Kimoyo Beads; Locutus of Borg; Memnarch, the Warden (+9) | Kher Keep (token) | 2 of 14 cards |
+| `token` | make 1 1/1 Shapeshifter | — | Big Mother Mouser; Brudiclad, Telchor Engineer; Class-4 Tactical Cube; Kimoyo Beads; Locutus of Borg (+10) | Kher Keep (token) | 2 of 15 cards |
 | `topLandIn` | you may look at the top card: a land goes onto the battlefield tapped. Look at the top card: a land goes onto the battlefield tapped. | — | Explorer's Scope | Explorer's Scope (mayDo) | — |
 | `topToField` | put the top card of your library onto the battlefield if it is a permanent, otherwise into your hand. Look at the top card: a permanent may go onto the battlefield, otherwise into your hand (N'Yami-Class Mother Ship). | up-to choice | N'Yami-Class Mother Ship | N'Yami-Class Mother Ship (toField), Emeria Shepherd (toField) | — |
 | `topToHand` | you may if the top card matches, put it into your hand. If the top card matches the filter, put it into your hand. | — | Herald's Horn | Herald's Horn (mayDo) | — |
 | `transwarp` | mill five; you may put up to two artifact cards milled into your hand. Mill five; you may put up to two artifact cards milled this way into your hand. | up-to choice (toHand) | Transwarp Hub | Transwarp Hub (toHand) | 1 of 1 cards |
+| `treasure` | make 1 Treasure | — | Coin of Mastery | — | 1 of 1 cards |
 | `triadMana` | that player adds one mana of any color. The target player chooses a colour and adds one mana of it (The Warring Triad). | target; up-to choice | The Warring Triad | The Warring Triad (triadColor) | 1 of 1 cards |
 | `unearth` | return it from your graveyard with haste; exile it at the next end step. Unearth: return this from your graveyard with haste; exile it at the next end step or if it would leave. | — | Tri-Sentinel, Act of Vengeance | — | — |
 | `unstash` | put a card exiled with it into the graveyard: a land makes a Treasure, a nonland a 2/2 Rogue. Currency Converter: put a stashed card into its owner's graveyard; a land makes a Treasure, a nonland a 2/2 black Rogue. | up-to choice | Currency Converter | Currency Converter (unstash) | 1 of 1 cards |
@@ -231,25 +245,25 @@ None.
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `artifactDies` (trigger) | An artifact you control is put into a graveyard from the battlefield (the subject; the source itself counts; Scrap Trawler). | — | Scrap Trawler | Scrap Trawler (artifactDies) | — |
-| `attacks` (trigger) | When it attacks. | — | Armory Automaton; Assimilation Assessor; Avengers Quinjet; Iron Man, Armored Avenger; K't'inga-Class Battle Cruiser (+11) | Flameblast Dragon's X, Myr Battlesphere | 4 of 16 cards |
-| `cast` (trigger) | When a matching spell is cast. | — | Astrologian's Planisphere; Bontu's Monument; Door of Destinies; Forsaken Monument; Hazoret's Monument (+8) | — | 5 of 13 cards |
-| `combatDamage` (trigger) | When it (or a matching creature) deals combat damage to a player. | — | Co-Option Adjutant; Damocles Base, Sword of Kang; Hive Mind Coprocessor; Jocasta, Automaton Avenger; Jurati, Cordial Queen (+11) | — | 4 of 16 cards |
+| `attacks` (trigger) | When it attacks. | — | Armory Automaton; Assimilation Assessor; Avengers Quinjet; Big Mother Mouser; Iron Man, Armored Avenger (+12) | Flameblast Dragon's X, Myr Battlesphere | 4 of 17 cards |
+| `cast` (trigger) | When a matching spell is cast. | — | Astrologian's Planisphere; Bontu's Monument; Door of Destinies; Forsaken Monument; Hazoret's Monument (+8) | — | 6 of 13 cards |
+| `combatDamage` (trigger) | When it (or a matching creature) deals combat damage to a player. | — | Co-Option Adjutant; Damocles Base, Sword of Kang; Foot Chopper; Hive Mind Coprocessor; Jocasta, Automaton Avenger (+14) | — | 5 of 19 cards |
 | `combatStart` (trigger) | The beginning of combat (yours, or every player's with who: 'any'). | — | Brudiclad, Telchor Engineer; Cait Sith, Fortune Teller; H.E.R.B.I.E., Lovable Robot; Helm of the Host | — | — |
 | `connives` (trigger) | A creature you control connives (the subject is that creature). | — | Iron Monger, Sadistic Tycoon; Ultron, Unlimited | — | 1 of 2 cards |
 | `creatureAttacks` (trigger) | A creature you control (matching the filter) attacks. | — | Tome of Legends | — | 1 of 1 cards |
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Dragon's Hoard; Hero's Blade | — | 1 of 2 cards |
-| `dies` (trigger) | When it dies. | — | Myr Retriever; Ruin Grinder; Solemn Simulacrum; Stratagem Emulator; Triplicate Titan (+1) | Atsushi's mode | 3 of 6 cards |
+| `dies` (trigger) | When it dies. | — | Big Mother Mouser; Myr Retriever; Ruin Grinder; Solemn Simulacrum; Stratagem Emulator (+2) | Atsushi's mode | 3 of 7 cards |
 | `endStep` (trigger) | At the beginning of your end step. | — | Kimoyo Beads; Reaper's Scythe | — | 2 of 2 cards |
 | `equippedActivates` (trigger) | An ability of the creature this Equipment is attached to is activated, not a mana ability (X: its stack item; Battlemage's Bracers). | — | Battlemage's Bracers | Battlemage's Bracers (payTrigger) | 1 of 1 cards |
 | `equippedAttacks` (trigger) | The creature this Equipment is attached to attacks. | — | Adaptive Omnitool; Bitterthorn, Nissa's Animus; Blue Mage's Cane; Conformer Shuriken; Explorer's Scope (+5) | — | 4 of 10 cards |
 | `equippedDies` (trigger) | The creature this Equipment is attached to dies. | — | Skullclamp | — | 1 of 1 cards |
-| `etb` (trigger) | When it enters. | — | Angel of the Ruins; Archaeomancer's Map; Armory Automaton; Assimilation Assessor; Astrologian's Planisphere (+51) | Misleading Signpost | 20 of 56 cards |
+| `etb` (trigger) | When it enters. | — | Angel of the Ruins; Arcade Cabinet; Archaeomancer's Map; Armory Automaton; Assimilation Assessor (+56) | Misleading Signpost | 21 of 61 cards |
 | `firstMain` (trigger) | The beginning of your first (precombat) main phase only (Black Market Connections). | — | Võx, Child of the Collective | — | — |
 | `landfall` (trigger) | When a land you control enters. | — | Shuttlecraft Galileo; Starship Enterprise; U.S.S. Farragut, Bold Explorer | — | — |
 | `leavesToGy` (trigger) | This permanent is put into a graveyard from the battlefield (any type). | — | Ichor Wellspring; Mycosynth Wellspring | — | 1 of 2 cards |
-| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Containment Construct; Currency Converter; Explorer's Scope; Herald's Horn; Hero's Blade (+5) | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo), Niv-Mizzet, Ghost Counsel (mayDo) | 4 of 10 cards |
+| `may` (trigger) | "You may" on an effect: the player is asked as it resolves. | asked: yes or no | Containment Construct; Currency Converter; Explorer's Scope; Foot Chopper; Herald's Horn (+6) | The Fantasticar (mayDo), Hero's Blade (mayDo), Sarkhan, Dragon Ascendant (mayDo), Baron Strucker, HYDRA Overlord (mayDo), Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Captain Marvel, Apex Avenger (mayDo), Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Currency Converter (mayDo), Moonstone, Harsh Mistress (mayDo), Superior Foes of Spider-Man (mayDo), God-Eternal Bontu (mayDo), Alisaie Leveilleur (mayDo), Alphinaud Leveilleur (mayDo), U.S.S. Enterprise-C, Time-Tossed (mayDo), Jocasta, Automaton Avenger (mayDo), Titan of Littjara (mayDo), Chameleon, Master of Disguise (mayDo), Explorer's Scope (mayDo), Herald's Horn (mayDo), Silver Surfer, Galactus's Herald (mayDo), Cosmic Crucible (mayDo), Archnemesis (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Excavation Technique (mayDo), Creative Technique (mayDo), Replication Technique (demonstrateTo), Niv-Mizzet, Ghost Counsel (mayDo) | 5 of 11 cards |
 | `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Duplicant; Hammer of Nazahn; King Solomon's Frogs; Rescue, Pepper Potts; Sanctum Gargoyle (+4) | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy), Muddle, the Ever-Changing (mirrorMyriad), Mystic Sanctuary (topFromGy), Renegade Bull (exileCopyCast) | 5 of 9 cards |
-| `oppDraw` (trigger) | When an opponent draws a card. | — | Mind's Eye; Scrawling Crawler | — | — |
+| `oppDraw` (trigger) | When an opponent draws a card. | — | Krang, the All-Powerful; Mind's Eye; Scrawling Crawler | — | — |
 | `oppLandEtb` (trigger) | A land enters under an opponent's control (subject: that land). | — | Archaeomancer's Map | — | — |
 | `pay` (trigger) | "You may pay". Asked when you can pay. | up-to choice (may: payTrigger) | Battlemage's Bracers; Key to the City; Mind's Eye; Ultron, Unlimited | Banon, the Returners' Leader (payTrigger), Terra, Herald of Hope (payTrigger), Spit Flame (payTrigger), Speed, Young Avenger (payTrigger), Key to the City (payTrigger), Digsite Engineer (payTrigger), Battlemage's Bracers (payTrigger), Conspiracy Theorist (payTrigger), Vanguard of the Restless (payTrigger) | 2 of 4 cards |
 | `permanentEtb` (trigger) | Any permanent (matching the filter) enters under your control. | — | Hammer of Nazahn; Kappa Cannoneer; Tome of Legends | — | 1 of 3 cards |
@@ -259,9 +273,9 @@ None.
 | `youAttack` (trigger) | You attack with one or more creatures. | — | Alibou, Ancient Witness; Doom's Time Platform; Jocasta, Automaton Avenger | — | 2 of 3 cards |
 | `youCreateToken` (trigger) | You create one or more creature tokens (Staff of the Storyteller). | — | Staff of the Storyteller | — | 1 of 1 cards |
 | `youDiscard` (trigger) | You discard one or more cards (one trigger per discard event; `landOnly`: only if a land card was among them). | — | Containment Construct; Currency Converter | — | 2 of 2 cards |
-| `youDraw` (trigger) | When you draw a card. | — | Astrologian's Planisphere; Data, Exploring Humanity; Iron Man, Armored Avenger; Psychosis Crawler; Thopter Fabricator (+1) | — | 1 of 6 cards |
+| `youDraw` (trigger) | When you draw a card. | — | Astrologian's Planisphere; Data, Exploring Humanity; Iron Man, Armored Avenger; Krang, the All-Powerful; Psychosis Crawler (+2) | — | 1 of 7 cards |
 
-### Activated ability costs and options (19)
+### Activated ability costs and options (21)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
@@ -273,39 +287,41 @@ None.
 | `addCharge` | Cost: put this many named counters (`GameObject.charge`) on the source. | — | Mazemind Tome | — | 1 of 1 cards |
 | `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Angel of the Ruins; Ruin Grinder | Ash Barrens landcycling, Shark Typhoon (xCost) | 2 of 2 cards |
 | `exileSelf` | Cost: exile the source from your graveyard. | — | King Solomon's Frogs; Perpetual Timepiece; Phoenix Down | — | 1 of 3 cards |
+| `extraTargets` | Spells with several targets, or several modes with a target, ask for each further one after casting. | each further target, right after casting | Everything Pizza | Collective Resistance, Collective Effort, Sublime Epiphany, Prismari Charm (copy) (newTargets), Aether Gale (extraTargets), Magma Opus (extraTargets), Prismari Charm (extraTargets), Prismari Command (extraTargets), Volcanic Salvo (extraTargets) | — |
 | `fromGraveyard` | Works only from the graveyard. | — | Metalwork Colossus; Razorlash Transmogrant; The Falcon, Airship Restored; Tri-Sentinel, Act of Vengeance | — | 2 of 4 cards |
 | `fromHand` | Activated from your hand by discarding the card (cycling). | — | Angel of the Ruins; Locutus, the One Who Speaks; Ruin Grinder | Magma Opus (fromHand), Rousing Refrain (suspend) | 2 of 3 cards |
 | `once` | Only once each turn. | — | Steel Hellkite | — | — |
+| `reduceCharge` | Costs {1} less for each named counter (`GameObject.charge`) on the source (Exploding Barrel). | — | Exploding Barrel | — | 1 of 1 cards |
 | `reduceFlat` | Generic cost reduced by n when the count reaches `atLeast`. | — | Razorlash Transmogrant | — | — |
 | `removeCharge` | Cost: remove this many charge counters (or other counters) from the source. | — | Dragon's Hoard; Reconnaissance Partition; Staff of the Storyteller; Tome of Legends | Staff of the Storyteller (removeCharge) | 3 of 4 cards |
 | `removeCounter` | Cost: remove a +1/+1 counter from the source. | — | Walking Ballista | — | — |
 | `returnArtifact` | Cost: return an artifact you control to its owner's hand. | up-to choice (cards: costReturn) | Master Transmuter | Master Transmuter cost | 1 of 1 cards |
 | `sacArtifacts` | Cost: sacrifice this many artifacts you control. | up-to choice (cards: costSac) | Metalwork Colossus; Trading Post | Sai's cost | 1 of 2 cards |
-| `sacCreature` | `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). | creature or other permanent to sacrifice | Bosh, Iron Golem; Reclamation Specialist; The Guardian of Forever; Trading Post | Trading Post (costSac), Carrion Feeder (sacCreature), Ghoulcaller Gisa (sacCreature), Reclamation Specialist (sacCreature), Ayara, First of Locthwain (sacCreature), Osgir, the Reconstructor (sacCreature), Pia Nalaar (sacCreature), Bosh, Iron Golem (sacCreature), Audacious Reshapers (sacCreature), Quintorius, Loremaster (playLinkedFree) | 3 of 4 cards |
-| `sacrifice` | Sacrifice the source as a cost. | — | Aether Spellbomb; Boros Locket; Burnished Hart; Coin of Fate; Commander's Sphere (+12) | greatest-power sacrifice | 8 of 17 cards |
+| `sacCreature` | `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). | creature or other permanent to sacrifice | Arcade Cabinet; Bosh, Iron Golem; Reclamation Specialist; The Guardian of Forever; Trading Post | Trading Post (costSac), Carrion Feeder (sacCreature), Ghoulcaller Gisa (sacCreature), Reclamation Specialist (sacCreature), Ayara, First of Locthwain (sacCreature), Osgir, the Reconstructor (sacCreature), Pia Nalaar (sacCreature), Bosh, Iron Golem (sacCreature), Audacious Reshapers (sacCreature), Quintorius, Loremaster (playLinkedFree) | 3 of 5 cards |
+| `sacrifice` | Sacrifice the source as a cost. | — | Aether Spellbomb; Boros Locket; Burnished Hart; Coin of Fate; Commander's Sphere (+15) | greatest-power sacrifice | 9 of 20 cards |
 | `tapFilter` | Cost: tap this many untapped creatures that match (summoning sickness does not matter). | up-to choice (cards: costTap) | Relic of Legends | Cryptbreaker (costTap), Shimmer Dragon (costTap) | 1 of 1 cards |
 
 ### Keywords (15)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `deathtouch` | Keyword ability; automatic. | — | Baleful Strix; Damocles Base, Sword of Kang | — | 2 of 2 cards |
+| `deathtouch` | Keyword ability; automatic. | — | Baleful Strix; Damocles Base, Sword of Kang; Roadkill Rodney | — | 3 of 3 cards |
 | `defender` | Keyword ability; automatic. | — | The Guardian of Forever | — | 1 of 1 cards |
 | `doubleStrike` | Keyword ability; automatic. | — | Bronze Guardian | — | — |
 | `firstStrike` | Keyword ability; automatic. | — | Combustible Gearhulk | — | 1 of 1 cards |
 | `flash` | Keyword ability; automatic. | — | King Solomon's Frogs; Misleading Signpost; Rescue, Pepper Potts; Research Thief; Shimmer Myr (+3) | — | 3 of 8 cards |
-| `flying` | Keyword ability; automatic. | — | Angel of the Ruins; Avengers Quinjet; Baleful Strix; Class-4 Tactical Cube; Damocles Base, Sword of Kang (+43) | — | 15 of 48 cards |
+| `flying` | Keyword ability; automatic. | — | Angel of the Ruins; Avengers Quinjet; Baleful Strix; Class-4 Tactical Cube; Damocles Base, Sword of Kang (+43) | — | 16 of 48 cards |
 | `haste` | Keyword ability; automatic. | — | K'Vort-Class Raider; N'Yami-Class Mother Ship; Queen's Diamond; The Warring Triad | — | 1 of 4 cards |
 | `hexproof` | Keyword ability; automatic. | — | U.S.S. Defiant, Tough Little Ship | — | — |
 | `indestructible` | Keyword ability; automatic. | — | Darksteel Angel; Darksteel Citadel; Darksteel Juggernaut; Darksteel Plate; Memnarch, the Warden (+1) | — | — |
 | `lifelink` | Keyword ability; automatic. | — | Locutus of Borg | — | — |
-| `menace` | Keyword ability; automatic. | — | K'Vort-Class Raider; Ruin Grinder; Tri-Sentinel, Act of Vengeance | — | 1 of 3 cards |
+| `menace` | Keyword ability; automatic. | — | K'Vort-Class Raider; Mole Module; Ruin Grinder; Tri-Sentinel, Act of Vengeance | — | 1 of 4 cards |
 | `mustAttack` | Attacks each combat if able. | — | Darksteel Juggernaut; Planet Killer | — | — |
 | `reach` | Keyword ability; automatic. | — | Panther Robot | — | — |
 | `trample` | Keyword ability; automatic. | — | Bosh, Iron Golem; Panther Robot; The Warring Triad; Tri-Sentinel, Act of Vengeance; Triplicate Titan (+1) | — | 2 of 6 cards |
 | `vigilance` | Keyword ability; automatic. | — | I.K.S. Negh'Var, Imperial Flagship; N'Yami-Class Mother Ship; Queen's Diamond; Triplicate Titan; U.S.S. Enterprise-E, Sovereign | — | — |
 
-## 4. Every artifact (251)
+## 4. Every artifact (261)
 
 | Card | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|
@@ -316,6 +332,7 @@ None.
 | Ambulatory Reactor | `artifactCreatureMana` | — | — | Yes |
 | Ancient Den | `mana` | — | — | — |
 | Angel of the Ruins | `cycling`, `exile`, `exileExtra`, `fromHand`, `flying`, `ramp`, `etb` (trigger), `target` | — | Angel of the Ruins, Angel of the Ruins (exile) | Yes |
+| Arcade Cabinet | `doubleOn`, `sacCreature`, `supportUpTo`, `etb` (trigger), `target` | — | Arcade Cabinet (counters), Arcade Cabinet (doubleOn) | — |
 | Arcane Signet | `mana` | — | — | Yes |
 | Archaeomancer's Map | `landFromHand`, `ramp`, `etb` (trigger), `oppLandEtb` (trigger) | — | Archaeomancer's Map (toBattlefield) | — |
 | Armory Automaton | `grabEquipment`, `attacks` (trigger), `etb` (trigger) | — | Armory Automaton (grab) | Yes |
@@ -329,6 +346,7 @@ None.
 | Basilisk Collar | `attach`, `grants`, `target` | — | — | — |
 | Battlemage's Bracers | `attach`, `copyAbility`, `grants`, `equippedActivates` (trigger), `pay` (trigger), `target` | — | Battlemage's Bracers (payTrigger) | Yes |
 | Behemoth Sledge | `attach`, `grants`, `target` | — | Behemoth Sledge Equip | — |
+| Big Mother Mouser | `doublePlus`, `entersWith`, `attacks` (trigger), `dies` (trigger), `token` | — | — | — |
 | Bitterthorn, Nissa's Animus | `attach`, `grants`, `livingWeapon`, `ramp`, `equippedAttacks` (trigger), `etb` (trigger), `target` | — | — | Yes |
 | Blitzball Stadium | `goForGoal`, `supportUpTo`, `etb` (trigger), `target`, `xCost` | — | Blitzball Stadium (counters), Blitzball Stadium (xCost) | Yes |
 | Blue Mage's Cane | `attach`, `blueMage`, `grants`, `jobSelect`, `equippedAttacks` (trigger), `etb` (trigger), `target` | — | Blue Mage's Cane (blueMage), Blue Mage's Cane (freeCast) | Yes |
@@ -348,6 +366,7 @@ None.
 | Class-4 Tactical Cube | `anthem`, `flying`, `station`, `etb` (trigger), `token` | — | — | — |
 | Co-Option Adjutant | `draw`, `combatDamage` (trigger) | — | — | — |
 | Coin of Fate | `cond` (ability), `coinOfFate`, `sacrifice`, `surveil`, `etb` (trigger) | — | Coin of Fate (coinExile), Coin of Fate (surveil) | — |
+| Coin of Mastery | `artifactManaCounters`, `treasure` | — | — | Yes |
 | Colossus Hammer | `attach`, `grants`, `target` | — | — | — |
 | Combustible Gearhulk | `gearhulk`, `firstStrike`, `etb` (trigger), `target` | — | Combustible Gearhulk (gearhulk) | Yes |
 | Command Chair | `entersTapped`, `mana`, `poolAny` | — | Command Chair (poolAny) | — |
@@ -368,6 +387,7 @@ None.
 | Darksteel Juggernaut | `dynamicPT`, `indestructible`, `mustAttack` | — | — | — |
 | Darksteel Plate | `attach`, `grants`, `indestructible`, `target` | — | — | — |
 | Data, Exploring Humanity | `discover`, `youDraw` (trigger) | — | Data, Exploring Humanity (freeCast) | — |
+| Dimension X Pizzasaur | `counters`, `gain`, `lose`, `pizzasaur`, `sacrifice`, `etb` (trigger), `target` | — | Dimension X Pizzasaur (pizzasaur) | — |
 | Dimir Signet | `mana` | — | — | — |
 | Dispeller's Capsule | `destroy`, `sacrifice`, `target` | — | — | — |
 | Doom's Time Platform | `suspend`, `youAttack` (trigger), `target` | — | — | Yes |
@@ -379,10 +399,13 @@ None.
 | Endless Atlas | `cond` (ability), `draw` | — | — | Yes |
 | Etherium Sculptor | `reduce` | — | — | — |
 | Everflowing Chalice | `entersCharge`, `mana`, `xCost`, `xTimes` | — | Everflowing Chalice (xCost) | — |
+| Everything Pizza | `counters`, `damage`, `discard`, `draw`, `extraTargets`, `gainTarget`, `modeTarget`, `ramp`, `sacrifice`, `etb` (trigger), `target` | — | Everything Pizza (modeTarget) | — |
+| Exploding Barrel | `damage`, `mana`, `reduceCharge`, `sacrifice`, `target` | — | Exploding Barrel (reduceCharge) | Yes |
 | Explorer's Scope | `attach`, `equippedAttacks` (trigger), `may` (trigger), `target`, `topLandIn` | — | Explorer's Scope (mayDo) | — |
 | Extraction Integrant | `anthem`, `blockShrink` | — | — | — |
 | Fellwar Stone | `mana` | — | — | Yes |
 | Fire Diamond | `entersTapped`, `mana` | — | — | — |
+| Foot Chopper | `attach`, `attachToken`, `grants`, `sacHostDraw`, `combatDamage` (trigger), `etb` (trigger), `may` (trigger), `target` | — | Foot Chopper (mayDo) | — |
 | Forsaken Monument | `anthem`, `colorlessBonus`, `gain`, `cast` (trigger) | — | — | — |
 | Foundry Inspector | `reduce` | — | — | — |
 | Gilded Lotus | `mana` | — | — | — |
@@ -420,6 +443,7 @@ None.
 | Kimoyo Beads | `blinkSelf`, `draw`, `gain`, `pickOne`, `endStep` (trigger), `token` | — | — | Yes |
 | King Solomon's Frogs | `draw`, `exile`, `exileSelf`, `flash`, `monarch`, `etb` (trigger), `mayTarget` (trigger), `perOpp` (trigger), `target` | — | King Solomon's Frogs (mayTarget), King Solomon's Frogs (perOpp) | Yes |
 | Korok, Liberated Rage | `pumpAll`, `attacks` (trigger) | — | — | — |
+| Krang, the All-Powerful | `countersSelf`, `drawDouble`, `oppDraw` (trigger), `youDraw` (trigger) | — | — | — |
 | Lightning Greaves | `attach`, `grants`, `target` | — | — | Yes |
 | Locutus of Borg | `lifelink`, `combatDamage` (trigger), `token` | — | — | — |
 | Locutus, the One Who Speaks | `anthem`, `damage`, `fromHand`, `gain`, `target` | — | — | — |
@@ -442,6 +466,7 @@ None.
 | Mind's Eye | `draw`, `oppDraw` (trigger), `pay` (trigger) | — | — | — |
 | Mirage Mirror | `mirrorTarget`, `target` | — | — | Yes |
 | Misleading Signpost | `flash`, `mana`, `redirect`, `etb` (trigger), `target` | — | Misleading Signpost | — |
+| Mole Module | `crew`, `menace`, `millTake`, `combatDamage` (trigger), `vehicle` | — | Mole Module (toBattlefield) | — |
 | Mycosynth Wellspring | `ramp`, `etb` (trigger), `leavesToGy` (trigger) | — | — | Yes |
 | Myr Battlesphere | `attacks` (trigger), `etb` (trigger), `tapMyr`, `token` | — | Myr Battlesphere | — |
 | Myr Retriever | `regrow`, `dies` (trigger), `target` | — | — | Yes |
@@ -474,6 +499,7 @@ None.
 | Rescue, Pepper Potts | `flash`, `flying`, `rescue`, `etb` (trigger), `mayTarget` (trigger), `target` | — | Rescue, Pepper Potts (mayTarget) | Yes |
 | Research Thief | `draw`, `flash`, `flying`, `combatDamage` (trigger) | — | — | — |
 | Rhonas's Monument | `pump`, `reduce`, `cast` (trigger), `target` | — | — | Yes |
+| Roadkill Rodney | `deathtouch`, `mutagen`, `paidTimes`, `squad`, `combatDamage` (trigger), `etb` (trigger), `xCost` | — | Roadkill Rodney (paidTimes) | Yes |
 | Royal Talon Fighter Jet | `crew`, `flying`, `soldiersPerCounters`, `attacks` (trigger), `etb` (trigger), `vehicle`, `xCost`, `xCounters` | — | Royal Talon Fighter Jet (xCost) | — |
 | Ruin Grinder | `cycling`, `fromHand`, `menace`, `ramp`, `dies` (trigger), `wheelMay` | — | Ruin Grinder | Yes |
 | S.S. Botany Bay | `botanyExile`, `botanyReturn`, `flying`, `station`, `combatDamage` (trigger) | — | S.S. Botany Bay (botanyOwn) | — |
@@ -518,7 +544,7 @@ None.
 | The Beacon of Kahless | `mana`, `poolAny` | — | The Beacon of Kahless (poolAny) | — |
 | The Borg Queen | `anthem`, `borgReveal`, `attacks` (trigger), `etb` (trigger), `target` | — | — | — |
 | The Falcon, Airship Restored | `crew`, `fromGraveyard`, `flying`, `reanimate`, `returnSelf`, `sacSelf`, `combatDamage` (trigger), `mayTarget` (trigger), `target`, `vehicle` | — | The Falcon, Airship Restored (crew) | Yes |
-| The Fantasticar | `animateSelf`, `fantasticar`, `flying`, `cast` (trigger), `may` (trigger), `vehicle` | — | The Fantasticar (mayDo) | — |
+| The Fantasticar | `animateSelf`, `fantasticar`, `flying`, `cast` (trigger), `may` (trigger), `vehicle` | — | The Fantasticar (mayDo) | Yes |
 | The Guardian of Forever | `defender`, `returnSubjectEnd`, `sacCreature` | — | — | Yes |
 | The Immortal Sun | `anthem`, `immortalSun`, `reduce` | — | — | — |
 | The Spear of Bashenga | `attach`, `destroy`, `grants`, `monarch`, `equippedAttacks` (trigger), `etb` (trigger), `target` | — | — | — |

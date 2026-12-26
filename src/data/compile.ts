@@ -24,6 +24,7 @@ import {
   type TriggerOn,
 } from '../engine/types';
 import { realityEffect, realityLine } from './reality';
+import { tmntEffect, tmntLine } from './tmnt';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
 
 /** The subset of an MTGJSON card object that we read. */
@@ -85,7 +86,7 @@ const KEYWORDS: Record<string, Keyword> = {
 };
 
 /** Keywords that do nothing in a game of this engine, so ignoring them is accurate. */
-const HARMLESS = new Set(['partner', 'friends forever', "doctor's companion"]);
+const HARMLESS = new Set(['partner', 'partner—character select', 'friends forever', "doctor's companion"]);
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1,
@@ -286,6 +287,7 @@ interface Parsed {
   targetFilter?: CardFilter;
   /** Targets after the first, chosen after casting (Prismari Charm). */
   extraTargets?: Ability['extraTargets'];
+  perOppTargets?: Ability['perOppTargets'];
   effects: Effect[];
   /** This sentence modifies the previous effect of this kind instead of adding one. */
   merge?: 'exile';
@@ -686,7 +688,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? tmntEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1588,6 +1590,8 @@ export function compileCard(raw: RawCard): Compiled {
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
+    if (tmntLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
+
     // Keyword line
     const tokens = line.split(/,\s*|;\s*/).map((x) => x.trim().toLowerCase().replace(/\.$/, ''));
     const PROT = /^protection from (white|blue|black|red|green)$/;
@@ -2307,13 +2311,6 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^Whenever you attack, you may sacrifice another creature\. If you do, draw a card, then Klingons and Warriors you control get \+2\/\+2 until end of turn\.?$/i.test(line)) {
       triggers.push({ on: 'youAttack', effects: [{ k: 'sacThen' }, { k: 'draw', n: 1 }, { k: 'pumpAll', power: 2, toughness: 2, filter: { subtypeAny: ['Klingon', 'Warrior'] } }] });
-      continue;
-    }
-    if (/^Squad \{2\}$/i.test(line)) {
-      // Squad {2} works as {X}{X}: X is the number of times it was paid.
-      def.xCost = true;
-      def.xTimes = 2;
-      triggers.push({ on: 'etb', effects: [{ k: 'squad' }] });
       continue;
     }
     if (/^Battle cry$/i.test(line)) {
@@ -5845,6 +5842,9 @@ export function compileCard(raw: RawCard): Compiled {
         }
         def.spell = {
           ...((prev?.target ?? parsed.target) ? { target: (prev?.target ?? parsed.target) as TargetSpec } : {}),
+          ...(prev?.targetFilter ?? parsed.targetFilter ? { targetFilter: prev?.targetFilter ?? parsed.targetFilter } : {}),
+          ...(prev?.extraTargets ?? parsed.extraTargets ? { extraTargets: prev?.extraTargets ?? parsed.extraTargets } : {}),
+          ...(parsed.perOppTargets ? { perOppTargets: parsed.perOppTargets } : {}),
           effects: [...(prev?.effects ?? []), ...parsed.effects],
         } as Ability;
         continue;

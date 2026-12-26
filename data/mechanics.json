@@ -65,6 +65,10 @@
    "name": "Prismari Artistry"
   },
   {
+   "id": "TurtlePower_TMC",
+   "name": "Turtle Power!"
+  },
+  {
    "id": "CounterBlitzFinalFantasyX_FIC",
    "name": "Counter Blitz (FINAL FANTASY X)"
   },
@@ -124,6 +128,16 @@
    ]
   },
   {
+   "name": "Alliance",
+   "kind": "Ability word",
+   "cards": [
+    "Lita, Little Orphan Amphibian"
+   ],
+   "decks": [
+    "Turtle Power!"
+   ]
+  },
+  {
    "name": "Amass",
    "kind": "Keyword action",
    "cards": [
@@ -169,7 +183,8 @@
     "Landing Party",
     "Limit Break (FINAL FANTASY VII)",
     "Revival Trance (FINAL FANTASY VI)",
-    "Scions & Spellcraft (FINAL FANTASY XIV)"
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!"
    ]
   },
   {
@@ -346,6 +361,7 @@
     "Avengers Quinjet",
     "Cultivator's Caravan",
     "Damocles Base, Sword of Kang",
+    "Mole Module",
     "N'Yami-Class Mother Ship",
     "Royal Talon Fighter Jet",
     "Skysovereign, Consul Flagship",
@@ -358,6 +374,7 @@
     "Doom Prevails",
     "Keen Engineering",
     "Revival Trance (FINAL FANTASY VI)",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -416,6 +433,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -425,8 +443,10 @@
    "name": "Deathtouch",
    "kind": "Keyword ability",
    "cards": [
+    "Acidic Slime",
     "Avacyn, Angel of Horror",
     "Baleful Strix",
+    "Bebop, Skull & Crossbones",
     "Blood-Sport Champion",
     "Damocles Base, Sword of Kang",
     "Grave Titan",
@@ -436,6 +456,7 @@
     "Mire Triton",
     "Nissa, Leyline Tamer",
     "Rhonas the Indomitable",
+    "Roadkill Rodney",
     "Shadow, Mysterious Assassin"
    ],
    "decks": [
@@ -445,6 +466,7 @@
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wretched Ranks"
    ]
   },
@@ -452,10 +474,12 @@
    "name": "Defender",
    "kind": "Keyword ability",
    "cards": [
+    "Electric Seaweed",
     "The Guardian of Forever"
    ],
    "decks": [
-    "Landing Party"
+    "Landing Party",
+    "Turtle Power!"
    ]
   },
   {
@@ -512,16 +536,22 @@
    "name": "Double",
    "kind": "Keyword action",
    "cards": [
+    "Arcade Cabinet",
+    "Big Mother Mouser",
     "Chief Miles O'Brien",
+    "Level Up",
+    "Raphael, the Muscle",
     "The Thing",
     "Unleash Fury",
-    "Unnatural Growth"
+    "Unnatural Growth",
+    "Voracious Hydra"
    ],
    "decks": [
     "Draconic Destruction",
     "Federation Fleet",
     "The Fantastic Four",
-    "Tramplesaurus Rex"
+    "Tramplesaurus Rex",
+    "Turtle Power!"
    ]
   },
   {
@@ -589,6 +619,7 @@
     "Fall from Favor",
     "Gift of Immortality",
     "Kenrith's Transformation",
+    "Level Up",
     "Observed Stasis"
    ],
    "decks": [
@@ -598,7 +629,8 @@
     "Keen Engineering",
     "Lorehold Legacies",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
-    "Tramplesaurus Rex"
+    "Tramplesaurus Rex",
+    "Turtle Power!"
    ]
   },
   {
@@ -639,6 +671,7 @@
     "Dancer's Chakrams",
     "Darksteel Plate",
     "Explorer's Scope",
+    "Foot Chopper",
     "Hammer of Nazahn",
     "Helm of the Host",
     "Hero's Blade",
@@ -683,6 +716,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -705,10 +739,12 @@
    "kind": "Keyword ability",
    "cards": [
     "Fathom Mage",
-    "Gyre Sage"
+    "Gyre Sage",
+    "Ray Fillet, Wave Warrior"
    ],
    "decks": [
-    "Counter Blitz (FINAL FANTASY X)"
+    "Counter Blitz (FINAL FANTASY X)",
+    "Turtle Power!"
    ]
   },
   {
@@ -758,7 +794,8 @@
     "Frontier Siege",
     "Primal Might",
     "Summon: Magus Sisters",
-    "T'Pring, Never Parted"
+    "T'Pring, Never Parted",
+    "Voracious Hydra"
    ],
    "decks": [
     "Counter Blitz (FINAL FANTASY X)",
@@ -766,6 +803,7 @@
     "Landing Party",
     "Temur Roar",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -786,6 +824,7 @@
     "Shang-Chi and the Ten Rings",
     "Summon: Ixion",
     "Titania, Proud Pummeler",
+    "Tokka & Rahzar, Unsupervised",
     "White Orchid Phantom"
    ],
    "decks": [
@@ -799,6 +838,7 @@
     "Prismari Artistry",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -994,6 +1034,7 @@
     "Planet Killer",
     "Power Pack",
     "Rapacious Dragon",
+    "Ray Fillet, Wave Warrior",
     "Remorseful Cleric",
     "Rescue, Pepper Potts",
     "Research Thief",
@@ -1085,6 +1126,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -1111,6 +1153,16 @@
    ]
   },
   {
+   "name": "Fuse",
+   "kind": "Keyword ability",
+   "cards": [
+    "Double Jump // Flying Kick"
+   ],
+   "decks": [
+    "Turtle Power!"
+   ]
+  },
+  {
    "name": "Gift",
    "kind": "Keyword ability",
    "cards": [
@@ -1128,6 +1180,7 @@
    "cards": [
     "Disrupt Decorum",
     "Eye of Nidhogg",
+    "Fast Forward",
     "Galvanizing Tenor",
     "Kang Dynasty",
     "Kang, Suspicious Captain",
@@ -1141,7 +1194,8 @@
     "Klingon Fury",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
-    "The Fantastic Four"
+    "The Fantastic Four",
+    "Turtle Power!"
    ]
   },
   {
@@ -1162,13 +1216,16 @@
     "Anger",
     "Cloud, Ex-SOLDIER",
     "Commander William Riker",
+    "Electric Seaweed",
     "Excava, the Risen Past",
     "Glorybringer",
     "Goddric, Cloaked Reveler",
     "Goldspan Dragon",
     "Hellkite Charger",
     "Hellkite Igniter",
+    "Heroes in a Half Shell",
     "Laelia, the Blade Reforged",
+    "Leatherhead, Iron Gator",
     "Living Laser",
     "N'Yami-Class Mother Ship",
     "Power Pack",
@@ -1204,6 +1261,7 @@
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -1320,6 +1378,7 @@
    "kind": "Keyword action",
    "cards": [
     "Angelic Sleuth",
+    "April O'Neil, Live on the Scene",
     "Fateful Absence",
     "Lord Jyscal Guado",
     "Merchant of Truth",
@@ -1331,7 +1390,8 @@
    "decks": [
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
-    "Landing Party"
+    "Landing Party",
+    "Turtle Power!"
    ]
   },
   {
@@ -1382,7 +1442,8 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Revival Trance (FINAL FANTASY VI)",
-    "Scions & Spellcraft (FINAL FANTASY XIV)"
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!"
    ]
   },
   {
@@ -1532,16 +1593,21 @@
     "Abomination, World Ravager",
     "Avalanche of Sector 7",
     "Black Widow, Agile Avenger",
+    "Casey Jones, Back Alley Brute",
     "Galvanizing Tenor",
     "God-Eternal Bontu",
+    "Heroes in a Half Shell",
     "Interceptor, Shadow's Hound",
     "Josu Vess, Lich Knight",
     "Minion of the Mighty",
+    "Mole Module",
     "Professional Face-Breaker",
     "Prowler, Clawed Thief",
     "Qo'noS Quartermaster",
+    "Rat King, Pale Piper",
     "Ruin Grinder",
     "Siegfried, Famed Swordsman",
+    "Splinter, the Mentor",
     "The Frightful Four",
     "Tri-Sentinel, Act of Vengeance",
     "Vincent, Vengeful Atoner",
@@ -1557,6 +1623,7 @@
     "Lorehold Legacies",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
+    "Turtle Power!",
     "Wretched Ranks"
    ]
   },
@@ -1586,6 +1653,7 @@
     "Locke, Treasure Hunter",
     "Millikin",
     "Mire Triton",
+    "Mole Module",
     "Perpetual Timepiece",
     "Quintorius, History Chaser",
     "Rejoin the Fight",
@@ -1603,6 +1671,7 @@
     "Lorehold Spirit",
     "Multiverse Reforged",
     "Revival Trance (FINAL FANTASY VI)",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -1714,10 +1783,19 @@
    "kind": "Keyword ability",
    "cards": [
     "Alisaie Leveilleur",
-    "Alphinaud Leveilleur"
+    "Alphinaud Leveilleur",
+    "April O'Neil, Live on the Scene",
+    "Bebop, Skull & Crossbones",
+    "Donatello, the Brains",
+    "Leonardo, the Balance",
+    "Michelangelo, the Heart",
+    "Raphael, the Muscle",
+    "Rocksteady, Mutant Marauder",
+    "Splinter, the Mentor"
    ],
    "decks": [
-    "Scions & Spellcraft (FINAL FANTASY XIV)"
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!"
    ]
   },
   {
@@ -1725,10 +1803,13 @@
    "kind": "Keyword ability",
    "cards": [
     "Alisaie Leveilleur",
-    "Alphinaud Leveilleur"
+    "Alphinaud Leveilleur",
+    "Bebop, Skull & Crossbones",
+    "Rocksteady, Mutant Marauder"
    ],
    "decks": [
-    "Scions & Spellcraft (FINAL FANTASY XIV)"
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!"
    ]
   },
   {
@@ -1828,6 +1909,7 @@
     "Medusa, Inhuman Queen",
     "Mister Fantastic",
     "Mister Fantastic, Reed Richards",
+    "Mona Lisa, Science Geek",
     "Nakia, Wakandan Operative",
     "Panther Robot",
     "Scrapshooter",
@@ -1843,6 +1925,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -1878,6 +1961,16 @@
    ]
   },
   {
+   "name": "Replicate",
+   "kind": "Keyword ability",
+   "cards": [
+    "Super Combo"
+   ],
+   "decks": [
+    "Turtle Power!"
+   ]
+  },
+  {
    "name": "Retrace",
    "kind": "Keyword ability",
    "cards": [
@@ -1905,6 +1998,7 @@
     "Cait Sith, Fortune Teller",
     "Champions from Beyond",
     "Hermes, Overseer of Elpis",
+    "Lita, Little Orphan Amphibian",
     "Lorehold Campus",
     "Mazemind Tome",
     "Path of Ancestry",
@@ -1937,6 +2031,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -1966,10 +2061,13 @@
    "name": "Squad",
    "kind": "Keyword ability",
    "cards": [
-    "Imperial Hullbreachers"
+    "Endless Foot Assault",
+    "Imperial Hullbreachers",
+    "Roadkill Rodney"
    ],
    "decks": [
-    "Klingon Fury"
+    "Klingon Fury",
+    "Turtle Power!"
    ]
   },
   {
@@ -2036,7 +2134,8 @@
     "Together Forever"
    ],
    "decks": [
-    "Counter Blitz (FINAL FANTASY X)"
+    "Counter Blitz (FINAL FANTASY X)",
+    "Turtle Power!"
    ]
   },
   {
@@ -2114,15 +2213,19 @@
     "Ghalta, Primal Hunger",
     "Gnarling Targ",
     "Hellkite Tyrant",
+    "Heroes in a Half Shell",
     "Killmonger, Ruthless Usurper",
+    "Leatherhead, Iron Gator",
     "Loyal Guardian",
     "Lt. Arex, Ever-Adapting",
     "Managorger Hydra",
+    "Michelangelo, the Heart",
     "Panther Robot",
     "Power Pack",
     "Professor Hulk",
     "Red XIII, Proud Warrior",
     "Renegade Bull",
+    "Rocksteady, Mutant Marauder",
     "She-Hulk, Wallbreaker",
     "Sin, Unending Cataclysm",
     "Summon: Kujata",
@@ -2137,6 +2240,8 @@
     "Ureni of the Unwritten",
     "Venerable Warsinger",
     "Vibranium Mining Mech",
+    "Vigor",
+    "Voracious Hydra",
     "Wakka, Devoted Guardian",
     "Zuri, Warrior of Wakanda"
    ],
@@ -2158,6 +2263,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -2187,7 +2293,8 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Revival Trance (FINAL FANTASY VI)",
-    "Scions & Spellcraft (FINAL FANTASY XIV)"
+    "Scions & Spellcraft (FINAL FANTASY XIV)",
+    "Turtle Power!"
    ]
   },
   {
@@ -2234,6 +2341,7 @@
     "Elder Gargaroth",
     "Giada, Font of Hope",
     "Guardian of Faith",
+    "Heroes in a Half Shell",
     "Hraesvelgr of the First Brood",
     "Kimahri, Valiant Guardian",
     "Lockjaw, Slobbering Teleporter",
@@ -2274,6 +2382,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -2383,6 +2492,11 @@
    "text": "Dance — At the beginning of your end step, each player may discard a card. Each player who discarded a card this way draws a card. If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink. Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
   },
   {
+   "name": "Dash Attack",
+   "card": "Special Move",
+   "text": "• Dash Attack — Put two +1/+1 counters on target attacking or blocking creature you control."
+  },
+  {
    "name": "Death Sickle",
    "card": "Reaper's Scythe",
    "text": "Death Sickle — Equip {2}"
@@ -2416,6 +2530,11 @@
    "name": "Find Another Way",
    "card": "Yuna's Decision",
    "text": "• Find Another Way — Return one or two target permanent cards from your graveyard to your hand."
+  },
+  {
+   "name": "Foot Toss",
+   "card": "Special Move",
+   "text": "• Foot Toss — Target creature you control deals damage equal to its power to any other target. Then sacrifice it."
   },
   {
    "name": "Full Party",
@@ -2456,6 +2575,11 @@
    "name": "Jump",
    "card": "Cid, Freeflier Pilot",
    "text": "Jump — During your turn, Cid has flying."
+  },
+  {
+   "name": "Jump Kick",
+   "card": "Special Move",
+   "text": "• Jump Kick — Destroy target artifact."
   },
   {
    "name": "Kal-if-fee",
@@ -2644,6 +2768,9 @@
     "Barret, Avalanche Leader",
     "Bastion of Remembrance",
     "Beast Within",
+    "Big Apple, 3 a.m.",
+    "Big Mother Mouser",
+    "Biogenic Ooze",
     "Bishop of Wings",
     "Bitterthorn, Nissa's Animus",
     "Black Market Connections",
@@ -2676,10 +2803,12 @@
     "Dreadhorde Invasion",
     "Elder Gargaroth",
     "Elspeth, Sun's Champion",
+    "Endless Foot Assault",
     "Endless Ranks of HYDRA",
     "Endless Ranks of the Dead",
     "Ezuri's Predation",
     "Falcon and Redwing",
+    "Foot Chopper",
     "Foundry of the Consuls",
     "Furygale Flocking",
     "G'raha Tia, Scion Reborn",
@@ -2732,6 +2861,7 @@
     "Quintorius, History Chaser",
     "Quintorius, Loremaster",
     "Rapid Hybridization",
+    "Rat King, Pale Piper",
     "Red Ghost, Intangible Genius",
     "Redoubled Stormsinger",
     "Resculpt",
@@ -2800,6 +2930,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -2822,6 +2953,7 @@
     "Annie Joins Up",
     "Ant-Man, Elusive Avenger",
     "Ao, the Dawn Sky",
+    "April O'Neil, Live on the Scene",
     "Arasta of the Endless Web",
     "Ardbert, Warrior of Darkness",
     "Atarka, World Render",
@@ -2838,6 +2970,8 @@
     "Barret, Avalanche Leader",
     "Bast, Panther Goddess",
     "Batroc the Leaper",
+    "Baxter, Fly in the Ointment",
+    "Bebop, Skull & Crossbones",
     "Beverly Crusher, Ship's Doctor",
     "Bitterthorn, Nissa's Animus",
     "Black Bolt, Inhuman King",
@@ -2853,6 +2987,7 @@
     "Captain Kirk, Boldly Going",
     "Captain Mar-Vell, Space-Born",
     "Captain Marvel, Apex Avenger",
+    "Casey Jones, Back Alley Brute",
     "Celes, Rune Knight",
     "Chameleon, Master of Disguise",
     "Champion's Helm",
@@ -2878,6 +3013,7 @@
     "Data, Exploring Humanity",
     "Director Nick Fury",
     "Doctor Doom, King of Latveria",
+    "Donatello, the Brains",
     "Dora Milaje Elite",
     "Dr. Pulaski, Cynical Clinician",
     "Dragon Man, Reformed Robot",
@@ -2934,6 +3070,7 @@
     "Hermes, Overseer of Elpis",
     "Hero's Blade",
     "Hero's Heirloom",
+    "Heroes in a Half Shell",
     "Hildibrand Manderville // Gentleman's Rise",
     "Hofri Ghostforge",
     "Hraesvelgr of the First Brood",
@@ -2943,6 +3080,7 @@
     "I.K.S. Negh'Var, Imperial Flagship",
     "Interceptor, Shadow's Hound",
     "Invisible Woman",
+    "Irma, Part-Time Mutant",
     "Iron Man, Armored Avenger",
     "Iron Monger, Sadistic Tycoon",
     "Jace, Multiverse Architect",
@@ -2971,14 +3109,18 @@
     "Koloth, Tribble Hunter",
     "Kor, Cause of Vengeance",
     "Korok, Liberated Rage",
+    "Krang, the All-Powerful",
     "Krile Baldesion",
     "Kurn, Son of Mogh",
     "Lady Loki, Agent of Chaos",
     "Laelia, the Blade Reforged",
     "Lathliss, Dragon Queen",
+    "Leatherhead, Iron Gator",
+    "Leonardo, the Balance",
     "Lieutenant Hikaru Sulu",
     "Lieutenant Nyota Uhura",
     "Linvala, the Preserver",
+    "Lita, Little Orphan Amphibian",
     "Living Laser",
     "Locke, Treasure Hunter",
     "Lockjaw, Slobbering Teleporter",
@@ -3003,10 +3145,12 @@
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
     "Memnarch, the Warden",
+    "Michelangelo, the Heart",
     "Mister Fantastic",
     "Mister Fantastic, Reed Richards",
     "Mog, Moogle Warrior",
     "Molecule Man",
+    "Mona Lisa, Science Geek",
     "Moonstone, Harsh Mistress",
     "Muddle, the Ever-Changing",
     "Nakia, Wakandan Operative",
@@ -3040,6 +3184,9 @@
     "Quintorius, Field Historian",
     "Quintorius, History Chaser",
     "Quintorius, Loremaster",
+    "Raphael, the Muscle",
+    "Rat King, Pale Piper",
+    "Ray Fillet, Wave Warrior",
     "Red Ghost, Intangible Genius",
     "Red XIII, Proud Warrior",
     "Reg Barclay, Fidgety Fantasist",
@@ -3052,6 +3199,7 @@
     "Rionya, Fire Dancer",
     "Rishkar, Peema Renegade",
     "Ro Laren, Double Agent",
+    "Rocksteady, Mutant Marauder",
     "Rom and Leeta, Unlikely Pair",
     "Rootha, Mastering the Moment",
     "Rootha, Mercurial Artist",
@@ -3072,6 +3220,7 @@
     "She-Hulk, Wallbreaker",
     "Shelinda, Yevon Acolyte",
     "Shore Leave Planet",
+    "Shredder, Shadow Master",
     "Shuri, the Black Panther",
     "Shuttlecraft Galileo",
     "Siegfried, Famed Swordsman",
@@ -3080,6 +3229,7 @@
     "Skysovereign, Consul Flagship",
     "Spark Double",
     "Speed, Young Avenger",
+    "Splinter, the Mentor",
     "Spot, Felis catus",
     "Squee, Goblin Nabob",
     "Starship Enterprise",
@@ -3094,6 +3244,7 @@
     "T'Pring, Never Parted",
     "Tamiyo, Upriser Crowned",
     "Tataru Taru",
+    "Tempestra, Dame of Games",
     "Terra, Herald of Hope",
     "Terrian, World Tyrant",
     "Teshar, Ancestor's Apostle",
@@ -3116,6 +3267,7 @@
     "Tidus, Yuna's Guardian",
     "Tifa, Martial Artist",
     "Titania, Proud Pummeler",
+    "Tokka & Rahzar, Unsupervised",
     "Tom Paris, Risk-Taker",
     "Tombstone, Career Criminal",
     "Tri-Sentinel, Act of Vengeance",
@@ -3180,6 +3332,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -3192,6 +3345,7 @@
     "Amanda Grayson, Logic's Link",
     "Ambassador K'Ehleyr",
     "Ao, the Dawn Sky",
+    "Arcade Cabinet",
     "Ardbert, Warrior of Darkness",
     "Assimilate the Wounded",
     "Assimilation Assessor",
@@ -3202,23 +3356,30 @@
     "Bane of Progress",
     "Baron Strucker, HYDRA Overlord",
     "Batroc the Leaper",
+    "Baxter, Fly in the Ointment",
     "Beverly Crusher, Ship's Doctor",
+    "Big Mother Mouser",
+    "Biogenic Ooze",
     "Black Widow, Agile Avenger",
     "Blitzball Stadium",
     "Bred for the Hunt",
     "Captain America, Team Leader",
     "Carrion Feeder",
+    "Casey Jones, Back Alley Brute",
     "Celes, Rune Knight",
     "Champion of the Perished",
     "Chasm Skulker",
     "Chief Montgomery Scott",
     "Christine Chapel, Combat Medic",
+    "Coin of Mastery",
     "Cold-Blooded Crew",
     "Collective Effort",
     "Conformer Shuriken",
+    "Corpsejack Menace",
     "Cyan, Vengeful Samurai",
     "Darksteel Angel",
     "Defy Death",
+    "Dimension X Pizzasaur",
     "Diregraf Colossus",
     "Doctor Doom, King of Latveria",
     "Dragonstorm Globe",
@@ -3228,6 +3389,7 @@
     "Ensign Harry Kim, Operations",
     "Eshki, Temur's Roar",
     "Estinien Varlineau",
+    "Everything Pizza",
     "Exemplar of Light",
     "Falcon and Redwing",
     "Fathom Mage",
@@ -3256,10 +3418,13 @@
     "Helmut Zemo, Mastermind",
     "Herald of War",
     "Hercules, Olympian Hero",
+    "Heroes in a Half Shell",
     "Heroic Return",
+    "High Score",
     "Incubation Druid",
     "Ingenious Smith",
     "Inspiring Call",
+    "Irma, Part-Time Mutant",
     "Iron Man, Armored Avenger",
     "Iron Monger, Sadistic Tycoon",
     "Janice Rand, Essential Aide",
@@ -3271,9 +3436,14 @@
     "Kang, Temporal Tyrant",
     "Kappa Cannoneer",
     "Kimahri, Valiant Guardian",
+    "Krang, the All-Powerful",
     "Laelia, the Blade Reforged",
+    "Leatherhead, Iron Gator",
+    "Leonardo, the Balance",
     "Lethal Scheme",
+    "Level Up",
     "Lieutenant Hikaru Sulu",
+    "Lita, Little Orphan Amphibian",
     "Lockjaw, Slobbering Teleporter",
     "Love on the Battlefield",
     "Loyal Guardian",
@@ -3284,6 +3454,7 @@
     "Medusa, Inhuman Queen",
     "Metallic Mimic",
     "Methods of the Mighty",
+    "Michelangelo, the Heart",
     "Mog, Moogle Warrior",
     "Nakia, Wakandan Operative",
     "Nova Flame",
@@ -3293,9 +3464,11 @@
     "Planet Killer",
     "Prowler, Clawed Thief",
     "Rampant Rejuvenator",
+    "Ray Fillet, Wave Warrior",
     "Razorlash Transmogrant",
     "Rescue, Pepper Potts",
     "Rishkar, Peema Renegade",
+    "Rocksteady, Mutant Marauder",
     "Royal Talon Fighter Jet",
     "SOLDIER Military Program",
     "Sarkhan, Dragon Ascendant",
@@ -3305,14 +3478,17 @@
     "Shang-Chi and the Ten Rings",
     "She-Hulk, Wallbreaker",
     "Shelinda, Yevon Acolyte",
+    "Shellshock",
     "Shivan Devastator",
     "Siegfried, Famed Swordsman",
     "Sin, Unending Cataclysm",
     "Skarrgan Hellkite",
     "Spark Double",
+    "Special Move",
     "Sphere Grid",
     "Spirit of Resilience",
     "Steel Overseer",
+    "Steelbane Hydra",
     "Stormbreath Dragon",
     "Summon: Good King Mog XII",
     "Summon: Ixion",
@@ -3331,14 +3507,18 @@
     "Thickest in the Thicket",
     "Tireless Tracker",
     "Together Forever",
+    "Tokka & Rahzar, Unsupervised",
     "Tribble Cluster",
     "Tromell, Seymour's Butler",
     "Ultron, Unlimited",
+    "Vigor",
     "Villainous Hideout",
     "Vincent, Vengeful Atoner",
     "Vision, Synthezoid Avenger",
+    "Voracious Hydra",
     "Wakka, Devoted Guardian",
     "Walking Ballista",
+    "Wave Goodbye",
     "Whiptongue Hydra",
     "Winter Soldier, Reborn Avenger",
     "Youthful Valkyrie",
@@ -3368,6 +3548,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -3388,6 +3569,7 @@
     "Balefire Liege",
     "Basilisk Collar",
     "Bastion of Remembrance",
+    "Bebop, Skull & Crossbones",
     "Bishop of Wings",
     "Black Market Connections",
     "Bontu's Monument",
@@ -3396,6 +3578,7 @@
     "Cryptbreaker",
     "Damocles Base, Sword of Kang",
     "Dazzling Angel",
+    "Dimension X Pizzasaur",
     "Doctor Doom, King of Latveria",
     "Dr. Pulaski, Cynical Clinician",
     "Dreadhorde Invasion",
@@ -3418,8 +3601,10 @@
     "Kazandu Refuge",
     "Kimoyo Beads",
     "Kurn, Son of Mogh",
+    "Leonardo, the Balance",
     "Lifestream's Blessing",
     "Linvala, the Preserver",
+    "Lita, Little Orphan Amphibian",
     "Locutus, the One Who Speaks",
     "Lyra Dawnbringer",
     "Marchesa's Decree",
@@ -3427,6 +3612,7 @@
     "Metropolis Reformer",
     "Mire Triton",
     "Night's Whisper",
+    "Ninja Pizza",
     "Niv-Mizzet, Ghost Counsel",
     "Ob Nixilis, the Ascended",
     "Painful Truths",
@@ -3443,6 +3629,7 @@
     "Serra Paragon",
     "Shamanic Revelation",
     "Shang-Chi and the Ten Rings",
+    "Shredder, Shadow Master",
     "Sign in Blood",
     "Skrelv's Hive",
     "Speaker of the Heavens",
@@ -3484,6 +3671,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -3507,6 +3695,7 @@
     "Cursed Mirror",
     "Deceptive Frostkite",
     "Determined Iteration",
+    "Endless Foot Assault",
     "Espers to Magicite",
     "Excavation Technique",
     "Ezri Dax, Newly Joined",
@@ -3518,10 +3707,12 @@
     "Goldlust Triad",
     "Hatut Zeraze Strike Force",
     "Helm of the Host",
+    "Here Comes a New Hero!",
     "Hofri Ghostforge",
     "Hugh, First of Many",
     "Imperial Hullbreachers",
     "Inspired Skypainter // Maestro's Gift",
+    "Irma, Part-Time Mutant",
     "Jurati, Cordial Queen",
     "Kimahri, Valiant Guardian",
     "Kirol, History Buff // Pack a Punch",
@@ -3543,19 +3734,23 @@
     "Replication Technique",
     "Rionya, Fire Dancer",
     "Rite of Replication",
+    "Roadkill Rodney",
     "Rootha, Mercurial Artist",
     "Sarkhan, Soul Aflame",
     "Sculpting Steel",
     "Scute Swarm",
     "Sevinne's Reclamation",
     "Shore Leave Planet",
+    "Shredder, Shadow Master",
     "Spark Double",
     "Spirit of Resilience",
     "Starfleet Communicator",
     "Storm-Kiln Artist",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
+    "Super Combo",
     "Surge to Victory",
+    "Tempestra, Dame of Games",
     "Thunderclap Drake",
     "Twinflame",
     "Venser, Fervent Forger",
@@ -3578,6 +3773,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -3587,6 +3783,7 @@
     "Austere Command",
     "Avenge",
     "Bane of Progress",
+    "Baxter, Fly in the Ointment",
     "Become the Avalanche",
     "Blasphemous Act",
     "Ceaseless Conflict",
@@ -3596,6 +3793,7 @@
     "Cleansing Nova",
     "Clever Concealment",
     "Cloud's Limit Break",
+    "Coin of Mastery",
     "Collective Effort",
     "Crux of Fate",
     "Cyan, Vengeful Samurai",
@@ -3607,6 +3805,7 @@
     "Ezuri's Predation",
     "Farewell",
     "Final Judgment",
+    "Game Over",
     "General Leo Cristophe",
     "Goreclaw, Terror of Qal Sisma",
     "Guinan, Ancient Advisor",
@@ -3615,6 +3814,8 @@
     "Invisible Woman",
     "Join the Collective",
     "Kindred Dominance",
+    "Leatherhead, Iron Gator",
+    "Leonardo, the Balance",
     "Lethal Scheme",
     "Loyal Guardian",
     "Magmaquake",
@@ -3636,11 +3837,13 @@
     "Scourglass",
     "Shamanic Revelation",
     "She-Hulk, Wallbreaker",
+    "Shellshock",
     "Storm's Wrath",
     "Sunblast Angel",
     "Sunfall",
     "Supreme Verdict",
     "Sweltering Suns",
+    "Swift Demise",
     "Synthetic Destiny",
     "Syphon Flesh",
     "The Elder Dragon War",
@@ -3651,6 +3854,7 @@
     "Unnatural Growth",
     "Vanquish the Horde",
     "Volcanic Torrent",
+    "Wave Goodbye",
     "Wave of Reckoning",
     "Whiptongue Hydra",
     "White Sun's Twilight",
@@ -3679,6 +3883,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -3686,12 +3891,18 @@
   },
   "Food": {
    "cards": [
+    "Dimension X Pizzasaur",
+    "Everything Pizza",
     "Ginger, Queen of Sweets",
+    "Lita, Little Orphan Amphibian",
+    "Michelangelo, the Heart",
+    "Ninja Pizza",
     "Spot, Felis catus"
    ],
    "decks": [
     "Federation Fleet",
-    "Multiverse Reforged"
+    "Multiverse Reforged",
+    "Turtle Power!"
    ]
   },
   "Sacrifice": {
@@ -3702,6 +3913,8 @@
     "An Offer You Can't Refuse",
     "Angel of Indemnity",
     "Angelic Sleuth",
+    "April O'Neil, Live on the Scene",
+    "Arcade Cabinet",
     "Archfiend of Depravity",
     "Archon of Cruelty",
     "Audacious Reshapers",
@@ -3716,6 +3929,7 @@
     "Burnished Hart",
     "Carrion Feeder",
     "Coin of Fate",
+    "Coin of Mastery",
     "Command Beacon",
     "Commander's Sphere",
     "Consumed by Greed",
@@ -3726,16 +3940,21 @@
     "Demanding Dragon",
     "Demolition Field",
     "Determined Iteration",
+    "Dimension X Pizzasaur",
     "Dispeller's Capsule",
     "Dora Milaje Elite",
     "Draconic Disciple",
+    "Escape Tunnel",
+    "Everything Pizza",
     "Evolving Wilds",
+    "Exploding Barrel",
     "Fabled Passage",
     "Fandaniel, Telophoroi Ascian",
     "Fateful Absence",
     "Feldon of the Third Path",
     "Fires of Yavimaya",
     "Fleshbag Marauder",
+    "Foot Chopper",
     "Foundry of the Consuls",
     "Gadrak, the Crown-Scourge",
     "Ghoulcaller Gisa",
@@ -3756,6 +3975,7 @@
     "Kes, Evolving Telepath",
     "Killmonger, Ruthless Usurper",
     "Kor, Cause of Vengeance",
+    "Lita, Little Orphan Amphibian",
     "Loki, the Deceiver",
     "Lord Jyscal Guado",
     "Lorehold Charm",
@@ -3767,6 +3987,7 @@
     "Myriad Landscape",
     "Necrotic Hex",
     "Negative Zone Portal",
+    "Ninja Pizza",
     "Orb of Dragonkind",
     "Osgir, the Reconstructor",
     "Papalymo Totolymo",
@@ -3779,6 +4000,7 @@
     "Promise of Loyalty",
     "Quintorius, Loremaster",
     "Rapacious Dragon",
+    "Rat King, Pale Piper",
     "Reclamation Specialist",
     "Redoubled Stormsinger",
     "Relic Retriever",
@@ -3796,8 +4018,11 @@
     "Sephiroth, Fallen Hero",
     "Shadow, Mysterious Assassin",
     "Shattered Landscape",
+    "Shellshock",
+    "Shredder, Shadow Master",
     "Sins of the Father",
     "Soul-Guide Lantern",
+    "Special Move",
     "Spot, Felis catus",
     "Stilt-Man, Towering Terror",
     "Stonespeaker Crystal",
@@ -3811,6 +4036,7 @@
     "Summon: Valefor",
     "Summon: Yojimbo",
     "Syphon Flesh",
+    "Tempestra, Dame of Games",
     "Terramorphic Expanse",
     "The Best of Both Worlds",
     "The Elder Dragon War",
@@ -3830,6 +4056,7 @@
     "Unification",
     "Unstable Obelisk",
     "Venser, Fervent Forger",
+    "Vibrant Cityscape",
     "Wayfarer's Bauble",
     "Wojek Investigator",
     "Yuna's Decision",
@@ -3856,6 +4083,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -4044,6 +4272,7 @@
     "Doctor Doom, King of Latveria",
     "Dragon Mage",
     "Dragon Man, Reformed Robot",
+    "Everything Pizza",
     "Faithful Mending",
     "Faithless Looting",
     "Fetid Pools",
@@ -4133,6 +4362,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -4145,6 +4375,7 @@
     "Balance of Terror",
     "Chief Kyle, Transporter Tech",
     "Coin of Fate",
+    "Continue?",
     "Daretti, Scrap Savant",
     "Flayer of the Hatebound",
     "Gift of Immortality",
@@ -4165,6 +4396,7 @@
     "Lorehold Legacies",
     "Multiverse Reforged",
     "Revival Trance (FINAL FANTASY VI)",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -4178,6 +4410,7 @@
     "Big Score",
     "Black Market Connections",
     "Cloud, Ex-SOLDIER",
+    "Coin of Mastery",
     "Currency Converter",
     "Excavation Technique",
     "Gadrak, the Crown-Scourge",
@@ -4203,6 +4436,7 @@
     "Storm-Kiln Artist",
     "Summon: Yojimbo",
     "Tataru Taru",
+    "Tokka & Rahzar, Unsupervised",
     "Typhoid Mary, Fractured",
     "Unexpected Windfall"
    ],
@@ -4222,7 +4456,8 @@
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
-    "The Fantastic Four"
+    "The Fantastic Four",
+    "Turtle Power!"
    ]
   },
   "Token copies": {
@@ -4230,12 +4465,14 @@
     "Angel of Indemnity",
     "Council of Reeds",
     "Determined Iteration",
+    "Endless Foot Assault",
     "Espers to Magicite",
     "Feldon of the Third Path",
     "Fractured Identity",
     "Giant Space Amoeba",
     "Goldlust Triad",
     "Helm of the Host",
+    "Here Comes a New Hero!",
     "Hofri Ghostforge",
     "Imperial Hullbreachers",
     "Jurati, Cordial Queen",
@@ -4250,9 +4487,12 @@
     "Replication Technique",
     "Rionya, Fire Dancer",
     "Rite of Replication",
+    "Roadkill Rodney",
     "Scute Swarm",
+    "Shredder, Shadow Master",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
+    "Tempestra, Dame of Games",
     "Twinflame",
     "Venser, Fervent Forger",
     "Will of the Temur"
@@ -4271,6 +4511,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -4353,6 +4594,7 @@
   },
   "Tapped and attacking": {
    "cards": [
+    "Endless Foot Assault",
     "Goldlust Triad",
     "Interceptor, Shadow's Hound",
     "Jocasta, Automaton Avenger",
@@ -4362,6 +4604,7 @@
     "Muddle, the Ever-Changing",
     "Redoubled Stormsinger",
     "Rite of Ascension",
+    "Shredder, Shadow Master",
     "U.S.S. Stargazer, Here and There",
     "Yuffie, Materia Hunter"
    ],
@@ -4373,7 +4616,8 @@
     "Limit Break (FINAL FANTASY VII)",
     "Prismari Artistry",
     "Reign of Dragons",
-    "Revival Trance (FINAL FANTASY VI)"
+    "Revival Trance (FINAL FANTASY VI)",
+    "Turtle Power!"
    ]
   },
   "Other named counters (vow, page, gold, quest, plan, soul, cell)": {
@@ -4517,6 +4761,7 @@
     "Fight for the Throne",
     "Hatut Zeraze Strike Force",
     "Hellkite Courser",
+    "Hidden Hideout",
     "Jace, Multiverse Architect",
     "Jocasta, Automaton Avenger",
     "Loyal Guardian",
@@ -4556,6 +4801,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -4570,6 +4816,8 @@
     "Birds of Paradise",
     "Bugenhagen, Wise Elder",
     "Chromatic Lantern",
+    "City of Brass",
+    "Coin of Mastery",
     "Command Chair",
     "Command Tower",
     "Commander's Sphere",
@@ -4579,18 +4827,23 @@
     "Dragon's Hoard",
     "Dragonstorm Globe",
     "Exotic Orchard",
+    "Exploding Barrel",
     "Fellwar Stone",
     "Gadrak, the Crown-Scourge",
     "Galazeth Prismari",
     "Gilded Lotus",
     "Goldspan Dragon",
+    "Grand Coliseum",
     "H.E.R.B.I.E., Lovable Robot",
     "Hall of Oracles",
     "Haven of the Spirit Dragon",
+    "Hidden Hideout",
     "Ilysian Caryatid",
     "Loki's Scepter",
     "Lotus Cobra",
     "Lotus Field",
+    "Mona Lisa, Science Geek",
+    "Ninja Pizza",
     "Ornithopter of Paradise",
     "Paradise Druid",
     "Patchwork Banner",
@@ -4610,6 +4863,7 @@
     "Study Hall",
     "The Beacon of Kahless",
     "The Warring Triad",
+    "Turtle Lair",
     "Unclaimed Territory",
     "Unexpected Windfall",
     "Villainous Hideout",
@@ -4636,6 +4890,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -4656,6 +4911,8 @@
     "Cultivate",
     "Demolition Field",
     "Encroaching Dragonstorm",
+    "Escape Tunnel",
+    "Everything Pizza",
     "Evolving Wilds",
     "Fabled Passage",
     "Farseek",
@@ -4680,6 +4937,7 @@
     "Terramorphic Expanse",
     "Three Visits",
     "Tranquil Landscape",
+    "Vibrant Cityscape",
     "Wayfarer's Bauble"
    ],
    "decks": [
@@ -4699,6 +4957,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -4778,9 +5037,12 @@
     "Dragonspeaker Shaman",
     "Emet-Selch of the Third Seat",
     "Etherium Sculptor",
+    "Exploding Barrel",
+    "Fast Forward",
     "Foundry Inspector",
     "Furygale Flocking",
     "Gagh Slinger",
+    "Game Over",
     "Goreclaw, Terror of Qal Sisma",
     "Hazoret's Monument",
     "Helitrooper",
@@ -4832,6 +5094,7 @@
     "Temur Roar",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
     "Wretched Ranks"
@@ -4895,6 +5158,7 @@
     "Dancer's Chakrams",
     "Darksteel Plate",
     "Explorer's Scope",
+    "Foot Chopper",
     "Hammer of Nazahn",
     "Helm of the Host",
     "Hero's Blade",
@@ -4947,6 +5211,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four",
     "Tramplesaurus Rex",
+    "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg"
    ]
@@ -4954,6 +5219,7 @@
   "Clue": {
    "cards": [
     "Angelic Sleuth",
+    "April O'Neil, Live on the Scene",
     "Fateful Absence",
     "Lord Jyscal Guado",
     "Sam Kirk, Xenoanthropologist",
@@ -4964,7 +5230,8 @@
    "decks": [
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
-    "Landing Party"
+    "Landing Party",
+    "Turtle Power!"
    ]
   },
   "Phasing": {
@@ -5022,6 +5289,7 @@
     "Fall from Favor",
     "Gift of Immortality",
     "Kenrith's Transformation",
+    "Level Up",
     "Observed Stasis",
     "Red XIII, Proud Warrior",
     "Unfinished Business"
@@ -5035,7 +5303,8 @@
     "Lorehold Legacies",
     "Lorehold Spirit",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
-    "Tramplesaurus Rex"
+    "Tramplesaurus Rex",
+    "Turtle Power!"
    ]
   },
   "The monarch": {
@@ -5076,6 +5345,7 @@
     "Cid, Freeflier Pilot",
     "Cultivator's Caravan",
     "Damocles Base, Sword of Kang",
+    "Mole Module",
     "N'Yami-Class Mother Ship",
     "Nakia, Wakandan Operative",
     "Royal Talon Fighter Jet",
@@ -5094,6 +5364,7 @@
     "Lorehold Spirit",
     "Revival Trance (FINAL FANTASY VI)",
     "The Fantastic Four",
+    "Turtle Power!",
     "Wakanda Forever"
    ]
   },
@@ -5193,6 +5464,18 @@
    "decks": [
     "Lorehold Spirit",
     "Temur Roar"
+   ]
+  },
+  "Mutagen": {
+   "cards": [
+    "Donatello, the Brains",
+    "Raphael, the Muscle",
+    "Roadkill Rodney",
+    "Shellshock",
+    "Splinter, the Mentor"
+   ],
+   "decks": [
+    "Turtle Power!"
    ]
   },
   "Shield counters": {
