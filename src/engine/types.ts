@@ -144,6 +144,12 @@ export interface CardFilter {
   counters?: 'any' | 'plus' | 'none';
   /** Entered the battlefield this turn. */
   enteredThisTurn?: boolean;
+  /** A card put into the graveyard from the battlefield this turn (Continue?). */
+  diedThisTurn?: boolean;
+  /** Mana value at most the X the spell was cast with (Here Comes a New Hero!): `maxMv` once it is cast. */
+  maxMvX?: boolean;
+  /** Mana value at most the number of counters among permanents this player controls right now (Dimension X Pizzasaur). */
+  mvToCounters?: number;
   /** Is attacking or blocking right now. */
   inCombat?: boolean;
 }
@@ -322,6 +328,46 @@ export type Effect = XScaled &
     }
   | { k: 'pump'; power: number; toughness: number; keywords?: Keyword[]; /** X adds to power only. */ powerOnly?: boolean; /** Pumps the trigger's subject (granted melee). */ subject?: boolean }
   | { k: 'counters'; n: number }
+  /** Mutagen tokens (111.10v): "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery." */
+  | { k: 'mutagen'; n: number }
+  /** Double the number of +1/+1 counters on the source, or on the creature it is attached to; then that creature's controller draws if its power is `drawAt` or more (Level Up). */
+  | { k: 'doublePlus'; host?: boolean; drawAt?: number }
+  /** n +1/+1 counters on each of the creatures that caused the trigger (Heroes in a Half Shell). */
+  | { k: 'countersCards'; n: number }
+  /** For each opponent, a 1/1 black Ninja token tapped and attacking that player (Endless Foot Assault). */
+  | { k: 'ninjaEach' }
+  /** For each opponent other than the one attacked (the trigger's X), a nonlegendary copy tapped and attacking them, sacrificed at end of combat (Shredder). `def` is what the source last was. */
+  | { k: 'shredderCopies'; def?: CardDef }
+  /** The target player loses half their life, rounded up. */
+  | { k: 'loseHalf' }
+  /** Draw X cards and lose X life, X being the counters on the source (Bebop). */
+  | { k: 'drawPerCounter' }
+  /** When counters were put this way: destroy up to one target creature with mana value up to the counters among your permanents (Dimension X Pizzasaur). */
+  | { k: 'pizzasaur' }
+  /** Sacrifice the subject (the equipped creature) and draw cards equal to its power (Foot Chopper). */
+  | { k: 'sacHostDraw' }
+  /** Destroy each creature you don't control that was dealt damage this turn (Swift Demise). */
+  | { k: 'destroyDamaged' }
+  /** Until end of turn, whenever another creature dies, the source deals 1 damage to each non-Wall creature (Electric Seaweed). */
+  | { k: 'seaweed' }
+  /** The source becomes a copy of the target, except it keeps its name and this ability (Irma). */
+  | { k: 'irma' }
+  /** n damage to each picked target, and a Mutagen for each creature dealt damage this way (Shellshock). */
+  | { k: 'shellshock'; n: number }
+  /** The target deals damage equal to its power to the target picked at `pick`; then you sacrifice it (Special Move). */
+  | { k: 'toss'; pick: number }
+  /** Draw a card if you control a creature with the greatest power on the battlefield (High Score). */
+  | { k: 'highScore' }
+  /** Return the target and every picked card from the graveyard to the battlefield, all at once (Continue?). */
+  | { k: 'returnPicks' }
+  /** Return each creature without a +1/+1 counter on it to its owner's hand (Wave Goodbye). */
+  | { k: 'bounceNoPlus' }
+  /** A flying counter on the target, and base power and toughness 5/5 until end of turn (Double Jump). */
+  | { k: 'doubleJump' }
+  /** The source deals n damage to you (City of Brass). */
+  | { k: 'damageYou'; n: number }
+  /** The target player gains n life (Everything Pizza). */
+  | { k: 'gainTarget'; n: number }
   | { k: 'counter' }
   /** Ward: the targeting player pays (the up-to ask 'ward') or the stack item whose id is the trigger's `x` is countered. */
   | { k: 'ward' }
@@ -423,7 +469,7 @@ export type Effect = XScaled &
   /** Prevent all combat damage this turn from creatures that are not of this subtype. */
   | { k: 'fogNon'; subtype: string }
   /** The engine picks one of these effect lists ("choose one" on a trigger). */
-  | { k: 'pickOne'; options: Effect[][]; /** What each option targets, chosen after the option (Venser, Fervent Forger). */ targets?: ({ target: TargetSpec; targetFilter?: CardFilter } | null)[]; /** Always one at random (Umaro). */ random?: boolean; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean; /** One option at random, unless you discarded a card this turn (then you choose: Typhoid Mary). */ randomUnlessDiscarded?: boolean; /** Only options the source hasn't chosen yet (Kimoyo Beads). */ unused?: boolean }
+  | { k: 'pickOne'; options: Effect[][]; /** What each option targets, chosen after the option (Venser, Fervent Forger). */ targets?: ({ target: TargetSpec; targetFilter?: CardFilter } | null)[]; /** Always one at random (Umaro). */ random?: boolean; /** Every option instead, while you control a commander. */ bothIfCommander?: boolean; /** One option at random, unless you discarded a card this turn (then you choose: Typhoid Mary). */ randomUnlessDiscarded?: boolean; /** With `unused`: options chosen on an earlier turn are open again (Lita). */ eachTurn?: boolean; /** Only options the source hasn't chosen yet (Kimoyo Beads). */ unused?: boolean }
   /** For each creature your opponents control, make a 4/4 Beast that fights it. */
   | { k: 'predation' }
   /** Look at the top n cards; a creature with mana value up to your land count goes onto the battlefield, the rest to the bottom. */
@@ -578,7 +624,7 @@ export type Effect = XScaled &
   /** Untap the target attacking creature and remove it from combat (Spires of Orazca). */
   | { k: 'untapFromCombat' }
   /** Mill cards, then put one that matches into your hand (Free the Fae). */
-  | { k: 'millTake'; n: number; filter: CardFilter }
+  | { k: 'millTake'; n: number; filter: CardFilter; /** You may put it onto the battlefield instead (Mole Module). */ field?: boolean }
   /** Look at the top cards and take one that matches; `anyOrder` as for lookTake. */
   | { k: 'lookTakeAny'; n: number; filter: CardFilter; anyOrder?: boolean }
   /** Return every matching card from your graveyard to your hand (Dawn). */
@@ -1138,7 +1184,7 @@ export type Effect = XScaled &
   /** The target player (or you) draws cards equal to the greatest mana value among permanents you control. */
   | { k: 'drawGreatestMv' }
   /** A token copy of the cast spell (Reflections of Littjara: a copy of a permanent spell becomes a token). */
-  | { k: 'copySpell'; /** Once for each time you cast your commander from the command zone this game (Thunderclap Drake). */ perCommanderCast?: boolean }
+  | { k: 'copySpell'; /** X times (replicate). */ nX?: boolean; /** Once for each time you cast your commander from the command zone this game (Thunderclap Drake). */ perCommanderCast?: boolean }
   /** Copy the target instant or sorcery spell (Rootha, Mercurial Artist). */
   | { k: 'copyTargetSpell'; n?: number }
   /** When you next cast an instant or sorcery spell this turn, copy it once per cast of your commander (Thunderclap Drake). */
@@ -1419,7 +1465,9 @@ export interface Ability {
   /** A set of "one or more" modes: untapped creatures you control to tap as an additional cost (escalate). */
   tapCost?: number;
   /** A set of "one or more" modes with several targets: the targets of the other targeted modes, chosen right after casting (`PickTarget`, kind "{label} (mode n)"). `target` is the first targeted mode's. */
-  extraTargets?: { target: TargetSpec; targetFilter?: CardFilter; kind: PickKind; friendly: boolean; /** "Up to" or "one or two": this target and the ones after it may be left out. */ upTo?: boolean; /** One spell with several targets: each must be a different one. */ distinct?: boolean }[];
+  extraTargets?: { target: TargetSpec; targetFilter?: CardFilter; kind: PickKind; friendly: boolean; /** "Up to" or "one or two": this target and the ones after it may be left out. */ upTo?: boolean; /** One spell with several targets: each must be a different one. */ distinct?: boolean; /** Each "up to" target stands alone: leaving it out doesn't leave out the ones after it. */ alone?: boolean; /** Must differ from the target picked at this place (-1: the first target), "any other target". */ other?: number }[];
+  /** "For each opponent, choose up to one target ... that player controls": filled in as the spell is cast (Shellshock). */
+  perOppTargets?: { target: TargetSpec; what: string };
   /** "Up to": with no worthwhile target the ability does nothing. */
   optional?: boolean;
   /** "You may ... target": the controller may choose no target (`DeclineTarget`). */
@@ -1436,7 +1484,7 @@ export interface Ability {
 
 export type RuleTrigger =
   | 'draw' | 'crown' | 'suspendTick' | 'suspendCast' | 'rebound' | 'upkeepDraws' | 'turnOver' | 'counters' | 'sacrifice' | 'exile' | 'toCommand'
-  | 'discardHand' | 'toBottom' | 'returnTo' | 'returns' | 'giftBack' | 'burnExiled' | 'toHand' | 'treasures' | 'vengeance' | 'burnOthers' | 'pump' | 'jewel' | 'untap' | 'seatDraws' | 'ninjutsu';
+  | 'seaweed' | 'discardHand' | 'toBottom' | 'returnTo' | 'returns' | 'giftBack' | 'burnExiled' | 'toHand' | 'treasures' | 'vengeance' | 'burnOthers' | 'pump' | 'jewel' | 'untap' | 'seatDraws' | 'ninjutsu';
 
 export type TriggerOn =
   /** Rooms: this half's door is unlocked. */
@@ -1584,7 +1632,7 @@ export interface Trigger extends Ability {
   /** Counts the source itself too ("whenever ~ or another..."). */
   includeSelf?: boolean;
   /** Intervening if: checked when the trigger would go on the stack. */
-  cond?: { /** You cast an instant or sorcery spell this turn. */ instantCast?: boolean; /** The source (a Class) has at least this level. */ level?: number; /** At least this many artifact and/or creature cards in your graveyard. */ gyArtCreatures?: number; /** A player has this many cards in hand or fewer. */ anyHandAtMost?: number; /** You control at least this many Plains. */ plains?: number; /** At least one of your attackers matches (Alibou). */ attackerMatch?: CardFilter; /** Only during the declare attackers step (Portal Mage, Tuvok). */ attackersStep?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean; /** permLeaves: only when it goes to a graveyard. */ toGraveyard?: boolean; /** A card left your graveyard this turn (Gau). */ gyLeft?: boolean; /** youAttack: a legendary creature is among the attackers (Interceptor). */ legendaryAttacker?: boolean; /** A player lost at least this much life this turn (Y'shtola). */ playerLost?: number; /** oppDraw: not during the drawing player's turn (Tataru). */ notTheirTurn?: boolean; /** cast: your second spell this turn (Alphinaud). */ secondSpell?: boolean; /** youAttack: at least this many attackers, or one of this subtype (Champions from Beyond, Hermes). */ attackers?: number; attackerSubtype?: string; /** An opponent controls more lands than you (Dora Milaje Elite). */ oppMoreLands?: boolean; /** There is no monarch. */ noMonarch?: boolean; /** You control an artifact with at least this mana value (W'Kabi). */ artifactMv?: number; /** youAttack: your commander is among the attackers. */ commanderAttacks?: boolean; /** oppAttacksYou: at least this many creatures attack you. */ attackersAtYou?: number; /** equippedAttacks: the equipped creature attacks the monarch (its target is limited to that player's permanents). */ attacksMonarch?: boolean; /** etb: the permanent was cast (King Solomon's Frogs). */ wasCast?: boolean; /** You cast a noncreature spell this turn. */ noncreatureCast?: boolean; /** Negative Zone Portal: four or more creature cards exiled with it. */ portalFour?: boolean; /** youAttack: exactly this many attackers (Love on the Battlefield). */ exactAttackers?: number; /** oppDraw: the drawing opponent's second card this turn (Black Widow). */ theirSecondDraw?: boolean; /** anyDies: the source dealt damage to the dying creature this turn (Hawkeye). */ hitBySelf?: boolean; /** youDraw: your third card this turn (Astrologian's Planisphere). */ thirdDraw?: boolean };
+  cond?: { /** You attacked this turn (raid). */ attacked?: boolean; /** attacks: the source attacks a player, not a planeswalker. */ attacksPlayer?: boolean; /** You cast an instant or sorcery spell this turn. */ instantCast?: boolean; /** The source (a Class) has at least this level. */ level?: number; /** At least this many artifact and/or creature cards in your graveyard. */ gyArtCreatures?: number; /** A player has this many cards in hand or fewer. */ anyHandAtMost?: number; /** You control at least this many Plains. */ plains?: number; /** At least one of your attackers matches (Alibou). */ attackerMatch?: CardFilter; /** Only during the declare attackers step (Portal Mage, Tuvok). */ attackersStep?: boolean; /** The source has at least this many charge counters (Station abilities). */ charge?: number; hasCreatureWithPower?: number; monarch?: boolean; hasArtifact?: boolean; secondDraw?: boolean; greatestArtifact?: boolean; gyCreatures?: number; lands?: number; kicked?: boolean; untapped?: boolean; oppMoreLife?: boolean; oppMoreCreatures?: boolean; firstGain?: boolean; hadCounters?: boolean; totalPower?: number; noOtherSubtype?: string; greatestPower?: boolean; commander?: boolean; subtypeCount?: { name: string; n: number }; combatPower?: number; attackMostLife?: boolean; chosen?: string; gainedLife?: boolean; artifactsAtLeast?: number; /** You put a counter on a creature this turn. */ putCounter?: boolean; /** A counter was put on the source this turn (Wakka). */ selfCountered?: boolean; /** permLeaves: only when it goes to a graveyard. */ toGraveyard?: boolean; /** A card left your graveyard this turn (Gau). */ gyLeft?: boolean; /** youAttack: a legendary creature is among the attackers (Interceptor). */ legendaryAttacker?: boolean; /** A player lost at least this much life this turn (Y'shtola). */ playerLost?: number; /** oppDraw: not during the drawing player's turn (Tataru). */ notTheirTurn?: boolean; /** cast: your second spell this turn (Alphinaud). */ secondSpell?: boolean; /** youAttack: at least this many attackers, or one of this subtype (Champions from Beyond, Hermes). */ attackers?: number; attackerSubtype?: string; /** An opponent controls more lands than you (Dora Milaje Elite). */ oppMoreLands?: boolean; /** There is no monarch. */ noMonarch?: boolean; /** You control an artifact with at least this mana value (W'Kabi). */ artifactMv?: number; /** youAttack: your commander is among the attackers. */ commanderAttacks?: boolean; /** oppAttacksYou: at least this many creatures attack you. */ attackersAtYou?: number; /** equippedAttacks: the equipped creature attacks the monarch (its target is limited to that player's permanents). */ attacksMonarch?: boolean; /** etb: the permanent was cast (King Solomon's Frogs). */ wasCast?: boolean; /** You cast a noncreature spell this turn. */ noncreatureCast?: boolean; /** Negative Zone Portal: four or more creature cards exiled with it. */ portalFour?: boolean; /** youAttack: exactly this many attackers (Love on the Battlefield). */ exactAttackers?: number; /** oppDraw: the drawing opponent's second card this turn (Black Widow). */ theirSecondDraw?: boolean; /** anyDies: the source dealt damage to the dying creature this turn (Hawkeye). */ hitBySelf?: boolean; /** youDraw: your third card this turn (Astrologian's Planisphere). */ thirdDraw?: boolean };
   /** Works while the card is in its owner's graveyard (Spit Flame). */
   fromGraveyard?: boolean;
   /** Triggers only once each turn. */
@@ -1631,6 +1679,8 @@ export interface Trigger extends Ability {
   xGained?: boolean;
   /** youAttack: X is the number of your attacking creatures that match (The Ur-Sphinx). */
   xAttackers?: CardFilter;
+  /** combatDamage with `once`: the trigger remembers every matching creature that dealt that player damage (Heroes in a Half Shell). */
+  collect?: boolean;
   /** dies: X is the creature's last +1/+1 counters or power (Chasm Skulker, Rampant Rejuvenator). */
   lastKnown?: 'counters' | 'power';
   /** creatureEtb: evolve, only when the entering creature has greater power or toughness than this one. */
@@ -1689,6 +1739,8 @@ export interface Activated extends Ability {
   /** Cost: sacrifice a creature (another one when `other`); its power becomes X for the effects. */
   /** `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). */
   sacCreature?: { filter?: CardFilter; other: boolean; permanent?: boolean; mv?: boolean };
+  /** Targets after the first, chosen right after activating (Everything Pizza). */
+  extraTargets?: Ability['extraTargets'];
   /** Cost: exile a card that matches from your graveyard, its mana value being X (Osgir); chosen in `from`. */
   exileGyX?: CardFilter;
   /** Cost: discard this many cards. */
@@ -1701,6 +1753,8 @@ export interface Activated extends Ability {
   exileSelf?: boolean;
   /** Works only from the graveyard. */
   fromGraveyard?: boolean;
+  /** Costs {1} less for each named counter (`GameObject.charge`) on the source (Exploding Barrel). */
+  reduceCharge?: boolean;
   /** Generic cost reduced by n when the count reaches `atLeast`. */
   reduceFlat?: { count: Count; atLeast: number; n: number };
   /** Cost: sacrifice a permanent you control that matches (a Treasure). */
@@ -1726,6 +1780,8 @@ export interface PoolTag {
   abilities?: boolean;
   /** Made by Path of Ancestry: scry 1 when it is spent on a creature spell sharing a type with your commander. */
   ancestry?: boolean;
+  /** Made by an artifact (Coin of Mastery counts it). */
+  artifact?: boolean;
   /** Made by Study Hall or Opal Palace: spent on your commander, its number of casts from the command zone counts (see ManaSource.commanderCast). */
   commanderCast?: 'scry' | 'counters';
 }
@@ -1778,6 +1834,12 @@ export interface ManaSource {
   needsLand?: boolean;
   /** Produces mana of the colour chosen as it entered. */
   chosen?: boolean;
+  /** One mana of its own colour or of the colour chosen as it entered (the Thriving lands). */
+  orChosen?: boolean;
+  /** Tapping it puts a counter (`GameObject.charge`) on it (Exploding Barrel). */
+  chargeOnTap?: boolean;
+  /** As much mana as the source's power (Mona Lisa). */
+  perPower?: boolean;
   /** Its coloured mana needs one of these land types on your battlefield (the Tainted lands); {C} otherwise. */
   colorIfType?: string[];
   /** Works only while its controller has at least this many lands. */
@@ -1840,6 +1902,26 @@ export interface CardDef {
   anthems?: NonNullable<CardDef['anthem']>[];
   /** As it enters, the controller chooses a creature type or a colour. */
   chooseType?: 'type' | 'color';
+  /** `chooseType: 'color'`: any colour but this one. */
+  chooseNot?: Color;
+  /** Squad (702.157) and replicate (702.56): this may be paid any number of times as the spell is cast; the number is the Cast's X. */
+  paidTimes?: { kind: 'squad' | 'replicate'; cost: Cost };
+  /** Tokens you create come with a Mutagen token (Donatello, the Brains). */
+  mutagenWithTokens?: boolean;
+  /** Creatures you control with counters on them deal double damage (Raphael, the Muscle). */
+  counterDamageDouble?: boolean;
+  /** Twice as many +1/+1 counters are put on creatures you control (Corpsejack Menace). */
+  counterDouble?: boolean;
+  /** Damage to your other creatures is prevented and becomes +1/+1 counters (Vigor). */
+  vigor?: boolean;
+  /** When it is put into a graveyard from anywhere, it is shuffled into its owner's library (Vigor). */
+  graveyardTuck?: boolean;
+  /** Triggers of your permanents caused by a player drawing trigger an additional time (Krang). */
+  drawDouble?: boolean;
+  /** Foods you control have "{T}, Sacrifice this artifact: Add one mana of any color" (Ninja Pizza). */
+  foodMana?: boolean;
+  /** Your creatures enter with a +1/+1 counter for each mana from an artifact spent to cast them (Coin of Mastery). */
+  artifactManaCounters?: boolean;
   /** Cost reduction for spells you cast that match the filter (generic mana only). */
   reduce?: { filter: CardFilter; n: number; /** Per +1/+1 counter on the source. */ perCounter?: boolean };
   /** This spell costs {n} less for each thing counted. */
@@ -2053,7 +2135,7 @@ export interface CardDef {
   /** Spells you cast from your graveyard cost this much less (Emet-Selch). */
   gyReduce?: number;
   /** Costs `n` less while an opponent has `oppGy` or more cards in their graveyard (Into the Story). */
-  selfReduceIf?: { oppGy: number; n: number };
+  selfReduceIf?: { oppGy?: number; /** A player has half their starting life or less (Game Over). */ halfLife?: boolean; n: number };
   /** Creatures your opponents control enter tapped (Authority of the Consuls). */
   oppCreaturesEnterTapped?: boolean;
   /** Avenge, Heroic Return: costs this much less if a player attacked you since your last turn (`now`: a creature is attacking you). */
@@ -2367,6 +2449,18 @@ export interface GameObject {
   finality?: boolean;
   /** "Choose one that hasn't been chosen": options used so far (Kimoyo Beads). */
   modesUsed?: number[];
+  /** The turn `modesUsed` is about, for modes that open again each turn (Lita). */
+  modesTurn?: number;
+  /** Counters of any kind it had as it last left the battlefield. */
+  lastCounters?: number;
+  /** The turn it was last dealt damage (Swift Demise). */
+  damagedTurn?: number;
+  /** Its "put into a graveyard" trigger is on its way (Vigor). */
+  tuckDue?: boolean;
+  /** Mana from artifacts spent to cast it (Coin of Mastery). */
+  artMana?: number;
+  /** Sacrificed at end of combat (Shredder's tokens). */
+  sacEndCombat?: boolean;
   /** Rebound: cast from exile without paying its mana cost at its owner's next upkeep. */
   rebound?: boolean;
   /** Hildibrand: castable from the graveyard as its Adventure until this turn. */
@@ -2496,6 +2590,8 @@ export interface Player {
   surges?: { turn: number; ids: number[] };
   /** Creature cards put into this player's graveyard from the battlefield this turn. */
   diedIds?: { turn: number; ids: number[] };
+  /** Electric Seaweeds whose "whenever another creature dies" is on this turn. */
+  seaweeds?: { turn: number; ids: number[] };
   /** Creatures can't attack this player until this turn starts (Chronomantic Escape). */
   noAttackUntil?: number;
   /** A player attacked this one since this one's last turn began (Avenge). */

@@ -412,6 +412,26 @@ const effectText = (e: Effect): string => {
     case 'belanna': return 'reveal the top card: an artifact draws a card, otherwise two +1/+1 counters here';
     case 'resuspend': return `exile it with ${e.time} time counters (suspended)`;
     case 'squad': return 'a token copy of this for each time squad was paid';
+    case 'mutagen': return `make ${e.n === 1 ? 'a Mutagen token' : `${e.n} Mutagen tokens`}`;
+    case 'doublePlus': return `double the +1/+1 counters on ${e.host ? 'the enchanted creature' : 'this'}${e.drawAt ? `; draw a card if its power is ${e.drawAt} or more` : ''}`;
+    case 'countersCards': return `${e.n === 1 ? 'a +1/+1 counter' : `${e.n} +1/+1 counters`} on each of those creatures`;
+    case 'ninjaEach': return 'for each opponent, a 1/1 Ninja token tapped and attacking them';
+    case 'shredderCopies': return 'for each other opponent, a token copy of this tapped and attacking them, sacrificed at end of combat';
+    case 'loseHalf': return 'that player loses half their life, rounded up';
+    case 'drawPerCounter': return 'draw a card and lose 1 life for each counter on this';
+    case 'pizzasaur': return 'then destroy up to one target creature with mana value up to the number of counters among your permanents';
+    case 'sacHostDraw': return 'sacrifice the equipped creature to draw cards equal to its power';
+    case 'destroyDamaged': return "destroy each creature you don't control that was dealt damage this turn";
+    case 'seaweed': return 'this turn, whenever another creature dies, 1 damage to each non-Wall creature';
+    case 'irma': return 'become a copy of it, keeping this name and this ability';
+    case 'shellshock': return 'X damage to each target; make a Mutagen token for each creature dealt damage';
+    case 'toss': return 'it deals damage equal to its power to another target; then sacrifice it';
+    case 'highScore': return 'draw a card if you control a creature with the greatest power';
+    case 'returnPicks': return 'return the chosen creature cards to the battlefield';
+    case 'bounceNoPlus': return "return each creature without a +1/+1 counter to its owner's hand";
+    case 'doubleJump': return 'a flying counter; base power and toughness 5/5 until end of turn';
+    case 'damageYou': return `deal ${e.n} damage to you`;
+    case 'gainTarget': return `target player gains ${e.n} life`;
     case 'destroyPermanents': return 'destroy all matching permanents';
     case 'sacThen': return 'you may sacrifice another creature; if you do:';
     case 'reanimateAll': return 'return all other matching creature cards from your graveyard to the battlefield';
@@ -617,6 +637,20 @@ const effectText = (e: Effect): string => {
 
 export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).filter(Boolean).join(', ');
 
+/** Static abilities of Turtle Power! in short. */
+function tmntSummary(def: CardDef): string[] {
+  const out: string[] = [];
+  if (def.mutagenWithTokens) out.push('Tokens you create come with a Mutagen');
+  if (def.counterDamageDouble) out.push('Your creatures with counters deal double damage');
+  if (def.counterDouble) out.push('Twice as many +1/+1 counters on your creatures');
+  if (def.vigor) out.push('Damage to your other creatures becomes +1/+1 counters');
+  if (def.graveyardTuck) out.push("Shuffled into its owner's library from the graveyard");
+  if (def.drawDouble) out.push('Your triggers from drawing happen twice');
+  if (def.foodMana) out.push('Your Foods tap and are sacrificed for a mana of any colour');
+  if (def.artifactManaCounters) out.push('Creatures you cast enter with a +1/+1 counter for each mana from artifacts spent');
+  return out;
+}
+
 export function rulesSummary(def: CardDef): string[] {
   const out: string[] = [];
   if (def.keywords?.length) out.push(def.keywords.join(', '));
@@ -626,7 +660,9 @@ export function rulesSummary(def: CardDef): string[] {
     const kind = def.anthem.filter?.subtype ? `${def.anthem.filter.subtype}s` : 'creatures';
     out.push(`${def.anthem.other ? `Other ${kind}` : kind[0]!.toUpperCase() + kind.slice(1)} you control get +${def.anthem.power}/+${def.anthem.toughness}`);
   }
-  if (def.xCost) out.push('X is chosen when cast');
+  if (def.paidTimes) out.push(`${def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate'} ${costText(def.paidTimes.cost)}: pay it any number of times; one copy for each`);
+  else if (def.xCost) out.push('X is chosen when cast');
+  out.push(...tmntSummary(def));
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');
   if (def.toxic) out.push(`Toxic ${def.toxic}`);

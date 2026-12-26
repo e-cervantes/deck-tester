@@ -423,8 +423,25 @@ export const NOTES: Record<string, MechanicNote> = {
   squad: {
     rules:
       "As you cast it, pay the squad cost any number of times; when it enters, create that many token copies of it.",
-    app: "Like X: the largest count is offered, smaller ones with the X buttons.",
-    engine: ["e:squad", "f:xCost"],
+    app: 'The card\'s sheet says "Squad ({cost} each)" with − and + buttons, down to 0. The tokens come from an ability on the stack, even if the creature is gone by then (702.157a).',
+    engine: ["e:squad", "f:paidTimes"],
+  },
+  replicate: {
+    rules:
+      "As you cast it, pay the replicate cost any number of times; when you cast it, copy it for each time you paid. You may choose new targets for the copies.",
+    app: 'The card\'s sheet says "Replicate ({cost} each)" with − and + buttons, down to 0. Each copy may then get a new target.',
+    engine: ["e:copySpell", "f:paidTimes"],
+  },
+  fuse: {
+    rules:
+      "Cast one half of this split card from your hand, or both halves as one spell for both costs; the left half happens first.",
+    app: "The card's sheet offers each half and both together.",
+    engine: ["f:fuse"],
+  },
+  alliance: {
+    rules: "Triggers whenever another creature enters under your control.",
+    app: "Automatic, or a sheet asks for the option (Lita: each option once a turn).",
+    engine: ["t:creatureEtb"],
   },
   station: {
     rules:
@@ -785,6 +802,15 @@ export const CONCEPTS: Concept[] = [
     rules: "An artifact token: {2}, sacrifice it: draw a card.",
     app: "An Activate action in its sheet.",
     engine: ["e:investigate"],
+  },
+  {
+    group: "Tokens",
+    name: "Mutagen",
+    test: /\bMutagen\b/,
+    rules:
+      "An artifact token: {1}, {T}, sacrifice it: put a +1/+1 counter on target creature. Activate only as a sorcery (111.10v).",
+    app: "An Activate action in its sheet, with the creatures to choose from.",
+    engine: ["e:mutagen"],
   },
   {
     group: "Tokens",
