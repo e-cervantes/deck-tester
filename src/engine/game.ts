@@ -1231,6 +1231,7 @@ function zombieToken(s: GameState, owner: number, tapped = false): void {
 }
 
 function queueDies(s: GameState, dying: GameObject): void {
+  if (s.logging && isCreature(dying)) log(s, `${dying.def.name} ${creatureStats(s, dying).join('/')} (P${dying.owner}) dies`);
   for (const q of s.players) if (!q.eliminated && q.tpring?.turn === s.turn && q.tpring.ids.includes(dying.id)) queueTrigger(s, dying, q.id, { on: 'dies', effects: [{ k: 'draw', n: 1 }] });
   const hs = player(s, dying.owner).redirect;
   if (hs && hs.turn === s.turn && hs.id === dying.id) queueTrigger(s, s.objects[hs.by ?? dying.id] ?? dying, dying.owner, { on: 'dies', target: 'ownCreature', mayTarget: true, restOnDecline: 1, effects: [{ k: 'countersX' }, { k: 'draw', n: 1 }] }, undefined, undefined, dying.counters);
@@ -1939,6 +1940,7 @@ function mite(s: GameState, owner: number): void {
 /** Amass on this Army: counters, and it is this creature type too. */
 function amassOn(s: GameState, me: Player, army: GameObject, n: number, subtype: string): void {
   addCounters(s, army, n, me.id);
+  log(s, `amasses ${subtype}s ${n}: ${army.def.name} is ${creatureStats(s, army).join('/')} (P${me.id})`);
   if (!subs(army).includes(subtype)) {
     // Not part of what a copy copies (707.2).
     army.baseDef ??= army.def;

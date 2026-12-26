@@ -976,3 +976,10 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 
 - Astrologian's Planisphere triggered while nothing was equipped (reported by the player). "Equipped creature has 'Whenever ...'" is an ability of the creature, so it now comes from `grants.triggers`: the equipped creature is the source, its controller is "you", and moving the Equipment in response doesn't move the counter (113.3c, 113.7a).
 - A new Equipment or Aura that gives such an ability uses `grants.triggers`, never its own `triggers`. The other Equipment and Auras of the 100% decks were checked for the same mistake: none had it.
+
+## Round 78 – The game log tells which creatures died (v0.94.0)
+
+- A player reported that Dreadhorde Invasion didn't grow their Zombie Army. The replay showed amass was right (701.47a): the 2/2 Army had died to Electric Seaweed on Bot 3's turn, and the next upkeep started a new one at 1/1. Nothing on screen said so.
+- The log now has a line for each creature that dies, with its size and controller, and for each amass, with the Army's new size.
+- The phone log and the footer's last line use "You" and "Bot 1" instead of P0 and P1, as the desktop history did (`logLine` in `src/ui/table.ts`). Both show the last 120 lines (80 before).
+- Tests: a scenario test for a new Army after the old one dies, a wording test, and a phone test that reads the log.

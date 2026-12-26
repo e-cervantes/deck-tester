@@ -5,7 +5,7 @@
   import TouchAim from './TouchAim.svelte';
   import { destination, hit, type Aim, type Gesture } from './mobileDrag';
   import { inspectTouch } from './inspectTouch';
-  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, copyPrompt, mobilePrompt, commandersOf, namePrompt, optionColor, ordered, origin, visibleExile, type Stack } from './table';
+  import { chapterText, choiceDetails, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, copyPrompt, mobilePrompt, commandersOf, namePrompt, optionColor, ordered, origin, visibleExile, type Stack } from './table';
   import { setInspector } from './inspection';
   import CardInspector from './CardInspector.svelte';
   import TableHistory from './TableHistory.svelte';
@@ -1628,7 +1628,7 @@
     {:else}
       <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
-    <span class="lastlog dim small">{lastLog[lastLog.length - 1] ?? ''}</span>
+    <span class="lastlog dim small">{logLine(lastLog[lastLog.length - 1] ?? '', names).text}</span>
   </footer>
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
@@ -2419,7 +2419,7 @@
   </Sheet>
 {:else if sheet?.kind === 'log'}
   <Sheet title="Game log" onClose={() => (sheet = null)}>
-    <div class="log small">{#each gs.log.slice(-80) as line}<div>{line}</div>{/each}</div>
+    <div class="log small">{#each gs.log.slice(-120) as line}{@const l = logLine(line, names)}<div>{l.turn ? `Turn ${l.turn} · ${l.player}: ` : ''}{l.text}</div>{/each}</div>
   </Sheet>
 {:else if !desktop && sheet?.kind === 'zone' && sheet.zone !== undefined}
   {const seat = $derived(sheet.zone)}

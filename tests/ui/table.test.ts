@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { modeOptions, type Ability, type CardDef, type GameObject } from '../../src/engine';
 import { abilityText, rulesSummary } from '../../src/ui/describe';
-import { copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
+import { copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -109,5 +109,13 @@ describe('text of every supported card', () => {
         for (const ab of [...(face.triggers ?? []), ...(face.activated ?? []), ...modeOptions(face.spell)]) expect(typeof abilityText(ab as Ability), d.name).toBe('string');
       }
     }
+  });
+});
+
+describe('game log', () => {
+  it('uses the names of the seats', () => {
+    const names = ['You', 'Bot 1', 'Bot 2', 'Bot 3'];
+    expect(logLine('T32 P3: Zombie Army 2/2 (P0) dies', names)).toEqual({ turn: '32', player: 'Bot 3', text: 'Zombie Army 2/2 (You) dies' });
+    expect(logLine('', names)).toEqual({ text: '' });
   });
 });

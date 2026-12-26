@@ -1,15 +1,9 @@
 <script lang="ts">
+  import { logLine } from './table';
   let { log, names }: { log: string[]; names: string[] } = $props();
 
   // Match the existing log sheet's history window. Keep new entries at the top.
-  const entries = $derived(log.slice(-80).reverse().map((line) => {
-    const match = /^T(\d+) P(\d+): (.*)$/s.exec(line);
-    return {
-      turn: match?.[1],
-      player: names[Number(match?.[2])],
-      text: (match?.[3] ?? line).replace(/\bP(\d+)\b/g, (label, id) => names[Number(id)] ?? label),
-    };
-  }));
+  const entries = $derived(log.slice(-120).reverse().map((line) => logLine(line, names)));
 </script>
 
 <section aria-label="Game history" data-testid="history">
