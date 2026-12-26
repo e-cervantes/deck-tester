@@ -29,8 +29,8 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 12. ~~Transform and modal double-faced cards.~~ Done in v0.78.0 (`docs/PLAN.md` Round 61). Still flagged: meld, day and night, Rooms, prepare, and faces whose own text is not built.
 13. ~~General adventures (only the three adventure cards in the omen table work).~~ Done in v0.78.0, with split cards, aftermath and fuse.
 14. Raising coverage of the other precons. After v0.91.0: 2,309 of 6,586 cards are finished, 28 decks are 100% (Prismari Performance was added in v0.90.0, Quantum Quandrix in v0.91.0), and the 150 decks below 100% have 34-72% of their different nonbasic cards (median 49%). Reality Fracture is complete: its one Commander deck, Multiverse Reforged, was finished in v0.83.0. Now: the ten Strixhaven decks. Lorehold Legacies, Lorehold Spirit, Prismari Artistry, Prismari Performance, Quandrix Unlimited and Quantum Quandrix are done; cards left in the others: Witherbloom Witchcraft 40, Silverquill Statement 43, Witherbloom Pestilence 43, Silverquill Influence 50. `docs/PLAN.md` Rounds 61, 63–65, 72, 74 and 75.
-32. Kinetic Ooze: with X of 10 or more, the creatures whose counters double should be targets of the enters trigger (603.3d); now they are chosen when it resolves. Needs a trigger with "any number of target creatures" next to its other target.
-33. Card text audit of v0.91.0: 113 cards of the 100% decks differ from their printed text. The list is `docs/card-audit.md`: 37 with a wrong result (start here), 7 that lose life instead of dealing damage, 6 in the wrong order, 51 with targets chosen on resolution, 12 small timing differences.
+32. ~~Kinetic Ooze: the creatures whose counters double are targets.~~ Done in v0.92.0: they are chosen as its trigger goes on the stack.
+33. ~~Card text audit of v0.91.0: 111 cards differed from their printed text.~~ Done in v0.92.0 (`docs/card-audit.md`, `docs/PLAN.md` Round 76).
 
 ## Engine: requests from Codex (`claude-handoff.md`)
 

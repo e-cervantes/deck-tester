@@ -36,7 +36,7 @@ export function tmntEffect(text: string): Compiled | null {
   if (/^For each opponent, choose up to one target creature that player controls\. ~ deals X damage to each of those creatures\. You create a Mutagen token for each creature dealt damage this way$/.test(t)) return { perOppTargets: { target: 'creature', what: 'creature' }, effects: [{ k: 'shellshock', n: 0, byX: 1 }] };
   if (/^Put a flying counter on target creature you control\. Until end of turn, it has base power and toughness 5\/5$/.test(t)) return { target: 'ownCreature', effects: [{ k: 'doubleJump' }] };
   if (/^Return each creature without a \+1\/\+1 counter on it to its owner's hand$/.test(t)) return { effects: [{ k: 'bounceNoPlus' }] };
-  if (/^Destroy target permanent an opponent controls\. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle$/.test(t)) return { target: 'permanent', targetFilter: { notYours: true }, effects: [{ k: 'ramp', n: 1, tapped: false, forTarget: true }, { k: 'destroy' }] };
+  if (/^Destroy target permanent an opponent controls\. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle$/.test(t)) return { target: 'permanent', targetFilter: { notYours: true }, effects: [{ k: 'destroy' }, { k: 'ramp', n: 1, tapped: false, forTarget: true }] };
   if (/^Draw three cards\. You may put a land card from your hand onto the battlefield tapped$/.test(t)) return { effects: [{ k: 'draw', n: 3 }, { k: 'putHandUpTo', filter: { type: 'land' }, tapped: true }] };
   return null;
 }

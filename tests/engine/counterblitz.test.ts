@@ -822,9 +822,10 @@ describe('Counter Blitz batch 4', () => {
     const g2 = give(t, 0, creature('G2', 2, 2, { cost: { generic: 2 } }), 'graveyard');
     give(t, 0, spell('Bolt', 'instant', { generic: 1 }, { effects: [] }), 'graveyard');
     giveLands(t, 0, ['G', 'G', 'G', 'G']);
-    t = castIt(t, yd2, (a) => a.mode === 1);
-    for (let n = 0; n < 10 && !t.upToAsks.length; n++) t = act(t, { type: 'PassPriority' });
-    expect(t.upToAsks[0]).toMatchObject({ what: 'toHand', max: 2, candidates: [g2, g1] });
+    // One or two targets: the first is needed to cast it (601.2c), the second is asked at once.
+    t = castIt(t, yd2, (a) => a.mode === 1 && a.target?.id === g1);
+    expect(t.stack).toHaveLength(1);
+    expect(t.upToAsks[0]).toMatchObject({ what: 'toHand', max: 1, candidates: [g2] });
     t = resolveAll(t);
     expect(t.players[0]!.hand).toEqual(expect.arrayContaining([g1, g2]));
     expect(names(t, 0, 'graveyard')).toContain('Bolt');
@@ -944,12 +945,11 @@ describe('Counter Blitz batch 5', () => {
     const a = give(s, 0, creature('A', 1, 1), 'battlefield');
     const b = give(s, 0, creature('B', 1, 1), 'battlefield');
     s.objects[a]!.counters = 2;
-    s = untilAsk(act(s, { type: 'PassMain' }));
-    expect(s.upToAsks[0]).toMatchObject({ what: 'moveFrom', candidates: [a] });
-    expect(legalActions(s)[0]).toEqual({ type: 'UpToChoice' }); // the engine moves nothing
-    s = act(s, { type: 'UpToChoice', id: a });
-    expect(s.upToAsks[0]).toMatchObject({ what: 'move', source: a });
-    s = resolveAll(act(s, { type: 'UpToChoice', id: b }));
+    s = act(s, { type: 'PassMain' });
+    // Both creatures are targets, chosen as the trigger goes on the stack (603.3d).
+    while (!s.targetAsks.length) s = act(s, { type: 'PassPriority' });
+    s = act(s, find(s, (x) => x.type === 'ChooseTarget' && x.target.t === 'object' && x.target.id === a));
+    s = resolveAll(act(s, { type: 'PickTarget', id: b }));
     expect([s.objects[a]!.counters, s.objects[b]!.counters]).toEqual([1, 1]);
   });
 
@@ -961,8 +961,10 @@ describe('Counter Blitz batch 5', () => {
     s.objects[a]!.counters = 1;
     s.objects[b]!.counters = 1;
     const hand = s.players[0]!.hand.length;
-    s = untilAsk(act(s, { type: 'PassMain' }));
-    s = act(s, { type: 'UpToChoice' }); // Tidus moves no counter
+    s = act(s, { type: 'PassMain' });
+    while (!s.targetAsks.length) s = act(s, { type: 'PassPriority' });
+    expect(legalActions(s)[0]!.type).toBe('DeclineTarget');
+    s = resolveAll(act(s, legalActions(s)[0]!)); // Tidus moves no counter
     s = act(s, { type: 'Attack', id: a, target: 1 });
     s = act(s, { type: 'Attack', id: b, target: 2 });
     s = act(s, { type: 'DoneAttacking' });

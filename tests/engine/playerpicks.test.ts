@@ -67,9 +67,11 @@ describe('"with the greatest power" sacrifices', () => {
     expect(ask(s)).toMatchObject({ goal: 'giftTo', seats: [1, 2, 3] });
     const hands = s.players.map((p) => p.hand.length);
     s = until(act(s, { type: 'UpToChoice', x: 2 }));
-    expect(s.players.slice(1).map((p, k) => p.hand.length - hands[k + 1]!)).toEqual([0, 0, 1]);
+    // The card is a target, chosen as the spell is cast (601.2c).
+    expect(s.stack).toHaveLength(1);
     expect(ask(s)).toMatchObject({ goal: 'regrow', exact: true });
-    s = choose(s, cheap);
+    s = resolveAll(choose(s, cheap));
+    expect(s.players.slice(1).map((p, k) => p.hand.length - hands[k + 1]!)).toEqual([0, 0, 1]);
     expect(s.players[0]!.hand).toContain(cheap);
   });
 });
@@ -189,10 +191,10 @@ describe('older targets and modes', () => {
     let s = castIt(s0, give(s0, 0, card('Angel of the Ruins')));
     s = until(act(s, find(s, (x) => x.type === 'ChooseTarget' && x.target.t === 'object' && x.target.id === a)));
     expect(ask(s)).toMatchObject({ what: 'exile', max: 1, best: [c] });
-    const picked = choose(s, b);
+    const picked = resolveAll(choose(s, b));
     expect(picked.players[2]!.exile).toEqual([b]);
     expect(picked.players[3]!.battlefield).toContain(c);
-    const stopped = none(s);
+    const stopped = resolveAll(none(s));
     expect(stopped.players[1]!.exile).toEqual([a]);
     expect(stopped.players[2]!.battlefield).toContain(b);
   });

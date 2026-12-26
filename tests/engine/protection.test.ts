@@ -206,16 +206,14 @@ describe("protection", () => {
     expect(s.players[1]!.graveyard).toContain(aura);
   });
 
-  it("Borg Incursion: choose the colour as you cast; your artifact creatures gain protection from it until end of turn", () => {
+  it("Borg Incursion: choose the colour as it resolves; your artifact creatures gain protection from it until end of turn", () => {
     let s = blankGame();
     const inc = give(s, 0, card("Borg Incursion"));
     giveLands(s, 0, ["W", "W", "W"]);
-    const casts = legalActions(s).filter(
-      (a): a is Extract<Action, { type: "Cast" }> =>
-        a.type === "Cast" && a.id === inc,
-    );
-    expect(casts.map((a) => a.mode)).toEqual([0, 1, 2, 3, 4]);
-    s = resolveAll(act(s, casts[3]!)); // red
+    s = act(s, find(s, (a) => a.type === "Cast" && a.id === inc));
+    while (!s.upToAsks.length) s = act(s, { type: "PassPriority" });
+    expect(s.upToAsks[0]!.names).toEqual(["W", "U", "B", "R", "G"]);
+    s = resolveAll(act(s, { type: "UpToChoice", x: 3 })); // red
     const borg = s.players[0]!.battlefield.filter(
       (id) => s.objects[id]!.def.name === "Borg",
     );

@@ -24,7 +24,7 @@ export function quantumEffect(text: string): { target?: TargetSpec; targetFilter
 function quantumSpell(l: string): Ability | null {
   if (/^Draw a card for each different power among creatures you control$/.test(l)) return { effects: [{ k: 'draw', n: 0, byX: 1, xFrom: { of: 'differentPowers' } }] };
   if (/^Look at the top five cards of your library\. You may reveal a creature card from among them and put it into your hand\. Put the rest on the bottom of your library in a random order$/.test(l)) return { effects: [{ k: 'lookTakeAny', n: 5, filter: { type: 'creature' } }] };
-  if (/^Exile target creature\. That creature's controller creates a 3\/3 green Frog Lizard creature token$/.test(l)) return { target: 'creature', effects: [{ k: 'tokenForTarget', power: 3, toughness: 3, name: 'Frog Lizard', colors: ['G'] }, { k: 'exile' }] };
+  if (/^Exile target creature\. That creature's controller creates a 3\/3 green Frog Lizard creature token$/.test(l)) return { target: 'creature', effects: [{ k: 'exile' }, { k: 'tokenForTarget', power: 3, toughness: 3, name: 'Frog Lizard', colors: ['G'] }] };
   if (/^Create a token that's a copy of target creature$/.test(l)) return { target: 'creature', effects: [{ k: 'copyToken', mods: {} }] };
   if (/^Whenever a nontoken creature an opponent controls enters this turn, create a token that's a copy of that creature$/.test(l)) return { effects: [{ k: 'duplication' }] };
   return null;

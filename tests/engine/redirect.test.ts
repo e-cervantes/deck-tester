@@ -90,6 +90,7 @@ describe('reselecting what a creature attacks', () => {
     let { s, bears, pw } = flash('Tuvok, Chief Tactical Officer', 1, 2);
     expect(s.upToAsks[0]!.what).toBe('reselect');
     for (const id of bears) s = act(s, { type: 'UpToChoice', id });
+    s = until(s);
     expect(s.upToAsks.map((a) => a.attack!.id)).toEqual(bears);
     s = pick(s, 3);
     s = pick(s, 2, pw);

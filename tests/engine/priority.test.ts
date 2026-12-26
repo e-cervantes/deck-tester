@@ -269,7 +269,8 @@ describe("Tuvok and Merciful Mandate", () => {
     expect(ask.best).toEqual([bear]);
     s = act(s, { type: "UpToChoice", id: bear });
     // Then the player says what it attacks; the engine's pick is the lowest life.
-    if (s.upToAsks[0]!.what === "reselect") s = act(s, { type: "UpToChoice" });
+    if (s.upToAsks[0]?.what === "reselect") s = act(s, { type: "UpToChoice" });
+    while (!s.upToAsks.length && s.stack.length) s = pass(s);
     expect(s.upToAsks[0]!.goal).toBe("redirect");
     s = act(s, { type: "UpToChoice", x: s.upToAsks[0]!.best![0]! });
     expect(s.combat!.attackers.find((a) => a.id === bear)!.target).toBe(3);

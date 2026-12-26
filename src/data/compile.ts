@@ -183,8 +183,9 @@ function targetPhrase(p: string): TargetSpec | null {
       return 'opponentCreature';
     case 'target creature you control':
       return 'ownCreature';
-    case 'target player':
     case 'target player or planeswalker':
+      return 'playerOrWalker';
+    case 'target player':
       return 'player';
     case 'target opponent':
       return 'opponent';
@@ -391,7 +392,7 @@ function parseSentence(raw: string): Parsed | null {
   if (/^double the power and toughness of each creature you control until end of turn$/i.test(t)) return { effects: [{ k: 'doubleAll' }] };
   if (/^put X \+1\/\+1 counters on target creature, where X is that creature's power$/i.test(t)) return { target: 'creature', effects: [{ k: 'doubleCounters' }] };
   if (/^~ deals X damage divided as you choose among any number of target creatures, where X is the greatest power among creatures you control as you cast ~$/i.test(t)) return { effects: [{ k: 'divideDamage' }] };
-  if (/^put a \+1\/\+1 counter on each of up to two target creatures$/i.test(t)) return { effects: [{ k: 'countersUpTo2' }] };
+  if (/^put a \+1\/\+1 counter on each of up to two target creatures$/i.test(t)) return { effects: [{ k: 'supportUpTo', count: 2 }] };
   if ((m = /^put a \+1\/\+1 counter on each of up to (two|three) target creatures you control$/i.exec(t))) return { effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number, own: true }] };
   if ((m = /^put a shield counter on each of up to (two|three) target creatures$/i.exec(t))) return { effects: [{ k: 'shieldUpTo', count: num(m[1] as string) as number }] };
   if ((m = /^support (\d+|two|three)$/i.exec(t))) return { effects: [{ k: 'supportUpTo', count: num(m[1] as string) as number }] };
@@ -416,7 +417,7 @@ function parseSentence(raw: string): Parsed | null {
   if (/^you may play the exiled card without paying its mana cost$/i.test(t)) return { effects: [{ k: 'playHidden' }] };
   if ((m = /^its controller creates (.+)$/i.exec(t))) {
     const inner = parseSentence(`create ${m[1]}`);
-    if (inner) return { effects: inner.effects.map((x) => (x.k === 'token' ? { ...x, forTarget: true } : x)) };
+    if (inner) return { effects: inner.effects.map((x) => (x.k === 'token' ? { ...x, forTarget: true } : x.k === 'treasure' ? { ...x, who: 'targetOwner' as const } : x)) };
   }
   if ((m = /^hideaway (\d+)$/i.exec(t))) return { effects: [{ k: 'hideaway', n: Number(m[1]) }] };
   if (/^they draw a card if none of those creatures attacked you$/i.test(t)) return { effects: [{ k: 'draw', n: 1, who: 'target' }] };
@@ -572,8 +573,8 @@ function parseSentence(raw: string): Parsed | null {
     const eff: Effect = { k: 'counters', n: 0, byX: 1 };
     return m[1] === '~' ? { effects: [eff] } : { target: targetPhrase(m[1] as string) as TargetSpec, effects: [eff] };
   }
-  if ((m = /^create X (\d+)\/(\d+) (?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+([A-Z][A-Za-z' -]*?) creature tokens?$/.exec(t))) {
-    return { effects: [{ k: 'token', n: 0, byX: 1, power: Number(m[1]), toughness: Number(m[2]), name: m[3] as string }] };
+  if ((m = /^create X (\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | ))+)([A-Z][A-Za-z' -]*?) creature tokens?$/.exec(t))) {
+    return { effects: [{ k: 'token', n: 0, byX: 1, power: Number(m[1]), toughness: Number(m[2]), name: m[4] as string, colors: [...(m[3] as string).matchAll(/white|blue|black|red|green/g)].map((c) => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c[0]] as Color) }] };
   }
   // Removal
   if ((m = /^destroy (target creature(?: an opponent controls| you don't control)?)$/i.exec(t))) {
@@ -708,7 +709,7 @@ function parseEffects(text: string): Parsed | null {
     return { effects: [{ k: 'sacrifice', who: 'eachOpp', zombies: true }] };
   }
   if (/^(?:continue the pilgrimage — )?sacrifice a creature\. if you do, draw a card, then you may put a creature card and\/or a land card from your hand onto the battlefield\.?$/i.test(text.trim())) return { effects: [{ k: 'pilgrimage' }] };
-  if (/^(?:find another way — )?return one or two target permanent cards from your graveyard to your hand\.?$/i.test(text.trim())) return { effects: [{ k: 'regrowPermUpTo', n: 2 }] };
+  if (/^(?:find another way — )?return one or two target permanent cards from your graveyard to your hand\.?$/i.test(text.trim())) return { target: 'graveyardPermanent', effects: [{ k: 'regrowPerm' }, { k: 'regrowPermUpTo', n: 1 }] };
   if (/^destroy target creature with power 4 or greater\.?$/i.test(text.trim())) return { target: 'powerCreature', effects: [{ k: 'destroy' }] };
   if (/^destroy target tapped creature\.?$/i.test(text.trim())) return { target: 'creature', targetFilter: { tapped: true }, effects: [{ k: 'destroy' }] };
   if (/^return target permanent to its owner's hand\.?$/i.test(text.trim())) return { target: 'permanent', effects: [{ k: 'bounce' }] };
@@ -753,6 +754,8 @@ function parseEffects(text: string): Parsed | null {
   if (/^each opponent draws a card, then you draw a card for each opponent who drew a card this way\.?$/i.test(text.trim())) {
     return { effects: [{ k: 'oppDraw', n: 1 }, { k: 'draw', n: 0, xFrom: { of: 'opponents' } }] };
   }
+  // Exsanguinate: what is gained is what was lost (119.3).
+  if ((/^each opponent loses X life\. you gain life equal to the life lost this way\.?$/i).test(text.trim())) return { effects: [{ k: 'drain', n: 0, byX: 1, lost: true }] };
   if (/^you may tap X untapped Myr you control\. if you do, ~ gets \+X\/\+0 until end of turn and deals X damage to the player or planeswalker it's attacking\.?$/i.test(text.trim())) return { effects: [{ k: 'tapMyr' }] };
   const sentences = text
     .split(/(?<=\.)\s+/)
@@ -884,7 +887,7 @@ function parseTriggerHead(line: string): TriggerHead | null {
   if ((m = new RegExp(`^[Ww]henever an? ${SUB} you control deals combat damage to a player, ?`).exec(line))) {
     return { trig: { on: 'combatDamage', filter: { subtype: m[1] as string } }, rest: line.slice(m[0].length) };
   }
-  if ((m = /^[Ww]henever ~ deals combat damage to a player or planeswalker, ?/.exec(line))) return { trig: { on: 'combatDamage', self: true }, rest: line.slice(m[0].length) };
+  if ((m = /^[Ww]henever ~ deals combat damage to a player or planeswalker, ?/.exec(line))) return { trig: { on: 'combatDamage', self: true, orWalker: true }, rest: line.slice(m[0].length) };
   if ((m = /^[Ww]henever a creature you control deals combat damage to a player, ?/.exec(line))) {
     return { trig: { on: 'combatDamage', filter: { type: 'creature' } }, rest: line.slice(m[0].length) };
   }
@@ -1167,7 +1170,7 @@ function parseGrants(rest: string): Grants | null {
   let r = rest.trim().replace(/\.$/, '');
   const g: Grants = {};
   let m: RegExpExecArray | null;
-  if (/^loses all abilities and is a green Elk creature with base power and toughness 3\/3$/.test(r)) return { blank: [3, 3] };
+  if (/^loses all abilities and is a green Elk creature with base power and toughness 3\/3$/.test(r)) return { blank: [3, 3], remake: { color: 'G', subtype: 'Elk', creature: true } };
   if ((m = /^gets \+X\/\+X, where X is the greatest mana value among your commanders$/.exec(r))) {
     return { perCount: { count: { of: 'commanderMv' }, power: 1, toughness: 1 } };
   }
@@ -1483,7 +1486,7 @@ export function compileCard(raw: RawCard): Compiled {
   else if (types.includes('Sorcery')) type = 'sorcery';
   else if (types.includes('Planeswalker')) type = 'planeswalker';
   else if (subtypes.includes('Vehicle')) type = 'creature';
-  else if (subtypes.includes('Spacecraft') && raw.power !== undefined && /artifact creature at \d+\+/.test(raw.text ?? '')) type = 'creature';
+  else if (subtypes.includes('Spacecraft') && raw.power !== undefined && /artifact creature at \d+\+|^\d+\+ \|/m.test(raw.text ?? '')) type = 'creature';
   else if (types.includes('Artifact')) type = 'artifact';
   else {
     type = 'enchantment';
@@ -1533,7 +1536,8 @@ export function compileCard(raw: RawCard): Compiled {
   }
   if (subtypes.includes('Vehicle')) def.vehicle = true;
   {
-    const at = /artifact creature at (\d+)\+/.exec(raw.text ?? '');
+    // Without reminder text it is a creature from the station symbol next to its size (722.2).
+    const at = /artifact creature at (\d+)\+/.exec(raw.text ?? '') ?? [.../^(\d+)\+ \|/gm[Symbol.matchAll](raw.text ?? '')].at(-1);
     if (subtypes.includes('Spacecraft') && at && type === 'creature') def.station = { at: Number(at[1]) };
   }
   if (supertypes.includes('Legendary')) def.legendary = true;
@@ -1554,8 +1558,6 @@ export function compileCard(raw: RawCard): Compiled {
   const keywords = new Set<Keyword>();
   let escalate: Ability['escalate'];
   const triggers: Trigger[] = [];
-  /** Ancestral Communion: copied when cast while you control your commander. */
-  let copyIfCommander = false;
   const activated: NonNullable<CardDef['activated']> = [];
   let mana: ManaSource | undefined;
 
@@ -1575,7 +1577,17 @@ export function compileCard(raw: RawCard): Compiled {
   };
   // Station: abilities printed after "N+ |" work only with N or more charge counters on the permanent.
   const stationMarks: { n: number; t: number; a: number }[] = [];
+  const markAnthems: [number, NonNullable<CardDef['anthem']>][] = [];
+  /** Anthems found so far: those that appear after a station mark work only with its counters (722.2). */
+  let anthemsSeen: NonNullable<CardDef['anthem']>[] = [];
+  const noteAnthems = () => {
+    const now = [...(def.anthem ? [def.anthem] : []), ...(def.anthems ?? [])];
+    const mark = stationMarks.at(-1);
+    if (mark) for (const an of now) if (!anthemsSeen.includes(an)) markAnthems.push([mark.n, an]);
+    anthemsSeen = now;
+  };
   for (let li = 0; li < allLines.length; li++) {
+    noteAnthems();
     markBoast();
     let line = allLines[li] as string;
     let m: RegExpExecArray | null;
@@ -1922,9 +1934,8 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Create two 1\/1 colorless Borg artifact creature tokens, then artifact creatures you control gain protection from the color of your choice until end of turn\.?$/i.test(line)) {
-      // The colour is chosen as a mode when casting (one mode per colour).
       const borg: Effect = { k: 'token', n: 2, power: 1, toughness: 1, name: 'Borg', colors: [], artifact: true, subtypes: ['Borg'] };
-      def.spell = { effects: [], modes: (['W', 'U', 'B', 'R', 'G'] as Color[]).map((color) => ({ effects: [borg, { k: 'protectAll', color, filter: { artifact: true } }] })) };
+      def.spell = { effects: [borg, { k: 'chooseNow', what: 'color' }, { k: 'protectAll', filter: { artifact: true } }] };
       continue;
     }
     if (/^Artifacts you control gain hexproof and indestructible until end of turn\.?$/i.test(line)) {
@@ -2206,11 +2217,11 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^(?:Kal-if-fee — )?When (?:~|T'Pring) enters, choose another target creature you control and target creature an opponent controls\. You may have the chosen creatures fight each other\. Whenever a creature that fought this way dies this turn, you draw a card\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', target: 'opponentCreature', effects: [{ k: 'tpring' }] });
+      triggers.push({ on: 'etb', target: 'opponentCreature', extraTargets: [{ target: 'otherCreature', targetFilter: { yours: true }, kind: 'target creature you control to fight it', friendly: true }], effects: [{ k: 'tpring' }] });
       continue;
     }
     if (/^\{T\}: Add X mana of any one color, where X is the greatest mana value among commanders you control\.?$/i.test(line)) {
-      activated.push({ tap: true, effects: [{ k: 'poolAny', n: 0, byX: 1, xFrom: { of: 'commanderMv' } }] });
+      activated.push({ tap: true, effects: [{ k: 'poolAny', n: 0, byX: 1, xFrom: { of: 'commanderMvHere' } }] });
       continue;
     }
     if (/^\{4\}, Sacrifice another nontoken creature: Return that card to the battlefield under its owner's control at the beginning of the next end step\.?$/i.test(line)) {
@@ -2279,8 +2290,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Permanents you control gain hexproof and indestructible until end of turn\.?$/i.test(line)) {
-      // Only creatures get the keywords here (docs/PLAN.md).
-      def.spell = { effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['hexproof'] }, { k: 'indestructibleAll' }] };
+      def.spell = { effects: [{ k: 'indestructibleAll', keywords: ['hexproof', 'indestructible'] }] };
       continue;
     }
     if (/^Whenever a land you control enters, add one mana of any color\.?$/i.test(line)) {
@@ -2468,7 +2478,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^During your turn, ~ and creatures you control have hexproof\.?$/i.test(line)) {
-      def.anthem = { power: 0, toughness: 0, keywords: ['hexproof'], cond: { yourTurn: true } };
+      def.anthem = { power: 0, toughness: 0, itself: true, keywords: ['hexproof'], cond: { yourTurn: true } };
       continue;
     }
     if (/^Equipped creature gets \+2\/\+2 and has "Whenever ~ attacks, look at the top five cards of your library\. You may put a Klingon or Warrior creature card from among them onto the battlefield\. Put the rest on the bottom of your library in a random order\."$/i.test(line)) {
@@ -2630,7 +2640,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Whenever you draw your second card each turn, create a token that's a copy of another target creature you control, except it isn't legendary, it's an Illusion artifact in addition to its other types, and it has haste\. Exile that token at the beginning of the next end step\.?$/i.test(line)) {
-      triggers.push({ on: 'youDraw', cond: { secondDraw: true }, target: 'otherCreature', targetFilter: { yours: true }, effects: [{ k: 'copyToken', mods: { nonLegendary: true, addTypes: ['Illusion'], addKeywords: ['haste'], exileEnd: true } }] });
+      triggers.push({ on: 'youDraw', cond: { secondDraw: true }, target: 'otherCreature', targetFilter: { yours: true }, effects: [{ k: 'copyToken', mods: { nonLegendary: true, addTypes: ['Illusion'], artifact: true, addKeywords: ['haste'], exileEnd: true } }] });
       continue;
     }
     if (/^Whenever you draw your second card each turn, creatures you control gain flying, double strike, vigilance, and haste until end of turn\.?$/i.test(line)) {
@@ -2667,7 +2677,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Create X 1\/1 green and white Citizen creature tokens\. Creatures you control gain indestructible until end of turn\.?$/i.test(line)) {
-      def.spell = { effects: [{ k: 'token', n: 0, byX: 1, power: 1, toughness: 1, name: 'Citizen', colors: ['G', 'W'] }, { k: 'indestructibleAll' }] };
+      def.spell = { effects: [{ k: 'token', n: 0, byX: 1, power: 1, toughness: 1, name: 'Citizen', colors: ['G', 'W'] }, { k: 'pumpAll', power: 0, toughness: 0, keywords: ['indestructible'] }] };
       continue;
     }
     if (/^When (?:~|Loran) enters, destroy up to one target artifact or enchantment\.?$/i.test(line)) {
@@ -2688,7 +2698,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^If you would gain life, you gain twice that much life instead\.?$/i.test(line)) {
-      def.archive = true;
+      def.lifeDouble = true;
       continue;
     }
     if (/^If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead\.?$/i.test(line)) {
@@ -2721,7 +2731,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Destroy target creature\.(?: It can't be regenerated\.)? Its controller creates a 3\/3 green Ape creature token\.?$/i.test(line)) {
-      def.spell = { target: 'creature', effects: [{ k: 'tokenForTarget', power: 3, toughness: 3, name: 'Ape', colors: ['G'] }, { k: 'destroy' }] };
+      def.spell = { target: 'creature', effects: [{ k: 'destroy' }, { k: 'tokenForTarget', power: 3, toughness: 3, name: 'Ape', colors: ['G'] }] };
       continue;
     }
     if (/^You gain 2 life, draw two cards, then discard two cards\.?$/i.test(line)) {
@@ -2729,7 +2739,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{2\}, \{T\}, Sacrifice ~: Exile any number of target players' graveyards\. Draw a card\.?$/i.test(line)) {
-      activated.push({ mana: { generic: 2 }, tap: true, sacrifice: true, effects: [{ k: 'exileOppGraveyards' }, { k: 'draw', n: 1 }] });
+      activated.push({ mana: { generic: 2 }, tap: true, sacrifice: true, effects: [{ k: 'exileOppGraveyards', target: true }, { k: 'draw', n: 1 }] });
       continue;
     }
     if ((m = /^\{T\}, Sacrifice ~: Search your library for a basic (Plains|Island|Swamp|Mountain|Forest), (Plains|Island|Swamp|Mountain|Forest), or (Plains|Island|Swamp|Mountain|Forest) card, put it onto the battlefield tapped, then shuffle\.?$/i.exec(line))) {
@@ -2968,7 +2978,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Destroy target artifact or creature\. Its controller creates a 2\/2 white Ox creature token\.?$/i.test(line)) {
-      def.spell = { target: 'permanent', targetFilter: { or: [{ artifact: true }, { type: 'creature' }] }, effects: [{ k: 'oxForTarget' }, { k: 'destroy' }] };
+      def.spell = { target: 'permanent', targetFilter: { or: [{ artifact: true }, { type: 'creature' }] }, effects: [{ k: 'destroy' }, { k: 'oxForTarget' }] };
       continue;
     }
     if ((m = /^Flashback—((?:\{[^}]+\})+), Pay (\d+) life\.?$/i.exec(line))) {
@@ -3228,7 +3238,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     // Wakanda Forever (Marvel)
     if (/^Sacrifice ~: Legendary permanents you control gain indestructible until end of turn\.?$/i.test(line)) {
-      activated.push({ tap: false, sacrifice: true, effects: [{ k: 'pumpAll', power: 0, toughness: 0, keywords: ['indestructible'], filter: { legendary: true } }] });
+      activated.push({ tap: false, sacrifice: true, effects: [{ k: 'indestructibleAll', filter: { legendary: true } }] });
       continue;
     }
     if (/^Whenever an opponent attacks you with two or more creatures, draw a card\.?$/i.test(line)) {
@@ -3272,12 +3282,11 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^When you cast ~ while you control your commander, copy ~\. You may choose a new target for the copy\.?$/i.test(line)) {
-      def.notes = [...(def.notes ?? []), 'copied while you control your commander'];
-      copyIfCommander = true;
+      triggers.push({ on: 'cast', castSelf: true, cond: { commander: true }, effects: [{ k: 'copySpell' }] });
       continue;
     }
     if (/^Return target permanent card from your graveyard to your hand\.?$/i.test(line)) {
-      def.spell = { target: 'graveyardPermanent', effects: [{ k: 'regrowPerm' }, ...(copyIfCommander ? [{ k: 'regrowExtra' as const }] : [])] };
+      def.spell = { target: 'graveyardPermanent', effects: [{ k: 'regrowPerm' }] };
       continue;
     }
     if (/^Put a \+1\/\+1 counter on target creature you control\. Then it fights target creature an opponent controls\. When the creature an opponent controls dies this turn, if you control your commander, you become the monarch\.?$/i.test(line)) {
@@ -3389,7 +3398,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Sacrifice ~: Return target legendary creature card from your graveyard to the battlefield\. Activate only during your turn, before attackers are declared\.?$/i.test(line)) {
-      activated.push({ tap: false, sacrifice: true, sorcery: true, target: 'graveyardCreature', targetFilter: { legendary: true }, effects: [{ k: 'reanimate' }] });
+      activated.push({ tap: false, sacrifice: true, cond: { beforeAttack: true }, target: 'graveyardCreature', targetFilter: { legendary: true }, effects: [{ k: 'reanimate' }] });
       continue;
     }
     if (/^Create X 1\/1 white Soldier creature tokens\. If X is 5 or more, destroy all other creatures\.?$/i.test(line)) {
@@ -3429,8 +3438,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{T\}, Sacrifice ~: Destroy all permanents except for artifacts and lands\. Activate only during your upkeep\.?$/i.test(line)) {
-      // No priority in the upkeep here: the engine allows it in your first main phase instead.
-      activated.push({ tap: true, sacrifice: true, sorcery: true, cond: { firstMain: true }, effects: [{ k: 'destroyAllExcept', types: ['artifact', 'land'] }] });
+      activated.push({ tap: true, sacrifice: true, cond: { upkeep: true }, effects: [{ k: 'destroyAllExcept', types: ['artifact', 'land'] }] });
       continue;
     }
     if (!/^\{5\}\{R\}\{R\}/.test(line) && (m = /^(\{[^}]+\}(?:\{[^}]+\})*): Monstrosity (\d+)\.?(?: \(.*\))?$/i.exec(line))) {
@@ -3550,7 +3558,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^Enchanted creature is a black Dragon with base power and toughness 4\/2, has flying and deathtouch, and is goaded\.?(?: \(.*\))?$/i.test(line)) {
-      def.grants = { basePT: [4, 2], keywords: ['flying', 'deathtouch'], addSubtype: 'Dragon', goad: true };
+      def.grants = { basePT: [4, 2], keywords: ['flying', 'deathtouch'], remake: { color: 'B', subtype: 'Dragon' }, goad: true };
       continue;
     }
     if (/^When ~ is put into a graveyard from the battlefield, return it to its owner's hand\.?$/i.test(line)) {
@@ -3787,8 +3795,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^When ~ enters, return up to one target creature card with mana value 3 or less from your graveyard to the battlefield\. Then put a \+1\/\+1 counter on ~ for each creature you control\.?$/i.test(line)) {
       // The counter trigger goes on the stack first, so the return resolves before it.
-      triggers.push({ on: 'etb', effects: [{ k: 'countersSelf', n: 0, byX: 1, xFrom: { of: 'permanents', filter: { type: 'creature' } } }] });
-      triggers.push({ on: 'etb', target: 'graveyardCreature', mayTarget: true, targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }] });
+      triggers.push({ on: 'etb', target: 'graveyardCreature', mayTarget: true, restOnDecline: 1, targetFilter: { maxMv: 3 }, effects: [{ k: 'reanimate' }, { k: 'countersSelf', n: 0, byX: 1, xFrom: { of: 'permanents', filter: { type: 'creature' } } }] });
       continue;
     }
     if (/^Exile each opponent's graveyard\. When you do, choose up to one target creature card exiled this way\. Create a token that's a copy of that card, except it's an artifact and it loses all other card types\.?$/i.test(line)) {
@@ -3975,7 +3982,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^\{T\}, Discard a card: Up to one target creature can't be blocked this turn\.?$/i.test(line)) {
-      activated.push({ tap: true, discard: 1, target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] });
+      activated.push({ tap: true, discard: 1, upToOne: true, target: 'creature', effects: [{ k: 'pump', power: 0, toughness: 0, keywords: ['unblockable'] }] });
       continue;
     }
     if (/^Whenever ~ becomes untapped, you may pay \{2\}\. If you do, draw a card\.?$/i.test(line)) {
@@ -4100,7 +4107,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^whenever you cast your first instant, sorcery, or Villain spell each turn, exile it, then exile cards from the top of your library until you exile a nonland card\. ~ deals damage to each opponent equal to the difference between that spell's mana value and that nonland card's mana value\. you may cast that card without paying its mana cost\.?$/i.test(line)) {
-      triggers.push({ on: 'cast', oncePerTurn: true, filter: { or: [{ type: 'instant' }, { type: 'sorcery' }, { subtype: 'Villain' }] }, effects: [{ k: 'ladyLoki' }] });
+      triggers.push({ on: 'cast', firstMatch: true, filter: { or: [{ type: 'instant' }, { type: 'sorcery' }, { subtype: 'Villain' }] }, effects: [{ k: 'ladyLoki' }] });
       continue;
     }
     if (/^whenever ~ attacks, for each card you've discarded this turn, create a token that's a copy of ~, except the token isn't legendary\. the tokens enter tapped and attacking\. exile the tokens at the beginning of the next end step\.?$/i.test(line)) {
@@ -4120,7 +4127,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^whenever one or more Villains you control deal combat damage to a player, gain control of target noncreature, nonland permanent that player controls until the end of your next turn\. it gains "~ can't be sacrificed" until the end of your next turn\.?$/i.test(line)) {
-      triggers.push({ on: 'combatDamage', once: true, filter: { subtype: 'Villain' }, targetOfDamaged: true, target: 'permanent', targetFilter: { typeAny: ['artifact', 'enchantment', 'planeswalker'] }, effects: [{ k: 'borrow', untilNext: true }] });
+      triggers.push({ on: 'combatDamage', once: true, filter: { subtype: 'Villain' }, targetOfDamaged: true, target: 'permanent', targetFilter: { typeAny: ['artifact', 'enchantment', 'planeswalker'] }, effects: [{ k: 'borrow', untilNext: true, noSac: true }] });
       continue;
     }
     if (/^enchant opponent$/i.test(line)) {
@@ -4298,8 +4305,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^choose a creature type\. destroy all creatures that aren't of the chosen type\.?$/i.test(line)) {
-      def.chooseType = 'type';
-      def.spell = { effects: [{ k: 'destroyAll', filter: { notChosen: true } }] };
+      def.spell = { effects: [{ k: 'chooseNow', what: 'type' }, { k: 'destroyAll', filter: { notChosen: true } }] };
       continue;
     }
     if (/^whenever an opponent casts their first noncreature spell each turn, that player loses life equal to that spell's mana value\.?$/i.test(line)) {
@@ -4414,7 +4420,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^riot$/i.test(line)) {
-      triggers.push({ on: 'etb', effects: [{ k: 'pickOne', options: [[{ k: 'countersSelf', n: 1 }], [{ k: 'selfKeyword', keyword: 'haste' }]] }] });
+      def.riot = true;
       continue;
     }
     if (/^\{3\}\{R\}: ~ deals 2 damage divided as you choose among one or two targets\. activate only if ~ has a \+1\/\+1 counter on it\.?$/i.test(line)) {
@@ -4432,7 +4438,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (/^when ~ becomes monstrous, it deals damage to each opponent equal to the number of cards in that player's hand\.?$/i.test(line)) {
       const mon = activated.find((a) => a.effects.some((x) => x.k === 'monstrosity'));
       if (mon) {
-        mon.effects = [...mon.effects, { k: 'damageByHand' }];
+        triggers.push({ on: 'monstrous', effects: [{ k: 'damageByHand' }] });
         continue;
       }
     }
@@ -4555,7 +4561,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^~ deals 3 damage to any target\. if a creature is dealt damage this way, it gets \+5\/\+0 until end of turn\.?$/i.test(line)) {
-      def.spell = { target: 'any', effects: [{ k: 'damage', n: 3 }, { k: 'pump', power: 5, toughness: 0 }] };
+      def.spell = { target: 'any', effects: [{ k: 'damage', n: 3 }, { k: 'pump', power: 5, toughness: 0, ifHurt: true }] };
       continue;
     }
     if (/^double the power of target creature until end of turn\.?$/i.test(line)) {
@@ -4584,7 +4590,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     // Counter Blitz, batch 5
     if (/^at the beginning of combat on your turn, you may move a counter from target creature you control onto a second target creature you control\.?$/i.test(line)) {
-      triggers.push({ on: 'combatStart', effects: [{ k: 'moveOwnCounter' }] });
+      triggers.push({ on: 'combatStart', target: 'ownCreature', targetFilter: { counters: 'any' }, mayTarget: true, extraTargets: [{ target: 'ownCreature', kind: 'target creature to move the counter onto', friendly: true, distinct: true }], effects: [{ k: 'moveOwnCounter' }] });
       continue;
     }
     if (/^whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate\. do this only once each turn\.?$/i.test(line)) {
@@ -4600,7 +4606,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with X \+1\/\+1 counters on it, where X is twice the number of counters removed this way\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', effects: [{ k: 'sinDrain' }] });
+      def.entersDrain = true;
       continue;
     }
     if (/^when ~ dies, put its counters on target creature you control, then shuffle ~ into its owner's library\.?$/i.test(line)) {
@@ -4843,7 +4849,7 @@ export function compileCard(raw: RawCard): Compiled {
       }
     }
     if (/^when ~ enters, gain control of target noncreature artifact for as long as you control ~\. then you may attach an Equipment you control to ~\.?$/i.test(line)) {
-      triggers.push({ on: 'etb', target: 'opponentArtifact', targetFilter: { notType: 'creature' }, effects: [{ k: 'stealHeld' }, { k: 'attachBestTo', self: true }] });
+      triggers.push({ on: 'etb', target: 'permanent', targetFilter: { artifact: true, notType: 'creature' }, effects: [{ k: 'stealHeld' }, { k: 'attachBestTo', self: true }] });
       continue;
     }
     if (/^at the beginning of your end step, if you gained life this turn, return target creature card from your graveyard to your hand\. if you gained 7 or more life this turn, return that card to the battlefield instead\.?$/i.test(line)) {
@@ -4926,10 +4932,11 @@ export function compileCard(raw: RawCard): Compiled {
     if (/^draw X cards, where X is the greatest power among creatures you controlled as you cast ~\. if ~ was cast from exile, you gain twice X life\.?$/i.test(line)) {
       def.spell = {
         effects: [
-          { k: 'draw', n: 0, byX: 1, xFrom: { of: 'greatestPower' } },
-          { k: 'gain', n: 0, byX: 2, xFrom: { of: 'greatestPower' }, onlyFromExile: true },
+          { k: 'draw', n: 0, byX: 1 },
+          { k: 'gain', n: 0, byX: 2, onlyFromExile: true },
         ],
       };
+      def.xAtCast = { of: 'greatestPower' };
       continue;
     }
     if (/^destroy target artifact, target creature, target enchantment, and target land\.?$/i.test(line)) {
@@ -5085,7 +5092,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (/^when ~ dies, choose one —$/i.test(line) && def.name === 'Ao, the Dawn Sky') {
       const b = bullets(2);
       if (/^Look at the top seven cards of your library\. Put any number of nonland permanent cards with total mana value 4 or less from among them onto the battlefield\. Put the rest on the bottom of your library in a random order\.$/.test(b[0] ?? '') && /^Put two \+1\/\+1 counters on each permanent you control that's a creature or Vehicle\.$/.test(b[1] ?? '')) {
-        triggers.push({ on: 'dies', effects: [{ k: 'pickOne', options: [[{ k: 'digField', n: 7, mv: 4 }], [{ k: 'countersEach', n: 2, filter: { type: 'creature' } }]] }] });
+        triggers.push({ on: 'dies', effects: [{ k: 'pickOne', options: [[{ k: 'digField', n: 7, mv: 4 }], [{ k: 'countersEach', n: 2, filter: { or: [{ type: 'creature' }, { subtype: 'Vehicle' }] } }]] }] });
       } else issues.push(line);
       continue;
     }
@@ -5103,7 +5110,7 @@ export function compileCard(raw: RawCard): Compiled {
           on: 'combatDamage',
           once: true,
           filter: { subtype: 'Dragon' },
-          effects: [{ k: 'pickOne', options: [[{ k: 'destroyOppArtifact' }], [{ k: 'burnOthers', n: 4 }], [{ k: 'impulse', n: 1, until: 'turn' }]] }],
+          effects: [{ k: 'pickOne', unused: true, eachTurn: true, targets: [{ target: 'permanent', targetFilter: { artifact: true }, ofDamaged: true }, null, null], options: [[{ k: 'destroy' }], [{ k: 'burnOthers', n: 4 }], [{ k: 'impulse', n: 1, until: 'turn' }]] }],
         });
       } else issues.push(line);
       continue;
@@ -5271,7 +5278,7 @@ export function compileCard(raw: RawCard): Compiled {
     }
     if (/^whenever you cast a noncreature or Dragon spell, ~ deals 1 damage to each opponent\.?$/i.test(line)) {
       const eff: Effect[] = [{ k: 'lose', n: 1, who: 'eachOpp' }];
-      triggers.push({ on: 'cast', filter: { notType: 'creature' }, effects: eff }, { on: 'cast', filter: { subtype: 'Dragon' }, effects: eff });
+      triggers.push({ on: 'cast', filter: { or: [{ notType: 'creature' }, { subtype: 'Dragon' }] }, effects: eff });
       continue;
     }
     if (/^whenever a creature you control with flying enters, it gains haste until end of turn\.?$/i.test(line)) {
@@ -5362,8 +5369,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^at the beginning of your upkeep, create a 1\/1 white Spirit creature token with flying\. if you're the monarch, create a 4\/4 white Angel creature token with flying instead\.?$/i.test(line)) {
-      triggers.push({ on: 'upkeep', cond: { monarch: false }, effects: [{ k: 'token', n: 1, power: 1, toughness: 1, name: 'Spirit', colors: ['W'], keywords: ['flying'] }] });
-      triggers.push({ on: 'upkeep', cond: { monarch: true }, effects: [{ k: 'token', n: 1, power: 4, toughness: 4, name: 'Angel', colors: ['W'], keywords: ['flying'] }] });
+      triggers.push({ on: 'upkeep', effects: [{ k: 'token', n: 1, ifMonarch: false, power: 1, toughness: 1, name: 'Spirit', colors: ['W'], keywords: ['flying'] }, { k: 'token', n: 1, ifMonarch: true, power: 4, toughness: 4, name: 'Angel', colors: ['W'], keywords: ['flying'] }] });
       continue;
     }
     if (/^whenever a land you control enters, you may return target nonland permanent card from your graveyard to your hand\. if that land is a Plains, you may return that nonland permanent card to the battlefield instead\.?$/i.test(line)) {
@@ -5512,7 +5518,7 @@ export function compileCard(raw: RawCard): Compiled {
       continue;
     }
     if (/^other creatures you control have base power and toughness 5\/3 and are juggernauts in addition to their other creature types\.?$/i.test(line)) {
-      (def.anthems ??= []).push({ power: 0, toughness: 0, other: true, setPT: [5, 3], keywords: ['mustAttack', 'noWalls'] });
+      (def.anthems ??= []).push({ power: 0, toughness: 0, other: true, setPT: [5, 3], addSubtype: 'Juggernaut', keywords: ['mustAttack', 'noWalls'] });
       continue;
     }
     // Fall from Favor
@@ -5758,6 +5764,8 @@ export function compileCard(raw: RawCard): Compiled {
           ...(sp.kicked ? { cond: { ...head.trig.cond, kicked: true } } : {}),
           ...(sp.pay ? { pay: sp.pay } : {}),
           ...(parsed.target ? { target: parsed.target } : {}),
+          ...(parsed.targetFilter ? { targetFilter: { ...head.trig.targetFilter, ...parsed.targetFilter } } : {}),
+          ...(parsed.extraTargets ? { extraTargets: parsed.extraTargets } : {}),
           ...(parsed.optional ? { optional: true } : {}),
           ...(/This ability triggers only once each turn/i.test(sp.body) ? { oncePerTurn: true } : {}),
           effects: parsed.effects,
@@ -5773,7 +5781,7 @@ export function compileCard(raw: RawCard): Compiled {
       const sp = splitPay(body);
       const parsed = parseEffects(sp.body);
       if (parsed) {
-        triggers.push({ on: trig[1], ...(sp.kicked ? { cond: { kicked: true } } : {}), ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), ...(parsed.optional ? { optional: true } : {}), effects: parsed.effects });
+        triggers.push({ on: trig[1], ...(sp.kicked ? { cond: { kicked: true } } : {}), ...(sp.pay ? { pay: sp.pay } : {}), ...(parsed.target ? { target: parsed.target } : {}), ...(parsed.targetFilter ? { targetFilter: parsed.targetFilter } : {}), ...(parsed.extraTargets ? { extraTargets: parsed.extraTargets } : {}), ...(parsed.optional ? { optional: true } : {}), effects: parsed.effects });
         continue;
       }
       issues.push(line);
@@ -5890,13 +5898,26 @@ export function compileCard(raw: RawCard): Compiled {
   }
   if (subtypes.includes('Aura') && !def.attach && !def.enchantOpponent) issues.push('Aura without a supported enchant line');
   if (subtypes.includes('Equipment') && !activated.some((a) => a.sorcery)) issues.push('Equipment without a supported equip cost');
+  noteAnthems();
   stationMarks.forEach((mk, i) => {
     const next = stationMarks[i + 1];
     for (const t of triggers.slice(mk.t, next?.t)) t.cond = { ...t.cond, charge: mk.n };
     for (const a of activated.slice(mk.a, next?.a)) a.cond = { ...a.cond, charge: mk.n };
   });
+  // K'Vort-Class Raider's and Negh'Var's lines come before their marks: those always work.
+  for (const [mk, an] of markAnthems) an.cond = { ...an.cond, charge: mk };
   for (const a of activated) if (a.levelNow) delete a.levelNow;
   playerChoices(raw.name, raw.text ?? '', def, triggers, activated);
+  // "Deals N damage to each opponent" is damage, not just life lost (120.3).
+  const hits = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(hits);
+    else if (x && typeof x === 'object') {
+      const e = x as { k?: string; who?: string; dealt?: boolean };
+      if (e.k === 'lose' && ((e.who === 'eachOpp' && /deals? [\dX]+ damage to each opponent/i.test(raw.text ?? '') && !/each opponent loses/i.test(raw.text ?? '')) || (e.who === 'you' && /this creature deals \d+ damage to you/i.test(raw.text ?? '') && !/you lose|pay \d+ life/i.test(raw.text ?? '')))) e.dealt = true;
+      Object.values(x).forEach(hits);
+    }
+  };
+  hits([def.spell, def.saga, triggers, activated]);
   if (keywords.size) def.keywords = [...new Set([...(def.keywords ?? []), ...keywords])];
   if (triggers.length) def.triggers = triggers;
   if (activated.length) def.activated = activated;

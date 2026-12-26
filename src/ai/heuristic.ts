@@ -126,7 +126,7 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
   return (s, actions) => {
     const me = s.decider;
     // Discards: the engine lists its own (least useful) pick first.
-    if (s.mulligan || s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return actions[0] as Action;
+    if (s.mulligan || s.discards.length || s.sacrifices.length || s.tapAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length || s.modeAsks.length || s.targetAsks.length) return actions[0] as Action;
     // Spells and abilities aimed at a warded permanent the bot can't pay for would only be countered.
     const wardSafe = actions.filter((a) => {
       const tg = a.type === 'Cast' || a.type === 'Activate' ? a.target : undefined;
@@ -214,6 +214,13 @@ function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel):
     const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers' || e.k === 'spouts'));
     const through = combat.attackers.filter((a) => a.target === me && a.pw === undefined && !combat.blocked.includes(a.id)).reduce((n, a) => n + power(s, obj(s, a.id)), 0);
     if (sweepAway && through > 0 && (s.players[me] as Player).life - through <= 8) return sweepAway;
+  }
+  // Scourglass, only during your upkeep: when the others lose clearly more (on average) than this bot.
+  if (s.window === 'upkeep' && s.active === me) {
+    const sweep = actions.find((a) => a.type === 'Activate' && obj(s, a.id).def.activated?.[a.ability]?.effects.some((e) => e.k === 'destroyAllExcept'));
+    const worth = (p: Player) => p.battlefield.map((id) => obj(s, id)).filter((o) => o.def.type === 'creature').reduce((n, o) => n + creatureValue(s, o), 0);
+    const others = s.players.filter((p) => p.id !== me && !p.eliminated);
+    if (sweep && others.reduce((n, p) => n + worth(p), 0) / others.length >= worth(s.players[me] as Player) + 8) return sweep;
   }
   if (s.window !== 'end' || s.active === me) return pass;
   let next = (s.active + 1) % s.players.length;

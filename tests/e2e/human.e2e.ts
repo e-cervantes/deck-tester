@@ -230,7 +230,7 @@ interface Failure {
 /** What the engine waits for, in words, for failure reports. */
 function pending(s: Session): string {
   const st = s.state;
-  const queues = ['discards', 'sacrifices', 'tapAsks', 'holdAsks', 'pickAsks', 'scryAsks', 'upToAsks', 'searchAsks', 'modeAsks', 'targetAsks'] as const;
+  const queues = ['discards', 'sacrifices', 'tapAsks', 'pickAsks', 'scryAsks', 'upToAsks', 'searchAsks', 'modeAsks', 'targetAsks'] as const;
   const open = queues.filter((q) => (st[q] as unknown[]).length).map((q) => `${q}: ${JSON.stringify((st[q] as unknown[])[0]).slice(0, 200)}`);
   const types = [...new Set(s.legal().map((a) => a.type))];
   return `turn ${st.turn} step ${st.step} decider ${st.decider} stack ${st.stack.length}${st.mulligan ? ' mulligan' : ''}\n  legal: ${types.join(', ')}\n  ${open.join('\n  ') || 'no open choice'}`;

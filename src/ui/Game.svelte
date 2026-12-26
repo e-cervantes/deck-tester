@@ -127,8 +127,10 @@
   let xChoice = $state<number | null>(null);
   /** Attacks and blocks I can still take back. */
   const undo = $derived(replay || gs.status !== 'playing' ? [] : undoActions(gs, HUMAN));
+  /** Targets of a spell or ability that its own question chose (up-to and second targets). */
+  const aimedAt = (i: { aimed?: Record<string, number[]> }) => Object.values(i.aimed ?? {}).flat();
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
-  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...(i.picks ?? []).filter((id) => id >= 0)])));
+  const stackTargets = $derived(new Set(gs.stack.flatMap((i) => [...(i.target?.t === 'object' ? [i.target.id] : []), ...[...(i.picks ?? []), ...aimedAt(i)].filter((id) => id >= 0)])));
   const myMulligan = $derived(myTurn && gs.mulligan ? gs.mulligan : null);
   /** Putting cards back: tap a card to preview it, mark the ones to put back, then confirm. */
   let putPick = $state<number[]>([]);
@@ -155,13 +157,6 @@
     return { item, actions: legal.filter((a): a is Extract<Action, { type: 'ChooseTarget' }> => a.type === 'ChooseTarget'), decline: legal.find((a) => a.type === 'DeclineTarget') };
   });
   let targetHidden = $state<number | null>(null);
-  /** My Grasp of Fate choosing what to exile from one opponent. */
-  const myHoldAsk = $derived.by(() => {
-    if (!myTurn || !gs.holdAsks.length) return null;
-    const h = gs.holdAsks[0]!;
-    return { ...h, actions: legal.filter((a): a is Extract<Action, { type: 'HoldChoice' }> => a.type === 'HoldChoice') };
-  });
-  let holdHidden = $state<string | null>(null);
   /** My spell with several kinds of targets (Decimate) waiting for its next target. */
   const myPickAsk = $derived.by(() => {
     if (!myTurn || !gs.pickAsks.length) return null;
@@ -234,7 +229,6 @@
   }
   const searchKey = (a: { sourceName: string; field: number; hand: number }) => `${a.sourceName}:${a.field}:${a.hand}:${gs.log.length}`;
   const pickKey = (p: { item: { id: number }; left: number }) => `${p.item.id}:${p.left}`;
-  const holdKey = (h: { source: number; from: number }) => `${h.source}:${h.from}`;
   /** Creatures I must choose to sacrifice ("each player sacrifices a creature of their choice"). */
   const mySacrifice = $derived(myTurn && gs.sacrifices.length ? gs.sacrifices[0]! : null);
   const sacrificeIds = $derived(new Set(mySacrifice || myTapAsk ? legal.flatMap((a) => (a.type === 'SacrificeChoice' || a.type === 'TapChoice' ? [a.id] : [])) : []));
@@ -284,11 +278,11 @@
       const badge = anchor(t.id, 'life');
       if (badge) targets.add(badge);
     }
-    for (const id of (spell.picks ?? []).filter((x) => x < 0)) {
+    for (const id of [...(spell.picks ?? []), ...aimedAt(spell)].filter((x) => x < 0)) {
       const badge = anchor(-id - 1, 'life');
       if (badge) targets.add(badge);
     }
-    for (const id of [...(t?.t === 'object' ? [t.id] : []), ...(spell.picks ?? [])]) {
+    for (const id of [...(t?.t === 'object' ? [t.id] : []), ...(spell.picks ?? []), ...aimedAt(spell)]) {
       const card = document.querySelector(`[data-oids~="${id}"]`);
       if (card) targets.add(card);
     }
@@ -1374,6 +1368,7 @@
           {#if item.kind !== 'spell'}<span class="fx" data-testid="stack-effect">{#if !copy}{item.kind === 'trigger' ? 'Trigger' : 'Ability'}: {/if}{stackEffect(item)}</span>{/if}
           {#if item.target}<br /><span class="tgt">→ {targetLabel(gs, names, item.target)}</span>{/if}
           {#if item.picks?.length}<br /><span class="tgt">→ {item.picks.map(pickName).join(', ')}</span>{/if}
+          {#if aimedAt(item).length}<br /><span class="tgt" data-testid="stack-aimed">→ {aimedAt(item).map(pickName).join(', ')}</span>{/if}
         </span>
       </button>
     {/each}
@@ -1595,9 +1590,6 @@
     {:else if myPickAsk}
       <b class="result discardask" data-testid="pick-prompt">{myPickAsk.item.sourceName}: choose the target {myPickAsk.kind}</b>
       <button class="primary orb" onclick={() => (pickHidden = null)} data-testid="primary-pick">Choose</button>
-    {:else if myHoldAsk}
-      <b class="result discardask" data-testid="hold-prompt">{obj(myHoldAsk.source).def.name}: exile a permanent of {names[myHoldAsk.from]}</b>
-      <button class="primary orb" onclick={() => (holdHidden = null)} data-testid="primary-hold">Choose</button>
     {:else if tapPayment}
       <b class="result discardask" data-testid="tap-prompt">Escalate · Tap {tapPayment.remaining} more</b>
       <button class="primary orb" onclick={() => tapHidden = null}>Choose</button>
@@ -1819,7 +1811,7 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'name' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.goal === 'dackTo' ? gs.objects[myUpTo.source ?? -1]?.def.name : myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
+    <p class="dim small" data-testid="name-prompt">{namePrompt(myUpTo.goal, myUpTo.goal === 'chosen' ? (myUpTo.resume ? myUpTo.sourceName : undefined) : myUpTo.goal === 'dackTo' ? gs.objects[myUpTo.source ?? -1]?.def.name : myUpTo.attack && gs.objects[myUpTo.attack.id]?.def.name)}</p>
     {#if myUpTo.attack && gs.objects[myUpTo.attack.id]}
       {@const atk = obj(myUpTo.attack.id)}
       <div class="holdrow" data-testid="name-attacker">
@@ -1924,9 +1916,10 @@
       {#if choicePrompt}
         {choicePrompt}
       {:else}
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'moveFrom' ? 'Choose the creature a counter comes off (or none). Then you choose where it goes.' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
       {upToMust ? `Choose ${upToMust}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
+      {#if myUpTo.aim}<span data-testid="upto-aim">These are targets: you choose them now, and it happens when {myUpTo.sourceName} resolves.</span>{/if}
     </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id (id)}
@@ -2056,22 +2049,6 @@
         <button class="primary grow" data-testid="escalate-tap" onclick={() => act(a)}>Tap {creature.def.name} · {creatureStats(gs, creature).join('/')}</button>
       </div>
     {/each}
-  </Sheet>
-{:else if myHoldAsk && holdHidden !== holdKey(myHoldAsk)}
-  <Sheet title={`${obj(myHoldAsk.source).def.name} — ${names[myHoldAsk.from]}`} onClose={() => (holdHidden = holdKey(myHoldAsk))}>
-    <p class="dim small">Exile up to one nonland permanent {names[myHoldAsk.from]} controls until {obj(myHoldAsk.source).def.name} leaves the battlefield.</p>
-    <div class="holdlist" data-testid="hold-options">
-      {#each myHoldAsk.actions as a (a.id ?? -1)}
-        {#if a.id !== undefined}
-          {@const c = obj(a.id)}
-          <div class="holdrow">
-            <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(c.id, () => (holdHidden = holdKey(myHoldAsk)), () => (holdHidden = null))} />
-            <button class="primary grow" onclick={() => act(a)}>Exile {c.def.name}</button>
-          </div>
-        {/if}
-      {/each}
-    </div>
-    <button onclick={() => act({ type: 'HoldChoice' })} data-testid="hold-none">Exile nothing</button>
   </Sheet>
 {:else if myTargetAsk && targetHidden !== myTargetAsk.item.id}
   {@const g = groupTargets(myTargetAsk.actions)}

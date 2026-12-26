@@ -165,9 +165,11 @@ describe('Temur Roar, batch 1', () => {
     giveLands(s, 0, ['R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R']);
     const sk = give(s, 0, card('Skarrgan Hellkite'), 'hand');
     s = act(s, find(s, (a) => a.type === 'Cast' && a.id === sk));
-    for (let n = 0; !s.modeAsks.length && n < 10; n++) s = act(s, { type: 'PassPriority' });
-    expect(legalActions(s).filter((a) => a.type === 'ChooseMode').length).toBe(2);
-    s = resolveAll(act(s, find(s, (a) => a.type === 'ChooseMode' && a.mode === 0)));
+    for (let n = 0; !s.upToAsks.length && n < 10; n++) s = act(s, { type: 'PassPriority' });
+    // It enters with the choice (702.136a): nothing is on the stack to respond to.
+    expect(s.upToAsks[0]).toMatchObject({ goal: 'riot', names: ['A +1/+1 counter', 'Haste'] });
+    expect(s.stack).toEqual([]);
+    s = resolveAll(act(s, { type: 'UpToChoice', x: 0 }));
     const id = s.players[0]!.battlefield.find((x) => s.objects[x]!.def.name === 'Skarrgan Hellkite')!;
     expect(s.objects[id]!.counters).toBe(1);
     const a = give(s, 1, creature('A', 1, 1), 'battlefield', { ready: true });

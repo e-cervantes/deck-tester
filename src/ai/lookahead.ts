@@ -266,7 +266,7 @@ function* think(s: GameState, actions: Action[]): Thinking {
   const me = s.decider;
   const T = LOOKAHEAD.turns;
   if (s.modeAsks.length || s.targetAsks.length) return yield* pickBest(s, me, options(first, actions), T.respond);
-  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.holdAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length) return first;
+  if (s.discards.length || s.sacrifices.length || s.tapAsks.length || s.pickAsks.length || s.searchAsks.length || s.scryAsks.length || s.upToAsks.length) return first;
   if (s.stack.length || s.window) {
     // Instants: in answer to something, or in combat.
     if (!s.stack.length && s.window !== 'attack' && s.window !== 'block') return first;

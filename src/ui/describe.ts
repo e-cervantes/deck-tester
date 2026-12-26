@@ -43,7 +43,7 @@ const EFFECT_TEXT = (e: Effect): string => {
 const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
-    case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target player loses ${e.n} life`;
+    case 'lose': return e.dealt ? `${e.n || 'X'} damage to ${e.who === 'you' ? 'you' : e.who === 'target' ? 'target player' : 'each opponent'}` : e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target player loses ${e.n} life`;
     case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.half ? 'half X' : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life${e.half ? `, rounded ${e.half}` : ''}`;
     case 'gainStat': return e.of === 'mv' ? "gain life equal to that card's mana value" : "gain life equal to that creature's toughness";
     case 'gainColors': return "gain 1 life for each of the spell's colours";
@@ -289,7 +289,6 @@ const effectText = (e: Effect): string => {
     case 'doubleAll': return 'double the power and toughness of your creatures';
     case 'doubleCounters': return 'put counters on it equal to its power';
     case 'divideDamage': return 'deal damage equal to your greatest power, divided as you choose';
-    case 'countersUpTo2': return '+1/+1 counter on two creatures';
     case 'hideaway': return `hideaway ${e.n}`;
     case 'playHidden': return 'you may play the hidden card without paying its mana cost';
     case 'exileAllGraveyards': return 'exile all graveyards';
@@ -305,7 +304,8 @@ const effectText = (e: Effect): string => {
     case 'countersSelf': return `+${e.n} counter on this`;
     case 'destroyTappedPerOpp': return "destroy each opponent's best tapped creature";
     case 'destroyOppArtifacts': return "destroy each artifact you don't control";
-    case 'indestructibleAll': return 'your permanents gain indestructible until end of turn';
+    case 'indestructibleAll': return `your ${e.filter?.legendary ? 'legendary ' : ''}permanents gain ${(e.keywords ?? ['indestructible']).join(' and ')} until end of turn`;
+    case 'chooseNow': return e.what === 'color' ? 'choose a colour' : 'choose a creature type';
     case 'preventDamageToYou': return 'prevent all damage to you this turn';
     case 'meteorDestroy': return 'for each opponent, destroy an artifact or land';
     case 'decimate': return 'destroy an artifact, a creature, an enchantment and a land';
@@ -327,7 +327,7 @@ const effectText = (e: Effect): string => {
     case 'sephiroth': return 'a cell counter on it; your modified creatures have base 7/5 this turn';
     case 'furiousRise': return 'exile the top card; play it until this exiles another';
     case 'modeTarget': return '';
-    case 'protectAll': return `${e.filter?.artifact ? 'artifact creatures' : 'creatures'} you control gain protection from ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as Record<string, string>)[e.color] ?? e.color} until end of turn`;
+    case 'protectAll': return `${e.filter?.artifact ? 'artifact creatures' : 'creatures'} you control gain protection from ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as Record<string, string>)[e.color ?? ''] ?? 'the chosen colour'} until end of turn`;
     case 'mayEndCombat': return 'if it\'s a combat phase, you may end the combat phase';
     case 'reselect': return `if it's the declare attackers step, choose up to ${e.n} attacking creatures: you may choose what each attacks instead`;
     case 'ward': return 'counter the spell or ability that targeted it unless its controller pays the ward cost';
@@ -372,7 +372,6 @@ const effectText = (e: Effect): string => {
     case 'blinkSelf': return 'exile this, then return it';
     case 'copyPerCommanderCast': return 'copy it for each time you cast your commander from the command zone';
     case 'throneFight': return 'put a +1/+1 counter on your creature, then it fights the target';
-    case 'regrowExtra': return 'if you control your commander, also return another permanent card';
     case 'monarchTarget': return 'that player becomes the monarch';
     case 'damageSubjectByPower': return 'deal damage equal to its power to that creature';
     case 'destroyAllExcept': return `destroy all permanents except ${e.types.join(' and ')}s`;
@@ -396,7 +395,7 @@ const effectText = (e: Effect): string => {
     case 'palisade': return 'choose a creature type; return all other creatures to their hands';
     case 'hasteOnlyBlock': return "it can't be blocked this turn except by creatures with haste";
     case 'heroicSacrifice': return 'damage to you and your creatures goes to it this turn';
-    case 'passCounters': return 'its counters go on up to one creature you control; draw a card';
+    case 'espersPick': return 'an artifact token copy of up to one creature card exiled this way';
     case 'arcaneDenial': return 'counter it; its controller may draw up to two and you draw one next upkeep';
     case 'rescue': return 'return it to its owner\'s hand; a +1/+1 counter on this if it was an artifact';
     case 'poolAny': return `add ${e.n} mana in any combination of colours`;

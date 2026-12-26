@@ -9,14 +9,14 @@ Every unique mechanic on the 228 lands of the fully supported precons, who makes
 | Cards | 228 |
 | Unique mechanics | 76 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 29 |
-| … with a seeded phone test | 28 |
-| … without one | **1** (1 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 29 |
+| Mechanics with a player choice | 14 |
+| … with a seeded phone test | 14 |
+| … without one | **0** (0 of them not on any card the soaks reached) |
+| Cards in a seeded phone test | 30 |
 | Cards reached by the soaks | 32 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.91.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 28, 30, 35, 37, 38, 40, 41, 42, 53, 54, 56, 59, 60, 65, 67, 76, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 505, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.92.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 27, 28, 30, 35, 37, 38, 40, 41, 42, 53, 54, 56, 59, 60, 65, 67, 76, 80, 81, 84, 100, 101, 103, 108, 112, 120, 125, 131, 132, 133, 134, 135, 140, 141, 142, 143, 144, 145, 162, 168, 189, 196, 201, 202, 203, 204, 205, 216, 223, 224, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 415, 447, 463, 481, 505, 506, 601, 602, 603, 604, 605, 901, 902, 903, 904, 905, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105, 9501, 9502, 9503, 9504, 9505 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -24,19 +24,11 @@ Choices printed on the card that you do not get. *Picks* means the app chooses f
 
 None.
 
-Other differences from the printed card found on the way (rules, not choices):
-
-- **Witch's Clinic**: The card says: target commander gains lifelink. Here: only commanders that are creatures can be targeted.
-- **Haven of the Spirit Dragon**: The card says: return a Dragon creature card or an Ugin planeswalker card. Here: it can't return Ugin.
-- **Nesting Grounds**: The counter leaves the first permanent as a cost, not when the ability resolves; if the second target is gone, the counter is lost (ruling).
-
 ## 2. Choices with no seeded phone test
 
 You get these choices, but no phone test taps through them. Choosing a target is one mechanic (`target`, tested), so an effect is listed only when it asks for something more. "Soaks" lists cards with the mechanic that a soak used.
 
-| Mechanic | Choice | Cards | Soaks |
-|---|---|---|---|
-| `beacon` | up-to choice | Command Beacon | Not reached |
+None.
 
 ## 3. All mechanics
 
@@ -63,42 +55,42 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | `addMovedCounter` | move a counter onto it. The counter removed for this ability's cost goes on the target (Nesting Grounds, Rikku). | target | Nesting Grounds | — | — |
 | `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Mage-Ring Network | Mage-Ring Network (removeChargeX), Jaya Ballard (addPool) | — |
 | `animate` | becomes a 3/3 Elemental creature with hexproof until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Lumbering Falls; Mutavault; Restless Anchorage; Restless Prairie; Restless Spire | Restless Spire (animate), Restless Anchorage (animate), Lumbering Falls (animate) | 1 of 5 cards |
-| `beacon` | put your commander into your hand from the command zone. Put your commander from the command zone into your hand. | up-to choice | Command Beacon | — | — |
+| `beacon` | put your commander into your hand from the command zone. Put your commander from the command zone into your hand. | — | Command Beacon | — | — |
 | `bottomCard` | put it on the bottom of your library. Mistveil Plains: the target graveyard card goes to the bottom of your library. | target | Mistveil Plains | Mistveil Plains (bottomCard) | — |
-| `charge` | put 1 counter on this. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | up-to choice | Mage-Ring Network | Jean-Luc Picard, Luminary (chargeShip), Mage-Ring Network (charge) | — |
+| `charge` | put 1 counter on this. Put N charge counters: on the target, on the source (`self`), or on your best Spacecraft or artifact (`best`). | — | Mage-Ring Network | Jean-Luc Picard, Luminary (chargeShip), Mage-Ring Network (charge) | — |
 | `commanderCounter` | a +1/+1 (or loyalty) counter on that commander. A +1/+1 counter on the target commander, or a loyalty counter if it is a planeswalker (Forge of Heroes). | target | Forge of Heroes | — | — |
-| `connive` | it connives (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it). Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). | target; discard choice | Villainous Hideout | Baron Strucker, HYDRA Overlord (mayDo) | — |
+| `connive` | it connives (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it). Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). | target | Villainous Hideout | Baron Strucker, HYDRA Overlord (mayDo) | — |
 | `counters` | you may +1 counter | target | Hall of Oracles | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target), Michelangelo, the Heart (counters), Ozolith, the Shattered Spire (counters), Benevolent Hydra (counters) | — |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Gavony Township | — | — |
 | `countersEach` | put 1 +1/+1 counters on each creature and Vehicle you control. +1/+1 counters on each permanent you control that matches. | — | Novijen, Heart of Progress; Oran-Rief, the Vastwood | Leonardo, the Balance (mayDo), Novijen, Heart of Progress (countersEach) | — |
 | `damageYou` | deal 1 damage to you. The source deals n damage to you (City of Brass). | — | City of Brass | — | — |
-| `demolish` | destroy a nonbasic land; both players may fetch a basic. Demolition Field: destroy the target land; its controller may search for a basic land, then you may. | target; library search | Demolition Field | Demolition Field (demolish) | — |
-| `discard` | discard 2 | discard choice | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
+| `demolish` | destroy a nonbasic land; both players may fetch a basic. Demolition Field: destroy the target land; its controller may search for a basic land, then you may. | target | Demolition Field | Demolition Field (demolish) | — |
+| `discard` | discard 2 | — | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
 | `draw` | Draw cards. | — | Barren Moor; Baxter Building; Blighted Cataract; Bonders' Enclave; Bountiful Landscape (+25) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw), Garruk, Primal Hunter (draw) | 12 of 30 cards |
-| `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | discard choice | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
+| `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | — | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
 | `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | — |
 | `exileGraveyard` | exile target player's graveyard | target | Bojuka Bog | — | — |
 | `flashTurn` | you may cast spells this turn as though they had flash. You may cast spells this turn as though they had flash (Alchemist's Refuge). | — | Alchemist's Refuge | Alchemist's Refuge (flashTurn) | — |
 | `gain` | gain X life | — | Blossoming Sands; Earth, Sector 001; Graypelt Refuge; High Market; Kazandu Refuge (+7) | — | — |
 | `graft` | you may move a +1/+1 counter from this onto the creature that entered. Graft (702.58): move a +1/+1 counter from the source onto the creature that entered. | — | Llanowar Reborn | Plaxcaster Frogling (mayDo), Llanowar Reborn (mayDo) | 1 of 1 cards |
-| `hideaway` | hideaway 4. Hideaway: exile one of the top n cards face down (the player chooses), the rest to the bottom in a random order. | up-to choice | Mosswort Bridge; Spinerock Knoll | Fight Rigging (hideaway) | 2 of 2 cards |
+| `hideaway` | hideaway 4. Hideaway: exile one of the top n cards face down (the player chooses), the rest to the bottom in a random order. | — | Mosswort Bridge; Spinerock Knoll | Fight Rigging (hideaway) | 2 of 2 cards |
 | `hideout` | sacrifice this; when you do, fetch a basic Forest, Plains, Island tapped and gain 1 life. Sacrifice the source; when you do, find a basic land of these types and gain 1 life (Brokers Hideout). | — | Brokers Hideout | — | — |
-| `lookTake` | look at the top 4; take a Hero. `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). | up-to choice | Avengers Tower | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take), Avengers Tower (bottomOrder), Avengers Tower (take) | — |
+| `lookTake` | look at the top 4; take a Hero. `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). | — | Avengers Tower | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take), Avengers Tower (bottomOrder), Avengers Tower (take) | — |
 | `lose` | lose 3 life | — | Castle Locthwain | — | — |
 | `map` | create a Map token. Create a Map token. | — | Restless Anchorage | Map (map) | — |
 | `monarch` | become the monarch | — | Throne of the High City | — | — |
-| `playHidden` | you may play the hidden card without paying its mana cost. The player may play the hidden card without paying its mana cost, now, whatever its timing. | up-to choice (play) | Mosswort Bridge; Spinerock Knoll | Mosswort Bridge (play) | 2 of 2 cards |
-| `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Baxter Building; Hall of Oracles; Lazotep Quarry | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny), Springleaf Drum (poolAny), Lazotep Quarry (poolAny) | — |
+| `playHidden` | you may play the hidden card without paying its mana cost. The player may play the hidden card without paying its mana cost, now, whatever its timing. | — | Mosswort Bridge; Spinerock Knoll | Mosswort Bridge (play) | 2 of 2 cards |
+| `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability | Baxter Building; Hall of Oracles; Lazotep Quarry | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny), Springleaf Drum (poolAny), Lazotep Quarry (poolAny) | — |
 | `pump` | +1/+0 until end of turn | target | Escape Tunnel; Hidden Hideout; Kessig Wolf Run; Plaza of Heroes; Rogue's Passage (+4) | Turtle Lair (pump), Deekah, Fractal Theorist (pump), Plaxcaster Frogling (pump) | — |
-| `pumpAll` | your creatures gain haste until end of turn | up-to choice | Restless Prairie | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick), Return of the Wildspeaker (modes) | 1 of 1 cards |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Ash Barrens; Blighted Woodland; Bountiful Landscape; Contaminated Landscape; Escape Tunnel (+9) | Ash Barrens landcycling, Assassin's Trophy (ramp), Quandrix Cultivator (ramp) | 7 of 14 cards |
+| `pumpAll` | your creatures gain haste until end of turn | — | Restless Prairie | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick), Return of the Wildspeaker (modes) | 1 of 1 cards |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | — | Ash Barrens; Blighted Woodland; Bountiful Landscape; Contaminated Landscape; Escape Tunnel (+9) | Ash Barrens landcycling, Assassin's Trophy (ramp), Quandrix Cultivator (ramp) | 7 of 14 cards |
 | `reanimate` | reanimate | target | Emeria, the Sky Ruin | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrow` | return that card to hand | target | Buried Ruin; Haven of the Spirit Dragon; Memorial to Folly | — | — |
-| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | up-to choice | Boros Garrison; Izzet Boilerworks; Selesnya Sanctuary; Simic Growth Chamber | Boros Garrison (returnOwn) | 2 of 4 cards |
-| `sacOwn` | sacrifice 2 lands. Lotus Field: sacrifice this many of your permanents that match. | up-to choice | Lotus Field | Lotus Field (costSac) | 1 of 1 cards |
-| `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | scry / surveil | Lorehold Campus; Prismari Campus; Quandrix Campus; Restless Spire; Temple of Abandon (+6) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
+| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | — | Boros Garrison; Izzet Boilerworks; Selesnya Sanctuary; Simic Growth Chamber | Boros Garrison (returnOwn) | 2 of 4 cards |
+| `sacOwn` | sacrifice 2 lands. Lotus Field: sacrifice this many of your permanents that match. | — | Lotus Field | Lotus Field (costSac) | 1 of 1 cards |
+| `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | — | Lorehold Campus; Prismari Campus; Quandrix Campus; Restless Spire; Temple of Abandon (+6) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
 | `shoreLeave` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). | target | Shore Leave Planet | — | — |
-| `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Fields of Strife; Paradox Gardens; Spectacle Summit | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
+| `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | — | Fields of Strife; Paradox Gardens; Spectacle Summit | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
 | `token` | make 1 1/1 Shapeshifter | — | Big Apple, 3 a.m.; Foundry of the Consuls; Grove of the Guardian; Kher Keep | Kher Keep (token), Kazandu Tuskcaller (levelUp) | 1 of 4 cards |
 | `topdeck` | put the target card on top of your library. Put the target creature card from your graveyard on top of your library. | target | Witch's Cottage | — | — |
 | `topFromGy` | put it on top of your library. Put the target card from your graveyard on top of your library. | target | Academy Ruins; Mystic Sanctuary | Mystic Sanctuary (topFromGy) | — |
@@ -259,7 +251,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Mystic Gate | — | — | — | — |
 | Mystic Monastery | `entersTapped` | — | — | — |
 | Mystic Sanctuary | `entersTappedUnless`, `landTypes`, `etb` (trigger), `mayTarget` (trigger), `target`, `topFromGy` | — | Mystic Sanctuary (topFromGy) | — |
-| Nesting Grounds | `addMovedCounter`, `removeCounterFrom`, `target` | — | — | — |
+| Nesting Grounds | `addMovedCounter`, `removeCounterFrom`, `target` | — | Nesting Grounds (moveKind) | — |
 | Nomad Outpost | `entersTapped` | — | — | — |
 | Novijen, Heart of Progress | `countersEach` | — | Novijen, Heart of Progress (countersEach) | — |
 | Opal Palace | — | — | — | — |

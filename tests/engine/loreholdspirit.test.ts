@@ -599,7 +599,7 @@ describe('Lorehold Spirit creatures', () => {
     s = castIt(s, g);
     expect(s.upToAsks[0]).toMatchObject({ goal: 'phaseOut' });
     expect([...s.upToAsks[0]!.candidates].sort()).toEqual([a, b].sort());
-    s = choose(choose(s, a), undefined);
+    s = settleTo(choose(choose(s, a), undefined));
     expect(s.objects[a]!.phasedUntil).toBeDefined();
     expect(s.objects[b]!.phasedUntil).toBeUndefined();
   });
@@ -806,7 +806,7 @@ describe('Lorehold Spirit spells and lands', () => {
     const b = give(s, 0, bear('B'), 'graveyard');
     s = settleTo(activate(s, t, (x) => !!s.objects[t]!.def.activated![x.ability]!.exileSelf));
     expect(s.players[0]!.exile).toContain(t);
-    s = choose(choose(s, a), undefined);
+    s = settleTo(choose(choose(s, a), undefined));
     expect(s.players[0]!.library).toContain(a);
     expect(s.players[0]!.graveyard).toEqual([b]);
   });
