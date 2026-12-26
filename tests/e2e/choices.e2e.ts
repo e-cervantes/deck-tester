@@ -155,7 +155,7 @@ describe('phone: choices the player makes', () => {
       const sheet = g.page.getByRole('dialog');
       await sheet.waitFor();
       expect(await sheet.innerText()).toContain(c.shows ?? c.card);
-      const lists = !['may', 'name', 'payX', 'play', 'divide', 'vote', 'endCombat'].includes(ask.what ?? 'counters');
+      const lists = !['may', 'name', 'payX', 'play', 'divide', 'vote', 'endCombat', 'ward'].includes(ask.what ?? 'counters');
       if (lists) {
         const want = wanted(ask, left, session, c.pick);
         const options = g.page.getByTestId('upto-option');
@@ -201,6 +201,9 @@ describe('phone: choices the player makes', () => {
       } else if (ask.what === 'payX') {
         await g.page.getByTestId('payx-pay').tap();
         await g.saved([{ type: 'UpToChoice', x: ask.xBest ?? 1 }]);
+      } else if (ask.what === 'ward') {
+        await g.page.getByTestId('ward-pay').tap();
+        await g.saved([{ type: 'UpToChoice', x: 1 }]);
       } else if (ask.what === 'endCombat') {
         await g.page.getByTestId('endcombat-yes').tap();
         await g.saved([{ type: 'UpToChoice', x: 1 }]);
@@ -248,7 +251,7 @@ describe('phone: choices the player makes', () => {
       expect(canDecline).toBe(!c.must);
       if (c.must) return;
       const no = await open(save);
-      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : ask.what === 'endCombat' ? 'endcombat-no' : ask.what === 'divide' ? 'divide-done' : 'play-none';
+      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : ask.what === 'ward' ? 'ward-decline' : ask.what === 'endCombat' ? 'endcombat-no' : ask.what === 'divide' ? 'divide-done' : 'play-none';
       await no.page.getByTestId(button).tap();
       await no.saved([{ type: 'UpToChoice' }]);
       await no.done();
@@ -353,8 +356,13 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
           await sheet.getByTestId('x-option').filter({ hasText: `X = ${c.want.x}` }).first().tap({ timeout: 5000 });
         }
         // An ability with several targets: tick one, then confirm.
-        await sheet.getByTestId('target-option').last().tap({ timeout: 5000 });
-        await sheet.getByTestId('confirm-target').tap({ timeout: 5000 });
+        // With several such abilities on the sheet, the last target of the one that is wanted.
+        const targeted = legal.filter((a): a is Extract<Action, { type: 'Activate' }> => a.type === 'Activate' && a.id === id && !!a.target);
+        const lists = [...new Set(targeted.map((a) => a.ability))].filter((k) => targeted.filter((a) => a.ability === k).length > 1);
+        const at = c.want.type === 'Activate' && lists.length > 1 ? lists.indexOf(c.want.ability as number) : -1;
+        const upTo = targeted.filter((a) => lists.slice(0, at + 1).includes(a.ability)).length;
+        await (at < 0 ? sheet.getByTestId('target-option').last() : sheet.getByTestId('target-option').nth(upTo - 1)).tap({ timeout: 5000 });
+        await (at < 0 ? sheet.getByTestId('confirm-target') : sheet.getByTestId('confirm-target').nth(at)).tap({ timeout: 5000 });
       }
       return c.want;
     }
@@ -591,5 +599,37 @@ describe('phone: Quandrix Unlimited', () => {
     await no.page.getByTestId('ward-decline').tap();
     await no.saved([{ type: 'UpToChoice' }]);
     await no.done();
+  });
+
+  it('chooses the same mode of Eldrazi Confluence twice (700.2d)', async () => {
+    const c = { deck: 'EldraziIncursion_M3C', seed: 200015, actions: 104, hold: 'Eldrazi Confluence' };
+    const session = seeded(c);
+    const cast = session.legal().find((a): a is Extract<Action, { type: 'Cast' }> => a.type === 'Cast' && session.state.objects[a.id]?.def.name === 'Eldrazi Confluence' && a.mode === 5);
+    if (!cast) throw new Error(`seed ${c.seed}, action ${c.actions} does not offer Eldrazi Confluence`);
+    const g = await open(JSON.stringify(session.toShared()));
+    await tapCard(g.page, session, cast.id);
+    const modes = g.page.getByTestId('mode-option');
+    expect(await modes.count()).toBe(3);
+    // Two taps on Scions, a third by mistake and taken back, then +3/-3: modes 1, 3 and 3.
+    for (let k = 0; k < 3; k++) await modes.nth(2).tap();
+    expect(await modes.nth(2).locator('.tick').innerText()).toBe('×3');
+    expect(await modes.nth(0).isDisabled()).toBe(true);
+    await g.page.getByTestId('mode-less').tap();
+    await modes.nth(0).tap();
+    await g.page.getByTestId('cast-modes').first().tap();
+    await g.saved([{ type: 'Cast', id: cast.id, mode: 5 }]);
+    await g.done();
+  });
+
+  it('taps Eldrazi Temple by hand for its limited mana', async () => {
+    const c = { deck: 'EldraziIncursion_M3C', seed: 200005, actions: 122, hold: 'Eldrazi Confluence' };
+    const session = seeded(c);
+    const tap = manaActions(session.state, 0).find((a) => a.type === 'TapMana' && a.limited && session.state.objects[a.id]?.def.name === 'Eldrazi Temple') as Extract<Action, { type: 'TapMana' }> | undefined;
+    if (!tap) throw new Error(`seed ${c.seed}, action ${c.actions} does not offer Eldrazi Temple's limited mana`);
+    const g = await open(JSON.stringify(session.toShared()));
+    await tapCard(g.page, session, tap.id);
+    await g.page.getByRole('dialog').getByRole('button').filter({ hasText: 'only for' }).first().tap();
+    await g.saved([{ type: 'TapMana', id: tap.id, color: 'C', limited: true }]);
+    await g.done();
   });
 });

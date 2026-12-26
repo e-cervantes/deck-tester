@@ -48,7 +48,7 @@ export function checkInvariants(s: GameState): void {
     }
     if (onBf && o.attachedTo !== undefined) {
       const host = s.objects[o.attachedTo];
-      if (!host || !onBattlefield.has(host.id) || !isCreature(host)) fail(`object ${o.id} attached to a missing creature`);
+      if (!host || !onBattlefield.has(host.id) || !(isCreature(host) || (o.def.attach === 'creatureLandWalker' && (host.def.type === 'land' || host.def.type === 'planeswalker')))) fail(`object ${o.id} attached to a missing creature`);
     }
     if (onBf && o.def.type === 'planeswalker' && o.loyalty <= 0) fail(`planeswalker ${o.id} at ${o.loyalty} loyalty`);
     // The copy of a prepare spell waits in exile (or is on the stack) without being a card.

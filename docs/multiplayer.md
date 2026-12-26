@@ -5,7 +5,7 @@ How Commander 1v1 works in the app, against a bot or against a friend on another
 | Part | Status |
 |---|---|
 | 1v1 against a bot | Built in v0.97.0 |
-| Playing a friend by QR code | Built in v0.99.0. Not tried on two real phones yet |
+| Playing a friend by QR code | Built in v0.100.0. Not tried on two real phones yet |
 
 ## Landing page
 
