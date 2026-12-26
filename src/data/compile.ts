@@ -24,6 +24,7 @@ import {
   type TriggerOn,
 } from '../engine/types';
 import { mikuEffect, mikuLine } from './miku';
+import { prismariEffect, prismariLine } from './prismari';
 import { realityEffect, realityLine } from './reality';
 import { quandrixEffect, quandrixLine } from './quandrix';
 import { tmntEffect, tmntLine } from './tmnt';
@@ -690,7 +691,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text) ?? prismariEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1593,6 +1594,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (faceLine(line, def, triggers, activated)) continue;
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (mikuLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
+    if (prismariLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
 
     if (tmntLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
@@ -5897,7 +5899,7 @@ export function compileCard(raw: RawCard): Compiled {
   if (activated.length) def.activated = activated;
   if (parsedCost.approx) issues.push('hybrid or phyrexian mana approximated');
 
-  if (def.dynamicPT) {
+  if (def.dynamicPT || def.entersExile) {
     for (let i = issues.length - 1; i >= 0; i--) if (/^(power|toughness) /.test(issues[i] as string)) issues.splice(i, 1);
   }
   if (def.dynamicPower) {

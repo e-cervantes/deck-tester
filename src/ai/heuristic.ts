@@ -91,7 +91,7 @@ function kindOf(d: CardDef): Kind {
   const has = (k: string) => eff.some((e) => e.k === k);
   if (d.type === 'instant' || d.type === 'sorcery') {
     if (has('conflict') || has('reckoning') || has('wrath') || has('destroyAll') || has('destroyAllTypes') || has('exileAllTypes')) return 'wrath';
-    if (has('counter')) return 'counter';
+    if (has('counter') || has('reinterpret')) return 'counter';
     if (has('destroy') || has('exile') || has('bounce')) return 'removal';
     if (has('damage')) return 'burn';
     if (has('ramp') || has('treasure')) return 'ramp';
@@ -156,6 +156,14 @@ export function makeHeuristicBot(level: BotLevel = 1): Bot {
 // Priority responses
 // ---------------------------------------------------------------------------
 
+const isInstant = (d: CardDef): boolean => d.type === 'instant' || d.type === 'sorcery';
+
+/** Mana a player could still make now, about: untapped sources and what is in the pool. */
+function manaReady(s: GameState, p: Player): number {
+  const made = p.battlefield.map((id) => obj(s, id)).filter((o) => o.def.mana && !o.tapped && !(o.summoningSick && isCreature(o))).reduce((n, o) => n + (o.def.mana?.amount ?? 1), 0);
+  return made + Object.values(p.pool?.mana ?? {}).reduce((n: number, x) => n + (x ?? 0), 0);
+}
+
 /** A mode that counters: Decisive Denial, Quandrix Charm and Quandrix Command. */
 const modalCounter = (s: GameState, a: Extract<Action, { type: 'Cast' }>): boolean =>
   a.mode !== undefined && (castEffects(faceOf(s, a), a).some((e) => e.k === 'counterUnless') || modeOptions(faceOf(s, a).spell)[a.mode]?.target === 'artifactOrEnchantmentSpell');
@@ -167,6 +175,14 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
     // Rootha, Mercurial Artist: copy the bot's own bigger spells.
     const copy = actions.find((a) => a.type === 'Activate' && a.target?.t === 'item' && a.target.id === top.id && obj(s, a.id).def.activated?.[a.ability]?.effects.some((e) => e.k === 'copyTargetSpell'));
     if (copy && mv(obj(s, top.objectId as number).def) >= 4 && kindOf(obj(s, top.objectId as number).def) !== 'wrath') return copy;
+  }
+  if (top?.kind === 'spell' && isInstant(obj(s, top.objectId as number).def)) {
+    // Dualcaster Mage, Naru Meha and Radiant Performer copy the spell on top.
+    const def = obj(s, top.objectId as number).def;
+    const mage = mv(def) >= 3 && !['wrath', 'counter'].includes(kindOf(def)) && !def.spell?.effects.some((e) => e.k === 'spouts')
+      ? actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.triggers?.some((t) => t.on === 'etb' && (t.target === 'instantSpell' || (top.controller === me && t.target === 'ownInstantSpell'))))
+      : undefined;
+    if (mage) return mage;
   }
   if (!top || top.controller === me || top.kind !== 'spell') return pass;
   const spell = obj(s, top.objectId as number);
@@ -191,7 +207,7 @@ function inWindow(s: GameState, actions: Action[], me: number, level: BotLevel):
   // Aetherize-style instants after blocks: when the unblocked attackers would be lethal or nearly so, send them home.
   if (s.window === 'block' && s.combat) {
     const combat = s.combat;
-    const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers'));
+    const sweepAway = actions.find((a) => a.type === 'Cast' && obj(s, a.id).def.spell?.effects.some((e) => e.k === 'bounceAttackers' || e.k === 'spouts'));
     const through = combat.attackers.filter((a) => a.target === me && a.pw === undefined && !combat.blocked.includes(a.id)).reduce((n, a) => n + power(s, obj(s, a.id)), 0);
     if (sweepAway && through > 0 && (s.players[me] as Player).life - through <= 8) return sweepAway;
   }
@@ -324,6 +340,9 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
     case 'ramp':
       return lands <= 6 ? 11 - cost * 0.5 : 2;
     case 'creature': {
+      // Prismari Performance: creatures as big as what the graveyard holds.
+      if (d.entersExile && !p.graveyard.some((id) => isInstant(obj(s, id).def) && mv(obj(s, id).def) >= 3)) return -1;
+      if (d.entersCounters?.of === 'graveyardMv' && p.graveyard.filter((id) => isInstant(obj(s, id).def)).reduce((n, id) => n + mv(obj(s, id).def), 0) < 4) return -1;
       let sc = 5 + cost * 0.8 + (d.power + d.toughness) * 0.5 + (d.keywords?.length ?? 0);
       if (o.isCommander) sc += 4;
       if (d.triggers?.some((t) => t.on === 'etb')) sc += 1.5;
@@ -538,6 +557,27 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
   if (has('gainStat') && has('regrow')) return target && mv(target.def) >= 3 ? 3 + mv(target.def) * 0.5 : -1;
   if (eff[0]?.k === 'populate') return bestToken(s, me) >= 5 ? 3 + bestToken(s, me) * 0.15 : -1;
   if (eff.some((e) => e.k === 'token' && e.xFrom?.of === 'life')) return p.life >= 8 ? 12 : 4;
+  // Prismari Performance.
+  if (has('spouts')) return -1;
+  if (has('poolOne')) return 11;
+  if (has('desire')) return 5 + (p.spellsTurn?.turn === s.turn ? p.spellsTurn.n * 2 : 0);
+  if (has('castTop')) return x >= 3 && p.library.length > x + 8 ? 4 + x * 0.7 : -1;
+  if (has('encoreDiscard')) {
+    const mvs = p.hand.filter((id) => id !== a.id && obj(s, id).def.type !== 'land').map((id) => mv(obj(s, id).def));
+    const worth = Math.max(0, ...foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => mvs.some((n) => n >= toughness(s, c))).map((c) => creatureValue(s, c)));
+    return worth >= 7 ? 4 + worth * 0.4 : -1;
+  }
+  if (has('regrowBlast')) {
+    if (!target) return -1;
+    const n = mv(target.def);
+    return 3 + n * 0.4 + foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= n).reduce((v, c) => v + creatureValue(s, c), 0) * 0.3;
+  }
+  if (eff.length === 1 && eff[0]!.k === 'addPool') {
+    // Seething Song: only for a spell it makes castable this turn.
+    const now = manaReady(s, p);
+    const made = Object.values(eff[0]!.mana).reduce((n: number, m) => n + (m ?? 0), 0);
+    return p.hand.some((id) => id !== a.id && obj(s, id).def.type !== 'land' && obj(s, id).def.type !== 'instant' && mv(obj(s, id).def) > now && mv(obj(s, id).def) <= now - mv(d) + made) ? 9 : -1;
+  }
   // Its best use is in answer to something, which the bot can't judge: only with nothing better to do.
   if (has('reproach')) return p.battlefield.filter((id) => obj(s, id).def.type === 'land').length >= 8 ? 0.5 : -1;
   // Only useful against removal or a sweep.
@@ -619,6 +659,15 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
   if (ab.levelTo !== undefined) return 4.5;
+  // Prismari Performance: the Defector's gift, a goaded creature, the Summonings' cards and the Network's counters.
+  if (eff.some((e) => e.k === 'giveSelf')) return p.library.length > 5 ? 4 : -1;
+  if (eff.some((e) => e.k === 'goadSlip')) return a.target?.t === 'object' ? 2 + creatureValue(s, obj(s, a.target.id)) * 0.2 : -1;
+  if (ab.cond?.artifacts && eff.some((e) => e.k === 'regrowAll')) return p.graveyard.filter((id) => isInstant(obj(s, id).def)).length >= 4 ? 7 : -1;
+  if (ab.removeChargeX) {
+    const now = manaReady(s, p);
+    return p.hand.some((id) => obj(s, id).def.type !== 'land' && obj(s, id).def.type !== 'instant' && mv(obj(s, id).def) > now && mv(obj(s, id).def) <= now - 1 + (a.x ?? 0)) ? 9 : -1;
+  }
+  if (o.def.type === 'land' && ab.tap && eff.length === 1 && eff[0]!.k === 'charge' && o.def.activated?.some((b) => b.removeChargeX)) return s.step === 'main2' && (o.charge ?? 0) < 8 ? 0.3 : -1;
   // Hall of Oracles, Leitmotif Composer, Thunderclap Drake, Magma Opus.
   if (ab.cond?.instantCast && eff.some((e) => e.k === 'counters')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 3 + creatureValue(s, obj(s, a.target.id)) * 0.1 : -1;
   const named = eff.find((e) => e.k === 'unblockNamed');
@@ -717,6 +766,11 @@ function scoreLoyalty(
     return diff > 14 ? 6 + diff / 6 : -1;
   }
   if (eff.some((e) => e.k === 'emblem' && e.name === 'elspeth')) return creaturesOf(s, me).length >= 3 ? 12 : 5;
+  // Jaya Ballard: her mana with a spell to pay for, her emblem with something to cast, or a fresh hand.
+  const mine = s.players[me] as Player;
+  if (eff.some((e) => e.k === 'emblem' && e.name === 'jaya')) return mine.graveyard.filter((id) => isInstant(obj(s, id).def)).length >= 2 ? 12 : 4;
+  if (eff.some((e) => e.k === 'addPool' && e.only)) return mine.hand.some((id) => isInstant(obj(s, id).def) && mv(obj(s, id).def) >= 3 && kindOf(obj(s, id).def) !== 'counter' && mv(obj(s, id).def) <= manaReady(s, mine) + 3) ? 7 : 2;
+  if (eff.some((e) => e.k === 'rummageAny')) return 2.5;
   if (hurts) {
     if (t?.t === 'player') return t.id === me ? -1 : 2.5;
     if (!target || target.owner === me) return -1;

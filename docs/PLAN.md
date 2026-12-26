@@ -927,3 +927,18 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - A player thought they were choosing for a bot: their own Suture Priest had triggered on Bot 1's Kinetic Ooze, and the sheet only said "Target loses 1?". It now says "Your Suture Priest", quotes the card's sentence, asks "Make Bot 1 lose 1 life?" and labels the button with the result. The rules part was right: the ability's controller chooses as it resolves (603.5).
 - Every yes/no sheet of a trigger or ability names its card's controller and quotes the card.
 - Tests: one phone test in `tests/e2e/phone.e2e.ts` and one in `tests/ui/table.test.ts`.
+
+## Round 74 – Commander 2021: Prismari Performance (v0.90.0)
+
+- **Prismari Performance** (Commander 2021, Strixhaven) is the 27th deck at 100%. Its commander is Zaffai, Thunder Conductor. 32 of its 81 different cards were missing. They are compiled in `src/data/prismari.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+- **New mechanics:**
+  - Storm (702.40): it counts the spells every player cast before it. Five storm cards of other decks work now too: Empty the Warrens, Grapeshot, Chatterstorm, Radstorm and Hunting Pack.
+  - The top cards of a library, cast free: Epic Experiment, Muse Vortex, Etali (every library), Sunbird's Invocation (revealed, not exiled), Dazzling Sphinx and Mind's Desire.
+  - Copies: of any instant or sorcery on the stack (Dualcaster Mage, Naru Meha), of each one you cast (Swarm Intelligence), for everything else a spell or ability could target (Radiant Performer, 707.10d), and of a card in a graveyard (Wildfire Devils).
+  - Mana that does something: Pyromancer's Goggles copies the red spell it pays for, Jaya's mana pays only for instants and sorceries, and Mage-Ring Network stores counters and turns any number of them into mana (605.3b).
+  - Living Lore is as big as the card it exiled; Jaya's emblem lets you cast from the graveyard; Humble Defector changes sides; Sly Instigator's creature can't be blocked until your next turn; each owner chooses for Aetherspouts, in turn order.
+- **Changed for every deck:** a spell cast with flashback, or one that "would be exiled instead", is exiled when any effect counters it, ward and a declined "counter unless" too (702.34a).
+- **Hatsune Miku:** Finale of Devastation asks whether to search the library or only the graveyard, and shuffles only a library it searched (701.23). Halo Fountain can be activated with a creature that is still untapped but taps for the mana (601.2g).
+- **Choices asked:** see "Goals added in v0.90.0" in `docs/MECHANICS.md`.
+- **Bots** cast X spells for as much as they can, use Seething Song and the Network only when a card in hand needs it, copy the biggest spells with their Wizards, and keep Aetherspouts for an attack that would nearly kill them.
+- Tests: `tests/engine/prismariperformance.test.ts` (41), 34 cases for the deck and one for Finale of Devastation in `tests/e2e/choice-cases.ts`. Seven older phone cases whose games changed moved to new seeds.

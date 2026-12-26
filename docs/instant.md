@@ -2,21 +2,21 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 132 instants of the fully supported precons, who makes its choice, and which human-like browser test reaches it. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 137 instants of the fully supported precons, who makes its choice, and which human-like browser test reaches it. How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 132 |
-| Unique mechanics | 121 |
+| Cards | 137 |
+| Unique mechanics | 125 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 51 |
-| … with a seeded phone test | 51 |
+| Mechanics with a player choice | 54 |
+| … with a seeded phone test | 54 |
 | … without one | **0** (0 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 65 |
-| Cards reached by the soaks | 69 |
+| Cards in a seeded phone test | 67 |
+| Cards reached by the soaks | 78 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.88.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 41, 42, 53, 56, 59, 60, 65, 67, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.90.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 30, 35, 37, 38, 40, 41, 42, 53, 54, 56, 59, 60, 65, 67, 76, 80, 81, 100, 101, 103, 108, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 162, 189, 201, 202, 203, 204, 205, 216, 223, 242, 243, 251, 252, 253, 254, 255, 270, 297, 303, 361, 362, 364, 365, 366, 404, 505, 601, 602, 603, 604, 605, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105, 5101, 5102, 5103, 5104, 5105, 9101, 9102, 9103, 9104, 9105 against Normal bots and 11, 18, 35, 36, 59, 61, 401, 402, 403, 404, 405, 501, 502, 503, 504, 505, 506 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -56,19 +56,20 @@ None.
 | `reduceIfSubtype` | Costs {n} less while you control a permanent of this subtype (Draconic Lore). | — | Draconic Lore | — | — |
 | `resolveTo` | Where the spell goes after it resolves, instead of the graveyard. | — | Teferi's Reproach | — | — |
 | `selfReduceIf` | Costs `n` less while an opponent has `oppGy` or more cards in their graveyard (Into the Story). | — | Into the Story | — | — |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Abrade; An Offer You Can't Refuse; Anguished Unmaking; Arcane Denial; Assassin's Trophy (+75) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 42 of 80 cards |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Abrade; An Offer You Can't Refuse; Anguished Unmaking; Arcane Denial; Assassin's Trophy (+78) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | 48 of 83 cards |
 | `uncounterable` | Can't be countered. | — | Void Rend | — | 1 of 1 cards |
-| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Biomass Mutation; Commander's Insight; Grand Crescendo; Magmaquake; Occult Epiphany (+6) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost) | 4 of 11 cards |
+| `xCost` | The spell has {X} in its cost; the caster chooses X when casting. | X on the cast screen | Biomass Mutation; Commander's Insight; Grand Crescendo; Magmaquake; Occult Epiphany (+6) | Everflowing Chalice (xCost), Pull from Tomorrow (xCost), Blitzball Stadium (xCost), Zenith Festival (xCost), Exsanguinate (xCost), Shivan Devastator (xCost), Champions from Beyond (xCost), Primal Might (xCost), Magmaquake (xCost), West Coast Expansion (xCost), Royal Talon Fighter Jet (xCost), Grand Crescendo (xCost), Astral Cornucopia (xCost), Walking Ballista (xCost), Martial Coup (xCost), Batroc the Leaper (xCost), Altered Ego (xCost), Imperial Hullbreachers (xCost), Nova Flame (xCost), Finale of Devastation (xCost), Epic Experiment (xCost) | 5 of 11 cards |
 
-### Effects (96)
+### Effects (99)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
+| `addPool` | add {G}{G}. Add mana to your pool; `allTurn`: it stays until end of turn. | — | Seething Song | Mage-Ring Network (removeChargeX), Jaya Ballard (addPool) | 1 of 1 cards |
 | `arcaneDenial` | counter it; its controller may draw up to two and you draw one next upkeep. Counter the target spell; its controller draws two and you draw one at the next upkeep (Arcane Denial). | target | Arcane Denial | Arcane Denial (drawUpTo) | 1 of 1 cards |
 | `assimilateWounded` | for each opponent, you may assimilate a creature card that died this turn. For each opponent, you may assimilate a creature card put into their graveyard from the battlefield this turn. | up-to choice (assimilate) | Assimilate the Wounded | Assimilate the Wounded (assimilate) | 1 of 1 cards |
-| `basePT` | base power and toughness 5/5 until end of turn. The target has this base power and toughness until end of turn. | target | Quandrix Charm | — | 1 of 1 cards |
+| `basePT` | base power and toughness 8/8 until end of turn. The target has this base power and toughness until end of turn. | target | Quandrix Charm | Octavia, Living Thesis (basePT) | 1 of 1 cards |
 | `biomass` | your creatures have base power and toughness X/X until end of turn. The creatures you control have base power and toughness X/X until end of turn (Biomass Mutation). | — | Biomass Mutation | — | — |
-| `bite` | A creature you choose deals damage equal to its power to the target. | your creature that bites, on the cast screen | Bite Down; Double Jump // Flying Kick; Ram Through | Ram Through (bite), Bite Down (bite) | 1 of 3 cards |
+| `bite` | A creature you choose deals damage equal to its power to the target. | your creature that bites, on the cast screen | Bite Down; Double Jump // Flying Kick; Ram Through | Ram Through (bite), Bite Down (bite) | 2 of 3 cards |
 | `bounce` | return to hand | target | Cryptic Command; Fatehold Charm; Prismari Charm; Quandrix Command; Sublime Epiphany | — | 2 of 5 cards |
 | `bounceAttackers` | return all attacking creatures to hand. Return all attacking creatures to their owners' hands. | — | Aetherize | — | 1 of 1 cards |
 | `bounceEach` | return all creature tokens to their owners' hands. Return every creature that matches to its owner's hand. | — | Perplexing Test | Perplexing Test (modes) | — |
@@ -77,15 +78,15 @@ None.
 | `chaosWarp` | shuffle it into its owner's library, then reveal the top card: a permanent enters. The owner shuffles the target permanent into their library, then reveals the top card: a permanent goes onto the battlefield. | target | Chaos Warp | — | 1 of 1 cards |
 | `conniveConvokers` | each creature that convoked it connives. Each creature that convoked this spell connives. | target; discard choice | Lethal Scheme | Lethal Scheme (conniveConvokers) | 1 of 1 cards |
 | `copyToken` | a token copy of it. A token copy of the target permanent, with changes (Will of the Temur). | target | Sublime Epiphany | Good King Mog XII (tokenCopy), Dack Fayden, Helping Hand (legend), Replication Technique (copyToken), Rionya, Fire Dancer (copyToken), Venser, Fervent Forger (pickOne), Here Comes a New Hero! (copyToken), Tempestra, Dame of Games (copyToken) | — |
-| `counter` | counter spell | target | An Offer You Can't Refuse; Counterspell; Cryptic Command; Disallow; Launch Mishap (+3) | — | 2 of 8 cards |
+| `counter` | counter spell | target | An Offer You Can't Refuse; Counterspell; Cryptic Command; Disallow; Launch Mishap (+4) | — | 3 of 9 cards |
 | `counterAbility` | Counter an activated or triggered ability you choose. | up-to choice | Sublime Epiphany | Sublime Epiphany | — |
 | `counters` | you may +1 counter | target | Quandrix Command; Special Move | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target), Michelangelo, the Heart (counters), Ozolith, the Shattered Spire (counters), Benevolent Hydra (counters) | 1 of 2 cards |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Methods of the Mighty | — | — |
 | `countersPicks` | a +1/+1 counter on each target; they gain flying until end of turn. Counters on each picked target, and keywords until end of turn (Run the Play, Silkguard). | — | Silkguard | Run the Play (countersPicks), Silkguard (countersPicks) | — |
 | `counterUnless` | counter it unless its controller pays {2}. Counter the target spell unless its controller pays {n}. | target; up-to choice (ward) | Decisive Denial; Quandrix Charm | paying for Quandrix Charm | 1 of 2 cards |
-| `damage` | deal 2 damage | target | Abrade; Boros Charm; Consuming Corruption; Lightning Bolt; Prismari Charm (+5) | Lightning Bolt in an upkeep, Balefire Liege (damage) | 5 of 10 cards |
+| `damage` | deal 2 damage | target | Abrade; Boros Charm; Consuming Corruption; Fiery Fall; Lightning Bolt (+6) | Lightning Bolt in an upkeep, Balefire Liege (damage) | 7 of 11 cards |
 | `deliverChaos` | exile it; 1/1 Borgs equal to its mana value. Exile the target; 1/1 Borg artifact tokens equal to its mana value. | target | Deliver from Chaos | — | — |
-| `destroy` | destroy | target | Abrade; Assassin's Trophy; Beast Within; Bedevil; Bitter Triumph (+26) | White Orchid Phantom (destroy), Kinetic Ooze (destroy) | 19 of 31 cards |
+| `destroy` | destroy | target | Abrade; Assassin's Trophy; Beast Within; Bedevil; Bitter Triumph (+26) | White Orchid Phantom (destroy), Kinetic Ooze (destroy) | 21 of 31 cards |
 | `destroyAll` | destroy all creatures with mana value 3 or less. Destroy every matching creature (a filterless wrath is `wrath`). | — | Cloud's Limit Break | — | 1 of 1 cards |
 | `destroyDamaged` | destroy each creature you don't control that was dealt damage this turn. Destroy each creature you don't control that was dealt damage this turn (Swift Demise). | target | Swift Demise | — | 1 of 1 cards |
 | `destroyTappedPerOpp` | destroy each opponent's best tapped creature. Destroy the best tapped creature of each opponent. | one optional target per opponent | Cloud's Limit Break | Cloud's Limit Break (destroyTappedPerOpp) | 1 of 1 cards |
@@ -108,15 +109,15 @@ None.
 | `firstFamily` | draw X and gain X life, X = colours among your permanents and spells cast this turn. Draw X and gain X life, X = colours among your permanents and spells you cast this turn (First Family). | — | First Family | — | — |
 | `flicker` | exile two of your permanents; they return at the next end step. Exile the target permanent; it returns under its owner's control at the beginning of the next end step. | target; up-to choice | Temporal Tribulation | Temporal Tribulation (flicker) | 1 of 1 cards |
 | `fogNon` | prevent combat damage from non-Spider creatures this turn. Prevent all combat damage this turn from creatures that are not of this subtype. | — | Arachnogenesis | — | 1 of 1 cards |
-| `gain` | gain X life | target | Congregate; Consuming Corruption; Faithful Mending; Invoke the Divine; Lifestream's Blessing (+2) | — | 3 of 7 cards |
+| `gain` | gain X life | target | Congregate; Consuming Corruption; Faithful Mending; Invoke the Divine; Lifestream's Blessing (+2) | — | 4 of 7 cards |
 | `galvanic` | copy the next instant or sorcery you cast this turn. The next instant or sorcery you cast this turn is copied (Galvanic Iteration). | — | Galvanic Iteration | — | — |
 | `gyShuffle` | that player shuffles up to 3 target cards from their graveyard into their library. The cards picked after the target leave their graveyard for that player's library, which is shuffled (Quandrix Command). | target | Quandrix Command | Quandrix Command (gyShuffle) | 1 of 1 cards |
 | `heroicSacrifice` | damage to you and your creatures goes to it this turn. Damage dealt to you and your creatures this turn is dealt to the target instead (Heroic Sacrifice). | target | Heroic Sacrifice | Captain America, Team Leader (passCounters) | — |
 | `hexproofModified` | your Auras, Equipment and modified creatures gain hexproof until end of turn. Auras, Equipment and modified creatures you control gain hexproof until end of turn (Silkguard). | — | Silkguard | Silkguard (countersPicks) | — |
 | `hypothesis` | you may put a +1/+1 counter on a creature, then choose odd or even: creatures with such power return to their owners' hands. Zimone's Hypothesis: a counter on a creature if you like, then odd or even. | up-to choice | Zimone's Hypothesis | Zimone's Hypothesis (hypothesis), Zimone's Hypothesis (parity) | — |
-| `indestructibleAll` | your permanents gain indestructible until end of turn. Permanents you control gain indestructible until end of turn. | — | Boros Charm; Grand Crescendo; Heroic Intervention; Ultimate Magic: Holy | — | 1 of 4 cards |
+| `indestructibleAll` | your permanents gain indestructible until end of turn. Permanents you control gain indestructible until end of turn. | — | Boros Charm; Grand Crescendo; Heroic Intervention; Ultimate Magic: Holy | — | 2 of 4 cards |
 | `investigate` | investigate 1 | target | Fateful Absence | — | 1 of 1 cards |
-| `junk` | create a Junk token. Create a Junk token. | target | Break Down | — | — |
+| `junk` | create a Junk token. Create a Junk token. | target | Break Down | — | 1 of 1 cards |
 | `lose` | lose 3 life | target | Anguished Unmaking; Transpose; Withering Torment | — | 3 of 3 cards |
 | `manifest` | exile it; its controller manifests the top card of their library. Its controller manifests the top card of their library. | target | Reality Shift | — | 1 of 1 cards |
 | `massPolymorph` | exile your creatures; put as many creature cards from your library onto the battlefield. Exile your creatures; put as many creature cards from your library onto the battlefield, now or at the next end step (`later`). | — | Synthetic Destiny | — | 1 of 1 cards |
@@ -129,21 +130,23 @@ None.
 | `oxForTarget` | its controller creates a 2/2 Ox. The target's controller creates a 2/2 white Ox (Bovine Intervention). | target | Bovine Intervention | — | 1 of 1 cards |
 | `phaseOutAll` | your nonland permanents phase out. Your nonland permanents phase out until your next turn. | up-to choice | Clever Concealment | Clever Concealment (phaseOut), Guardian of Faith (phaseOut) | 1 of 1 cards |
 | `pickOne` | choose one of several effects. The engine picks one of these effect lists ("choose one" on a trigger). | mode choice ("choose one") | Collective Override | Atsushi's mode, Venser, Fervent Forger (pickOne), Lita, Little Orphan Amphibian (pickOne), Voracious Hydra (pickOne), Ghalta and Mavren (pickOne) | — |
-| `populate` | create a token that's a copy of a creature token you control. `temp`: the token gains haste and is sacrificed at the next end step (Determined Iteration). | target; up-to choice | Rootborn Defenses; Sundering Growth | Determined Iteration (populate), Trostani, Selesnya's Voice (populate), Growing Ranks (populate), Rootborn Defenses (populate), Sundering Growth (populate), Song of the Worldsoul (populate) | 1 of 2 cards |
+| `populate` | create a token that's a copy of a creature token you control. `temp`: the token gains haste and is sacrificed at the next end step (Determined Iteration). | target; up-to choice | Rootborn Defenses; Sundering Growth | Determined Iteration (populate), Trostani, Selesnya's Voice (populate), Growing Ranks (populate), Rootborn Defenses (populate), Sundering Growth (populate), Song of the Worldsoul (populate) | 2 of 2 cards |
 | `preventDamageToYou` | prevent all damage to you this turn. Prevent all damage that would be dealt to you this turn. | — | Ultimate Magic: Holy | — | — |
 | `protectAll` | artifact creatures you control gain protection from white until end of turn. Your creatures matching the filter gain protection from this colour until end of turn (Borg Incursion). | — | Borg Incursion | — | 1 of 1 cards |
 | `pump` | +1/+0 until end of turn | target | Blossoming Defense; Boros Charm; Collective Resistance; Provoke the Trolls; Tamiyo's Safekeeping (+2) | Turtle Lair (pump), Deekah, Fractal Theorist (pump) | 3 of 7 cards |
-| `pumpAll` | your creatures gain haste until end of turn | up-to choice | Emergency Regeneration; Fatehold Charm; Flawless Maneuver; Heroic Intervention; Inspiring Call (+2) | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 3 of 7 cards |
+| `pumpAll` | your creatures gain haste until end of turn | up-to choice | Emergency Regeneration; Fatehold Charm; Flawless Maneuver; Heroic Intervention; Inspiring Call (+2) | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | 4 of 7 cards |
 | `putHandUpTo` | you may put a matching card from your hand onto the battlefield. You may put a matching card from your hand onto the battlefield. | up-to choice (toBattlefield) | Eureka Moment; Growth Spiral | Curzon Dax, Bound by Blood (toBattlefield), Growth Spiral (toBattlefield), Jefferies Tube (toBattlefield), Lt. Arex, Ever-Adapting (toBattlefield), U.S.S. Farragut, Bold Explorer (toBattlefield), Lessons from Life (toBattlefield), Eureka Moment (toBattlefield), Zimone, Quandrix Prodigy (toBattlefield) | 1 of 2 cards |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | target; library search | Assassin's Trophy; Path to Exile | Ash Barrens landcycling, Assassin's Trophy (ramp) | 2 of 2 cards |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | target; library search | Assassin's Trophy; Fiery Fall; Path to Exile; Traumatic Visions | Ash Barrens landcycling, Assassin's Trophy (ramp) | 4 of 4 cards |
 | `reanimate` | reanimate | target | Heroic Return; Lorehold Charm | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrowBest` | if the gift was promised, return a creature card to hand. If the gift was promised, return a creature card of your choice from your graveyard to hand. | target; up-to choice | Consumed by Greed | Consumed by Greed gift | 1 of 1 cards |
+| `reinterpret` | counter it; you may cast a spell with equal or lesser mana value from your hand for free. Counter the target spell; you may cast a spell with equal or lesser mana value from your hand free (Reinterpret). | target; up-to choice | Reinterpret | Reinterpret (freePick) | — |
 | `reproach` | until their next turn that player has protection from everything and their life total can't change; their nonland permanents phase out. Teferi's Reproach: protection from everything, a life total that can't change, and nonland permanents phase out. | target | Teferi's Reproach | Teferi's Reproach (reproach) | — |
 | `returnPicks` | return the chosen creature cards to the battlefield. Return the target and every picked card from the graveyard to the battlefield, all at once (Continue?). | — | Continue? | Continue? (returnPicks) | 1 of 1 cards |
 | `rummage` | you may discard a card; if you do, draw 2. "You may discard a card. If you do, draw n cards." The engine discards its least valuable card. | discard choice | Transpose | Conspiracy Theorist (payTrigger), Transpose (rummage), Hazoret's Monument (rummage), Quicksmith Genius (rummage), Quintorius, History Chaser (rummage) | 1 of 1 cards |
 | `sacrifice` | each opponent sacrifices a creature. Target opponent, or each opponent, sacrifices their weakest creature. | target; sacrifice choice | Consumed by Greed; Crackling Doom | greatest-power sacrifice | 2 of 2 cards |
 | `shellshock` | X damage to each target; make a Mutagen token for each creature dealt damage. n damage to each picked target, and a Mutagen for each creature dealt damage this way (Shellshock). | — | Shellshock | Shellshock (shellshock) | — |
 | `shieldUpTo` | a shield counter on each of up to 3 creatures. A shield counter on each of up to N target creatures (Protection Magic). | up-to choice | Protection Magic | Protection Magic (shield) | 1 of 1 cards |
+| `spouts` | for each attacking creature, its owner puts it on the top or bottom of their library. For each attacking creature, its owner puts it on the top or bottom of their library (Aetherspouts). | up-to choice | Aetherspouts | Aetherspouts (spoutsTop) | — |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Prismari Charm | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
 | `sweep` | 13 damage to each creature. Damage to every matching creature (and optionally each opponent). | — | Breath Weapon; Magmaquake | — | 1 of 2 cards |
 | `tapOppCreatures` | tap all creatures your opponents control. Tap all creatures your opponents control. | target | Cryptic Command | — | — |
@@ -151,7 +154,7 @@ None.
 | `thirst` | draw three, then discard two unless you discard an artifact. Draw three cards, then discard two unless you discard an artifact. | discard choice | Thirst for Knowledge | Thirst for Knowledge (thirst) | 1 of 1 cards |
 | `throneFight` | put a +1/+1 counter on your creature, then it fights the target. Fight for the Throne: the subject creature fights the target; if the target dies and you control your commander, become the monarch. | your creature that fights, on the cast screen; up-to choice | Fight for the Throne | Fight for the Throne (throneFight) | 1 of 1 cards |
 | `toHandSelf` | return this card to your hand. Return this card from your graveyard to your hand. | — | Spit Flame | Squee, Goblin Nabob (mayDo) | 1 of 1 cards |
-| `token` | make 1 1/1 Shapeshifter | target | Arachnogenesis; Beast Within; Borg Incursion; Collective Override; Generous Gift (+6) | Kher Keep (token) | 5 of 11 cards |
+| `token` | make 1 1/1 Shapeshifter | target | Arachnogenesis; Beast Within; Borg Incursion; Collective Override; Generous Gift (+6) | Kher Keep (token) | 7 of 11 cards |
 | `tokenForTarget` | its controller creates a 3/3 Ape. The target's controller creates a token (Pongify's Ape, Bovine Intervention's Ox). | target | Pongify; Resculpt; Stroke of Midnight | — | 3 of 3 cards |
 | `toss` | it deals damage equal to its power to another target; then sacrifice it. The target deals damage equal to its power to the target picked at `pick`; then you sacrifice it (Special Move). | target | Special Move | Special Move (toss) | — |
 | `treasure` | make 1 Treasure | target | An Offer You Can't Refuse; Big Score; Magma Opus; Prismari Command; Unexpected Windfall | — | 1 of 5 cards |
@@ -169,18 +172,20 @@ None.
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Spit Flame | — | 1 of 1 cards |
 | `pay` (trigger) | "You may pay". Asked when you can pay. | up-to choice (may: payTrigger) | Spit Flame | Banon, the Returners' Leader (payTrigger), Terra, Herald of Hope (payTrigger), Spit Flame (payTrigger), Speed, Young Avenger (payTrigger), Key to the City (payTrigger), Digsite Engineer (payTrigger), Battlemage's Bracers (payTrigger), Conspiracy Theorist (payTrigger), Vanguard of the Restless (payTrigger), Bramble Sovereign (payTrigger) | 1 of 1 cards |
 
-### Activated ability costs and options (1)
+### Activated ability costs and options (2)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Magma Opus | Magma Opus (fromHand), Rousing Refrain (suspend) | — |
+| `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Fiery Fall; Traumatic Visions | Ash Barrens landcycling, Shark Typhoon (xCost) | 2 of 2 cards |
+| `fromHand` | Activated from your hand by discarding the card (cycling). | — | Fiery Fall; Magma Opus; Traumatic Visions | Magma Opus (fromHand), Rousing Refrain (suspend) | 2 of 3 cards |
 
-## 4. Every instant (132)
+## 4. Every instant (137)
 
 | Card | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|
 | Abrade | `damage`, `destroy`, `modes`, `target` | — | — | Yes |
 | Aetherize | `bounceAttackers` | — | — | Yes |
+| Aetherspouts | `spouts` | — | Aetherspouts (spoutsTop) | — |
 | An Offer You Can't Refuse | `counter`, `target`, `treasure` | — | — | Yes |
 | Anguished Unmaking | `exile`, `lose`, `target` | — | — | Yes |
 | Arachnogenesis | `fogNon`, `token` | — | — | Yes |
@@ -191,7 +196,7 @@ None.
 | Bedevil | `destroy`, `target` | — | — | Yes |
 | Big Score | `draw`, `extraDiscard`, `treasure` | — | Big Score (extraDiscard) | — |
 | Biomass Mutation | `biomass`, `xCost` | — | — | — |
-| Bite Down | `bite`, `target` | — | Bite Down (bite) | — |
+| Bite Down | `bite`, `target` | — | Bite Down (bite) | Yes |
 | Bitter Triumph | `destroy`, `discardOrLife`, `target` | — | Bitter Triumph (discardOrLife) | Yes |
 | Blossoming Defense | `pump`, `target` | — | — | — |
 | Borg Incursion | `modes`, `protectAll`, `token` | — | — | Yes |
@@ -199,7 +204,7 @@ None.
 | Bovine Intervention | `destroy`, `oxForTarget`, `target` | — | — | Yes |
 | Brainstorm | `brainstorm` | — | Brainstorm (putBack) | Yes |
 | Brainsurge | `brainstorm` | — | — | Yes |
-| Break Down | `destroy`, `junk`, `target` | — | — | — |
+| Break Down | `destroy`, `junk`, `target` | — | — | Yes |
 | Breath Weapon | `sweep` | — | — | — |
 | Chaos Warp | `chaosWarp`, `target` | — | — | Yes |
 | Clever Concealment | `convoke`, `phaseOutAll` | — | Clever Concealment (convoke), Clever Concealment (phaseOut) | Yes |
@@ -231,6 +236,7 @@ None.
 | Faithful Mending | `discard`, `draw`, `flashback`, `gain` | — | Faithful Mending (discard), Faithful Mending (flashback) | — |
 | Fateful Absence | `destroy`, `investigate`, `target` | — | — | Yes |
 | Fatehold Charm | `bounce`, `draw`, `empowerJace`, `modes`, `pumpAll`, `target` | — | Fatehold Charm (modes) | Yes |
+| Fiery Fall | `cycling`, `damage`, `fromHand`, `ramp`, `target` | — | — | Yes |
 | Fight for the Throne | `target`, `throneFight` | — | Fight for the Throne (throneFight) | Yes |
 | First Family | `firstFamily` | — | — | — |
 | Flawless Maneuver | `altCost`, `pumpAll` | — | Flawless Maneuver (altCost) | — |
@@ -238,7 +244,7 @@ None.
 | Galvanic Iteration | `flashback`, `galvanic` | — | Galvanic Iteration (flashback) | — |
 | Generous Gift | `destroy`, `target`, `token` | — | — | — |
 | Go for the Throat | `destroy`, `target` | — | — | — |
-| Grand Crescendo | `indestructibleAll`, `token`, `xCost` | — | Grand Crescendo (xCost) | — |
+| Grand Crescendo | `indestructibleAll`, `token`, `xCost` | — | Grand Crescendo (xCost) | Yes |
 | Growth Spiral | `draw`, `putHandUpTo` | — | Growth Spiral (toBattlefield) | Yes |
 | Heroic Intervention | `indestructibleAll`, `pumpAll` | — | — | Yes |
 | Heroic Return | `reanimate`, `reduceAttacked`, `target` | — | — | — |
@@ -274,14 +280,16 @@ None.
 | Quandrix Charm | `basePT`, `counterUnless`, `destroy`, `modes`, `target` | — | paying for Quandrix Charm | Yes |
 | Quandrix Command | `bounce`, `counter`, `counters`, `extraTargets`, `gyShuffle`, `modes`, `target` | — | Quandrix Command (gyShuffle) | Yes |
 | Ram Through | `bite`, `target` | — | Ram Through (bite) | Yes |
-| Rapid Hybridization | `destroy`, `target`, `token` | — | — | — |
+| Rapid Hybridization | `destroy`, `target`, `token` | — | — | Yes |
 | Reality Shift | `manifest`, `target` | — | — | Yes |
+| Reinterpret | `reinterpret`, `target` | — | Reinterpret (freePick) | — |
 | Resculpt | `exile`, `target`, `tokenForTarget` | — | — | Yes |
 | Return to Dust | `exile`, `exileUpTo`, `target` | — | Return to Dust (exile) | — |
 | Return to Nature | `destroy`, `exileCard`, `modes`, `target` | — | — | Yes |
 | Right of Vengeance | `vengeance` | — | — | — |
-| Rootborn Defenses | `populate`, `pumpAll` | — | Rootborn Defenses (populate) | — |
+| Rootborn Defenses | `populate`, `pumpAll` | — | Rootborn Defenses (populate) | Yes |
 | Secure the Wastes | `token`, `xCost` | — | — | Yes |
+| Seething Song | `addPool` | — | — | Yes |
 | Shellshock | `shellshock`, `xCost` | — | Shellshock (shellshock) | — |
 | Silkguard | `countersPicks`, `hexproofModified`, `xCost` | — | Silkguard (countersPicks) | — |
 | Snuff Out | `altCost`, `destroy`, `target` | — | Snuff Out (altCost) | Yes |
@@ -297,11 +305,12 @@ None.
 | Tamiyo's Safekeeping | `gain`, `pump`, `target` | — | — | Yes |
 | Teferi's Reproach | `reproach`, `resolveTo`, `target` | — | Teferi's Reproach (reproach) | — |
 | Temporal Tribulation | `flashback`, `flicker`, `target` | — | Temporal Tribulation (flicker) | Yes |
-| Tendrils of Corruption | `damage`, `gain`, `target` | — | — | — |
+| Tendrils of Corruption | `damage`, `gain`, `target` | — | — | Yes |
 | Terminate | `destroy`, `target` | — | — | — |
 | Thirst for Knowledge | `thirst` | — | Thirst for Knowledge (thirst) | Yes |
 | Thrill of Possibility | `draw`, `extraDiscard` | — | Thrill of Possibility (extraDiscard) | Yes |
 | Transpose | `burnOthers`, `draw`, `lose`, `rebound`, `rummage`, `cast` (trigger), `token` | — | Transpose (rummage) | Yes |
+| Traumatic Visions | `counter`, `cycling`, `fromHand`, `ramp`, `target` | — | — | Yes |
 | Tyvar's Stand | `pump`, `target`, `xCost` | — | — | — |
 | Ultimate Magic: Holy | `foretell`, `indestructibleAll`, `preventDamageToYou` | — | Ultimate Magic: Holy (improvise), Ultimate Magic: Holy (foretell) | — |
 | Unexpected Windfall | `draw`, `extraDiscard`, `treasure` | — | Unexpected Windfall (extraDiscard) | — |

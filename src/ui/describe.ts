@@ -57,6 +57,22 @@ const effectText = (e: Effect): string => {
     case 'ghalta': return e.mode ? 'create a 1/1 lifelink Vampire for each other attacking creature' : 'create a tapped and attacking X/X Dinosaur with trample, where X is the greatest power among other attackers';
     case 'lendMana': return 'until your next turn, creatures you control gain "{T}: Add one mana of any color"';
     case 'hideout': return `sacrifice this; when you do, fetch a basic ${e.types.join(', ')} tapped and gain 1 life`;
+    case 'spouts': return 'for each attacking creature, its owner puts it on the top or bottom of their library';
+    case 'poolOne': return `add ${e.n} mana of any one color${e.onlyFromHand ? ' if this was cast from your hand' : ''}`;
+    case 'regrowRandom': return 'return an instant or sorcery card at random from your graveyard to your hand';
+    case 'sphinxDig': return 'that player exiles cards until an instant or sorcery card; you may cast it for free';
+    case 'castTop': return `${e.reveal ? 'reveal' : 'exile'} the top X cards of your library; you may cast ${e.one ? 'one spell' : 'instants and sorceries'} with mana value X or less from among them for free`;
+    case 'etaliExile': return "exile the top card of each player's library; you may cast any number of them for free";
+    case 'encoreDiscard': return 'discard a card, then draw a card; a nonland card discarded deals damage equal to its mana value to target creature or planeswalker';
+    case 'giveSelf': return 'that player gains control of this';
+    case 'loreCast': return 'sacrifice this; if you do, you may cast the exiled card for free';
+    case 'desire': return 'shuffle, then exile the top card; you may play it for free this turn';
+    case 'copyForEach': return 'copy it for each other permanent or player it could target';
+    case 'reinterpret': return 'counter it; you may cast a spell with equal or lesser mana value from your hand for free';
+    case 'goadSlip': return "goad it; it can't be blocked until your next turn";
+    case 'regrowBlast': return "return it to your hand; damage equal to its mana value to each creature your opponents control";
+    case 'devils': return 'a player at random exiles an instant or sorcery card from their graveyard; you may cast a copy for free';
+    case 'hitRandomOpp': return `deal ${e.n} damage to an opponent chosen at random`;
     case 'finale': return 'search your library and graveyard for a creature card with mana value X or less and put it onto the battlefield';
     case 'finalePump': return `if X is ${e.min} or more, creatures you control get +X/+X and gain haste until end of turn`;
     case 'rule': return e.text;
@@ -200,10 +216,15 @@ const effectText = (e: Effect): string => {
     case 'damageUpToX': return 'that much damage to up to one creature that player controls';
     case 'wheel': return 'each player discards their hand, then draws seven cards';
     case 'animate': return `becomes a ${e.power}/${e.toughness} ${e.types.length ? `${e.types.join(' ')} ` : ''}creature${e.keywords.includes('changeling') ? ' with all creature types' : e.keywords.length ? ` with ${e.keywords.join(', ')}` : ''} until end of turn`;
-    case 'emblem': return 'emblem: draw two more cards in your draw step, discard your hand at your end step';
+    case 'emblem': return `emblem: ${{
+      sarkhan: 'draw two more cards in your draw step, discard your hand at your end step',
+      daretti: 'artifacts put into your graveyard from the battlefield return at the next end step',
+      elspeth: 'creatures you control get +2/+2 and have flying',
+      jaya: 'you may cast instants and sorceries from your graveyard; they are exiled afterwards',
+    }[e.name]}`;
     case 'fightTarget': return e.subject ? 'it fights target creature you don\'t control' : 'it fights target creature you don\'t control';
     case 'fightUpTo': return 'then it fights up to one creature you don\'t control';
-    case 'addPool': return `add ${Object.entries(e.mana).map(([c, n]) => `{${c}}`.repeat(n as number)).join('')}${e.allTurn ? ' (kept until end of turn)' : ''}`;
+    case 'addPool': return `add ${Object.entries(e.mana).map(([c, n]) => `{${c}}`.repeat(n as number)).join('')}${e.plusX ? '{C} for each counter removed' : ''}${e.only ? ' for instant and sorcery spells only' : ''}${e.allTurn ? ' (kept until end of turn)' : ''}`;
     case 'drawOnDamage': return 'this turn, combat damage it deals to a player draws that many cards';
     case 'doublePower': return 'double its power until end of turn';
     case 'loam': return 'target player shuffles any number of cards from their graveyard into their library';

@@ -2502,6 +2502,7 @@
     {#if player.sealed}<div data-testid="seat-sealed">Protection from everything, and their life total can’t change, until their next turn.</div>{/if}
     {#if player.typeWards?.length}<div>Protection from {player.typeWards.map((w) => `${w.toLowerCase()}s`).join(' and ')}</div>{/if}
     {#if player.emblems?.includes('elspeth')}<div>Emblem · Creatures you control get +2/+2 and have flying</div>{/if}
+    {#if player.emblems?.includes('jaya')}<div>Emblem · Can cast instants and sorceries from the graveyard; they are exiled afterwards</div>{/if}
     {#if player.phased?.length}
       <b>Phased out · back as {seat === HUMAN ? 'your' : 'their'} next turn begins</b>
       <div class="holdrow wrap" data-testid="seat-phased">
