@@ -44,6 +44,18 @@ const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'annihilator': return `the defending player sacrifices ${e.n} permanent${e.n === 1 ? '' : 's'}`;
     case 'giveAnnihilator': return `your ${e.filter.subtypeAny?.map((x) => `${x}s`).join(' and ') ?? 'creatures'} gain ${[...(e.keywords ?? []), `annihilator ${e.n}`].join(' and ')} until end of turn`;
+    case 'eachSac': {
+      const what = e.filter.or ? 'creature or planeswalker' : 'creature';
+      return `each ${e.who === 'each' ? 'player' : 'target player'} sacrifices a ${what}`;
+    }
+    case 'brewBack': return 'if you sacrificed one, you may return another permanent card from your graveyard to your hand';
+    case 'losePicks': return `each target player loses ${e.n} life`;
+    case 'destroyPicks': return 'destroy each target';
+    case 'cullingRitual': return `destroy each nonland permanent with mana value ${e.maxMv} or less, then add {B} or {G} for each`;
+    case 'loseCounters': return 'each opponent loses all counters';
+    case 'sanguinist': return 'target creature gains deathtouch until end of turn; this becomes prepared when it deals combat damage to a player this combat';
+    case 'sacAfterCombat': return 'sacrifice this at end of combat';
+    case 'untapOwnLands': return 'untap all lands you control';
     case 'experience': return `you get ${e.n === 1 ? 'an experience counter' : `${e.n} experience counters`}`;
     case 'copyAllMine': return 'copy all spells you control, then all other activated and triggered abilities you control';
     case 'protectColors': return `${e.each ? 'each creature you control' : 'target'} gains protection from each color until end of turn`;
@@ -114,7 +126,7 @@ const effectText = (e: Effect): string => {
     case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return that card to hand';
     case 'scry': return `scry ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'}`;
-    case 'token': return `make ${e.nX || (!e.n && (e.byX || e.xFrom)) ? (e.byX && e.byX > 1 ? `${e.byX}X` : 'X') : e.n} ${e.ptX ? 'X/X' : `${e.power}/${e.toughness}`} ${e.name}`;
+    case 'token': return `make ${e.perPlus ? 'for each +1/+1 counter on this a' : e.nX || (!e.n && (e.byX || e.xFrom)) ? (e.byX && e.byX > 1 ? `${e.byX}X` : 'X') : e.n} ${e.ptX ? 'X/X' : `${e.power}/${e.toughness}`} ${e.name}`;
     case 'pump': {
       if (e.xFrom && e.powerOnly && !e.power) return '+X/+0 until end of turn';
       const stats = e.power || e.toughness ? `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}` : '';
@@ -153,8 +165,8 @@ const effectText = (e: Effect): string => {
     case 'sacColored': return 'each player sacrifices all coloured permanents';
     case 'bounceAttackers': return 'return all attacking creatures to hand';
     case 'exileAllTypes': return `exile all ${e.types.map((t) => `${t}s`).join(', ')}`;
-    case 'destroyAllTypes': return `destroy all ${e.types.map((t) => `${t}s`).join(', ')}${e.selfCounters ? ', then a +1/+1 counter here for each one' : ''}`;
-    case 'exileCard': return 'exile target card from a graveyard';
+    case 'destroyAllTypes': return !e.types.length && !e.nonland ? 'destroy all battles (there are none in this app)' : `destroy all ${e.types.map((t) => `${t}s`).join(', ')}${e.selfCounters ? ', then a +1/+1 counter here for each one' : ''}`;
+    case 'exileCard': return `exile target card from a graveyard${e.ifCreature ? `; if it was a creature card, ${e.ifCreature.map(EFFECT_TEXT).join(', ')}` : ''}`;
     case 'exileOppGraveyards': return "exile each opponent's graveyard";
     case 'thirst': return 'draw three, then discard two unless you discard an artifact';
     case 'countersAll': return '+1/+1 counter on each matching creature';
@@ -454,7 +466,7 @@ const effectText = (e: Effect): string => {
     case 'station': return 'tap another creature: charge counters equal to its power';
     case 'charge': return e.double ? 'double the number of counters on this' : e.byX ? 'put X counters on this' : `put ${e.n} ${e.self ? '' : 'charge '}counter${e.n === 1 ? '' : 's'} ${e.self ? 'on this' : e.best ? 'on your best Spacecraft or artifact' : 'on target artifact'}`;
     case 'assimilate': return 'assimilate it (yours, a Borg artifact creature with a +1/+1 counter)';
-    case 'food': return e.n === 1 ? 'create a Food token' : `create ${e.n} Food tokens`;
+    case 'food': return !e.n && (e.byX || e.xFrom) ? 'create X Food tokens' : e.n === 1 ? 'create a Food token' : `create ${e.n} Food tokens`;
     case 'parley': return 'each player reveals the top card and draws; a +1/+1 counter here for each nonland card';
     case 'doubleOn': return 'double each kind of counter on it';
     case 'guinan': return 'a +1/+1 counter on each creature that entered this turn; draw if two or more';
@@ -540,7 +552,7 @@ const effectText = (e: Effect): string => {
     case 'celebrant': return 'exert it: untap your other creatures and take an extra combat';
     case 'pass': return 'do nothing';
     case 'tokensOfSubject': return `create ${e.n} token copies of the exiled card`;
-    case 'sacOneThen': return 'sacrifice an artifact; if you do';
+    case 'sacOneThen': return `sacrifice ${e.filter.type ? `a ${e.filter.type}` : e.filter.subtype ? `a ${e.filter.subtype}` : e.filter.artifact ? 'an artifact' : 'a permanent'}; if you do`;
     case 'revealUntil': return `reveal cards until ${e.filter.artifact ? 'an artifact' : 'a matching card'} and put it onto the battlefield${e.hurt ? '; 1 damage to you for each card revealed' : ''}`;
     case 'copyCard': return `create a token copy of that card${e.mods.artifact ? ', an artifact too' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}${e.mods.sacEnd ? '; sacrifice it at the next end step' : ''}`;
     case 'cantBlockTarget': return "it can't block this turn";
@@ -773,6 +785,13 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.wardSac) out.push(`Ward: sacrifice a permanent with mana value ${def.wardSac.minMv ?? 0} or more`);
   if (def.annihilator) out.push(`Annihilator ${def.annihilator}`);
+  if (def.devour) out.push(`Devour ${def.devour}: as it enters, sacrifice any number of creatures for ${def.devour === 1 ? 'a +1/+1 counter' : `${def.devour} +1/+1 counters`} each`);
+  if (def.escape) out.push(`Escape ${costText(def.escape.cost)} and exile ${def.escape.exile} other cards from your graveyard: cast it from there${def.escape.counters ? `, with ${def.escape.counters === 1 ? 'a +1/+1 counter' : `${def.escape.counters} +1/+1 counters`}` : ''}`);
+  if (def.ascend) out.push("Ascend: with ten or more permanents you get the city's blessing for the rest of the game");
+  if (def.sacAny) out.push(def.sacAny === 'x' ? 'Cost: sacrifice X creatures' : 'Cost: you may sacrifice creatures; the spell is copied for each');
+  if (def.triggers?.some((t) => t.gravestorm)) out.push('Gravestorm: copied for each permanent put into a graveyard from the battlefield this turn');
+  if (def.enterBonus?.count) out.push('Your nontoken creatures enter with a +1/+1 counter for each creature that died under your control this turn');
+  if (def.selfReduceIf?.gainedLife) out.push(`Costs {${def.selfReduceIf.n}} less if you gained life this turn`);
   if (def.emerge) out.push(`Emerge ${costText(def.emerge)}: sacrifice a creature and pay this less its mana value`);
   if (def.kickers) out.push(`Kicker ${def.kickers.map(costText).join(' and/or ')}`);
   if (def.altCost?.overload) out.push(`Overload ${costText(def.altCost.mana)}: ${abilityText(def.altCost.overload)}`);

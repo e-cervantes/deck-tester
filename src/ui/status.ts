@@ -20,6 +20,8 @@ const KEYWORDS: [Keyword, string][] = [
   ['unblockable', "Can't be blocked"],
   ['notByGreater', "Can't be blocked by creatures with greater power"],
   ['notByLesser', "Can't be blocked by creatures with lesser power"],
+  ['shadow', 'Shadow (blocks and is blocked by shadow only)'],
+  ['decayed', "Decayed (can't block; sacrificed after it attacks)"],
   ['changeling', 'Every creature type'],
 ];
 

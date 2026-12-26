@@ -28,6 +28,7 @@ import { prismariEffect, prismariLine } from './prismari';
 import { realityEffect, realityLine } from './reality';
 import { quandrixEffect, quandrixLine } from './quandrix';
 import { eldraziEffect, eldraziLine } from './eldrazi';
+import { witherbloomEffect, witherbloomLine } from './witherbloom';
 import { quantumEffect, quantumLine } from './quantum';
 import { tmntEffect, tmntLine } from './tmnt';
 import { strixhavenEffect, strixhavenLine } from './strixhaven';
@@ -695,7 +696,7 @@ function parseSentence(raw: string): Parsed | null {
 
 /** Split a block of effect sentences and merge them into one ability, or null if any part fails. */
 function parseEffects(text: string): Parsed | null {
-  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text) ?? prismariEffect(text) ?? quantumEffect(text) ?? eldraziEffect(text);
+  const half = halfText(text.trim()) ?? strixhavenEffect(text) ?? realityEffect(text) ?? mikuEffect(text) ?? tmntEffect(text) ?? quandrixEffect(text) ?? prismariEffect(text) ?? quantumEffect(text) ?? eldraziEffect(text) ?? witherbloomEffect(text);
   if (half) return half;
   let w: RegExpExecArray | null;
   if ((w = /^look at the top (six|five|four|three|\d+) cards of your library\. you may reveal an artifact card from among them and put it into your hand\. put the rest on the bottom of your library in a random order\.?$/i.exec(text.trim()))) {
@@ -1610,6 +1611,7 @@ export function compileCard(raw: RawCard): Compiled {
     if (strixhavenLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (mikuLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (eldraziLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
+    if (witherbloomLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (quantumLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (prismariLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x) })) continue;
     if (realityLine(line, { def, triggers, activated, mana, setMana: (x) => (mana = x), ...(allLines[li + 1] ? { next: allLines[li + 1] } : {}) })) continue;
@@ -5850,6 +5852,7 @@ export function compileCard(raw: RawCard): Compiled {
             ...(Object.keys(cond).length ? { cond } : {}),
             ...(reduceMatch ? { reduce: { count: { of: 'permanents' as const, filter: { artifact: true } }, per: 1, excludeSelf: true } } : {}),
             ...(parsed.target ? { target: parsed.target } : {}),
+            ...(parsed.targetFilter ? { targetFilter: parsed.targetFilter } : {}),
             effects: parsed.effects,
           });
           continue;

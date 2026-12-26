@@ -39,6 +39,35 @@ export const NOTES: Record<string, MechanicNote> = {
     app: "Before blocks, a sheet asks the defending player which permanents to sacrifice (up-to choice, goal `annihilate`). The creature's sheet shows the number it has now.",
     engine: ["f:annihilator", "e:annihilator", "e:giveAnnihilator"],
   },
+  ascend: {
+    rules:
+      "Any time you control ten or more permanents, you get the city's blessing for the rest of the game (702.131b, 702.131c).",
+    app: "Automatic. \"City\" shows beside your life total, and the seat sheet says it too. Losing permanents later doesn't take it away.",
+    engine: ["f:ascend"],
+  },
+  devour: {
+    rules:
+      "Devour N: as this enters, you may sacrifice any number of creatures. It enters with N +1/+1 counters for each of them (702.82a).",
+    app: "A sheet asks which of your other creatures to sacrifice (up-to choice, goal `devour`); choose none to devour nothing.",
+    engine: ["f:devour"],
+  },
+  escape: {
+    rules:
+      "You may cast this card from your graveyard by paying its escape cost, which includes exiling other cards from your graveyard (702.138a). It can escape again each time it is back there.",
+    app: "Open the card from your graveyard: Cast with escape. Then choose the cards to exile (up-to choice, goal `escape`), unless there are exactly enough.",
+    engine: ["f:escape"],
+  },
+  gravestorm: {
+    rules:
+      "When you cast this spell, copy it for each permanent that was put into a graveyard from the battlefield this turn, whoever owned it (702.69a). You may choose new targets for the copies.",
+    app: "Automatic: the copies go on the stack and each asks for its target.",
+    engine: ["t:cast"],
+  },
+  shadow: {
+    rules: "This creature can block or be blocked by only creatures with shadow (702.28b).",
+    app: "Automatic when blockers are offered. The card sheet lists it among its keywords.",
+    engine: ["k:shadow"],
+  },
   devoid: {
     rules: "This card has no color, in every zone (702.114a). Its color identity doesn't change.",
     app: "Automatic: the card is colorless for every card that asks about colors.",

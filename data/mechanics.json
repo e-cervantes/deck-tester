@@ -73,6 +73,10 @@
    "name": "Quandrix Unlimited"
   },
   {
+   "id": "WitherbloomPestilence_SOC",
+   "name": "Witherbloom Pestilence"
+  },
+  {
    "id": "TurtlePower_TMC",
    "name": "Turtle Power!"
   },
@@ -178,6 +182,16 @@
    ],
    "decks": [
     "Eldrazi Incursion"
+   ]
+  },
+  {
+   "name": "Ascend",
+   "kind": "Keyword ability",
+   "cards": [
+    "Tendershoot Dryad"
+   ],
+   "decks": [
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -447,6 +461,7 @@
     "Desert of the Fervent",
     "Desert of the Mindful",
     "Dismantling Wave",
+    "Festering Thicket",
     "Fetid Pools",
     "Fiery Fall",
     "Forgotten Cave",
@@ -500,6 +515,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -523,7 +539,8 @@
     "Nissa, Leyline Tamer",
     "Rhonas the Indomitable",
     "Roadkill Rodney",
-    "Shadow, Mysterious Assassin"
+    "Shadow, Mysterious Assassin",
+    "Witch of the Moors"
    ],
    "decks": [
     "Doom Prevails",
@@ -535,6 +552,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex",
     "Turtle Power!",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -609,6 +627,7 @@
     "Mutated Cultist",
     "Sifter of Skulls",
     "Sire of Stagnation",
+    "Smothering Abomination",
     "Snapping Voidcraw",
     "Titans' Vanguard",
     "Ulalek, Fused Atrocity",
@@ -617,7 +636,19 @@
     "World Breaker"
    ],
    "decks": [
-    "Eldrazi Incursion"
+    "Eldrazi Incursion",
+    "Witherbloom Pestilence"
+   ]
+  },
+  {
+   "name": "Devour",
+   "kind": "Keyword ability",
+   "cards": [
+    "Mycoloth",
+    "Ribtruss Roaster"
+   ],
+   "decks": [
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -864,6 +895,16 @@
    ]
   },
   {
+   "name": "Escape",
+   "kind": "Keyword ability",
+   "cards": [
+    "Woe Strider"
+   ],
+   "decks": [
+    "Witherbloom Pestilence"
+   ]
+  },
+  {
    "name": "Eternalize",
    "kind": "Keyword ability",
    "cards": [
@@ -1103,6 +1144,7 @@
     "Avacyn, Angel of Horror",
     "Avengers Quinjet",
     "Baleful Strix",
+    "Beledros Witherbloom",
     "Birds of Paradise",
     "Black Bolt, Inhuman King",
     "Brazen Borrower // Petty Theft",
@@ -1145,6 +1187,7 @@
     "Galazeth Prismari",
     "Giada, Font of Hope",
     "Giant Space Amoeba",
+    "Gilded Goose",
     "Glorybringer",
     "Goddric, Cloaked Reveler",
     "Goldlust Triad",
@@ -1182,6 +1225,7 @@
     "Luminous Broodmoth",
     "Lyra Dawnbringer",
     "Manaform Hellkite",
+    "Mazirek, Kraul Death Priest",
     "Memory Guardian",
     "Merchant of Truth",
     "Metropolis Reformer",
@@ -1233,6 +1277,7 @@
     "Skarrgan Hellkite",
     "Skyline Despot",
     "Skysovereign, Consul Flagship",
+    "Smothering Abomination",
     "Spire Golem",
     "Steel Hellkite",
     "Storm, Queen of Wakanda",
@@ -1308,7 +1353,8 @@
     "The Fantastic Four",
     "Tramplesaurus Rex",
     "Turtle Power!",
-    "Wakanda Forever"
+    "Wakanda Forever",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -1393,6 +1439,16 @@
    ]
   },
   {
+   "name": "Gravestorm",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ominous Harvest"
+   ],
+   "decks": [
+    "Witherbloom Pestilence"
+   ]
+  },
+  {
    "name": "Harmonize",
    "kind": "Keyword ability",
    "cards": [
@@ -1424,6 +1480,7 @@
     "Leatherhead, Iron Gator",
     "Living Laser",
     "N'Yami-Class Mother Ship",
+    "Nether Traitor",
     "Power Pack",
     "Quicksilver, Speedster",
     "Shivan Devastator",
@@ -1439,7 +1496,8 @@
     "The Squadron Sinister",
     "The Warring Triad",
     "Thundermaw Hellkite",
-    "Tyrant's Familiar"
+    "Tyrant's Familiar",
+    "Yahenni, Undying Partisan"
    ],
    "decks": [
     "Avengers Assemble",
@@ -1460,7 +1518,8 @@
     "Temur Roar",
     "The Fantastic Four",
     "Turtle Power!",
-    "Wakanda Forever"
+    "Wakanda Forever",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -1660,6 +1719,7 @@
    "cards": [
     "Akoum Hellkite",
     "Amanda Grayson, Logic's Link",
+    "Bloodghast",
     "Chief Kyle, Transporter Tech",
     "Emeria Shepherd",
     "Lotus Cobra",
@@ -1682,7 +1742,8 @@
     "Landing Party",
     "Multiverse Reforged",
     "Quantum Quandrix",
-    "Temur Roar"
+    "Temur Roar",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -1718,6 +1779,7 @@
     "Angel of Indemnity",
     "Archangel of Thune",
     "G'raha Tia, Scion Reborn",
+    "Gorma, the Gullet",
     "Kalitas, Traitor of Ghet",
     "Krile Baldesion",
     "Lathiel, the Bounteous Dawn",
@@ -1741,6 +1803,7 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -1825,11 +1888,13 @@
     "Bismuth Mindrender",
     "Black Widow, Agile Avenger",
     "Casey Jones, Back Alley Brute",
+    "Defiling Daemogoth",
     "Galvanizing Tenor",
     "God-Eternal Bontu",
     "Heroes in a Half Shell",
     "Interceptor, Shadow's Hound",
     "Josu Vess, Lich Knight",
+    "Merchant of Venom",
     "Minion of the Mighty",
     "Mole Module",
     "Professional Face-Breaker",
@@ -1839,8 +1904,10 @@
     "Ruin Grinder",
     "Siegfried, Famed Swordsman",
     "Splinter, the Mentor",
+    "Teacher's Pest",
     "The Frightful Four",
     "Tri-Sentinel, Act of Vengeance",
+    "Veinwitch Coven",
     "Vincent, Vengeful Atoner",
     "Voq, Torchbearer",
     "Worf, Son of Mogh"
@@ -1856,6 +1923,7 @@
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Turtle Power!",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -1896,7 +1964,8 @@
     "The Ur-Sphinx",
     "The Warring Triad",
     "Transwarp Hub",
-    "Undead Butler"
+    "Undead Butler",
+    "Witherbloom Command"
    ],
    "decks": [
     "Lorehold Legacies",
@@ -1906,6 +1975,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -2086,17 +2156,20 @@
    "kind": "Keyword action",
    "cards": [
     "Dirgur Focusmage // Braingeyser",
+    "Eccentric Pestfinder // Turn Stones",
     "Inspired Skypainter // Maestro's Gift",
     "Kirol, History Buff // Pack a Punch",
     "Lorehold Archivist // Restore Relic",
     "Naktamun Lorespinner // Wheel of Fortune",
+    "Stensian Sanguinist // Exsanguinate",
     "Striding Shotcaller // Run the Play",
     "Yavimaya Bloomsage // Channel"
    ],
    "decks": [
     "Lorehold Spirit",
     "Prismari Artistry",
-    "Quandrix Unlimited"
+    "Quandrix Unlimited",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -2283,6 +2356,9 @@
     "Temple of Silence",
     "Temple of Triumph",
     "Ugin's Insight",
+    "Viscera Seer",
+    "Witherbloom Campus",
+    "Woe Strider",
     "Zaffai, Thunder Conductor"
    ],
    "decks": [
@@ -2310,7 +2386,8 @@
     "The Fantastic Four",
     "Turtle Power!",
     "Wakanda Forever",
-    "We Are the Borg"
+    "We Are the Borg",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -2332,6 +2409,16 @@
    ],
    "decks": [
     "Federation Fleet"
+   ]
+  },
+  {
+   "name": "Shadow",
+   "kind": "Keyword ability",
+   "cards": [
+    "Nether Traitor"
+   ],
+   "decks": [
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -2469,6 +2556,8 @@
     "Plan for All Outcomes",
     "Prismari Charm",
     "Spectacle Summit",
+    "Titan's Grave",
+    "Umbral Collar Zealot",
     "Vanguard Seraph"
    ],
    "decks": [
@@ -2480,7 +2569,8 @@
     "Quandrix Unlimited",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
-    "The Fantastic Four"
+    "The Fantastic Four",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -2530,6 +2620,7 @@
     "Bosh, Iron Golem",
     "Carnage Tyrant",
     "Dragonlord Atarka",
+    "Eccentric Pestfinder // Turn Stones",
     "Elder Gargaroth",
     "Erratic Cyclops",
     "Galactus, Devourer of Worlds",
@@ -2538,6 +2629,7 @@
     "Gnarling Targ",
     "Goldvein Hydra",
     "Gruff Triplets",
+    "Gyome, Master Chef",
     "Hellkite Tyrant",
     "Heroes in a Half Shell",
     "Hideous Taskmaster",
@@ -2605,7 +2697,8 @@
     "The Fantastic Four",
     "Tramplesaurus Rex",
     "Turtle Power!",
-    "Wakanda Forever"
+    "Wakanda Forever",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -2713,6 +2806,7 @@
     "Ulamog's Dreadsire",
     "Venerable Warsinger",
     "W'Kabi, Shield of the Nation",
+    "Wight of the Reliquary",
     "Wojek Investigator",
     "Y'shtola, Night's Blessed"
    ],
@@ -2735,7 +2829,8 @@
     "The Fantastic Four",
     "Tramplesaurus Rex",
     "Turtle Power!",
-    "Wakanda Forever"
+    "Wakanda Forever",
+    "Witherbloom Pestilence"
    ]
   },
   {
@@ -3128,6 +3223,7 @@
     "Barret, Avalanche Leader",
     "Bastion of Remembrance",
     "Beast Within",
+    "Beledros Witherbloom",
     "Big Apple, 3 a.m.",
     "Big Mother Mouser",
     "Biogenic Ooze",
@@ -3135,6 +3231,7 @@
     "Bishop of Wings",
     "Bitterthorn, Nissa's Animus",
     "Black Market Connections",
+    "Blight Mound",
     "Borg Incursion",
     "Bovine Intervention",
     "Brudiclad, Telchor Engineer",
@@ -3151,6 +3248,7 @@
     "Collective Override",
     "Conquest Mission",
     "Court of Grace",
+    "Creakwood Liege",
     "Crested Sunmare",
     "Crib Swap",
     "Cryptbreaker",
@@ -3180,6 +3278,7 @@
     "Endless Ranks of the Dead",
     "Ezuri's Predation",
     "Falcon and Redwing",
+    "Feral Appetite",
     "Foot Chopper",
     "Foundry of the Consuls",
     "Fractal Harness",
@@ -3207,6 +3306,7 @@
     "Idol of Oblivion",
     "Inspired Skypainter // Maestro's Gift",
     "Invisible Woman",
+    "Jadar, Ghoulcaller of Nephalia",
     "Join the Collective",
     "Josu Vess, Lich Knight",
     "Kalitas, Traitor of Ghet",
@@ -3233,6 +3333,7 @@
     "Midnight Angel Armor",
     "Moan of the Unhallowed",
     "Mog, Moogle Warrior",
+    "Mycoloth",
     "Myr Battlesphere",
     "Namor, Atlantean King",
     "Necrotic Hex",
@@ -3241,11 +3342,14 @@
     "Ob Nixilis, the Ascended",
     "Occult Epiphany",
     "Open the Graves",
+    "Ophiomancer",
     "Overlord of the Mistmoors",
     "Oversimplify",
     "Paradox Zone",
+    "Pawn of Ulamog",
     "Perplexing Test",
     "Pest Infestation",
+    "Pest Rescuer",
     "Phyrexian Processor",
     "Pia Nalaar",
     "Pongify",
@@ -3263,6 +3367,7 @@
     "Resculpt",
     "Resplendent Angel",
     "Rhys the Redeemed",
+    "Ribtruss Roaster",
     "Right of Vengeance",
     "Rite of Ascension",
     "Rootborn Defenses",
@@ -3297,6 +3402,7 @@
     "Syphon Flesh",
     "Talrand, Sky Summoner",
     "Tangleweave Armor",
+    "Tendershoot Dryad",
     "Terastodon",
     "The Elder Dragon War",
     "The Fantasticar",
@@ -3308,6 +3414,7 @@
     "Tribble Cluster",
     "Triplicate Titan",
     "Trostani, Selesnya's Voice",
+    "Trudge Garden",
     "Type-03 Borg Vessel",
     "U.S.S. Stargazer, Here and There",
     "Ugin, the Ineffable",
@@ -3322,6 +3429,7 @@
     "Whirler Rogue",
     "White Sun's Twilight",
     "Windcrag Siege",
+    "Woe Strider",
     "Worf, Defiant Commander",
     "Worf, Son of Mogh",
     "Zaffai, Thunder Conductor",
@@ -3356,6 +3464,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -3398,6 +3507,7 @@
     "Batroc the Leaper",
     "Baxter, Fly in the Ointment",
     "Bebop, Skull & Crossbones",
+    "Beledros Witherbloom",
     "Beverly Crusher, Ship's Doctor",
     "Bitterthorn, Nissa's Animus",
     "Black Bolt, Inhuman King",
@@ -3438,6 +3548,8 @@
     "Daretti, Scrap Savant",
     "Data, Exploring Humanity",
     "Deekah, Fractal Theorist",
+    "Dina, Essence Brewer",
+    "Dina, Soul Steeper",
     "Director Nick Fury",
     "Doctor Doom, King of Latveria",
     "Donatello, the Brains",
@@ -3487,9 +3599,11 @@
     "Goddric, Cloaked Reveler",
     "Gogo, Mysterious Mime",
     "Goreclaw, Terror of Qal Sisma",
+    "Gorma, the Gullet",
     "Graaz, Unstoppable Juggernaut",
     "Grilka, Widowed Warrior",
     "Guinan, Ancient Advisor",
+    "Gyome, Master Chef",
     "H.E.R.B.I.E., Lovable Robot",
     "Hammer of Nazahn",
     "Hawkeye, Avenging Archer",
@@ -3515,6 +3629,7 @@
     "Iron Man, Armored Avenger",
     "Iron Monger, Sadistic Tycoon",
     "Jace, Multiverse Architect",
+    "Jadar, Ghoulcaller of Nephalia",
     "Janice Rand, Essential Aide",
     "Jarvis, Earth's Mightiest Butler",
     "Jaya Ballard",
@@ -3576,6 +3691,7 @@
     "Madame Hydra",
     "Maester Seymour",
     "Martok, Hero of the Empire",
+    "Mazirek, Kraul Death Priest",
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
     "Memnarch, the Warden",
@@ -3756,6 +3872,7 @@
     "Worf, Son of Mogh",
     "Wrecking Ball Arm",
     "Y'shtola, Night's Blessed",
+    "Yahenni, Undying Partisan",
     "Yeva, Nature's Herald",
     "Yuffie, Materia Hunter",
     "Yuna, Grand Summoner",
@@ -3796,6 +3913,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -3847,6 +3965,7 @@
     "Deekah, Fractal Theorist",
     "Defy Death",
     "Dimension X Pizzasaur",
+    "Dina, Essence Brewer",
     "Diregraf Colossus",
     "Doctor Doom, King of Latveria",
     "Dragonstorm Globe",
@@ -3881,6 +4000,7 @@
     "Gift of Perfection",
     "Glorious Purpose",
     "Goldvein Hydra",
+    "Gorma, the Gullet",
     "Gruff Triplets",
     "Guardian Scalelord",
     "Guinan, Ancient Advisor",
@@ -3935,12 +4055,15 @@
     "Managorger Hydra",
     "Martok, Hero of the Empire",
     "Master Biomancer",
+    "Mazirek, Kraul Death Priest",
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
+    "Merchant of Venom",
     "Metallic Mimic",
     "Methods of the Mighty",
     "Michelangelo, the Heart",
     "Mog, Moogle Warrior",
+    "Mycoloth",
     "Nakia, Wakandan Operative",
     "Nev, the Practical Dean",
     "Nova Flame",
@@ -3965,6 +4088,7 @@
     "Ray Fillet, Wave Warrior",
     "Razorlash Transmogrant",
     "Rescue, Pepper Potts",
+    "Ribtruss Roaster",
     "Rishkar, Peema Renegade",
     "Rocksteady, Mutant Marauder",
     "Royal Talon Fighter Jet",
@@ -4030,6 +4154,8 @@
     "Wave Goodbye",
     "Whiptongue Hydra",
     "Winter Soldier, Reborn Avenger",
+    "Woe Strider",
+    "Yahenni, Undying Partisan",
     "Yavimaya Bloomsage // Channel",
     "Youthful Valkyrie",
     "Yuna's Whistle",
@@ -4069,6 +4195,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -4091,8 +4218,11 @@
     "Basilisk Collar",
     "Bastion of Remembrance",
     "Bebop, Skull & Crossbones",
+    "Beledros Witherbloom",
     "Bishop of Wings",
     "Black Market Connections",
+    "Blight Mound",
+    "Blood Artist",
     "Blossoming Bogbeast",
     "Blossoming Sands",
     "Bontu's Monument",
@@ -4106,7 +4236,10 @@
     "Cryptbreaker",
     "Damocles Base, Sword of Kang",
     "Dazzling Angel",
+    "Defiling Daemogoth",
     "Dimension X Pizzasaur",
+    "Dina, Essence Brewer",
+    "Dina, Soul Steeper",
     "Doctor Doom, King of Latveria",
     "Dr. Pulaski, Cynical Clinician",
     "Dreadhorde Invasion",
@@ -4116,14 +4249,18 @@
     "Exsanguinate",
     "Faithful Mending",
     "Fandaniel, Telophoroi Ascian",
+    "Feral Appetite",
     "First Family",
     "Forsaken Monument",
+    "Gilded Goose",
     "Ginger, Queen of Sweets",
     "Graveborn Muse",
     "Gray Merchant of Asphodel",
     "Graypelt Refuge",
+    "Haywire Mite",
     "High Market",
     "Hydroid Krasis",
+    "Infernal Grasp",
     "Infernal Idol",
     "Inspiring Overseer",
     "Invoke the Divine",
@@ -4141,18 +4278,24 @@
     "Mazemind Tome",
     "Metropolis Reformer",
     "Mire Triton",
+    "Moldervine Reclamation",
     "Night's Whisper",
     "Ninja Pizza",
     "Niv-Mizzet, Ghost Counsel",
     "Ob Nixilis, the Ascended",
+    "Ominous Harvest",
     "Painful Truths",
     "Papalymo Totolymo",
     "Pest Infestation",
+    "Pest Rescuer",
     "Phyrexia's Core",
     "Phyrexian Arena",
+    "Plumb the Forbidden",
+    "Priest of Forgotten Gods",
     "Prosperous Innkeeper",
     "Psychosis Crawler",
     "Radiant Fountain",
+    "Ribtruss Roaster",
     "Risa",
     "Rugged Highlands",
     "Sapseep Forest",
@@ -4175,6 +4318,7 @@
     "Suture Priest",
     "Sword of Light and Shadow",
     "Tamiyo's Safekeeping",
+    "Teacher's Pest",
     "Teferi's Reproach",
     "Tendrils of Corruption",
     "Tomb of the Spirit Dragon",
@@ -4186,8 +4330,11 @@
     "Vengeful Dead",
     "Vulcan",
     "White Sun's Twilight",
+    "Witherbloom Charm",
+    "Witherbloom Command",
     "Withering Torment",
-    "Y'shtola, Night's Blessed"
+    "Y'shtola, Night's Blessed",
+    "Zulaport Cutthroat"
    ],
    "decks": [
     "Avengers Assemble",
@@ -4215,6 +4362,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -4242,6 +4390,7 @@
     "Deekah, Fractal Theorist",
     "Determined Iteration",
     "Dualcaster Mage",
+    "Eccentric Pestfinder // Turn Stones",
     "Endless Foot Assault",
     "Esix, Fractal Bloom",
     "Espers to Magicite",
@@ -4282,8 +4431,10 @@
     "Naktamun Lorespinner // Wheel of Fortune",
     "Naru Meha, Master Wizard",
     "Octavia, Living Thesis",
+    "Ominous Harvest",
     "Osgir, the Reconstructor",
     "Owlin Spiralmancer",
+    "Plumb the Forbidden",
     "Pyromancer's Goggles",
     "Quandrix Apprentice",
     "Quantum Misalignment",
@@ -4312,6 +4463,7 @@
     "Spirit of Resilience",
     "Spitting Image",
     "Starfleet Communicator",
+    "Stensian Sanguinist // Exsanguinate",
     "Storm-Kiln Artist",
     "Striding Shotcaller // Run the Play",
     "Sublime Epiphany",
@@ -4357,7 +4509,8 @@
     "The Fantastic Four",
     "Turtle Power!",
     "Wakanda Forever",
-    "We Are the Borg"
+    "We Are the Borg",
+    "Witherbloom Pestilence"
    ]
   },
   "Board wipes": {
@@ -4391,11 +4544,13 @@
     "Elspeth, Sun's Champion",
     "Ezuri's Predation",
     "Farewell",
+    "Final Act",
     "Final Judgment",
     "Game Over",
     "Gavony Township",
     "General Leo Cristophe",
     "Goreclaw, Terror of Qal Sisma",
+    "Gorma, the Gullet",
     "Gruff Triplets",
     "Guinan, Ancient Advisor",
     "Harbinger of the Hunt",
@@ -4412,6 +4567,7 @@
     "Magmaquake",
     "Martial Coup",
     "Mass Polymorph",
+    "Mazirek, Kraul Death Priest",
     "McCoy, Not a Bricklayer",
     "Merciful Mandate",
     "Methods of the Mighty",
@@ -4422,6 +4578,7 @@
     "Ob Nixilis, the Ascended",
     "Oversimplify",
     "Pest Control",
+    "Plumb the Forbidden",
     "Propaganda",
     "Redoubled Stormsinger",
     "Rhys the Redeemed",
@@ -4459,6 +4616,7 @@
     "Whiptongue Hydra",
     "White Sun's Twilight",
     "Wight of Precinct Six",
+    "Wight of the Reliquary",
     "Wrath of God",
     "Zimone's Hypothesis",
     "Zuri, Warrior of Wakanda"
@@ -4492,6 +4650,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -4499,7 +4658,9 @@
    "cards": [
     "Dimension X Pizzasaur",
     "Everything Pizza",
+    "Gilded Goose",
     "Ginger, Queen of Sweets",
+    "Gyome, Master Chef",
     "Lita, Little Orphan Amphibian",
     "Michelangelo, the Heart",
     "Ninja Pizza",
@@ -4510,7 +4671,8 @@
     "Federation Fleet",
     "Multiverse Reforged",
     "Quandrix Unlimited",
-    "Turtle Power!"
+    "Turtle Power!",
+    "Witherbloom Pestilence"
    ]
   },
   "Sacrifice": {
@@ -4554,10 +4716,13 @@
     "Crackling Doom",
     "Damocles Base, Sword of Kang",
     "Daretti, Scrap Savant",
+    "Deadly Brew",
     "Demanding Dragon",
     "Demolition Field",
     "Determined Iteration",
     "Dimension X Pizzasaur",
+    "Dina, Essence Brewer",
+    "Dina, Soul Steeper",
     "Dispeller's Capsule",
     "Dora Milaje Elite",
     "Draconic Disciple",
@@ -4582,20 +4747,26 @@
     "Foundry of the Consuls",
     "Gadrak, the Crown-Scourge",
     "Ghoulcaller Gisa",
+    "Gilded Goose",
     "Ginger, Queen of Sweets",
     "Glaring Fleshraker",
     "Glorious Purpose",
     "God-Eternal Bontu",
     "Goldspan Dragon",
     "Greater Good",
+    "Grim Backwoods",
     "Grove of the Guardian",
+    "Gyome, Master Chef",
     "Haven of the Spirit Dragon",
+    "Haywire Mite",
     "Heart-Shaped Herb",
     "Hedron Archive",
     "Hideous Taskmaster",
     "High Market",
     "Idol of Oblivion",
+    "Immoral Bargain",
     "Infernal Idol",
+    "Jadar, Ghoulcaller of Nephalia",
     "Kalitas, Traitor of Ghet",
     "Kami of Ancient Law",
     "Kang Dynasty",
@@ -4613,10 +4784,13 @@
     "Lorehold Charm",
     "Lotus Field",
     "Loyal Retainers",
+    "Mazirek, Kraul Death Priest",
     "Memorial to Folly",
     "Memorial to Genius",
+    "Merchant of Venom",
     "Metalwork Colossus",
     "Mind Stone",
+    "Mycoloth",
     "Myriad Landscape",
     "Necrotic Hex",
     "Negative Zone Portal",
@@ -4624,11 +4798,14 @@
     "Orb of Dragonkind",
     "Osgir, the Reconstructor",
     "Papalymo Totolymo",
+    "Pawn of Ulamog",
     "Perilous Landscape",
     "Phyrexia's Core",
     "Pia Nalaar",
     "Pitiless Plunderer",
+    "Plumb the Forbidden",
     "Priest of Fell Rites",
+    "Priest of Forgotten Gods",
     "Professional Face-Breaker",
     "Promise of Loyalty",
     "Prosperous Innkeeper",
@@ -4639,6 +4816,7 @@
     "Redoubled Stormsinger",
     "Relic Retriever",
     "Remorseful Cleric",
+    "Ribtruss Roaster",
     "Rite of Oblivion",
     "Sabin, Master Monk",
     "Sai, Master Thopterist",
@@ -4657,6 +4835,7 @@
     "Sifter of Skulls",
     "Sins of the Father",
     "Skittering Invasion",
+    "Smothering Abomination",
     "Song of Freyalise",
     "Soul of Eternity",
     "Soul-Guide Lantern",
@@ -4664,6 +4843,7 @@
     "Spawning Bed",
     "Special Move",
     "Spot, Felis catus",
+    "Springbloom Druid",
     "Stilt-Man, Towering Terror",
     "Stonespeaker Crystal",
     "Storm-Kiln Artist",
@@ -4697,16 +4877,23 @@
     "Ulamog's Crusher",
     "Ulamog's Dreadsire",
     "Ultimate Nullification",
+    "Umbral Collar Zealot",
     "Unexpected Windfall",
     "Unification",
     "Unstable Obelisk",
     "Venser, Fervent Forger",
     "Vibrant Cityscape",
     "Vile Redeemer",
+    "Viscera Seer",
     "Warping Wail",
     "Wayfarer's Bauble",
+    "Wight of the Reliquary",
+    "Witch of the Moors",
+    "Witherbloom Charm",
+    "Woe Strider",
     "Wojek Investigator",
     "World Breaker",
+    "Yahenni, Undying Partisan",
     "Yuna's Decision",
     "Zack Fair"
    ],
@@ -4739,6 +4926,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -4958,6 +5146,7 @@
     "Everything Pizza",
     "Faithful Mending",
     "Faithless Looting",
+    "Festering Thicket",
     "Fetid Pools",
     "Fiery Encore",
     "Fiery Fall",
@@ -5060,6 +5249,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -5390,15 +5580,18 @@
     "Bite Down",
     "Bitter Triumph",
     "Boros Charm",
+    "Casualties of War",
     "Clan Defiance",
     "Conclave Evangelist",
     "Consuming Corruption",
     "Daretti, Scrap Savant",
+    "Deadly Brew",
     "Dragonlord Atarka",
     "Duskshell Crawler",
     "Elspeth, Sun's Champion",
     "Fateful Absence",
     "Fiery Encore",
+    "Final Act",
     "Forge of Heroes",
     "Garruk's Uprising",
     "Garruk, Primal Hunter",
@@ -5458,6 +5651,7 @@
     "The Fantastic Four",
     "Tramplesaurus Rex",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -5565,6 +5759,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -5598,6 +5793,7 @@
     "Fellwar Stone",
     "Gadrak, the Crown-Scourge",
     "Galazeth Prismari",
+    "Gilded Goose",
     "Gilded Lotus",
     "Goldspan Dragon",
     "Grand Coliseum",
@@ -5674,6 +5870,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
@@ -5720,6 +5917,7 @@
     "Shattered Landscape",
     "Silver Surfer, Galactus's Herald",
     "Solemn Simulacrum",
+    "Springbloom Druid",
     "Sword of the Animist",
     "Terramorph",
     "Terramorphic Expanse",
@@ -5728,7 +5926,8 @@
     "Traumatic Visions",
     "Twisted Landscape",
     "Vibrant Cityscape",
-    "Wayfarer's Bauble"
+    "Wayfarer's Bauble",
+    "Wight of the Reliquary"
    ],
    "decks": [
     "Calling All Angels",
@@ -5754,7 +5953,8 @@
     "The Fantastic Four",
     "Turtle Power!",
     "Wakanda Forever",
-    "We Are the Borg"
+    "We Are the Borg",
+    "Witherbloom Pestilence"
    ]
   },
   "Exile and play": {
@@ -5855,6 +6055,7 @@
     "Into the Story",
     "Lyse Hext",
     "Memory Guardian",
+    "Mortality Spear",
     "Mutated Cultist",
     "Nogi, Draco-Zealot",
     "Octavia, Living Thesis",
@@ -5907,6 +6108,7 @@
     "Turtle Power!",
     "Wakanda Forever",
     "We Are the Borg",
+    "Witherbloom Pestilence",
     "Wretched Ranks"
    ]
   },
