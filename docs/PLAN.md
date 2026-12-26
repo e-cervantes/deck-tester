@@ -1045,4 +1045,5 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Changed for every deck:** "Whenever another creature dies" no longer sees the source's own death (Pitiless Plunderer, Sifter of Skulls, Poison-Tip Archer and others). Ward triggers that are set off while another question is open go on the stack at once. Creatures with ward can be chosen when damage or counters are divided, and their ward triggers (601.2c, 702.21a).
 - **Choices asked:** see "Goals added in v0.101.0" in `docs/MECHANICS.md`.
 - **Bots** blight a creature they can spare, prefer one that survives, and stop making tokens when Flourishing Defenses and Blowfly Infestation would go on for ever.
+- **Divide sheet:** "All" gives one target everything that is left. A soak with Fire Covenant for 29 needed 29 taps.
 - Tests: `tests/engine/blight.test.ts` (48) and 59 cases for the deck in `tests/e2e/choice-cases.ts`.

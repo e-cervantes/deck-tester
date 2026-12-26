@@ -255,6 +255,7 @@
   .markers .tap-mark { margin-left: auto; color: #ffdea3; background: #26190af5; }
   .tap-mark svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.3; }
   .tile.fullCard .readout .bonus { color: #a3f6cc; background: #07392e; margin-right: auto; }
+  .tile.fullCard .readout .bonus.minus { color: #ffb3a8; background: #4a1512; }
   .tile.fullCard .note { position: relative; flex: none; width: 100%; padding: 1px; }
   .tile.fullCard.tapped { transform: rotate(8deg) scale(.94); opacity: 1; filter: none; }
   .fullCard.tapped img { filter: brightness(.76) saturate(.68); }

@@ -1767,6 +1767,7 @@
             <button aria-label={counters ? 'Fewer counters' : 'Less damage'} disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
             <b data-testid="divide-value">{v}</b>
             <button aria-label={counters ? 'More counters' : 'More damage'} disabled={given >= total || (id === myUpTo.trampleTo && short1 > 0) || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
+            {#if total >= 4}<button class="allrest" aria-label={`All ${total - given} left`} disabled={given >= total || (id === myUpTo.trampleTo && short1 > 0) || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + total - given })} data-testid="divide-all">All</button>{/if}
           </div>
         </div>
       {/each}
@@ -2680,6 +2681,7 @@
   .xpick { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 18px; }
   .xpick button { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff2a; background: #ffffff10; color: inherit; font-size: 22px; }
   .xpick button:disabled { opacity: 0.35; }
+  .xpick button.allrest { font-size: 15px; padding: 0 8px; }
   .xpick b { min-width: 28px; text-align: center; font-size: 22px; }
   .modepick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .choice-summary {
