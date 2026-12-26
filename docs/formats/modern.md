@@ -1,0 +1,186 @@
+# Modern
+
+One-on-one with cards from Eighth Edition forward. It does not rotate.
+
+## Rules
+
+- **Deck:** at least 60 cards, no maximum (100.2a, 100.5).
+- **Copies:** up to 4 of a card across deck and sideboard, except basic lands (100.2a, 100.4a).
+- **Sideboard:** up to 15 cards (100.4a).
+- **Players:** 2, starting at 20 life (103.4).
+- **First turn:** the player who goes first skips their first draw (103.8a).
+- **Mulligans:** no free one (103.5).
+
+## Legal sets
+
+- Magic: The Gathering | Star Trek
+- Reality Fracture
+- Magic: The Gathering | The Hobbit
+- Magic: The Gathering | Marvel Super Heroes
+- Secrets of Strixhaven
+- Magic: The Gathering | Teenage Mutant Ninja Turtles
+- Lorwyn Eclipsed
+- Magic: the Gathering | Avatar: The Last Airbender
+- Magic: The Gathering | Marvel's Spider-Man
+- Edge of Eternities
+- Magic: The Gathering—FINAL FANTASY
+- Tarkir: Dragonstorm
+- Aetherdrift
+- Magic: The Gathering Foundations
+- Duskmourn: House of Horror
+- Bloomburrow
+- Assassin's Creed
+- Modern Horizons 3
+- Outlaws of Thunder Junction
+- Murders at Karlov Manor
+- The Lost Caverns of Ixalan
+- Wilds of Eldraine
+- The Lord of the Rings: Tales of Middle Earth
+- March of the Machine: The Aftermath
+- March of the Machine
+- Phyrexia: All Will Be One
+- The Brothers' War
+- Dominaria United
+- Streets of New Capenna
+- Kamigawa: Neon Dynasty
+- Innistrad: Crimson Vow
+- Innistrad: Midnight Hunt
+- Adventures in the Forgotten Realms
+- Modern Horizons 2
+- Strixhaven
+- Kaldheim
+- Zendikar Rising
+- Core 2021
+- Ikoria: Lair of Behemoths
+- Theros Beyond Death
+- Throne of Eldraine
+- Core Set 2020
+- Modern Horizons
+- War of the Spark
+- Ravnica Allegiance
+- Guilds of Ravnica
+- Core Set 2019
+- Dominaria
+- Rivals of Ixalan
+- Ixalan
+- Hour of Devastation
+- Amonkhet
+- Aether Revolt
+- Kaladesh
+- Eldritch Moon
+- Shadows over Innistrad
+- Oath of the Gatewatch
+- Battle for Zendikar
+- Magic Origins
+- Dragons of Tarkir
+- Fate Reforged
+- Khans of Tarkir
+- Magic 2015
+- Journey into Nyx
+- Born of the Gods
+- Theros
+- Magic 2014
+- Dragon's Maze
+- Gatecrash
+- Return to Ravnica
+- Magic 2013
+- Avacyn Restored
+- Dark Ascension
+- Innistrad
+- Magic 2012
+- New Phyrexia
+- Mirrodin Besieged
+- Scars of Mirrodin
+- Magic 2011
+- Rise of the Eldrazi
+- Worldwake
+- Zendikar
+- Magic 2010
+- Alara Reborn
+- Conflux
+- Shards of Alara
+- Eventide
+- Shadowmoor
+- Morningtide
+- Lorwyn
+- Tenth Edition
+- Future Sight
+- Planar Chaos
+- Time Spiral
+- Coldsnap
+- Dissension
+- Guildpact
+- Ravnica: City of Guilds
+- Ninth Edition
+- Saviors of Kamigawa
+- Eighth Edition
+- Betrayers of Kamigawa
+- Champions of Kamigawa
+- Fifth Dawn
+- Darksteel
+- Mirrodin
+
+## Banned cards
+
+- Amped Raptor
+- Ancient Den
+- Arcum's Astrolabe
+- Basking Broodscale
+- Birthing Pod
+- Blazing Shoal
+- Bridge From Below
+- Chrome Mox
+- Cloudpost
+- Dark Depths
+- Deathrite Shaman
+- Dig Through Time
+- Dread Return
+- Eye of Ugin
+- Field of the Dead
+- Fury
+- Gitaxian Probe
+- Glimpse of Nature
+- Golgari Grave-Troll
+- Great Furnace
+- Grief
+- Hogaak, Arisen Necropolis
+- Hypergenesis
+- Jegantha, the Wellspring
+- Krark-Clan Ironworks
+- Lotus Field
+- Lurrus of the Dream-Den
+- Malevolent Rumble
+- Mental Misstep
+- Mycosynth Lattice
+- Mystic Sanctuary
+- Nadu, Winged Wisdom
+- Oko, Thief of Crowns
+- Once Upon a Time
+- Phlage, Titan of Fire's Fury
+- Ponder
+- Punishing Fire
+- Rite of Flame
+- Seat of the Synod
+- Second Sunrise
+- Seething Song
+- Sensei's Divining Top
+- Simian Spirit Guide
+- Skullclamp
+- Summer Bloom
+- The One Ring
+- Tibalt's Trickery
+- Treasure Cruise
+- Tree of Tales
+- Underworld Breach
+- Up the Beanstalk
+- Uro, Titan of Nature's Wrath
+- Vault of Whispers
+- Yorion, Sky Nomad
+
+## Sources
+
+Checked 26 December 2026.
+
+- [Official format page](https://magic.wizards.com/en/formats/modern)
+- [Banned and restricted lists](https://magic.wizards.com/en/banned-restricted-list)
+- [Comprehensive Rules, 6 November 2026](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.txt)
