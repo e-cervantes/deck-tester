@@ -1544,7 +1544,7 @@ describe('phone portrait UI', () => {
         await g.did({ type: 'UpToChoice', x: move ? 2 : 0 });
         // With nothing left to cast the combat goes on at once, so the log says where the creature goes now.
         await g.page.getByRole('button', { name: 'Log' }).tap();
-        await expect.poll(() => g.page.locator('.sheet').textContent()).toMatch(move ? /now attacks P3 \(Misleading Signpost\)/ : /keeps attacking P2 \(Misleading Signpost\)/);
+        await expect.poll(() => g.page.locator('.sheet').textContent()).toMatch(move ? /now attacks Bot 3 \(Misleading Signpost\)/ : /keeps attacking Bot 2 \(Misleading Signpost\)/);
         await g.done();
       });
     }
@@ -1564,6 +1564,18 @@ describe('phone portrait UI', () => {
       await options.filter({ hasText: 'Bot 2' }).first().tap();
       await g.page.getByTestId('name-done').tap();
       await g.did({ type: 'UpToChoice', x: labels.indexOf(labels.find((l: string) => l.endsWith('Bot 2'))!) });
+      await g.done();
+    });
+
+    // The creature has the ability, not the Equipment: with nothing equipped nothing triggers (113.3c).
+    it("doesn't trigger Astrologian's Planisphere while nothing is equipped", async () => {
+      const g = await openSave(effectSave(59, 702, 'ScionsSpellcraftFinalFantasyXiv_FIC'));
+      await g.page.locator('.hand .can [data-name="Arcane Signet"]').tap({ position: { x: 12, y: 32 }, timeout: 8000 });
+      await g.page.locator('.sheet button.primary:enabled').first().tap();
+      await g.did({ type: 'Cast', id: 72 });
+      const shown = async () => (await g.page.getByTestId('stack-effect').allInnerTexts()).join(' ') + (await g.page.getByRole('dialog').allInnerTexts()).join(' ');
+      expect(await g.page.locator('[data-name="Astrologian\'s Planisphere"]').count()).toBeGreaterThan(0);
+      expect(await shown()).not.toMatch(/\+1\/\+1 counter|Planisphere/);
       await g.done();
     });
 

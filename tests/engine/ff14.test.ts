@@ -254,6 +254,44 @@ describe('Scions & Spellcraft: Equipment and enchantments', () => {
     expect(s.objects[h]!.counters).toBe(1);
   });
 
+  it("Astrologian's Planisphere: with nothing equipped, nothing triggers (113.3c)", () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U']);
+    const eq = give(s, 0, card("Astrologian's Planisphere"), 'battlefield');
+    const p = give(s, 0, ponder(1), 'hand');
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === p));
+    expect(s.objects[eq]!.attachedTo).toBeUndefined();
+    expect(s.stack.filter((x) => x.kind !== 'spell')).toEqual([]);
+  });
+
+  it("Astrologian's Planisphere: the creature has the ability, so moving the Equipment in response doesn't move the counter (113.7a)", () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U']);
+    const eq = give(s, 0, card("Astrologian's Planisphere"), 'battlefield');
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    const b = give(s, 0, creature('B', 2, 2), 'battlefield');
+    s.objects[eq]!.attachedTo = a;
+    const p = give(s, 0, ponder(1), 'hand');
+    s = act(s, find(s, (x) => x.type === 'Cast' && x.id === p));
+    expect(s.stack.filter((x) => x.kind !== 'spell').map((x) => x.source)).toEqual([a]);
+    s.objects[eq]!.attachedTo = b;
+    s = settle(s);
+    expect([a, b].map((id) => s.objects[id]!.counters)).toEqual([1, 0]);
+  });
+
+  it("Astrologian's Planisphere: the equipped creature grows on the third card drawn in a turn only", () => {
+    let s = blankGame();
+    giveLands(s, 0, ['U', 'U', 'U']);
+    const eq = give(s, 0, card("Astrologian's Planisphere"), 'battlefield');
+    const a = give(s, 0, creature('A', 2, 2), 'battlefield');
+    s.objects[eq]!.attachedTo = a;
+    s.players[0]!.drawsThisTurn = 2;
+    // One counter for the noncreature spell, one for the third card.
+    const p = give(s, 0, ponder(3), 'hand');
+    s = settle(act(s, find(s, (x) => x.type === 'Cast' && x.id === p)));
+    expect(s.objects[a]!.counters).toBe(2);
+  });
+
   it("Sage's Nouliths: the equipped attacker untaps an attacking creature", () => {
     let s = blankGame();
     giveLands(s, 0, ['U', 'U']);

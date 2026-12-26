@@ -785,13 +785,13 @@ What a spell or ability does when it resolves (`Effect.k`). "Player choice" is t
 | `counter` | counter spell | — | An Offer You Can't Refuse, Counterspell, Cryptic Command (+17) |
 | `counterAbility` | counter the top opposing activated or triggered ability. Counter an activated or triggered ability of the caster's choice (Sublime Epiphany). | — | Sublime Epiphany |
 | `counterForCard` | you may remove a +1/+1 counter from this to draw a card. Remove a +1/+1 counter from the source and draw a card (Ingenious Prodigy). | — | Ingenious Prodigy |
-| `counters` | you may +1 counter | — | Ajani's Pridemate, Amanda Grayson, Logic's Link, Baxter, Fly in the Ointment (+72) |
+| `counters` | you may +1 counter | — | Ajani's Pridemate, Amanda Grayson, Logic's Link, Astrologian's Planisphere (+73) |
 | `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Age of Ultron, Archangel of Thune, Ardbert, Warrior of Darkness (+15) |
 | `countersAllX` | you may put X +1/+1 counters on each creature you control. X +1/+1 counters on each creature you control, or only on those with this name. | — | Gruff Triplets, Nykthos Paragon |
 | `countersByPower` | +1/+1 counters equal to this creature's power on it. +1/+1 counters equal to the source's power on the target (Maester Seymour). | — | Maester Seymour |
 | `countersCards` | a +1/+1 counter on each of those creatures. n +1/+1 counters on each of the creatures that caused the trigger (Heroes in a Half Shell). | — | Heroes in a Half Shell |
 | `countersEach` | put 1 +1/+1 counters on each creature and Vehicle you control. +1/+1 counters on each permanent you control that matches. | — | Ao, the Dawn Sky, Biogenic Ooze, Biomathematician (+4) |
-| `countersHost` | put 1 +1/+1 counter on the equipped creature. Put +1/+1 counters on the creature the source is attached to. | — | Astrologian's Planisphere, Level Up |
+| `countersHost` | put 1 +1/+1 counter on the equipped creature. Put +1/+1 counters on the creature the source is attached to. | — | Level Up |
 | `countersOthers` | a +1/+1 counter on each other creature you control. A +1/+1 counter on each other creature you control. | — | Wakka, Devoted Guardian |
 | `countersPicks` | a +1/+1 counter on each target; they gain flying until end of turn. Counters on each picked target, and keywords until end of turn (Run the Play, Silkguard). | — | Silkguard, Striding Shotcaller // Run the Play |
 | `countersPlayer` | a +1/+1 counter on each creature that player controls. A +1/+1 counter on each creature the target player controls. | — | Collective Effort |

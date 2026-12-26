@@ -32,4 +32,4 @@ Not covered: cards in decks that are not 100% were only checked with text patter
 
 ## Still different
 
-None that the audit found. When you find a new one, add it here and to `RULES_GAPS` (`scripts/card-type-notes.ts`), and delete both lines when it is fixed.
+None that is known. Astrologian's Planisphere, which triggered with nothing equipped, was missed by the audit and fixed in v0.93.0. When you find a new one, add it here and to `RULES_GAPS` (`scripts/card-type-notes.ts`), and delete both lines when it is fixed.
