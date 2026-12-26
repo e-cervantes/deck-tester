@@ -77,6 +77,10 @@
    "name": "Turtle Power!"
   },
   {
+   "id": "BlightCurse_ECC",
+   "name": "Blight Curse"
+  },
+  {
    "id": "CounterBlitzFinalFantasyX_FIC",
    "name": "Counter Blitz (FINAL FANTASY X)"
   },
@@ -263,6 +267,18 @@
    ]
   },
   {
+   "name": "Blight",
+   "kind": "Keyword action",
+   "cards": [
+    "Auntie Ool, Cursewretch",
+    "Burning Curiosity",
+    "Sinister Gnarlbark"
+   ],
+   "decks": [
+    "Blight Curse"
+   ]
+  },
+  {
    "name": "Blitz",
    "kind": "Keyword ability",
    "cards": [
@@ -330,6 +346,26 @@
    ]
   },
   {
+   "name": "Clash",
+   "kind": "Keyword action",
+   "cards": [
+    "Hoarder's Greed"
+   ],
+   "decks": [
+    "Blight Curse"
+   ]
+  },
+  {
+   "name": "Compleated",
+   "kind": "Keyword ability",
+   "cards": [
+    "Vraska, Betrayal's Sting"
+   ],
+   "decks": [
+    "Blight Curse"
+   ]
+  },
+  {
    "name": "Connive",
    "kind": "Keyword action",
    "cards": [
@@ -355,6 +391,7 @@
     "Painful Truths"
    ],
    "decks": [
+    "Blight Curse",
     "Klingon Fury"
    ]
   },
@@ -437,6 +474,7 @@
    "kind": "Keyword ability",
    "cards": [
     "Angel of the Ruins",
+    "Archfiend of Ifnir",
     "Ash Barrens",
     "Barren Moor",
     "Bountiful Landscape",
@@ -447,6 +485,7 @@
     "Desert of the Fervent",
     "Desert of the Mindful",
     "Dismantling Wave",
+    "Festering Thicket",
     "Fetid Pools",
     "Fiery Fall",
     "Forgotten Cave",
@@ -475,6 +514,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -513,6 +553,7 @@
     "Bebop, Skull & Crossbones",
     "Blood-Sport Champion",
     "Damocles Base, Sword of Kang",
+    "Glissa Sunslayer",
     "Grave Titan",
     "Hornet Queen",
     "Klaw, Master of Sound",
@@ -526,6 +567,7 @@
     "Shadow, Mysterious Assassin"
    ],
    "decks": [
+    "Blight Curse",
     "Doom Prevails",
     "Eldrazi Incursion",
     "Klingon Fury",
@@ -544,9 +586,11 @@
    "cards": [
     "Electric Seaweed",
     "Hornet Nest",
-    "The Guardian of Forever"
+    "The Guardian of Forever",
+    "Tree of Perdition"
    ],
    "decks": [
+    "Blight Curse",
     "Landing Party",
     "Quantum Quandrix",
     "Turtle Power!"
@@ -624,11 +668,13 @@
    "name": "Discover",
    "kind": "Keyword action",
    "cards": [
+    "Chimil, the Inner Sun",
     "Data, Exploring Humanity",
     "Franklin Richards, Ascendant",
     "Hit the Mother Lode"
    ],
    "decks": [
+    "Blight Curse",
     "Federation Fleet",
     "Reign of Dragons",
     "The Fantastic Four"
@@ -641,6 +687,7 @@
     "Arcade Cabinet",
     "Big Mother Mouser",
     "Chief Miles O'Brien",
+    "Ferrafor, Young Yew",
     "Fractal Harness",
     "Kinetic Ooze",
     "Level Up",
@@ -655,6 +702,7 @@
     "Voracious Hydra"
    ],
    "decks": [
+    "Blight Curse",
     "Draconic Destruction",
     "Federation Fleet",
     "Quandrix Unlimited",
@@ -889,6 +937,16 @@
    ]
   },
   {
+   "name": "Exalted",
+   "kind": "Keyword ability",
+   "cards": [
+    "Ignoble Hierarch"
+   ],
+   "decks": [
+    "Blight Curse"
+   ]
+  },
+  {
    "name": "Exert",
    "kind": "Keyword action",
    "cards": [
@@ -962,6 +1020,7 @@
     "Combustible Gearhulk",
     "Dora Milaje Elite",
     "Dragonkin Berserker",
+    "Glissa Sunslayer",
     "Jor Kadeen, the Prevailer",
     "Lorehold Archivist // Restore Relic",
     "Lyra Dawnbringer",
@@ -976,6 +1035,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -1096,6 +1156,7 @@
     "Archangel of Tithes",
     "Archfiend of Depravity",
     "Archfiend of Despair",
+    "Archfiend of Ifnir",
     "Archon of Cruelty",
     "Atarka, World Render",
     "Atsushi, the Blazing Sky",
@@ -1110,6 +1171,7 @@
     "Broodstar",
     "Captain Mar-Vell, Space-Born",
     "Captain Marvel, Apex Avenger",
+    "Carnifex Demon",
     "Crackling Drake",
     "Crystal, Inhuman Princess",
     "Curiosity Crafter",
@@ -1175,6 +1237,7 @@
     "Kang Prime",
     "Karmic Guide",
     "Keiga, the Tide Star",
+    "Kulrath Knight",
     "Lathliss, Dragon Queen",
     "Leyline Tyrant",
     "Linvala, the Preserver",
@@ -1203,6 +1266,7 @@
     "Pilgrim's Eye",
     "Planet Killer",
     "Power Pack",
+    "Puppeteer Clique",
     "Rapacious Dragon",
     "Ray Fillet, Wave Warrior",
     "Remorseful Cleric",
@@ -1284,6 +1348,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -1662,6 +1727,7 @@
     "Amanda Grayson, Logic's Link",
     "Chief Kyle, Transporter Tech",
     "Emeria Shepherd",
+    "Evolution Sage",
     "Lotus Cobra",
     "M'Ress, Crew Coordinator",
     "Nesting Dragon",
@@ -1676,6 +1742,7 @@
     "U.S.S. Farragut, Bold Explorer"
    ],
    "decks": [
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Draconic Destruction",
@@ -1830,6 +1897,7 @@
     "Heroes in a Half Shell",
     "Interceptor, Shadow's Hound",
     "Josu Vess, Lich Knight",
+    "Massacre Girl, Known Killer",
     "Minion of the Mighty",
     "Mole Module",
     "Professional Face-Breaker",
@@ -1847,6 +1915,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Doom Prevails",
     "Eldrazi Incursion",
     "Federation Fleet",
@@ -2054,6 +2123,16 @@
    ]
   },
   {
+   "name": "Persist",
+   "kind": "Keyword ability",
+   "cards": [
+    "Puppeteer Clique"
+   ],
+   "decks": [
+    "Blight Curse"
+   ]
+  },
+  {
    "name": "Plainscycling",
    "kind": "Keyword ability",
    "cards": [
@@ -2103,15 +2182,19 @@
    "name": "Proliferate",
    "kind": "Keyword action",
    "cards": [
+    "Contagion Clasp",
+    "Evolution Sage",
     "Expansion Algorithm",
     "Grateful Apparition",
     "Inexorable Tide",
     "Lulu, Stern Guardian",
     "Norn's Choirmaster",
     "Tidus, Yuna's Guardian",
-    "Tromell, Seymour's Butler"
+    "Tromell, Seymour's Butler",
+    "Vraska, Betrayal's Sting"
    ],
    "decks": [
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Quandrix Unlimited"
@@ -2287,6 +2370,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Draconic Destruction",
@@ -2743,6 +2827,7 @@
    "kind": "Keyword ability",
    "cards": [
     "Adrix and Nev, Twincasters",
+    "Auntie Ool, Cursewretch",
     "Bronze Guardian",
     "Hraesvelgr of the First Brood",
     "Hulking Raptor",
@@ -2754,6 +2839,7 @@
     "Zul Ashur, Lich Lord"
    ],
    "decks": [
+    "Blight Curse",
     "Doom Prevails",
     "Eldrazi Incursion",
     "Federation Fleet",
@@ -2765,6 +2851,19 @@
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex",
     "Wretched Ranks"
+   ]
+  },
+  {
+   "name": "Wither",
+   "kind": "Keyword ability",
+   "cards": [
+    "Kulrath Knight",
+    "Midnight Banshee",
+    "Necroskitter",
+    "Village Pillagers"
+   ],
+   "decks": [
+    "Blight Curse"
    ]
   }
  ],
@@ -3180,6 +3279,8 @@
     "Endless Ranks of the Dead",
     "Ezuri's Predation",
     "Falcon and Redwing",
+    "Ferrafor, Young Yew",
+    "Flourishing Defenses",
     "Foot Chopper",
     "Foundry of the Consuls",
     "Fractal Harness",
@@ -3198,6 +3299,7 @@
     "Growing Ranks",
     "Halo Fountain",
     "Hangarback Walker",
+    "Hapatra, Vizier of Poisons",
     "Headless Rider",
     "Heidegger, Shinra Executive",
     "Hermes, Overseer of Elpis",
@@ -3321,6 +3423,7 @@
     "Warping Wail",
     "Whirler Rogue",
     "White Sun's Twilight",
+    "Wickersmith's Tools",
     "Windcrag Siege",
     "Worf, Defiant Commander",
     "Worf, Son of Mogh",
@@ -3329,6 +3432,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -3384,6 +3488,7 @@
     "Atarka, World Render",
     "Atsushi, the Blazing Sky",
     "Augusta, Order Returned",
+    "Auntie Ool, Cursewretch",
     "Auron, Venerated Guardian",
     "Avacyn, Angel of Horror",
     "Avalanche of Sector 7",
@@ -3421,6 +3526,7 @@
     "Chief Kyle, Transporter Tech",
     "Chief Miles O'Brien",
     "Chief Montgomery Scott",
+    "Chimil, the Inner Sun",
     "Christine Chapel, Combat Medic",
     "Cid, Freeflier Pilot",
     "Cloud, Ex-SOLDIER",
@@ -3463,6 +3569,7 @@
     "Falcon and Redwing",
     "Fandaniel, Telophoroi Ascian",
     "Feldon of the Third Path",
+    "Ferrafor, Young Yew",
     "Firebird, Blazing Ranger",
     "Fleet Captain Christopher Pike",
     "Folk Hero",
@@ -3483,6 +3590,7 @@
     "Ghoulcaller Gisa",
     "Giada, Font of Hope",
     "Ginger, Queen of Sweets",
+    "Glissa Sunslayer",
     "God-Eternal Bontu",
     "Goddric, Cloaked Reveler",
     "Gogo, Mysterious Mime",
@@ -3492,6 +3600,7 @@
     "Guinan, Ancient Advisor",
     "H.E.R.B.I.E., Lovable Robot",
     "Hammer of Nazahn",
+    "Hapatra, Vizier of Poisons",
     "Hawkeye, Avenging Archer",
     "Hazoret's Monument",
     "Heidegger, Shinra Executive",
@@ -3553,6 +3662,7 @@
     "Leonardo, the Balance",
     "Lieutenant Hikaru Sulu",
     "Lieutenant Nyota Uhura",
+    "Liliana, Death Wielder",
     "Linvala, the Preserver",
     "Lita, Little Orphan Amphibian",
     "Living Laser",
@@ -3576,6 +3686,7 @@
     "Madame Hydra",
     "Maester Seymour",
     "Martok, Hero of the Empire",
+    "Massacre Girl, Known Killer",
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
     "Memnarch, the Warden",
@@ -3607,6 +3718,7 @@
     "Papalymo Totolymo",
     "Patriot, Shield Wielder",
     "Pavel Chekov, First Posting",
+    "Persist",
     "Photon, Mighty Marvel",
     "Pia Nalaar",
     "Plargg and Nassari",
@@ -3703,6 +3815,8 @@
     "The Goose Mother",
     "The Guardian of Forever",
     "The Immortal Sun",
+    "The Reaper, King No More",
+    "The Scorpion God",
     "The Spear of Bashenga",
     "The Squadron Sinister",
     "The Sword of Kahless",
@@ -3746,6 +3860,7 @@
     "Vision, Synthezoid Avenger",
     "Voq, Torchbearer",
     "Vorinclex, Voice of Hunger",
+    "Vraska, Betrayal's Sting",
     "Võx, Child of the Collective",
     "W'Kabi, Shield of the Nation",
     "Wakka, Devoted Guardian",
@@ -3769,6 +3884,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -3801,6 +3917,7 @@
   },
   "+1/+1 and -1/-1 counters": {
    "cards": [
+    "Aberrant Return",
     "Age of Ultron",
     "Ajani's Pridemate",
     "Altered Ego",
@@ -3809,11 +3926,13 @@
     "Ao, the Dawn Sky",
     "Arcade Cabinet",
     "Archangel of Thune",
+    "Archfiend of Ifnir",
     "Ardbert, Warrior of Darkness",
     "Assimilate the Wounded",
     "Assimilation Assessor",
     "Astrologian's Planisphere",
     "Augusta, Order Returned",
+    "Auntie Ool, Cursewretch",
     "Auron, Venerated Guardian",
     "B'Elanna Torres, Scrapper",
     "Bane of Progress",
@@ -3825,14 +3944,19 @@
     "Big Mother Mouser",
     "Biogenic Ooze",
     "Biomathematician",
+    "Black Sun's Zenith",
     "Black Widow, Agile Avenger",
     "Blitzball Stadium",
+    "Blowfly Infestation",
     "Bred for the Hunt",
+    "Burning Curiosity",
     "Captain America, Team Leader",
+    "Carnifex Demon",
     "Carrion Feeder",
     "Casey Jones, Back Alley Brute",
     "Celes, Rune Knight",
     "Champion of the Perished",
+    "Channeler Initiate",
     "Chasm Skulker",
     "Chief Montgomery Scott",
     "Christine Chapel, Combat Medic",
@@ -3841,22 +3965,27 @@
     "Cold-Blooded Crew",
     "Collective Effort",
     "Conformer Shuriken",
+    "Contagion Clasp",
     "Corpsejack Menace",
     "Cyan, Vengeful Samurai",
     "Darksteel Angel",
     "Deekah, Fractal Theorist",
     "Defy Death",
+    "Devoted Druid",
     "Dimension X Pizzasaur",
     "Diregraf Colossus",
     "Doctor Doom, King of Latveria",
     "Dragonstorm Globe",
+    "Dread Tiller",
     "Dreadhorde Invasion",
+    "Dusk Urchins",
     "Duskshell Crawler",
     "Elena, Turk Recruit",
     "Elenda's Hierophant",
     "Ensign Harry Kim, Operations",
     "Eshki, Temur's Roar",
     "Estinien Varlineau",
+    "Everlasting Torment",
     "Everything Pizza",
     "Exemplar of Light",
     "Falcon and Redwing",
@@ -3866,6 +3995,7 @@
     "Flame On!",
     "Flayer of the Hatebound",
     "Fleecemane Lion",
+    "Flourishing Defenses",
     "Foe-Razer Regent",
     "Forge of Heroes",
     "Forgotten Ancient",
@@ -3881,12 +4011,14 @@
     "Gift of Perfection",
     "Glorious Purpose",
     "Goldvein Hydra",
+    "Grim Poppet",
     "Gruff Triplets",
     "Guardian Scalelord",
     "Guinan, Ancient Advisor",
     "Gyre Sage",
     "Hall of Oracles",
     "Hangarback Walker",
+    "Hapatra, Vizier of Poisons",
     "Hardened Scales",
     "Heart-Shaped Herb",
     "Helmut Zemo, Mastermind",
@@ -3897,6 +4029,8 @@
     "High Score",
     "Hydra Broodmaster",
     "Hydroid Krasis",
+    "Ifnir Deadlands",
+    "Incremental Blight",
     "Incubation Druid",
     "Inferno Project",
     "Ingenious Prodigy",
@@ -3917,6 +4051,7 @@
     "Kimahri, Valiant Guardian",
     "Kinetic Ooze",
     "Krang, the All-Powerful",
+    "Kulrath Knight",
     "Laelia, the Blade Reforged",
     "Lathiel, the Bounteous Dawn",
     "Lattice Library",
@@ -3926,6 +4061,7 @@
     "Level Up",
     "Lieutenant Hikaru Sulu",
     "Lifeblood Hydra",
+    "Liliana, Death Wielder",
     "Lita, Little Orphan Amphibian",
     "Llanowar Reborn",
     "Lockjaw, Slobbering Teleporter",
@@ -3934,18 +4070,22 @@
     "Maester Seymour",
     "Managorger Hydra",
     "Martok, Hero of the Empire",
+    "Massacre Girl, Known Killer",
     "Master Biomancer",
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
     "Metallic Mimic",
     "Methods of the Mighty",
     "Michelangelo, the Heart",
+    "Midnight Banshee",
     "Mog, Moogle Warrior",
     "Nakia, Wakandan Operative",
+    "Necroskitter",
     "Nev, the Practical Dean",
     "Nova Flame",
     "Novijen, Heart of Progress",
     "Nykthos Paragon",
+    "Oft-Nabbed Goat",
     "Okoye, Mighty and Adored",
     "Opal Palace",
     "Oran-Rief, the Vastwood",
@@ -3954,12 +4094,14 @@
     "Panther Habit",
     "Paradox Zone",
     "Path of Discovery",
+    "Persist",
     "Planet Killer",
     "Plaxcaster Frogling",
     "Primal Empathy",
     "Primo, the Unbounded",
     "Primordial Hydra",
     "Prowler, Clawed Thief",
+    "Puppeteer Clique",
     "Quandrix Command",
     "Rampant Rejuvenator",
     "Ray Fillet, Wave Warrior",
@@ -3984,8 +4126,11 @@
     "Siegfried, Famed Swordsman",
     "Silkguard",
     "Sin, Unending Cataclysm",
+    "Sinister Gnarlbark",
     "Skarrgan Hellkite",
+    "Skinrender",
     "Song of Freyalise",
+    "Soul Snuffers",
     "Spark Double",
     "Special Move",
     "Sphere Grid",
@@ -4009,6 +4154,8 @@
     "The Best of Both Worlds",
     "The Borg Queen",
     "The Goose Mother",
+    "The Reaper, King No More",
+    "The Scorpion God",
     "The Thing",
     "Thickest in the Thicket",
     "Tireless Tracker",
@@ -4020,6 +4167,7 @@
     "Twins of Discord",
     "Ultron, Unlimited",
     "Vigor",
+    "Village Pillagers",
     "Villainous Hideout",
     "Vincent, Vengeful Atoner",
     "Vision, Synthezoid Avenger",
@@ -4029,6 +4177,8 @@
     "Walking Ballista",
     "Wave Goodbye",
     "Whiptongue Hydra",
+    "Wickerbough Elder",
+    "Wickersmith's Tools",
     "Winter Soldier, Reborn Avenger",
     "Yavimaya Bloomsage // Channel",
     "Youthful Valkyrie",
@@ -4042,6 +4192,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -4084,6 +4235,7 @@
     "Archfiend of Despair",
     "Archnemesis",
     "Archon of Cruelty",
+    "Auntie Ool, Cursewretch",
     "Authority of the Consuls",
     "Avenge",
     "Ayara, First of Locthwain",
@@ -4119,11 +4271,15 @@
     "First Family",
     "Forsaken Monument",
     "Ginger, Queen of Sweets",
+    "Glissa Sunslayer",
+    "Grave Venerations",
     "Graveborn Muse",
     "Gray Merchant of Asphodel",
     "Graypelt Refuge",
     "High Market",
+    "Hoarder's Greed",
     "Hydroid Krasis",
+    "Infernal Grasp",
     "Infernal Idol",
     "Inspiring Overseer",
     "Invoke the Divine",
@@ -4145,6 +4301,7 @@
     "Ninja Pizza",
     "Niv-Mizzet, Ghost Counsel",
     "Ob Nixilis, the Ascended",
+    "Oft-Nabbed Goat",
     "Painful Truths",
     "Papalymo Totolymo",
     "Pest Infestation",
@@ -4154,6 +4311,7 @@
     "Psychosis Crawler",
     "Radiant Fountain",
     "Risa",
+    "Riveteers Overlook",
     "Rugged Highlands",
     "Sapseep Forest",
     "Scavenging Ooze",
@@ -4184,6 +4342,7 @@
     "Undead Augur",
     "Urianger Augurelt",
     "Vengeful Dead",
+    "Vraska, Betrayal's Sting",
     "Vulcan",
     "White Sun's Twilight",
     "Withering Torment",
@@ -4191,6 +4350,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -4364,11 +4524,13 @@
    "cards": [
     "Arashi, the Sky Asunder",
     "Archangel of Thune",
+    "Archfiend of Ifnir",
     "Austere Command",
     "Avenge",
     "Bane of Progress",
     "Baxter, Fly in the Ointment",
     "Become the Avalanche",
+    "Black Sun's Zenith",
     "Blasphemous Act",
     "Ceaseless Conflict",
     "Celes, Rune Knight",
@@ -4437,6 +4599,7 @@
     "She-Hulk, Wallbreaker",
     "Shellshock",
     "Song of Freyalise",
+    "Soul Snuffers",
     "Storm's Wrath",
     "Sunblast Angel",
     "Sunfall",
@@ -4452,6 +4615,7 @@
     "Ultimate Nullification",
     "Unnatural Growth",
     "Vanquish the Horde",
+    "Village Pillagers",
     "Volcanic Torrent",
     "Volcanic Vision",
     "Wave Goodbye",
@@ -4465,6 +4629,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -4532,6 +4697,7 @@
     "Ayara, First of Locthwain",
     "Balance of Terror",
     "Big Score",
+    "Binding the Old Gods",
     "Bitter Reunion",
     "Blighted Cataract",
     "Blighted Woodland",
@@ -4595,6 +4761,7 @@
     "Hideous Taskmaster",
     "High Market",
     "Idol of Oblivion",
+    "Ifnir Deadlands",
     "Infernal Idol",
     "Kalitas, Traitor of Ghet",
     "Kami of Ancient Law",
@@ -4640,6 +4807,7 @@
     "Relic Retriever",
     "Remorseful Cleric",
     "Rite of Oblivion",
+    "Riveteers Overlook",
     "Sabin, Master Monk",
     "Sai, Master Thopterist",
     "Sakura-Tribe Elder",
@@ -4703,8 +4871,10 @@
     "Venser, Fervent Forger",
     "Vibrant Cityscape",
     "Vile Redeemer",
+    "Vraska, Betrayal's Sting",
     "Warping Wail",
     "Wayfarer's Bauble",
+    "Wickersmith's Tools",
     "Wojek Investigator",
     "World Breaker",
     "Yuna's Decision",
@@ -4712,6 +4882,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -4773,10 +4944,12 @@
     "U.S.S. Enterprise-E, Sovereign",
     "U.S.S. Farragut, Bold Explorer",
     "U.S.S. Prometheus, Prototype",
-    "U.S.S. Stargazer, Here and There"
+    "U.S.S. Stargazer, Here and There",
+    "Wickersmith's Tools"
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Eldrazi Incursion",
     "Federation Fleet",
@@ -4826,6 +4999,7 @@
    "cards": [
     "Abstract Performance",
     "Breaching Dragonstorm",
+    "Chimil, the Inner Sun",
     "Chronomantic Escape",
     "Cmdr. Troi, Outgoing Empath",
     "Commander Spock",
@@ -4883,6 +5057,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Eldrazi Incursion",
@@ -4925,6 +5100,7 @@
     "Abomination, World Ravager",
     "Angel of the Ruins",
     "Arashi, the Sky Asunder",
+    "Archfiend of Ifnir",
     "Archon of Cruelty",
     "Ash Barrens",
     "Banon, the Returners' Leader",
@@ -4936,6 +5112,8 @@
     "Bountiful Landscape",
     "Call the Skybreaker",
     "Canyon Slough",
+    "Cathartic Pyre",
+    "Cathartic Reunion",
     "Celes, Rune Knight",
     "Chameleon, Master of Disguise",
     "Champion of Wits",
@@ -4958,6 +5136,7 @@
     "Everything Pizza",
     "Faithful Mending",
     "Faithless Looting",
+    "Festering Thicket",
     "Fetid Pools",
     "Fiery Encore",
     "Fiery Fall",
@@ -5034,6 +5213,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -5080,12 +5260,15 @@
     "Jocasta, Automaton Avenger",
     "Kimoyo Beads",
     "Luminous Broodmoth",
+    "Necroskitter",
+    "Puppeteer Clique",
     "Temporal Tribulation",
     "The Best of Both Worlds",
     "The Guardian of Forever"
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Eldrazi Incursion",
     "Federation Fleet",
@@ -5140,10 +5323,13 @@
     "Tataru Taru",
     "Tokka & Rahzar, Unsupervised",
     "Typhoid Mary, Fractured",
-    "Unexpected Windfall"
+    "Unexpected Windfall",
+    "Village Pillagers",
+    "Vraska, Betrayal's Sting"
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Draconic Destruction",
@@ -5246,6 +5432,7 @@
    "cards": [
     "Age of Ultron",
     "Balance of Terror",
+    "Binding the Old Gods",
     "Kang Dynasty",
     "Sins of the Father",
     "Song of Freyalise",
@@ -5261,6 +5448,7 @@
     "Unification"
    ],
    "decks": [
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Federation Fleet",
@@ -5278,6 +5466,7 @@
    "cards": [
     "Age of Ultron",
     "Balance of Terror",
+    "Binding the Old Gods",
     "Kang Dynasty",
     "Sins of the Father",
     "Song of Freyalise",
@@ -5293,6 +5482,7 @@
     "Unification"
    ],
    "decks": [
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Federation Fleet",
@@ -5390,6 +5580,7 @@
     "Bite Down",
     "Bitter Triumph",
     "Boros Charm",
+    "Cathartic Pyre",
     "Clan Defiance",
     "Conclave Evangelist",
     "Consuming Corruption",
@@ -5412,6 +5603,7 @@
     "Jaya Ballard",
     "Launch Mishap",
     "Lethal Scheme",
+    "Liliana, Death Wielder",
     "Magmaquake",
     "Marchesa's Decree",
     "Muddle, the Ever-Changing",
@@ -5432,10 +5624,12 @@
     "Tragic Arrogance",
     "Ugin, the Ineffable",
     "Volcanic Salvo",
-    "Volcanic Torrent"
+    "Volcanic Torrent",
+    "Vraska, Betrayal's Sting"
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -5490,10 +5684,12 @@
     "Akroma, Angel of Fury",
     "Altered Ego",
     "Carnage Tyrant",
+    "Chimil, the Inner Sun",
     "Supreme Verdict",
     "Void Rend"
    ],
    "decks": [
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Federation Fleet",
     "Multiverse Reforged",
@@ -5538,6 +5734,7 @@
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -5579,6 +5776,7 @@
     "Birds of Paradise",
     "Brass's Bounty",
     "Bugenhagen, Wise Elder",
+    "Channeler Initiate",
     "Chromatic Lantern",
     "City of Brass",
     "Coin of Mastery",
@@ -5643,10 +5841,13 @@
     "Unclaimed Territory",
     "Unexpected Windfall",
     "Villainous Hideout",
+    "Vraska, Betrayal's Sting",
+    "Wickersmith's Tools",
     "Yuna, Grand Summoner"
    ],
    "decks": [
     "Avengers Assemble",
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -5682,6 +5883,7 @@
     "Angel of the Ruins",
     "Archaeomancer's Map",
     "Ash Barrens",
+    "Binding the Old Gods",
     "Bitterthorn, Nissa's Animus",
     "Blighted Woodland",
     "Bountiful Landscape",
@@ -5714,6 +5916,7 @@
     "Rampant Growth",
     "Rampant Rejuvenator",
     "Reconnaissance Partition",
+    "Riveteers Overlook",
     "Ruin Grinder",
     "Sakura-Tribe Elder",
     "Scholar of New Horizons",
@@ -5731,6 +5934,7 @@
     "Wayfarer's Bauble"
    ],
    "decks": [
+    "Blight Curse",
     "Calling All Angels",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
@@ -5763,6 +5967,7 @@
     "Bismuth Mindrender",
     "Breaching Dragonstorm",
     "Break Down",
+    "Burning Curiosity",
     "Cait Sith, Fortune Teller",
     "Chronomantic Escape",
     "Commander Spock",
@@ -5801,6 +6006,7 @@
     "Zenith Festival"
    ],
    "decks": [
+    "Blight Curse",
     "Doom Prevails",
     "Eldrazi Incursion",
     "Federation Fleet",
@@ -5918,12 +6124,14 @@
     "Hideous Taskmaster",
     "Keiga, the Tide Star",
     "Loki's Scepter",
+    "Oft-Nabbed Goat",
     "Opportunistic Dragon",
     "Stilt-Man, Towering Terror",
     "The Best of Both Worlds",
     "Yuffie, Materia Hunter"
    ],
    "decks": [
+    "Blight Curse",
     "Doom Prevails",
     "Eldrazi Incursion",
     "Klingon Fury",
@@ -6088,9 +6296,11 @@
     "Plan for All Outcomes",
     "Sarkhan, the Dragonspeaker",
     "Spark Double",
-    "The Immortal Sun"
+    "The Immortal Sun",
+    "Vraska, Betrayal's Sting"
    ],
    "decks": [
+    "Blight Curse",
     "Counter Blitz (FINAL FANTASY X)",
     "Doom Prevails",
     "Draconic Destruction",
@@ -6136,6 +6346,7 @@
     "Fall from Favor",
     "Fight for the Throne",
     "Ginger, Queen of Sweets",
+    "Grave Venerations",
     "Heart-Shaped Herb",
     "King Solomon's Frogs",
     "M'Baku, Jabari Chieftain",
@@ -6151,6 +6362,7 @@
     "Throne of the High City"
    ],
    "decks": [
+    "Blight Curse",
     "Calling All Angels",
     "Keen Engineering",
     "Multiverse Reforged",
@@ -6245,20 +6457,24 @@
   "Poison counters": {
    "cards": [
     "Skrelv's Hive",
+    "Vraska, Betrayal's Sting",
     "White Sun's Twilight"
    ],
    "decks": [
+    "Blight Curse",
     "Multiverse Reforged"
    ]
   },
   "Divided damage": {
    "cards": [
     "Dragonlord Atarka",
+    "Fire Covenant",
     "Magma Opus",
     "Monstrous Onslaught",
     "Skarrgan Hellkite"
    ],
    "decks": [
+    "Blight Curse",
     "Prismari Artistry",
     "Temur Roar",
     "Tramplesaurus Rex"

@@ -270,6 +270,12 @@ async function tapCard(page: any, session: Session, id: number) {
     [`.my-half [data-oids~="${id}"] ${named}`],
     [`.my-half [data-peek="${id}"]`],
   ];
+  const owner = session.state.objects[id]!.owner;
+  if (owner !== 0 && session.state.players[owner]!.battlefield.includes(id)) {
+    // An opponent's permanent: show that opponent's half of the table first.
+    await page.getByTestId(`opp-${owner}`).tap({ timeout: 5000 });
+    spots.splice(0, spots.length, [`.opp-half [data-oids~="${id}"] ${named}`]);
+  }
   for (const [selector, how] of spots) {
     if (!(await page.locator(selector).count())) continue;
     await page.locator(selector).last().tap({ timeout: 5000, ...how });
@@ -435,6 +441,27 @@ describe("phone: proliferate with opponents' cards on the list", () => {
     for (let k = 0; k < mine.length; k++) await rows.nth(k).tap();
     await g.page.getByTestId('upto-done').tap();
     await g.saved([...mine.map((id) => ({ type: 'UpToChoice', id })), { type: 'UpToChoice' }]);
+    await g.done();
+  });
+});
+
+describe('phone: dividing a lot of damage', () => {
+  it('gives a creature all the damage that is left with one tap (Fire Covenant)', async () => {
+    const c = CHOICE_CASES.find((x) => x.card === 'Fire Covenant' && x.what === 'divide')!;
+    const { save, ask, left } = question(c);
+    expect(ask.n).toBeGreaterThanOrEqual(4);
+    const g = await open(save);
+    const rows = [...new Set(left)];
+    await g.page.getByTestId('divide-plus').first().tap();
+    await g.page.getByTestId('divide-all').last().tap();
+    expect(await g.page.getByTestId('divide-value').last().innerText()).toBe(String(ask.n - 1));
+    expect(await g.page.getByTestId('divide-all').first().isDisabled()).toBe(true);
+    // The whole row fits on the phone.
+    const box = await g.page.getByTestId('divide-all').last().boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await g.page.getByTestId('divide-done').tap();
+    const saved = [{ type: 'UpToChoice', id: rows[0], x: 1 }, { type: 'UpToChoice', id: rows.at(-1), x: ask.n - 1 }];
+    await g.saved(rows[0]! >= 0 && rows[0]! < rows.at(-1)! ? saved : saved.reverse());
     await g.done();
   });
 });

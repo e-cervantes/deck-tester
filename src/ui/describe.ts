@@ -40,8 +40,32 @@ const EFFECT_TEXT = (e: Effect): string => {
   return e.may && !/\bmay\b/.test(text) ? `${e.may === 'target' ? 'they' : 'you'} may ${text}` : text;
 };
 
+const minusText = (n: number) => (n === 1 ? 'a -1/-1 counter' : `${n} -1/-1 counters`);
 const effectText = (e: Effect): string => {
   switch (e.k) {
+    case 'minus': return `put ${minusText(e.n)} on ${e.self ? 'this' : 'the target'}`;
+    case 'minusEach': return `put ${e.byX ? 'X -1/-1 counters' : minusText(e.n)} on each ${e.other ? 'other ' : ''}${e.filter?.notColor === 'B' ? 'nonblack ' : ''}creature${e.opp ? ' your opponents control' : ''}`;
+    case 'minusUpTo': return `put ${minusText(e.n)} on ${e.count === 1 ? 'up to one target creature' : `each of up to ${e.count} target creatures`}`;
+    case 'blight': return `blight ${e.n} (put ${minusText(e.n)} on a creature you control)`;
+    case 'auntie': return 'draw a card if you control that creature; if not, its controller loses 1 life';
+    case 'claimDead': return 'put that card onto the battlefield under your control';
+    case 'tillLand': return 'you may put a land card from your hand or graveyard onto the battlefield tapped';
+    case 'stripAny': return 'remove any number of counters from permanents; draw a card and lose 1 life for each';
+    case 'stripUpTo': return `remove up to ${e.n} counters from the target`;
+    case 'ferrafor': return 'create a 1/1 Saproling for each counter on the creatures the target player controls';
+    case 'doubleKinds': return 'double the number of each kind of counter on the target';
+    case 'greed': return 'lose 2 life and draw two cards, then clash with an opponent; if you win, do it again';
+    case 'swapLife': return "exchange the target opponent's life total with this creature's toughness";
+    case 'becomeTreasure': return 'the target becomes a Treasure artifact and loses all other card types and abilities';
+    case 'poisonTo': return `the target player gets poison counters until they have ${e.n}`;
+    case 'scarecrows': return 'create a tapped 2/2 Scarecrow for each charge counter it had';
+    case 'goat': return 'draw a card; gain control of this creature and put a -1/-1 counter on it';
+    case 'goatDies': return 'its owner draws a card for each -1/-1 counter it had, and each other player loses that much life';
+    case 'puppet': return 'put the target onto the battlefield under your control with haste; exile it at the beginning of your next end step';
+    case 'handAtEnd': return "return this to its owner's hand at the beginning of the next end step";
+    case 'raisePicks': return `put the targets onto the battlefield under your control, each with ${minusText(e.minus)}`;
+    case 'untapSelf': return 'untap this';
+    case 'chargeSelf': return `put ${e.n === 1 ? 'a charge counter' : `${e.n} charge counters`} on this`;
     case 'annihilator': return `the defending player sacrifices ${e.n} permanent${e.n === 1 ? '' : 's'}`;
     case 'giveAnnihilator': return `your ${e.filter.subtypeAny?.map((x) => `${x}s`).join(' and ') ?? 'creatures'} gain ${[...(e.keywords ?? []), `annihilator ${e.n}`].join(' and ')} until end of turn`;
     case 'experience': return `you get ${e.n === 1 ? 'an experience counter' : `${e.n} experience counters`}`;
@@ -275,7 +299,7 @@ const effectText = (e: Effect): string => {
     case 'treasurePerDeath': return 'a Treasure for each nontoken creature that died this turn';
     case 'exertSelf': return 'exert it (it won\'t untap next untap step)';
     case 'selfKeyword': return `it gains ${e.keyword === 'doubleStrike' ? 'double strike' : e.keyword} until end of turn`;
-    case 'divide': return `${e.n} damage divided as you choose among up to ${e.max} target${e.max > 1 ? 's' : ''}`;
+    case 'divide': return e.ofX ? 'X damage divided as you choose among any number of targets' : `${e.n} damage divided as you choose among up to ${e.max} target${e.max > 1 ? 's' : ''}`;
     case 'monstrosity': return `monstrosity ${e.byX ? 'X' : e.n}`;
     case 'damageByHand': return 'damage to each opponent equal to the cards in their hand';
     case 'lookPut': return `look at the top ${e.n} cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order`;
@@ -771,6 +795,10 @@ export function rulesSummary(def: CardDef): string[] {
   if (def.anthems?.some((x) => x.filter?.noAbilities)) out.push('Your creatures with no abilities get +1/+1');
   out.push(...tmntSummary(def));
   if (def.ward) out.push(`Ward ${def.ward}`);
+  if (def.wardBlight) out.push(`Ward: blight ${def.wardBlight} (put ${minusText(def.wardBlight)} on a creature you control)`);
+  if (def.persist) out.push('Persist');
+  if (def.exalted) out.push('Exalted: a creature of yours that attacks alone gets +1/+1 until end of turn');
+  if (def.entersMinus) out.push(`Enters with ${minusText(def.entersMinus)}`);
   if (def.wardSac) out.push(`Ward: sacrifice a permanent with mana value ${def.wardSac.minMv ?? 0} or more`);
   if (def.annihilator) out.push(`Annihilator ${def.annihilator}`);
   if (def.emerge) out.push(`Emerge ${costText(def.emerge)}: sacrifice a creature and pay this less its mana value`);

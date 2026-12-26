@@ -608,6 +608,26 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     const n = mv(target.def);
     return 3 + n * 0.4 + foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= n).reduce((v, c) => v + creatureValue(s, c), 0) * 0.3;
   }
+  // Blight Curse.
+  const each = eff.find((e) => e.k === 'minusEach');
+  if (each?.k === 'minusEach' && each.byX) {
+    const dead = (q: Player) => creaturesOf(s, q.id).filter((c) => toughness(s, c) <= x).reduce((v, c) => v + creatureValue(s, c), 0);
+    const gain = foes.reduce((v, q) => v + dead(q), 0) - dead(p) * 1.2;
+    return gain >= 10 ? 4 + gain * 0.3 : -1;
+  }
+  if (has('stripAny')) {
+    const good = (c: GameObject) => (c.owner === me ? (c.minus ?? 0) : c.counters + c.loyalty + (c.shield ?? 0));
+    const n = s.players.filter((q) => !q.eliminated).flatMap((q) => q.battlefield.map((id) => good(obj(s, id)))).reduce((v, k) => v + k, 0);
+    return n >= 3 && p.life >= 15 && p.library.length > 15 ? 4 + Math.min(n, 8) * 0.6 : -1;
+  }
+  if (has('greed')) return p.life >= 12 && p.library.length > 15 ? 6.5 : -1;
+  if (d.kickBlight) return a.kicked ? (creaturesOf(s, me).some((c) => toughness(s, c) > 1 || c.isToken) ? 5.6 : -1) : 5;
+  if (eff.some((e) => e.k === 'divide' && e.ofX)) {
+    const best = Math.max(0, ...foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= x).map((c) => creatureValue(s, c)));
+    return best >= 7 && p.life - x >= 12 ? 5 + best * 0.35 - x * 0.2 : -1;
+  }
+  if (has('modeTarget') && has('minus')) return foes.reduce((n, q) => n + creaturesOf(s, q.id).length, 0) >= 3 && target && target.owner !== me ? 7.5 : -1;
+  if (has('raisePicks') || eff.some((e) => e.k === 'reanimate' && e.minus)) return target && target.def.toughness > 1 ? 4 + creatureValue(s, target) * 0.5 : -1;
   // Quantum Quandrix.
   // Theoretical Duplication: cast in answer to a creature spell (respond).
   if (has('duplication')) return -1;
@@ -635,6 +655,33 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   const lands = p.battlefield.filter((id) => obj(s, id).def.type === 'land').length;
   const eff = ab.effects;
   const own = a.target?.t === 'object' && obj(s, a.target.id).owner === me ? obj(s, a.target.id) : null;
+  // Blight Curse: -1/-1 counters where they hurt an opponent.
+  const rot = eff.length === 1 ? eff[0]! : undefined;
+  if (rot?.k === 'minus') {
+    const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+    if (!c || own) return -1;
+    if (ab.sacPermanent && lands < 7) return -1;
+    return toughness(s, c) <= rot.n ? 4 + creatureValue(s, c) * 0.3 : ab.removeMinus ? 2 + creatureValue(s, c) * 0.1 : lands >= 6 && s.step === 'main2' ? 1 + creatureValue(s, c) * 0.05 : -1;
+  }
+  if (rot?.k === 'minusEach') {
+    const dead = (seat: number) => creaturesOf(s, seat).filter((c) => c.id !== o.id && toughness(s, c) <= rot.n).reduce((v, c) => v + creatureValue(s, c), 0);
+    const gain = s.players.reduce((v, q) => v + (q.eliminated ? 0 : q.id === me ? -dead(q.id) * 1.2 : dead(q.id)), 0);
+    return gain > 3 || (gain >= 0 && creaturesOf(s, me).length === 1) ? 3 + gain * 0.2 : -1;
+  }
+  if (rot?.k === 'untapSelf') return -1;
+  if (rot?.k === 'doubleKinds') {
+    const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;
+    if (!c) return -1;
+    return own ? (c.counters >= 2 && !c.minus ? 3 + c.counters * 0.4 : -1) : (c.minus ?? 0) > 0 && !c.counters ? (toughness(s, c) <= (c.minus ?? 0) ? 5 : 2) : -1;
+  }
+  if (rot?.k === 'swapLife') {
+    const q = a.target?.t === 'player' ? s.players[a.target.id] : undefined;
+    const drop = q ? q.life - creatureStats(s, o)[1] : 0;
+    return drop >= 6 ? 4 + drop * 0.2 : -1;
+  }
+  if (rot?.k === 'scarecrows') return (o.charge ?? 0) >= 3 ? 2 + (o.charge ?? 0) * 0.6 : -1;
+  if (rot?.k === 'goat') return toughness(s, o) > 1 && p.library.length > 10 ? 3.5 : -1;
+  if (ab.removeMinus && rot?.k === 'destroy') return a.target?.t === 'object' && !own && mv(obj(s, a.target.id).def) >= 2 ? 4 + mv(obj(s, a.target.id).def) * 0.4 : -1;
   // Eldrazi Displacer: a creature of its own that enters again (it comes back tapped, so after combat), or an opponent's big token for good.
   if (eff.some((e) => e.k === 'blinkTarget')) {
     const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;
@@ -816,7 +863,11 @@ function scoreLoyalty(
   const eff = ab.effects;
   const t = a.target;
   const target = t?.t === 'object' ? obj(s, t.id) : null;
-  const hurts = eff.some((e) => ['damage', 'destroy', 'exile', 'bounce'].includes(e.k));
+  const hurts = eff.some((e) => ['damage', 'destroy', 'exile', 'bounce', 'becomeTreasure'].includes(e.k));
+  // Blight Curse: Liliana and Vraska.
+  if (eff.some((e) => e.k === 'poisonTo')) return t?.t === 'player' && t.id !== me && ((s.players[t.id] as Player).poison ?? 0) < 9 ? 8 : -1;
+  if (eff.some((e) => e.k === 'returnAll')) return (s.players[me] as Player).graveyard.filter((id) => obj(s, id).def.type === 'creature').length >= 2 ? 12 : -1;
+  if (eff.some((e) => e.k === 'minusUpTo')) return 4.5;
   if (eff.some((e) => e.k === 'exile') && eff.some((e) => e.k === 'revealUntil')) {
     // Jace, Multiverse Architect: a token or a small creature for the next one in the library.
     if (!target || target.isCommander || o.loyalty < 4 || (s.players[me] as Player).library.length < 15) return -1;

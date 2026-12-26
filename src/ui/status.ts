@@ -5,6 +5,7 @@ const KEYWORDS: [Keyword, string][] = [
   ['reach', 'Reach'],
   ['haste', 'Haste'],
   ['vigilance', 'Vigilance'],
+  ['wither', 'Wither'],
   ['trample', 'Trample'],
   ['deathtouch', 'Deathtouch'],
   ['lifelink', 'Lifelink'],
@@ -46,11 +47,13 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   let stats: string | undefined;
   if (o.def.type === 'creature') {
     const [p, t] = creatureStats(s, o);
-    const [bp, bt] = o.tmpBase ?? [o.def.power, o.def.toughness];
+    const [bp, bt] = o.tmpBase ?? [o.def.power, o.fixedT ?? o.def.toughness];
     stats = `${p}/${t - o.damage}`;
     if (o.tmpBase) parts.push(`Base ${bp}/${bt} until end of turn`);
-    else parts.push(`Printed ${bp}/${bt}`);
+    else parts.push(o.fixedT !== undefined ? `Base ${bp}/${bt} (its toughness was exchanged)` : `Printed ${bp}/${bt}`);
     if (o.counters) parts.push(`${pt(o.counters, o.counters)} from ${o.counters} +1/+1 counter${o.counters > 1 ? 's' : ''}`);
+    const minus = o.minus ?? 0;
+    if (minus) parts.push(`-${minus}/-${minus} from ${minus} -1/-1 counter${minus > 1 ? 's' : ''}`);
     // Each attached Aura or Equipment's own bonus; anything left over comes from lords, anthems and counts.
     let knownP = 0;
     let knownT = 0;
@@ -75,8 +78,8 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
     if (o.switched) parts.push('Power and toughness switched until end of turn');
     if (o.modPower || o.modToughness) parts.push(`${pt(o.modPower, o.modToughness)} until end of turn`);
     const [np, nt] = o.switched ? [t, p] : [p, t];
-    const restP = np - bp - o.counters - knownP - o.modPower;
-    const restT = nt - bt - o.counters - knownT - o.modToughness;
+    const restP = np - bp - o.counters + minus - knownP - o.modPower;
+    const restT = nt - bt - o.counters + minus - knownT - o.modToughness;
     if (restP || restT) parts.push(`${pt(restP, restT)} from other effects (lords, anthems, counts)`);
     if (o.damage) parts.push(`${o.damage} damage marked`);
   }
