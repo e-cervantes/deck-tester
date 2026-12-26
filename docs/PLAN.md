@@ -983,3 +983,10 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The log now has a line for each creature that dies, with its size and controller, and for each amass, with the Army's new size.
 - The phone log and the footer's last line use "You" and "Bot 1" instead of P0 and P1, as the desktop history did (`logLine` in `src/ui/table.ts`). Both show the last 120 lines (80 before).
 - Tests: a scenario test for a new Army after the old one dies, a wording test, and a phone test that reads the log.
+
+## Round 79 – Format rules (v0.95.0)
+
+- `docs/formats/` has one file for each Magic format: the 26 on Wizards' formats page, 7 more from the Comprehensive Rules and the banned lists, and 7 community formats. `docs/formats/README.md` is the index. Each file names its sources.
+- Documentation only: the app still plays four-player Commander.
+- The files are a snapshot of the official pages in December 2026; no script in the repo updates them. Banned lists change several times a year, so check the official list before using one in the app.
+- The community formats' own sites could not be opened. Read them before building one of those formats, Duel Commander included.
