@@ -222,7 +222,7 @@ export function generateType(kind: CardKind): string {
     `| Cards reached by the soaks | ${reached.length} |`,
     "",
     "- **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.",
-    `- **Soaks**: whole games played by tapping (\`npm run test:human\`). The runs counted here were on v${soak.version}, ${soak.turns} turns, seeds ${[["Expert", soak.seeds.expert], ["Normal", soak.seeds.normal]].filter(([, s]) => s?.length).map(([n, s]) => `${(s as number[]).join(", ")} against ${n as string} bots`).join(" and ")}. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.`,
+    `- **Soaks**: whole games played by tapping (\`npm run test:human\`). The runs counted here were on v${soak.version}, ${soak.turns} turns, seeds ${[["Expert", soak.seeds.expert], ["Normal", soak.seeds.normal], ["Smart", soak.seeds.smart]].filter(([, s]) => s?.length).map(([n, s]) => `${(s as number[]).join(", ")} against ${n as string} bots`).join(" and ")}. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.`,
     "",
     "## 1. Still picked for you",
     "",

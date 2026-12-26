@@ -1,4 +1,5 @@
 import type { Ability, Action, Activated, CardDef, CardFilter, Cost, Effect, GameObject, GameState, Target } from '../engine';
+import { landBonus } from '../engine';
 
 export const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' } as const;
 
@@ -43,7 +44,21 @@ const effectText = (e: Effect): string => {
   switch (e.k) {
     case 'damage': return `deal ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'} damage`;
     case 'lose': return e.who === 'eachOpp' ? `each opponent loses ${e.n}` : e.who === 'you' ? `lose ${e.n} life` : `target loses ${e.n}`;
-    case 'gain': return `gain ${e.n} life`;
+    case 'gain': return `${e.who === 'target' ? 'target player gains' : 'gain'} ${e.n || !(e.byX || e.xFrom) ? e.n : e.byX && e.byX > 1 ? `${e.byX}X` : 'X'} life`;
+    case 'gainTarget': return e.of === 'mv' ? "gain life equal to that card's mana value" : "gain life equal to that creature's toughness";
+    case 'gainColors': return "gain 1 life for each of the spell's colours";
+    case 'lifeFromLibrary': return 'your life total becomes the number of cards in your library';
+    case 'countersAllX': return `put X +1/+1 counters on each creature you control${e.named ? ` named ${e.named}` : ''}`;
+    case 'distribute': return 'distribute up to X +1/+1 counters among other target creatures, where X is the life you gained this turn';
+    case 'junk': return 'create a Junk token';
+    case 'copySubject': return "that creature's controller creates a token that's a copy of it";
+    case 'copyEachToken': return 'create a token copy of each creature token you control';
+    case 'zombieCopy': return e.of === 'self' ? "create a token that's a copy of this, except it's a 4/4 black Zombie with no mana cost" : "exile it and create a token that's a copy of it, except it's a 4/4 black Zombie";
+    case 'ghalta': return e.mode ? 'create a 1/1 lifelink Vampire for each other attacking creature' : 'create a tapped and attacking X/X Dinosaur with trample, where X is the greatest power among other attackers';
+    case 'lendMana': return 'until your next turn, creatures you control gain "{T}: Add one mana of any color"';
+    case 'hideout': return `sacrifice this; when you do, fetch a basic ${e.types.join(', ')} tapped and gain 1 life`;
+    case 'finale': return 'search your library and graveyard for a creature card with mana value X or less and put it onto the battlefield';
+    case 'finalePump': return `if X is ${e.min} or more, creatures you control get +X/+X and gain haste until end of turn`;
     case 'rule': return e.text;
     case 'drain': return e.lost ? `each opponent loses ${e.n} life; you gain life equal to the life lost` : `each opponent loses ${e.n} life and you gain ${e.n} life`;
     case 'draw': return `draw ${e.n}`;
@@ -54,7 +69,7 @@ const effectText = (e: Effect): string => {
     case 'treasure': return `make ${e.n} Treasure${e.ifSourcePower ? ` if its power is ${e.ifSourcePower} or more` : ''}`;
     case 'regrow': return 'return that card to hand';
     case 'scry': return `scry ${e.n || !(e.byX || e.xFrom) ? e.n : 'X'}`;
-    case 'token': return `make ${e.nX ? 'X' : e.n} ${e.ptX ? 'X/X' : `${e.power}/${e.toughness}`} ${e.name}`;
+    case 'token': return `make ${e.nX || (!e.n && (e.byX || e.xFrom)) ? (e.byX && e.byX > 1 ? `${e.byX}X` : 'X') : e.n} ${e.ptX ? 'X/X' : `${e.power}/${e.toughness}`} ${e.name}`;
     case 'pump': {
       if (e.xFrom && e.powerOnly && !e.power) return '+X/+0 until end of turn';
       const stats = e.power || e.toughness ? `${e.power >= 0 ? '+' : ''}${e.power}/${e.toughness >= 0 ? '+' : ''}${e.toughness}` : '';
@@ -363,7 +378,7 @@ const effectText = (e: Effect): string => {
     case 'tutorName': return `search your library for ${e.name} and put it into your hand`;
     case 'surferForce': return 'until the end of your next turn, it attacks that player each combat if able';
     case 'nullify': return 'exile all creatures and graveyards';
-    case 'copySelfToken': return 'create a token copy of this';
+    case 'copySelfToken': return (e.n ?? 1) > 1 ? `create ${e.n} token copies of this` : 'create a token copy of this';
     case 'lockjaw': return "put a +1/+1 counter on this; it and up to one other creature you control can't be blocked";
     case 'returnControl': return 'each player gains control of the creatures they own';
     case 'novaFlame': return 'it deals damage equal to its power to each other creature';
@@ -470,7 +485,7 @@ const effectText = (e: Effect): string => {
     case 'exileCopyCast': return 'exile it and copy it; you may cast the copy without paying its mana cost';
     case 'castCopy': return 'copy the exiled card; you may cast the copy without paying its mana cost';
     case 'surge': return "exile it; your creatures get +X/+0, where X is its mana value, and each one's combat damage to a player this turn lets you cast a copy of it free";
-    case 'populate': return "create a token that's a copy of a creature token you control; it has haste and is sacrificed at the next end step";
+    case 'populate': return `create a token that's a copy of a creature token you control${e.temp ? '; it has haste and is sacrificed at the next end step' : ''}`;
     case 'creativeTechnique': return 'shuffle, then exile the first nonland card from the top; you may cast it without paying its mana cost';
     case 'calamity':
     case 'calamityMore': return 'shuffle, then exile cards from the top as often as you choose; with total mana value 13 or less, cast any of them free';
@@ -671,18 +686,24 @@ export function limitWords(f: CardFilter | undefined, chosen?: string): string {
   return [f?.legendary ? 'legendary' : '', kind ?? '', f?.type === 'creature' ? 'creature' : ''].filter(Boolean).join(' ');
 }
 
+/** Extra mana of the first colour from Mirari's Wake or Vorinclex. */
+function extraMana(gs: GameState, a: TapAction): number {
+  const o = gs.objects[a.id];
+  return o?.def.type === 'land' ? landBonus(gs, gs.players[o.owner]!) : 0;
+}
+
 /** The short label of a land's tap button: "◇", "R (Hero)", or "B → W B" for a filter land paid with {B} from the pool. */
 export function tapShort(gs: GameState, a: TapAction): string {
-  if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${manaSymbol(a.color)}${a.color2 ? ` ${manaSymbol(a.color2)}` : ''}`;
-  if (a.color2) return `${a.color} + ${a.color2}`;
+  if (a.pay !== undefined) return `${manaSymbol(a.pay)} → ${`${manaSymbol(a.color)} `.repeat(extraMana(gs, a))}${manaSymbol(a.color)}${a.color2 ? ` ${manaSymbol(a.color2)}` : ''}`;
+  if (a.color2) return `${extraMana(gs, a) ? `${a.color} ${a.color}` : a.color} + ${a.color2}`;
   const o = gs.objects[a.id];
   return `${manaSymbol(a.color)}${a.limited ? ` (${limitWords(o?.def.mana?.anyFor ?? LENT, o?.chosen)})` : ''}`;
 }
 
 /** The same in words, for the card sheet and screen readers. */
 export function tapLong(gs: GameState, a: TapAction): string {
-  if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add {${a.color}}${a.color2 ? `{${a.color2}}` : ''}`;
-  if (a.color2) return `Tap for {${a.color}}{${a.color2}}`;
+  if (a.pay !== undefined) return `Pay {${a.pay}} from your pool: add ${`{${a.color}}`.repeat(1 + extraMana(gs, a))}${a.color2 ? `{${a.color2}}` : ''}`;
+  if (a.color2) return `Tap for ${`{${a.color}}`.repeat(1 + extraMana(gs, a))}{${a.color2}}`;
   if (a.color === 'C') return 'Tap for colourless mana';
   const o = gs.objects[a.id];
   const m = o?.def.mana;

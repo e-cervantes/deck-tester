@@ -239,7 +239,7 @@ describe('phone: choices the player makes', () => {
       expect(canDecline).toBe(!c.must);
       if (c.must) return;
       const no = await open(save);
-      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : ask.what === 'endCombat' ? 'endcombat-no' : 'play-none';
+      const button = lists ? 'upto-done' : ask.what === 'may' ? 'may-no' : ask.what === 'payX' ? 'payx-decline' : ask.what === 'endCombat' ? 'endcombat-no' : ask.what === 'divide' ? 'divide-done' : 'play-none';
       await no.page.getByTestId(button).tap();
       await no.saved([{ type: 'UpToChoice' }]);
       await no.done();

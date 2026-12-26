@@ -2,21 +2,21 @@
 
 <!-- Written by scripts/card-types.ts from scripts/card-type-notes.ts: edit the notes, then run `npx tsx scripts/card-types.ts`. -->
 
-Every unique mechanic on the 187 lands of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Basic lands are included. Artifact lands are in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
+Every unique mechanic on the 198 lands of the fully supported precons, who makes its choice, and which human-like browser test reaches it. Basic lands are included. Artifact lands are in [artifacts.md](artifacts.md). How the engine and screens work is in [MECHANICS.md](MECHANICS.md).
 
 | | |
 |---|---|
-| Cards | 187 |
-| Unique mechanics | 58 |
+| Cards | 198 |
+| Unique mechanics | 64 |
 | Cards where the app still picks for you | **0** |
-| Mechanics with a player choice | 23 |
-| … with a seeded phone test | 22 |
+| Mechanics with a player choice | 26 |
+| … with a seeded phone test | 25 |
 | … without one | **1** (1 of them not on any card the soaks reached) |
-| Cards in a seeded phone test | 17 |
-| Cards reached by the soaks | 19 |
+| Cards in a seeded phone test | 19 |
+| Cards reached by the soaks | 21 |
 
 - **Seeded phone test**: a test in `tests/e2e/phone.e2e.ts`, or a case of `tests/e2e/choices.e2e.ts`, that taps through the choice and checks the result.
-- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.85.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105 against Normal bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
+- **Soaks**: whole games played by tapping (`npm run test:human`). The runs counted here were on v0.86.0, 40 turns, seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 35, 37, 40, 53, 56, 59, 60, 76, 80, 81, 100, 101, 103, 120, 125, 131, 132, 133, 134, 135, 141, 142, 143, 144, 145, 201, 202, 203, 204, 205, 223, 242, 251, 252, 253, 254, 255, 303, 361, 362, 364, 365, 366, 404, 505, 3101, 3102, 3103, 3104, 3105, 4101, 4102, 4103, 4104, 4105 against Normal bots and 11, 35, 59, 401, 402, 403, 404, 405 against Smart bots. A card counts when the player cast it, used it or got a choice from it, so not every mode or choice on it was seen, and nothing checks that the result was right.
 
 ## 1. Still picked for you
 
@@ -41,77 +41,83 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `chooseType` | As it enters, the controller chooses a creature type or a colour. | colour or creature type on the cast screen | Secluded Courtyard; Temple of the Dragon Queen; Unclaimed Territory | Temple of the Dragon Queen (chosen), Serra's Emissary (chosen), Windcrag Siege (chosen), Metallic Mimic (chooseType), Herald's Horn (chooseType), Progenitor's Icon (chooseType), Patchwork Banner (chooseType) | 1 of 3 cards |
-| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Bojuka Bog; Boros Garrison; Canyon Slough (+57) | — | 10 of 62 cards |
+| `entersTapped` | Enters tapped. | — | Arcane Sanctum; Barren Moor; Blossoming Sands; Bojuka Bog; Boros Garrison (+63) | — | 11 of 68 cards |
 | `entersTappedOver` | Enters tapped unless its controller controls this many other lands or fewer (fast lands). | — | Razorverge Thicket | — | — |
-| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+40) | Temple of the Dragon Queen (revealLand) | 2 of 45 cards |
-| `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+35) | — | 4 of 40 cards |
+| `entersTappedUnless` | Enters tapped unless this condition holds when it enters. | — | Bountiful Promenade; Canopy Vista; Castle Locthwain; Choked Estuary; Cinder Glade (+41) | Temple of the Dragon Queen (revealLand) | 3 of 46 cards |
+| `landTypes` | Land subtypes (Forest, Island, ...) for land-fetching effects. | — | Canopy Vista; Canyon Slough; Cinder Glade; Coastal Peak; Contaminated Aquifer (+36) | — | 4 of 41 cards |
 | `noMaxHand` | You have no maximum hand size. | — | Reliquary Tower | — | — |
-| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Academy Ruins; Bojuka Bog; Buried Ruin; Demolition Field; Emeria, the Sky Ruin (+16) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target) | — |
+| `target` | A target chosen by the player. | target on the cast screen or as the trigger goes on the stack | Academy Ruins; Bojuka Bog; Buried Ruin; Demolition Field; Emeria, the Sky Ruin (+17) | Lightning Bolt in an upkeep, Collective Resistance, Collective Effort, Hero's Heirloom Equip, Behemoth Sledge Equip, Hall of Oracles (target), Cleric Class (levelUp) | — |
 
-### Effects (34)
+### Effects (38)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
 | `addMovedCounter` | move a counter onto it. The counter removed for this ability's cost goes on the target (Nesting Grounds, Rikku). | target | Nesting Grounds | — | — |
-| `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Mutavault; Restless Anchorage; Restless Spire | Restless Spire (animate), Restless Anchorage (animate) | — |
+| `animate` | becomes a 4/4 Dragon creature with flying, indestructible, haste until end of turn. The source becomes a creature until end of turn (Sarkhan, Atarka Monument). | — | Mutavault; Restless Anchorage; Restless Prairie; Restless Spire | Restless Spire (animate), Restless Anchorage (animate) | — |
 | `beacon` | put your commander into your hand from the command zone. Put your commander from the command zone into your hand. | up-to choice | Command Beacon | — | — |
 | `bottomCard` | put it on the bottom of your library. Mistveil Plains: the target graveyard card goes to the bottom of your library. | target | Mistveil Plains | Mistveil Plains (bottomCard) | — |
 | `commanderCounter` | a +1/+1 (or loyalty) counter on that commander. A +1/+1 counter on the target commander, or a loyalty counter if it is a planeswalker (Forge of Heroes). | target | Forge of Heroes | — | — |
 | `connive` | it connives (draw a card, then discard a card; a nonland discard puts a +1/+1 counter on it). Connive: draw a card, then discard a card; a nonland discard puts a +1/+1 counter on the conniver (this, the target or the subject). | target; discard choice | Villainous Hideout | Baron Strucker, HYDRA Overlord (mayDo) | — |
 | `counters` | you may +1 counter | target | Hall of Oracles | Taurean Mauler (mayDo), Forgotten Ancient (mayDo), Hall of Oracles (target) | — |
+| `countersAll` | +1/+1 counter on each matching creature. A +1/+1 counter on each of your creatures that match. | — | Gavony Township | — | — |
 | `demolish` | destroy a nonbasic land; both players may fetch a basic. Demolition Field: destroy the target land; its controller may search for a basic land, then you may. | target; library search | Demolition Field | Demolition Field (demolish) | — |
 | `discard` | discard 2 | discard choice | Desolate Lighthouse | Faithful Mending (discard), Pull from Tomorrow (discard), Currency Converter (discard), Liliana's Reaver (discard), Mask of Memory (discard) | — |
 | `draw` | Draw cards. | — | Barren Moor; Baxter Building; Bonders' Enclave; Bountiful Landscape; Canyon Slough (+21) | Tataru Taru (mayDo), Tidus, Yuna's Guardian (mayDo), Puresteel Paladin (mayDo), Reconnaissance Mission (mayDo), Temur Ascendancy (mayDo), Staff of the Storyteller (removeCharge), Jace, Multiverse Architect (draw) | 9 of 26 cards |
 | `eachLoot` | each player draws a card, then discards a card. Each player draws a card, then discards a card. | discard choice | Geier Reach Sanitarium | Geier Reach Sanitarium (eachLoot) | — |
 | `exileAllGraveyards` | exile all graveyards. Exile every graveyard. | — | Scavenger Grounds | — | — |
 | `exileGraveyard` | exile target player's graveyard | target | Bojuka Bog | — | — |
-| `gain` | gain 0 life | — | Earth, Sector 001; High Market; Kazandu Refuge; Phyrexia's Core; Radiant Fountain (+4) | — | — |
+| `gain` | gain X life | — | Blossoming Sands; Earth, Sector 001; Graypelt Refuge; High Market; Kazandu Refuge (+7) | — | — |
 | `hideaway` | hideaway 4. Hideaway: exile one of the top n cards face down (the player chooses), the rest to the bottom in a random order. | up-to choice | Mosswort Bridge; Spinerock Knoll | Fight Rigging (hideaway) | 2 of 2 cards |
+| `hideout` | sacrifice this; when you do, fetch a basic Forest, Plains, Island tapped and gain 1 life. Sacrifice the source; when you do, find a basic land of these types and gain 1 life (Brokers Hideout). | — | Brokers Hideout | — | — |
 | `lookTake` | look at the top 4; take a Hero. `anyOrder`: its controller orders the cards that go to the bottom (else they go there in a random order). | up-to choice | Avengers Tower | Ingenious Smith (take), Director Nick Fury (take), Adaptive Omnitool (take), Avengers Tower (bottomOrder), Avengers Tower (take) | — |
 | `lose` | lose 3 life | — | Castle Locthwain | — | — |
 | `map` | create a Map token. Create a Map token. | — | Restless Anchorage | Map (map) | — |
 | `monarch` | become the monarch | — | Throne of the High City | — | — |
 | `playHidden` | you may play the hidden card without paying its mana cost. The player may play the hidden card without paying its mana cost, now, whatever its timing. | up-to choice (play) | Mosswort Bridge; Spinerock Knoll | Mosswort Bridge (play) | 2 of 2 cards |
-| `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Baxter Building; Hall of Oracles | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny) | — |
+| `poolAny` | add 1 mana in any combination of colours. Add this much mana in the colours your hand needs (the engine picks; it empties as the step ends). | colour on the ability; up-to choice | Baxter Building; Hall of Oracles; Lazotep Quarry | Cosmic Crucible (poolMix), H.E.R.B.I.E., Lovable Robot (poolAny), The Beacon of Kahless (poolAny), Command Chair (poolAny), Springleaf Drum (poolAny), Lazotep Quarry (poolAny) | — |
 | `pump` | +1/+0 until end of turn | target | Kessig Wolf Run; Plaza of Heroes; Rogue's Passage; Slayers' Stronghold; Sunhome, Fortress of the Legion (+1) | — | — |
-| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Ash Barrens; Bountiful Landscape; Contaminated Landscape; Evolving Wilds; Fabled Passage (+5) | Ash Barrens landcycling | 6 of 10 cards |
+| `pumpAll` | your creatures gain haste until end of turn | up-to choice | Restless Prairie | Vic Fontaine, One Night Only (pumpPick), K't'inga-Class Battle Cruiser (pumpPick) | — |
+| `ramp` | fetch 1 land. Fetch lands from the library: `n` to the battlefield, `toHand` to hand. `types` limits to land subtypes, else basic lands. | library search | Ash Barrens; Bountiful Landscape; Contaminated Landscape; Evolving Wilds; Fabled Passage (+6) | Ash Barrens landcycling | 6 of 11 cards |
 | `reanimate` | reanimate | target | Emeria, the Sky Ruin | Angel of Indemnity (reanimate), Karmic Guide (reanimate), Primary Research (reanimate), Teshar, Ancestor's Apostle (reanimate) | — |
 | `regrow` | return that card to hand | target | Buried Ruin; Haven of the Spirit Dragon; Memorial to Folly | — | — |
-| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | up-to choice | Boros Garrison | Boros Garrison (returnOwn) | — |
+| `returnOwn` | return a land you control to its owner's hand. Return a permanent you control that matches to its owner's hand (bounce lands): your choice. | up-to choice | Boros Garrison; Selesnya Sanctuary | Boros Garrison (returnOwn) | 1 of 2 cards |
 | `sacOwn` | sacrifice 2 lands. Lotus Field: sacrifice this many of your permanents that match. | up-to choice | Lotus Field | Lotus Field (costSac) | 1 of 1 cards |
 | `scry` | scry 1. Look at the top n cards of your library; the engine keeps or bottoms each by a simple rule. | scry / surveil | Lorehold Campus; Prismari Campus; Restless Spire; Temple of Abandon; Temple of Enlightenment (+5) | Mazemind Tome (scry), Hermes, Overseer of Elpis (scry), Cait Sith, Fortune Teller (scry), Plan for All Outcomes (scry) | — |
 | `shoreLeave` | this becomes a copy of it until end of turn. The source becomes a copy of the target until end of turn (not legendary, a Robot artifact). | target | Shore Leave Planet | — | — |
 | `surveil` | surveil 1. Look at the top n cards; each one stays or goes to the graveyard. | scry / surveil | Fields of Strife; Spectacle Summit | Coin of Fate (surveil), H.E.R.B.I.E., Lovable Robot (surveil), Vanguard Seraph (surveil), Fandaniel, Telophoroi Ascian (surveil), B'Elanna Torres, Scrapper (surveil), Prismari Charm (surveil) | — |
-| `token` | make 1 1/1 Shapeshifter | — | Foundry of the Consuls; Kher Keep | Kher Keep (token) | — |
+| `token` | make 1 1/1 Shapeshifter | — | Foundry of the Consuls; Grove of the Guardian; Kher Keep | Kher Keep (token) | — |
 | `topdeck` | put the target card on top of your library. Put the target creature card from your graveyard on top of your library. | target | Witch's Cottage | — | — |
 | `topFromGy` | put it on top of your library. Put the target card from your graveyard on top of your library. | target | Academy Ruins; Mystic Sanctuary | Mystic Sanctuary (topFromGy) | — |
 | `vibranium` | create a tapped Vibranium token. Create tapped Vibranium tokens (indestructible artifacts: {T}: add {C}, not for nonartifact spells). | — | The Great Mound | — | — |
+| `zombieCopy` | create a token that's a copy of this, except it's a 4/4 black Zombie with no mana cost. A 4/4 black Zombie token copy: of the source, a Zombie too and without a mana cost (eternalize), or of the exiled target, a Zombie only (Lazotep Quarry). | target | Lazotep Quarry | Lazotep Quarry (xTargetMv), Fanatic of Rhonas (zombieCopy) | — |
 
 ### Triggers (5)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `attacks` (trigger) | When it attacks. | — | Restless Anchorage; Restless Spire | Flameblast Dragon's X, Myr Battlesphere | — |
+| `attacks` (trigger) | When it attacks. | — | Restless Anchorage; Restless Prairie; Restless Spire | Flameblast Dragon's X, Myr Battlesphere | — |
 | `creatureEtb` (trigger) | When a matching creature you control enters. | — | Seraph Sanctuary | — | — |
-| `etb` (trigger) | When it enters. | — | Bojuka Bog; Boros Garrison; Earth, Sector 001; Kazandu Refuge; Lotus Field (+16) | Misleading Signpost | 3 of 21 cards |
+| `etb` (trigger) | When it enters. | — | Blossoming Sands; Bojuka Bog; Boros Garrison; Brokers Hideout; Earth, Sector 001 (+20) | Misleading Signpost | 4 of 25 cards |
 | `mayTarget` (trigger) | "You may" on a targeted trigger. | target or decline | Emeria, the Sky Ruin; Mystic Sanctuary; Witch's Cottage | Loran of the Third Path (mayTarget), Rescue, Pepper Potts (mayTarget), Cloud, Ex-SOLDIER (mayTarget), Undead Butler (mayTarget), Hatut Zeraze Strike Force (mayTarget), Jean-Luc Picard, Luminary (mayTarget), Glorybringer (mayTarget), King Solomon's Frogs (mayTarget), Frontier Siege (mayTarget), Oversold Cemetery (mayTarget), Witch's Cottage (mayTarget), Sanctum Gargoyle (mayTarget), Excava, the Risen Past (raiseSpirit), Skyclave Apparition (exileLinked), White Orchid Phantom (destroy), Muddle, the Ever-Changing (mirrorMyriad), Mystic Sanctuary (topFromGy), Renegade Bull (exileCopyCast) | — |
 | `upkeep` (trigger) | At the beginning of your upkeep. | — | Emeria, the Sky Ruin | — | — |
 
-### Activated ability costs and options (11)
+### Activated ability costs and options (13)
 
 | Mechanic | What it does | Your choice | Cards | Phone test | Soaks |
 |---|---|---|---|---|---|
-| `cond` (ability) | Only while this holds. | — | Baxter Building; Bonders' Enclave; Hall of Oracles; Mistveil Plains; Mosswort Bridge (+1) | — | 2 of 6 cards |
-| `xCost` (ability) | {X} in the cost: the activator chooses X. | X on the ability | Kessig Wolf Run | Kessig Wolf Run (xCost), Steel Hellkite (xCost), Shark Typhoon (xCost) | — |
+| `cond` (ability) | Only while this holds. | — | Baxter Building; Bonders' Enclave; Hall of Oracles; Mistveil Plains; Mosswort Bridge (+2) | — | 2 of 7 cards |
+| `xCost` (ability) | {X} in the cost: the activator chooses X. | X on the ability | Kessig Wolf Run; Lazotep Quarry | Kessig Wolf Run (xCost), Steel Hellkite (xCost), Shark Typhoon (xCost), Lazotep Quarry (xTargetMv) | — |
 | `cycling` | Cycling or landcycling: the discard from hand is the cost ("when you cycle" counts it). | cycle or cast | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+16) | Ash Barrens landcycling, Shark Typhoon (xCost) | 10 of 21 cards |
 | `exileSelf` | Cost: exile the source from your graveyard. | — | Plaza of Heroes | — | — |
 | `fromHand` | Activated from your hand by discarding the card (cycling). | — | Ash Barrens; Barren Moor; Bountiful Landscape; Canyon Slough; Coastal Peak (+16) | Magma Opus (fromHand), Rousing Refrain (suspend) | 10 of 21 cards |
 | `payLifeIdentity` | Cost: pay life equal to the number of colours in your commander's identity. | — | War Room | — | — |
 | `removeCounterFrom` | Cost: remove a counter from a permanent you control (nonland ones only, or any). | permanent to take the counter from, then its kind | Nesting Grounds | O'aka, Traveling Merchant (counterKind) | — |
 | `sacArtifacts` | Cost: sacrifice this many artifacts you control. | up-to choice (cards: costSac) | Phyrexia's Core | Sai's cost | — |
-| `sacCreature` | `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). | creature or other permanent to sacrifice | High Market | Trading Post (costSac), Carrion Feeder (sacCreature), Ghoulcaller Gisa (sacCreature), Reclamation Specialist (sacCreature), Ayara, First of Locthwain (sacCreature), Osgir, the Reconstructor (sacCreature), Pia Nalaar (sacCreature), Bosh, Iron Golem (sacCreature), Audacious Reshapers (sacCreature), Quintorius, Loremaster (playLinkedFree) | — |
-| `sacPermanent` | Cost: sacrifice a permanent you control that matches (a Treasure). | up-to choice (cards: costSac) | Scavenger Grounds | Professional Face-Breaker (costSac), Professional Face-Breaker (improvise), Trading Post (costSac) | — |
-| `sacrifice` | Sacrifice the source as a cost. | — | Bountiful Landscape; Buried Ruin; Command Beacon; Contaminated Landscape; Demolition Field (+11) | greatest-power sacrifice | 5 of 16 cards |
+| `sacCreature` | `permanent`: any matching permanent, not only a creature; `mv`: X is its mana value instead (Bosh, Iron Golem). | creature or other permanent to sacrifice | High Market; Lazotep Quarry | Trading Post (costSac), Carrion Feeder (sacCreature), Ghoulcaller Gisa (sacCreature), Reclamation Specialist (sacCreature), Ayara, First of Locthwain (sacCreature), Osgir, the Reconstructor (sacCreature), Pia Nalaar (sacCreature), Bosh, Iron Golem (sacCreature), Audacious Reshapers (sacCreature), Quintorius, Loremaster (playLinkedFree), Lazotep Quarry (poolAny) | — |
+| `sacPermanent` | Cost: sacrifice a permanent you control that matches (a Treasure). | up-to choice (cards: costSac) | Lazotep Quarry; Scavenger Grounds | Professional Face-Breaker (costSac), Professional Face-Breaker (improvise), Trading Post (costSac) | — |
+| `sacrifice` | Sacrifice the source as a cost. | — | Bountiful Landscape; Buried Ruin; Command Beacon; Contaminated Landscape; Demolition Field (+13) | greatest-power sacrifice | 5 of 18 cards |
+| `tapFilter` | Cost: tap this many untapped creatures that match (summoning sickness does not matter). | up-to choice (cards: costTap) | Grove of the Guardian | Cryptbreaker (costTap), Shimmer Dragon (costTap), Grove of the Guardian (costTap), Springleaf Drum (costTap) | — |
+| `xTargetMv` | The target's mana value is X (Lazotep Quarry). | the card; X is its mana value | Lazotep Quarry | Lazotep Quarry (xTargetMv) | — |
 
 ### Keywords (1)
 
@@ -119,7 +125,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 |---|---|---|---|---|---|
 | `hexproof` | Keyword ability; automatic. | — | Lotus Field | — | 1 of 1 cards |
 
-## 4. Every land (187)
+## 4. Every land (198)
 
 | Card | Mechanics | Picked for you | Phone test | Soaks |
 |---|---|---|---|---|
@@ -130,11 +136,13 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Barren Moor | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | Yes |
 | Battlefield Forge | — | — | — | — |
 | Baxter Building | `cond` (ability), `draw`, `poolAny` | — | — | — |
+| Blossoming Sands | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
 | Bojuka Bog | `entersTapped`, `exileGraveyard`, `etb` (trigger), `target` | — | — | — |
 | Bonders' Enclave | `cond` (ability), `draw` | — | — | — |
 | Boros Garrison | `entersTapped`, `returnOwn`, `etb` (trigger) | — | Boros Garrison (returnOwn) | — |
 | Bountiful Landscape | `cycling`, `draw`, `fromHand`, `ramp`, `sacrifice` | — | — | — |
 | Bountiful Promenade | `entersTappedUnless` | — | — | — |
+| Brokers Hideout | `hideout`, `etb` (trigger) | — | — | — |
 | Brushland | — | — | — | — |
 | Buried Ruin | `regrow`, `sacrifice`, `target` | — | — | — |
 | Canopy Vista | `entersTappedUnless`, `landTypes` | — | — | — |
@@ -173,17 +181,20 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Forest | `landTypes` | — | — | — |
 | Forge of Heroes | `commanderCounter`, `target` | — | — | — |
 | Forgotten Cave | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | Yes |
-| Fortified Village | `entersTappedUnless` | — | — | — |
+| Fortified Village | `entersTappedUnless` | — | — | Yes |
 | Foundry of the Consuls | `sacrifice`, `token` | — | — | — |
 | Frontier Bivouac | `entersTapped` | — | — | — |
 | Frostboil Snarl | `entersTappedUnless` | — | — | — |
 | Furycalm Snarl | `entersTappedUnless` | — | — | — |
 | Game Trail | `entersTappedUnless` | — | — | — |
+| Gavony Township | `countersAll` | — | — | — |
 | Geier Reach Sanitarium | `eachLoot` | — | Geier Reach Sanitarium (eachLoot) | — |
 | Geothermal Bog | `entersTapped`, `landTypes` | — | — | — |
 | Glacial Fortress | `entersTappedUnless` | — | — | — |
 | Glittering Massif | `cycling`, `draw`, `entersTapped`, `fromHand`, `landTypes` | — | — | Yes |
 | Graven Cairns | — | — | — | — |
+| Graypelt Refuge | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
+| Grove of the Guardian | `sacrifice`, `tapFilter`, `token` | — | Grove of the Guardian (costTap) | — |
 | Hall of Oracles | `cond` (ability), `counters`, `poolAny`, `target` | — | Hall of Oracles (target) | — |
 | Haven of the Spirit Dragon | `regrow`, `sacrifice`, `target` | — | — | — |
 | High Market | `gain`, `sacCreature` | — | — | — |
@@ -197,6 +208,8 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Kazandu Refuge | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
 | Kessig Wolf Run | `xCost` (ability), `pump`, `target` | — | Kessig Wolf Run (xCost) | — |
 | Kher Keep | `token` | — | Kher Keep (token) | — |
+| Krosan Verge | `entersTapped`, `ramp`, `sacrifice` | — | — | — |
+| Lazotep Quarry | `xCost` (ability), `poolAny`, `sacCreature`, `sacPermanent`, `target`, `xTargetMv`, `zombieCopy` | — | Lazotep Quarry (poolAny), Lazotep Quarry (xTargetMv) | — |
 | Lonely Sandbar | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | — |
 | Lorehold Campus | `entersTapped`, `scry` | — | — | — |
 | Lotus Field | `entersTapped`, `hexproof`, `sacOwn`, `etb` (trigger) | — | Lotus Field (costSac) | Yes |
@@ -216,6 +229,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Nesting Grounds | `addMovedCounter`, `removeCounterFrom`, `target` | — | — | — |
 | Nomad Outpost | `entersTapped` | — | — | — |
 | Overflowing Basin | — | — | — | — |
+| Overgrown Farmland | `entersTappedUnless` | — | — | — |
 | Path of Ancestry | `entersTapped` | — | — | — |
 | Perilous Landscape | `cycling`, `draw`, `fromHand`, `ramp`, `sacrifice` | — | — | Yes |
 | Phyrexia's Core | `gain`, `sacArtifacts` | — | — | — |
@@ -234,6 +248,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Reliquary Tower | `noMaxHand` | — | — | — |
 | Remote Isle | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | Yes |
 | Restless Anchorage | `animate`, `entersTapped`, `map`, `attacks` (trigger) | — | Restless Anchorage (animate) | — |
+| Restless Prairie | `animate`, `entersTapped`, `pumpAll`, `attacks` (trigger) | — | — | — |
 | Restless Spire | `animate`, `entersTapped`, `scry`, `attacks` (trigger) | — | Restless Spire (animate) | — |
 | Risa | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
 | Rockfall Vale | `entersTappedUnless` | — | — | — |
@@ -242,6 +257,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Rugged Highlands | `entersTapped`, `gain`, `etb` (trigger) | — | — | — |
 | Rugged Prairie | — | — | — | — |
 | Sacred Peaks | `entersTapped`, `landTypes` | — | — | — |
+| Sapseep Forest | `cond` (ability), `entersTapped`, `gain`, `landTypes` | — | — | — |
 | Scattered Groves | `cycling`, `draw`, `entersTapped`, `fromHand`, `landTypes` | — | — | — |
 | Scavenger Grounds | `exileAllGraveyards`, `sacPermanent` | — | — | — |
 | Scorched Geyser | `entersTappedUnless`, `landTypes` | — | — | — |
@@ -249,6 +265,7 @@ You get these choices, but no phone test taps through them. Choosing a target is
 | Seaside Citadel | `entersTapped` | — | — | — |
 | Secluded Courtyard | `chooseType` | — | — | — |
 | Secluded Steppe | `cycling`, `draw`, `entersTapped`, `fromHand` | — | — | — |
+| Selesnya Sanctuary | `entersTapped`, `returnOwn`, `etb` (trigger) | — | — | Yes |
 | Seraph Sanctuary | `gain`, `creatureEtb` (trigger), `etb` (trigger) | — | — | — |
 | Shadowblood Ridge | — | — | — | — |
 | Shattered Landscape | `cycling`, `draw`, `fromHand`, `ramp`, `sacrifice` | — | — | — |

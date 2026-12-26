@@ -678,6 +678,20 @@ describe('cards you play from another player', () => {
     expect(s.players[0]!.graveyard).toContain(v);
   });
 
+  it("800.4a: a player who loses while casting another player's card leaves it in its owner's exile", () => {
+    let s = blankGame();
+    const zap = give(s, 1, spell('Zap', 'instant', { generic: 0 }, { effects: [{ k: 'gain', n: 1 }] }), 'exile');
+    s.objects[zap]!.impulse = { until: 99, by: 0, free: true };
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === zap));
+    const end = give(s, 0, spell('End', 'instant', { generic: 0 }, { effects: [{ k: 'lose', n: 99, who: 'you' }] }));
+    // Seat 0 loses with Zap still on the stack.
+    s = act(s, find(s, (a) => a.type === 'Cast' && a.id === end));
+    s = run(s, (x) => x.players[0]!.eliminated);
+    expect(s.players[1]!.exile).toContain(zap);
+    expect(s.players[0]!.exile).not.toContain(zap);
+    expect(s.stack).toHaveLength(0);
+  });
+
   it('110.2a: a creature reanimated from another graveyard enters under your control', () => {
     let s = blankGame();
     const g = give(s, 1, guide(), 'graveyard');

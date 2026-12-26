@@ -35,6 +35,7 @@ export {
   isCreature,
   isArtifact,
   wardPayable,
+  landBonus, colorsNow,
   manaValue,
 } from './game';
 export { checkInvariants } from './invariants';
