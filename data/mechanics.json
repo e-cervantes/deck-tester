@@ -107,6 +107,10 @@
   {
    "id": "PrismariPerformance_C21",
    "name": "Prismari Performance"
+  },
+  {
+   "id": "QuantumQuandrix_C21",
+   "name": "Quantum Quandrix"
   }
  ],
  "mechanics": [
@@ -117,7 +121,8 @@
     "Incubation Druid"
    ],
    "decks": [
-    "Counter Blitz (FINAL FANTASY X)"
+    "Counter Blitz (FINAL FANTASY X)",
+    "Quantum Quandrix"
    ]
   },
   {
@@ -295,6 +300,16 @@
    ]
   },
   {
+   "name": "Channel",
+   "kind": "Ability word",
+   "cards": [
+    "Arashi, the Sky Asunder"
+   ],
+   "decks": [
+    "Quantum Quandrix"
+   ]
+  },
+  {
    "name": "Connive",
    "kind": "Keyword action",
    "cards": [
@@ -329,12 +344,14 @@
    "cards": [
     "Clever Concealment",
     "Hour of Reckoning",
-    "Lethal Scheme"
+    "Lethal Scheme",
+    "Nissa's Expedition"
    ],
    "decks": [
     "Doom Prevails",
     "Hatsune Miku",
     "Limit Break (FINAL FANTASY VII)",
+    "Quantum Quandrix",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "The Fantastic Four"
    ]
@@ -452,6 +469,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -474,6 +492,7 @@
     "Blood-Sport Champion",
     "Damocles Base, Sword of Kang",
     "Grave Titan",
+    "Hornet Queen",
     "Klaw, Master of Sound",
     "Kurn, Son of Mogh",
     "Liliana's Reaver",
@@ -487,6 +506,7 @@
     "Doom Prevails",
     "Klingon Fury",
     "Multiverse Reforged",
+    "Quantum Quandrix",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex",
@@ -499,10 +519,12 @@
    "kind": "Keyword ability",
    "cards": [
     "Electric Seaweed",
+    "Hornet Nest",
     "The Guardian of Forever"
    ],
    "decks": [
     "Landing Party",
+    "Quantum Quandrix",
     "Turtle Power!"
    ]
   },
@@ -532,7 +554,8 @@
     "Hatsune Miku",
     "Lorehold Legacies",
     "Prismari Artistry",
-    "Prismari Performance"
+    "Prismari Performance",
+    "Quantum Quandrix"
    ]
   },
   {
@@ -570,6 +593,7 @@
     "Fractal Harness",
     "Kinetic Ooze",
     "Level Up",
+    "Paradox Zone",
     "Primordial Hydra",
     "Raphael, the Muscle",
     "Tanazir Quandrix",
@@ -583,6 +607,7 @@
     "Draconic Destruction",
     "Federation Fleet",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "The Fantastic Four",
     "Tramplesaurus Rex",
     "Turtle Power!"
@@ -750,6 +775,7 @@
     "Lorehold Spirit",
     "Prismari Artistry",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -777,10 +803,12 @@
    "name": "Eternalize",
    "kind": "Keyword ability",
    "cards": [
+    "Champion of Wits",
     "Fanatic of Rhonas"
    ],
    "decks": [
-    "Hatsune Miku"
+    "Hatsune Miku",
+    "Quantum Quandrix"
    ]
   },
   {
@@ -832,6 +860,7 @@
    "decks": [
     "Draconic Destruction",
     "Hatsune Miku",
+    "Quantum Quandrix",
     "Tramplesaurus Rex"
    ]
   },
@@ -854,6 +883,7 @@
     "Draconic Destruction",
     "Landing Party",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Temur Roar",
     "Tramplesaurus Rex",
     "Turtle Power!",
@@ -900,6 +930,7 @@
    "kind": "Keyword ability",
    "cards": [
     "Brazen Borrower // Petty Theft",
+    "Crafty Cutpurse",
     "Dualcaster Mage",
     "Ezri Dax, Newly Joined",
     "Faerie Mastermind",
@@ -938,6 +969,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Tramplesaurus Rex",
@@ -1028,6 +1060,7 @@
     "Drumbellower",
     "Elenda's Hierophant",
     "Emeria Shepherd",
+    "Esix, Fractal Bloom",
     "Excava, the Risen Past",
     "Exemplar of Light",
     "Faerie Mastermind",
@@ -1060,6 +1093,7 @@
     "Herald of Eternal Dawn",
     "Herald of War",
     "Hoard-Smelter Dragon",
+    "Hornet Queen",
     "Hraesvelgr of the First Brood",
     "Hydroid Krasis",
     "Hypnotic Sprite // Mesmeric Glare",
@@ -1162,6 +1196,7 @@
     "Thundermaw Hellkite",
     "Tri-Sentinel, Act of Vengeance",
     "Triplicate Titan",
+    "Trygon Predator",
     "Tyrant's Familiar",
     "Ultron, Unlimited",
     "Ureni of the Unwritten",
@@ -1194,6 +1229,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -1272,6 +1308,17 @@
     "Temur Roar",
     "The Fantastic Four",
     "Turtle Power!"
+   ]
+  },
+  {
+   "name": "Graft",
+   "kind": "Keyword ability",
+   "cards": [
+    "Llanowar Reborn",
+    "Plaxcaster Frogling"
+   ],
+   "decks": [
+    "Quantum Quandrix"
    ]
   },
   {
@@ -1367,6 +1414,7 @@
    "decks": [
     "Counter Blitz (FINAL FANTASY X)",
     "Landing Party",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Temur Roar",
     "Tramplesaurus Rex"
@@ -1499,6 +1547,7 @@
     "Draconic Destruction",
     "Klingon Fury",
     "Prismari Artistry",
+    "Quantum Quandrix",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
     "Wretched Ranks"
@@ -1540,6 +1589,7 @@
     "Nesting Dragon",
     "Nissa, Leyline Tamer",
     "Omnath, Locus of the Void",
+    "Rampaging Baloths",
     "Scute Swarm",
     "Shuttlecraft Galileo",
     "Starship Enterprise",
@@ -1553,7 +1603,18 @@
     "Draconic Destruction",
     "Landing Party",
     "Multiverse Reforged",
+    "Quantum Quandrix",
     "Temur Roar"
+   ]
+  },
+  {
+   "name": "Level Up",
+   "kind": "Keyword ability",
+   "cards": [
+    "Kazandu Tuskcaller"
+   ],
+   "decks": [
+    "Quantum Quandrix"
    ]
   },
   {
@@ -1635,6 +1696,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Scions & Spellcraft (FINAL FANTASY XIV)"
    ]
   },
@@ -1772,11 +1834,13 @@
    "kind": "Keyword action",
    "cards": [
     "Fleecemane Lion",
+    "Hydra Broodmaster",
     "Maester Seymour",
     "Stormbreath Dragon"
    ],
    "decks": [
     "Counter Blitz (FINAL FANTASY X)",
+    "Quantum Quandrix",
     "Temur Roar",
     "Wakanda Forever"
    ]
@@ -2086,11 +2150,13 @@
    "kind": "Keyword ability",
    "cards": [
     "Call the Skybreaker",
+    "Spitting Image",
     "Throes of Chaos"
    ],
    "decks": [
     "Prismari Artistry",
-    "Prismari Performance"
+    "Prismari Performance",
+    "Quantum Quandrix"
    ]
   },
   {
@@ -2146,6 +2212,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -2194,6 +2261,16 @@
    ],
    "decks": [
     "Quandrix Unlimited"
+   ]
+  },
+  {
+   "name": "Split second",
+   "kind": "Keyword ability",
+   "cards": [
+    "Krosan Grip"
+   ],
+   "decks": [
+    "Quantum Quandrix"
    ]
   },
   {
@@ -2385,6 +2462,7 @@
     "Power Pack",
     "Primo, the Unbounded",
     "Professor Hulk",
+    "Rampaging Baloths",
     "Red XIII, Proud Warrior",
     "Renegade Bull",
     "Rocksteady, Mutant Marauder",
@@ -2426,6 +2504,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Temur Roar",
@@ -2565,6 +2644,7 @@
    "name": "Ward",
    "kind": "Keyword ability",
    "cards": [
+    "Adrix and Nev, Twincasters",
     "Bronze Guardian",
     "Hraesvelgr of the First Brood",
     "Hulking Raptor",
@@ -2581,6 +2661,7 @@
     "Limit Break (FINAL FANTASY VII)",
     "Lorehold Legacies",
     "Prismari Performance",
+    "Quantum Quandrix",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Tramplesaurus Rex",
     "Wretched Ranks"
@@ -2948,6 +3029,7 @@
     "Big Apple, 3 a.m.",
     "Big Mother Mouser",
     "Biogenic Ooze",
+    "Biomathematician",
     "Bishop of Wings",
     "Bitterthorn, Nissa's Animus",
     "Black Market Connections",
@@ -2974,6 +3056,7 @@
     "Dancer's Chakrams",
     "Deekah, Fractal Theorist",
     "Deliver from Chaos",
+    "Desolation Twin",
     "Determined Iteration",
     "Digsite Engineer",
     "Diregraf Colossus",
@@ -2996,7 +3079,9 @@
     "Fractal Harness",
     "Furygale Flocking",
     "G'raha Tia, Scion Reborn",
+    "Garruk, Primal Hunter",
     "Generous Gift",
+    "Geometric Nexus",
     "Ghalta and Mavren",
     "Ghoulcaller Gisa",
     "Glory to the Empire!",
@@ -3009,12 +3094,16 @@
     "Headless Rider",
     "Heidegger, Shinra Executive",
     "Hermes, Overseer of Elpis",
+    "Hornet Nest",
+    "Hornet Queen",
+    "Hydra Broodmaster",
     "Idol of Oblivion",
     "Inspired Skypainter // Maestro's Gift",
     "Invisible Woman",
     "Join the Collective",
     "Josu Vess, Lich Knight",
     "Kalitas, Traitor of Ghet",
+    "Kazandu Tuskcaller",
     "Kher Keep",
     "Kimoyo Beads",
     "Koloth, Tribble Hunter",
@@ -3047,6 +3136,7 @@
     "Open the Graves",
     "Overlord of the Mistmoors",
     "Oversimplify",
+    "Paradox Zone",
     "Perplexing Test",
     "Pest Infestation",
     "Phyrexian Processor",
@@ -3057,10 +3147,12 @@
     "Quintorius, Field Historian",
     "Quintorius, History Chaser",
     "Quintorius, Loremaster",
+    "Rampaging Baloths",
     "Rapid Hybridization",
     "Rat King, Pale Piper",
     "Red Ghost, Intangible Genius",
     "Redoubled Stormsinger",
+    "Reef Worm",
     "Resculpt",
     "Resplendent Angel",
     "Rhys the Redeemed",
@@ -3074,6 +3166,7 @@
     "Sai, Master Thopterist",
     "Scute Swarm",
     "Secure the Wastes",
+    "Sequence Engine",
     "Shark Typhoon",
     "Shuttlecraft Galileo",
     "Sins of the Father",
@@ -3081,6 +3174,7 @@
     "Skyclave Apparition",
     "Skyline Despot",
     "Song of the Worldsoul",
+    "Spawning Kraken",
     "Speaker of the Heavens",
     "Staff of the Storyteller",
     "Storm Herd",
@@ -3092,6 +3186,7 @@
     "Syphon Flesh",
     "Talrand, Sky Summoner",
     "Tangleweave Armor",
+    "Terastodon",
     "The Elder Dragon War",
     "The Fantasticar",
     "Thopter Engineer",
@@ -3135,6 +3230,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3151,6 +3247,7 @@
    "cards": [
     "Abomination, World Ravager",
     "Academy Ruins",
+    "Adrix and Nev, Twincasters",
     "Aerith, Last Ancient",
     "Akroma, Angel of Fury",
     "Alexander, Ship's Fool",
@@ -3165,6 +3262,7 @@
     "Ant-Man, Elusive Avenger",
     "Ao, the Dawn Sky",
     "April O'Neil, Live on the Scene",
+    "Arashi, the Sky Asunder",
     "Arasta of the Endless Web",
     "Ardbert, Warrior of Darkness",
     "Atarka, World Render",
@@ -3238,6 +3336,7 @@
     "Emet-Selch of the Third Seat",
     "Ensign Harry Kim, Operations",
     "Eshki, Temur's Roar",
+    "Esix, Fractal Bloom",
     "Estinien Varlineau",
     "Etali, Primal Storm",
     "Everett K. Ross, Hapless Attaché",
@@ -3256,6 +3355,7 @@
     "Gadrak, the Crown-Scourge",
     "Galactus, Devourer of Worlds",
     "Galazeth Prismari",
+    "Garruk, Primal Hunter",
     "Gatta and Luzzu",
     "Gau, Feral Youth",
     "Geier Reach Sanitarium",
@@ -3312,6 +3412,7 @@
     "Kang Prime",
     "Kang, Suspicious Captain",
     "Kang, Temporal Tyrant",
+    "Kaseto, Orochi Archmage",
     "Kefka, Dancing Mad",
     "Keiga, the Tide Star",
     "Kes, Evolving Telepath",
@@ -3426,6 +3527,7 @@
     "Rom and Leeta, Unlikely Pair",
     "Rootha, Mastering the Moment",
     "Rootha, Mercurial Artist",
+    "Ruxa, Patient Professor",
     "S.S. Botany Bay",
     "Sabin, Master Monk",
     "Sai, Master Thopterist",
@@ -3563,6 +3665,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3600,6 +3703,7 @@
     "Beverly Crusher, Ship's Doctor",
     "Big Mother Mouser",
     "Biogenic Ooze",
+    "Biomathematician",
     "Black Widow, Agile Avenger",
     "Blitzball Stadium",
     "Bred for the Hunt",
@@ -3651,6 +3755,7 @@
     "Gavony Township",
     "General Leo Cristophe",
     "Generous Patron",
+    "Geometric Nexus",
     "Giada, Font of Hope",
     "Gift of Perfection",
     "Glorious Purpose",
@@ -3669,6 +3774,7 @@
     "Heroes in a Half Shell",
     "Heroic Return",
     "High Score",
+    "Hydra Broodmaster",
     "Hydroid Krasis",
     "Incubation Druid",
     "Inferno Project",
@@ -3700,12 +3806,14 @@
     "Lieutenant Hikaru Sulu",
     "Lifeblood Hydra",
     "Lita, Little Orphan Amphibian",
+    "Llanowar Reborn",
     "Lockjaw, Slobbering Teleporter",
     "Love on the Battlefield",
     "Loyal Guardian",
     "Maester Seymour",
     "Managorger Hydra",
     "Martok, Hero of the Empire",
+    "Master Biomancer",
     "McCoy, Not a Bricklayer",
     "Medusa, Inhuman Queen",
     "Metallic Mimic",
@@ -3715,6 +3823,7 @@
     "Nakia, Wakandan Operative",
     "Nev, the Practical Dean",
     "Nova Flame",
+    "Novijen, Heart of Progress",
     "Nykthos Paragon",
     "Okoye, Mighty and Adored",
     "Opal Palace",
@@ -3722,8 +3831,11 @@
     "Oversimplify",
     "Ozolith, the Shattered Spire",
     "Panther Habit",
+    "Paradox Zone",
     "Path of Discovery",
     "Planet Killer",
+    "Plaxcaster Frogling",
+    "Primal Empathy",
     "Primo, the Unbounded",
     "Primordial Hydra",
     "Prowler, Clawed Thief",
@@ -3740,6 +3852,7 @@
     "Scavenging Ooze",
     "Scholar of New Horizons",
     "Scourge of the Throne",
+    "Sequence Engine",
     "Shalai, Voice of Plenty",
     "Shang-Chi and the Ten Rings",
     "She-Hulk, Wallbreaker",
@@ -3821,6 +3934,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3964,6 +4078,7 @@
     "Lorehold Spirit",
     "Multiverse Reforged",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -3986,6 +4101,7 @@
     "Bramble Sovereign",
     "Brudiclad, Telchor Engineer",
     "Chameleon, Master of Disguise",
+    "Champion of Wits",
     "Cmdr. Troi, Outgoing Empath",
     "Colossal Clone Master",
     "Conclave Evangelist",
@@ -3998,6 +4114,7 @@
     "Determined Iteration",
     "Dualcaster Mage",
     "Endless Foot Assault",
+    "Esix, Fractal Bloom",
     "Espers to Magicite",
     "Excavation Technique",
     "Ezri Dax, Newly Joined",
@@ -4064,6 +4181,7 @@
     "Soul of Eternity",
     "Spark Double",
     "Spirit of Resilience",
+    "Spitting Image",
     "Starfleet Communicator",
     "Storm-Kiln Artist",
     "Striding Shotcaller // Run the Play",
@@ -4074,6 +4192,7 @@
     "Surge to Victory",
     "Swarm Intelligence",
     "Tempestra, Dame of Games",
+    "Theoretical Duplication",
     "Thunderclap Drake",
     "Trostani, Selesnya's Voice",
     "Twinflame",
@@ -4099,6 +4218,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4111,6 +4231,7 @@
   },
   "Board wipes": {
    "cards": [
+    "Arashi, the Sky Asunder",
     "Archangel of Thune",
     "Austere Command",
     "Avenge",
@@ -4163,6 +4284,8 @@
     "Merciful Mandate",
     "Methods of the Mighty",
     "Nevinyrral's Disk",
+    "Nissa's Expedition",
+    "Novijen, Heart of Progress",
     "Nykthos Paragon",
     "Ob Nixilis, the Ascended",
     "Oversimplify",
@@ -4173,6 +4296,7 @@
     "Rishkar, Peema Renegade",
     "Rout",
     "Ruinous Ultimatum",
+    "Ruxa, Patient Professor",
     "S.S. Botany Bay",
     "Scavenger Grounds",
     "Scourglass",
@@ -4225,6 +4349,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4273,6 +4398,7 @@
     "Big Score",
     "Bitter Reunion",
     "Blighted Cataract",
+    "Blighted Woodland",
     "Boros Locket",
     "Bosh, Iron Golem",
     "Bountiful Landscape",
@@ -4446,6 +4572,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4467,6 +4594,7 @@
     "Door of Destinies",
     "Elementalist's Palette",
     "Everflowing Chalice",
+    "Geometric Nexus",
     "I.K.S. Negh'Var, Imperial Flagship",
     "Jean-Luc Picard, Luminary",
     "Jefferies Tube",
@@ -4497,6 +4625,7 @@
     "Landing Party",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "We Are the Borg"
    ]
   },
@@ -4604,6 +4733,7 @@
     "Multiverse Reforged",
     "Prismari Artistry",
     "Prismari Performance",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4634,6 +4764,7 @@
    "cards": [
     "Abomination, World Ravager",
     "Angel of the Ruins",
+    "Arashi, the Sky Asunder",
     "Archon of Cruelty",
     "Ash Barrens",
     "Banon, the Returners' Leader",
@@ -4647,6 +4778,7 @@
     "Canyon Slough",
     "Celes, Rune Knight",
     "Chameleon, Master of Disguise",
+    "Champion of Wits",
     "Coastal Peak",
     "Cold-Blooded Crew",
     "Conspiracy Theorist",
@@ -4715,6 +4847,7 @@
     "Shattered Landscape",
     "Sheltered Thicket",
     "Snort",
+    "Spitting Image",
     "Summon: Kujata",
     "Sweltering Suns",
     "Syphon Mind",
@@ -4755,6 +4888,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -4870,10 +5004,12 @@
    "cards": [
     "Angel of Indemnity",
     "Bramble Sovereign",
+    "Champion of Wits",
     "Conclave Evangelist",
     "Council of Reeds",
     "Determined Iteration",
     "Endless Foot Assault",
+    "Esix, Fractal Bloom",
     "Espers to Magicite",
     "Fanatic of Rhonas",
     "Feldon of the Third Path",
@@ -4906,10 +5042,12 @@
     "Shredder, Shadow Master",
     "Song of the Worldsoul",
     "Soul of Eternity",
+    "Spitting Image",
     "Sublime Epiphany",
     "Summon: Good King Mog XII",
     "Sundering Growth",
     "Tempestra, Dame of Games",
+    "Theoretical Duplication",
     "Trostani, Selesnya's Voice",
     "Twinflame",
     "Venser, Fervent Forger",
@@ -4926,6 +5064,7 @@
     "Multiverse Reforged",
     "Prismari Artistry",
     "Prismari Performance",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -5095,6 +5234,7 @@
     "Fiery Encore",
     "Forge of Heroes",
     "Garruk's Uprising",
+    "Garruk, Primal Hunter",
     "Ghalta, Primal Hunger",
     "Goldlust Triad",
     "Grateful Apparition",
@@ -5140,6 +5280,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -5241,6 +5382,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -5346,6 +5488,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -5364,6 +5507,7 @@
     "Archaeomancer's Map",
     "Ash Barrens",
     "Bitterthorn, Nissa's Animus",
+    "Blighted Woodland",
     "Bountiful Landscape",
     "Brokers Hideout",
     "Burnished Hart",
@@ -5387,8 +5531,10 @@
     "Mycosynth Wellspring",
     "Myriad Landscape",
     "Nature's Lore",
+    "Nissa's Expedition",
     "Perilous Landscape",
     "Pilgrim's Eye",
+    "Quandrix Cultivator",
     "Rampant Growth",
     "Rampant Rejuvenator",
     "Reconnaissance Partition",
@@ -5423,6 +5569,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
     "Temur Roar",
@@ -5692,6 +5839,7 @@
     "Lorehold Spirit",
     "Prismari Artistry",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Reign of Dragons",
     "Revival Trance (FINAL FANTASY VI)",
     "Scions & Spellcraft (FINAL FANTASY XIV)",
@@ -5856,10 +6004,12 @@
   },
   "X costs": {
    "cards": [
+    "Arashi, the Sky Asunder",
     "Brass Infiniscope",
     "Elementalist's Palette",
     "Flameblast Dragon",
     "Ghalta, Primal Hunger",
+    "Hydra Broodmaster",
     "Kessig Wolf Run",
     "Lattice Library",
     "Lazotep Quarry",
@@ -5867,6 +6017,7 @@
     "Nev, the Practical Dean",
     "Osgir, the Reconstructor",
     "Owlin Spiralmancer",
+    "Sequence Engine",
     "Shark Typhoon",
     "Steel Hellkite",
     "Troyan, Gutsy Explorer",
@@ -5884,6 +6035,7 @@
     "Prismari Artistry",
     "Prismari Performance",
     "Quandrix Unlimited",
+    "Quantum Quandrix",
     "Temur Roar",
     "Tramplesaurus Rex",
     "Wakanda Forever"

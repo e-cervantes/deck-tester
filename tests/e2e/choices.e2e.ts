@@ -342,6 +342,11 @@ async function answer(page: any, session: Session, c: ActionCase): Promise<Recor
           expect(await sheet.getByTestId('confirm-target').count()).toBe(0);
           await sheet.getByTestId('sac-option').filter({ hasText: (c.tap ?? '').replace(/^sacrifice /, '') }).first().tap({ timeout: 5000 });
         }
+        // An ability with X and a target: X comes first.
+        if (c.want.x !== undefined && (await sheet.getByTestId('x-option').count())) {
+          expect(await sheet.getByTestId('confirm-target').count()).toBe(0);
+          await sheet.getByTestId('x-option').filter({ hasText: `X = ${c.want.x}` }).first().tap({ timeout: 5000 });
+        }
         // An ability with several targets: tick one, then confirm.
         await sheet.getByTestId('target-option').last().tap({ timeout: 5000 });
         await sheet.getByTestId('confirm-target').tap({ timeout: 5000 });

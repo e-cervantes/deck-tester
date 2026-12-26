@@ -18,6 +18,8 @@ export const AUTO: AutoPick[] = [
 
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
+  { card: "Crafty Cutpurse", gap: "When several players each have one this turn, they apply in turn order; the player who would create the tokens doesn't choose which goes first (616.1)." },
+  { card: "Esix, Fractal Bloom", gap: "Applies after Divine Visitation and before Adrix and Nev, the order that is best for you; you don't choose it (616.1)." },
   { card: "Kinetic Ooze", gap: "With X of 10 or more, you choose the creatures whose counters double when the ability resolves, not as targets when it triggers (603.3d)." },
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
 ];
@@ -72,6 +74,9 @@ export const FIELD_CHOICE: Record<string, string> = {
   entersPayLife: "up-to choice (payX: payLife), as it enters",
   etaliExile: "up-to choice (cards: castAmong)",
   entersExile: "up-to choice (cards: loreExile), as it enters",
+  tokensAsCopies: "up-to choice (cards: esix), as the tokens are created",
+  throughDamage: "up-to choice (may: throughDamage), for each of your blocked creatures with no abilities",
+  levelUp: "when to pay for the next level counter",
   removeChargeX: "how many counters to remove, on the ability",
   xTargets: "each target, right after casting, or no more",
   xTargetMv: "the card; X is its mana value",

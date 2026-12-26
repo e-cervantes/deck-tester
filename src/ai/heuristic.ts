@@ -188,6 +188,10 @@ function respond(s: GameState, actions: Action[], me: number, level: BotLevel): 
   const spell = obj(s, top.objectId as number);
   const big = mv(spell.def) >= 3 || spell.isCommander || kindOf(spell.def) === 'wrath' || kindOf(spell.def) === 'removal';
   if (!big) return pass;
+  if (spell.def.type === 'creature' && creatureValue(s, spell) >= 7) {
+    const twin = actions.find((x) => x.type === 'Cast' && x.gy === undefined && obj(s, x.id).def.spell?.effects.some((e) => e.k === 'duplication'));
+    if (twin && s.players[me]!.duplications?.turn !== s.turn) return twin;
+  }
   const counter = actions.find(
     (a) => a.type === 'Cast' && a.target?.t === 'item' && a.target.id === top.id && (kindOf(faceOf(s, a)) === 'counter' || modalCounter(s, a)),
   );
@@ -572,6 +576,13 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     const n = mv(target.def);
     return 3 + n * 0.4 + foes.flatMap((q) => creaturesOf(s, q.id)).filter((c) => toughness(s, c) <= n).reduce((v, c) => v + creatureValue(s, c), 0) * 0.3;
   }
+  // Quantum Quandrix.
+  // Theoretical Duplication: cast in answer to a creature spell (respond).
+  if (has('duplication')) return -1;
+  if (eff[0]?.k === 'draw' && eff[0].xFrom?.of === 'differentPowers') {
+    const n = new Set(creaturesOf(s, me).map((c) => creatureStats(s, c)[0])).size;
+    return n >= 2 ? 5 + n : -1;
+  }
   if (eff.length === 1 && eff[0]!.k === 'addPool') {
     // Seething Song: only for a spell it makes castable this turn.
     const now = manaReady(s, p);
@@ -629,6 +640,7 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (eff.length === 1 && eff[0]!.k === 'putHandUpTo' && eff[0]!.filter?.type === 'land') return p.hand.some((id) => obj(s, id).def.type === 'land') ? 8 : -1;
   if (eff.some((e) => e.k === 'drawLands')) return lands >= 6 ? 3.5 : 1;
   if (eff.some((e) => e.k === 'flashTurn')) return -1;
+  if (eff.some((e) => e.k === 'countersEach' && e.filter.creatureNow)) return creaturesOf(s, me).filter((c) => c.enteredTurn === s.turn).length > s.players.flatMap((q) => (q.id === me || q.eliminated ? [] : creaturesOf(s, q.id))).filter((c) => c.enteredTurn === s.turn).length ? 3 : -1;
   if (eff.some((e) => e.k === 'countersEach' && e.all)) return creaturesOf(s, me).some((c) => (c.def.colors ?? ((c.def.cost.G ?? 0) > 0 ? ['G'] : [])).includes('G') && c.enteredTurn === s.turn) ? 3 : -1;
   if (o.def.type === 'creature' && ab.mana && !ab.tap && eff.length === 1 && eff[0]!.k === 'pump' && eff[0]!.keywords?.includes('unblockable'))
     return own && s.step === 'main1' && !own.tapped && !own.summoningSick && !hasKeyword(own, 'unblockable') && creatureStats(s, own)[0] >= 4 ? 2 + creatureStats(s, own)[0] * 0.2 : -1;
@@ -659,6 +671,19 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (ab.crew !== undefined) return creatureStats(s, o)[0] >= 3 && !o.crewed ? 5 : -1;
   if (ab.cycling) return scoreCycling(s, o, ab, p, lands);
   if (ab.levelTo !== undefined) return 4.5;
+  // Quantum Quandrix: levels, the Broodmaster's X, all the Nexus's counters, big Fractals, flyers shot down, Snakes and new creatures.
+  if (ab.levelUp) return (o.charge ?? 0) < 2 || lands >= 5 ? ((o.charge ?? 0) < 6 ? 3 : -1) : -1;
+  if (ab.xTimes && eff.some((e) => e.k === 'monstrosity')) return !o.monstrous && (a.x ?? 0) >= 2 ? 4 + (a.x ?? 0) : -1;
+  if (ab.removeChargeAll) return (o.charge ?? 0) >= 4 ? 3 + (o.charge ?? 0) * 0.3 : -1;
+  if (ab.xTargetMv && eff.some((e) => e.k === 'fractal')) return (a.x ?? 0) >= 2 ? 3 + (a.x ?? 0) * 0.4 : -1;
+  if (ab.fromHand && eff[0]?.k === 'sweep') {
+    const hit = s.players.flatMap((q) => (q.eliminated ? [] : creaturesOf(s, q.id))).filter((c) => hasKeyword(c, 'flying') && toughness(s, c) <= (a.x ?? 0));
+    const worth = hit.reduce((n, c) => n + (c.owner === me ? -1.3 : 1) * creatureValue(s, c), 0);
+    return worth >= 9 ? 3 + worth * 0.3 - (a.x ?? 0) * 0.05 : -1;
+  }
+  if (eff.some((e) => e.k === 'slither')) return own && s.step === 'main1' && !own.tapped && !own.summoningSick && !hasKeyword(own, 'unblockable') && creatureStats(s, own)[0] >= 3 ? 2 + creatureStats(s, own)[0] * 0.2 : -1;
+  if (eff.length === 1 && eff[0]!.k === 'pump' && eff[0]!.keywords?.includes('shroud')) return -1;
+  if (o.def.type === 'creature' && ab.tap && !ab.mana && eff.length === 1 && eff[0]!.k === 'token') return 6;
   // Prismari Performance: the Defector's gift, a goaded creature, the Summonings' cards and the Network's counters.
   if (eff.some((e) => e.k === 'giveSelf')) return p.library.length > 5 ? 4 : -1;
   if (eff.some((e) => e.k === 'goadSlip')) return a.target?.t === 'object' ? 2 + creatureValue(s, obj(s, a.target.id)) * 0.2 : -1;

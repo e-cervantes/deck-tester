@@ -101,7 +101,6 @@ export function objectStatus(s: GameState, o: GameObject, attached: GameObject[]
   if (o.stun) flags.push(`${o.stun} stun counter${o.stun > 1 ? 's' : ''}`);
   if (o.shield) flags.push(`${o.shield} shield counter${o.shield > 1 ? 's' : ''} (prevents the next damage or destroy)`);
   for (const k of o.counterKeywords ?? []) flags.push(`${k} counter`);
-  if (o.monstrous) flags.push('Monstrous');
   if (o.returnTurn !== undefined) flags.push('Returns to hand if it dies this turn');
   if (o.dmgToCounters !== undefined) flags.push('Damage to it becomes +1/+1 counters this turn');
   if (o.vowFor !== undefined) flags.push(o.vowFor === 0 ? "Vow counter (can't attack you)" : `Vow counter (can't attack seat ${o.vowFor + 1})`);

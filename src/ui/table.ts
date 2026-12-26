@@ -139,6 +139,8 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   epiphany: 'Choose the cards to discard. You create a 1/1 flying Spirit for each card type among them.',
   spoutsTop: 'Choose the attacking creatures you put on top of your library, in order: the first ends on top. The others go to the bottom.',
   invocation: 'You may cast one of these revealed cards without paying its mana cost. The rest go to the bottom of your library in a random order.',
+  esix: 'You may choose a creature. The tokens you are creating are copies of it instead. Choose none to create them as they are.',
+  empathy: 'Choose the creature that gets the +1/+1 counter.',
   loreExile: 'Choose the instant or sorcery card to exile from your graveyard. Its mana value is this creature\'s power and toughness.',
   devilsPick: 'Choose an instant or sorcery card from your graveyard to exile. The player who controls the ability may cast a copy of it.',
   radiantOrder: 'A copy is made for each of these. The copies resolve in the order you choose; the ones you leave out come after.',
@@ -148,6 +150,9 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
 /** "You may" effects whose own words need more than the ability text. */
 const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   counterForCard: ['Remove a +1/+1 counter from this to draw a card?', 'Remove it and draw'],
+  graft: ['Move a +1/+1 counter from this onto the creature that entered?', 'Move the counter'],
+  terastodon: ['Destroy the permanents you chose? The controller of each one creates a 3/3 Elephant for it.', 'Destroy them'],
+  witsDraw: ['Draw cards equal to its power? If you do, you discard two cards.', 'Draw, then discard'],
   tanazir: ["Until end of turn, your other creatures' base power and toughness become equal to this creature's power and toughness?", 'Change them'],
   titanDraw: ['Draw a card for each creature you control that shares a creature type with this one? If you do, you discard a card.', 'Draw'],
   exileDiscarded: ['Exile the card you discarded with this permanent?', 'Exile it'],
@@ -217,6 +222,7 @@ export function mayPrompt(ask: Pick<PendingUpTo, 'goal' | 'n' | 'damage'> & Part
     case 'gearhulk': return { text: 'Let the caster draw three cards? If not, they mill three cards and you take damage equal to the total mana value of those cards.', yes: 'Let them draw', no: 'Take the damage' };
     case 'graha': return { text: `Pay ${ask.n} life to create a 1/1 Hero token with ${ask.n} +1/+1 counters?`, yes: `Pay ${ask.n} life`, no: "Don't pay" };
     case 'revealLand': return { text: 'Reveal a card from your hand so this land enters untapped?', yes: 'Reveal', no: 'Enter tapped' };
+    case 'throughDamage': return { text: "This creature is blocked. Assign its combat damage as though it weren't blocked? Otherwise it deals its damage to its blockers.", yes: 'Hit what it attacks', no: 'Hit the blockers' };
     case 'echo': return { text: 'Pay the echo cost? If you don\'t, you sacrifice it.', yes: 'Pay echo', no: 'Sacrifice it' };
     case 'newTargets': return { text: 'Choose new targets for the copy? Otherwise it keeps the same ones.', yes: 'New targets', no: 'Keep the targets' };
     case 'calamity': return { text: `Exile the top card of your library? The exiled cards have a total mana value of ${ask.n}. At 13 or less you may cast any of them for free; above 13, none.`, yes: 'Exile another', no: ask.n > 13 || !ask.n ? 'Stop' : 'Stop and cast' };

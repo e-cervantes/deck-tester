@@ -51,7 +51,15 @@ const effectText = (e: Effect): string => {
     case 'countersAllX': return `put X +1/+1 counters on each creature you control${e.named ? ` named ${e.named}` : ''}`;
     case 'distribute': return 'distribute up to X +1/+1 counters among other target creatures, where X is the life you gained this turn';
     case 'junk': return 'create a Junk token';
-    case 'copySubject': return "that creature's controller creates a token that's a copy of it";
+    case 'copySubject': return e.mine ? "create a token that's a copy of that creature" : "that creature's controller creates a token that's a copy of it";
+    case 'cutpurse': return "tokens created under an opponent's control this turn are created under yours instead";
+    case 'duplication': return "whenever a nontoken creature an opponent controls enters this turn, create a token that's a copy of it";
+    case 'witsDraw': return 'draw cards equal to its power, then discard two cards';
+    case 'coilingOracle': return 'reveal the top card of your library: a land goes onto the battlefield, anything else into your hand';
+    case 'slither': return `target creature can't be blocked this turn; a ${e.subtype} also gets +${e.n}/+${e.n}`;
+    case 'graft': return 'move a +1/+1 counter from this onto the creature that entered';
+    case 'primalEmpathy': return 'draw a card if you control a creature with the greatest power, otherwise put a +1/+1 counter on a creature you control';
+    case 'terastodon': return 'destroy the chosen permanents; the controller of each one creates a 3/3 Elephant for it';
     case 'copyEachToken': return 'create a token copy of each creature token you control';
     case 'zombieCopy': return e.of === 'self' ? "create a token that's a copy of this, except it's a 4/4 black Zombie with no mana cost" : "exile it and create a token that's a copy of it, except it's a 4/4 black Zombie";
     case 'ghalta': return e.mode ? 'create a 1/1 lifelink Vampire for each other attacking creature' : 'create a tapped and attacking X/X Dinosaur with trample, where X is the greatest power among other attackers';
@@ -247,7 +255,7 @@ const effectText = (e: Effect): string => {
     case 'exertSelf': return 'exert it (it won\'t untap next untap step)';
     case 'selfKeyword': return `it gains ${e.keyword === 'doubleStrike' ? 'double strike' : e.keyword} until end of turn`;
     case 'divide': return `${e.n} damage divided as you choose among up to ${e.max} target${e.max > 1 ? 's' : ''}`;
-    case 'monstrosity': return `monstrosity ${e.n}`;
+    case 'monstrosity': return `monstrosity ${e.byX ? 'X' : e.n}`;
     case 'damageByHand': return 'damage to each opponent equal to the cards in their hand';
     case 'lookPut': return `look at the top ${e.n} cards: you may put a matching card onto the battlefield, the rest on the bottom in a random order`;
     case 'copyToken': return `a token copy of it${e.mods.pt ? `, a ${e.mods.pt[0]}/${e.mods.pt[1]}` : ''}${e.mods.addTypes?.length ? ` ${e.mods.addTypes.join(' ')}` : ''}${e.mods.creature ? ' creature' : ''}${e.mods.addKeywords?.length ? ` with ${e.mods.addKeywords.join(', ')}` : ''}`;
@@ -424,7 +432,7 @@ const effectText = (e: Effect): string => {
     case 'expressive': return 'top three: one to your hand, one exiled and playable this turn, one to the bottom';
     case 'destroyBestEnchantment': return "destroy an opponent's best enchantment";
     case 'station': return 'tap another creature: charge counters equal to its power';
-    case 'charge': return `put ${e.n} ${e.self ? '' : 'charge '}counter${e.n === 1 ? '' : 's'} ${e.self ? 'on this' : e.best ? 'on your best Spacecraft or artifact' : 'on target artifact'}`;
+    case 'charge': return e.double ? 'double the number of counters on this' : e.byX ? 'put X counters on this' : `put ${e.n} ${e.self ? '' : 'charge '}counter${e.n === 1 ? '' : 's'} ${e.self ? 'on this' : e.best ? 'on your best Spacecraft or artifact' : 'on target artifact'}`;
     case 'assimilate': return 'assimilate it (yours, a Borg artifact creature with a +1/+1 counter)';
     case 'food': return e.n === 1 ? 'create a Food token' : `create ${e.n} Food tokens`;
     case 'parley': return 'each player reveals the top card and draws; a +1/+1 counter here for each nonland card';
@@ -707,6 +715,11 @@ export const abilityText = (a: Ability) => a.effects.map(EFFECT_TEXT).filter(Boo
 function tmntSummary(def: CardDef): string[] {
   const out: string[] = [];
   if (def.mutagenWithTokens) out.push('Tokens you create come with a Mutagen');
+  if (def.tokenDouble) out.push('Twice as many tokens under your control');
+  if (def.tokensAsCopies) out.push('The first tokens you create on each of your turns may be copies of a creature');
+  if (def.splitSecond) out.push('Split second');
+  if (def.throughDamage) out.push("Your creatures with no abilities may deal combat damage as though they weren't blocked");
+  if (def.enterBonus?.power) out.push(`Other creatures enter with +1/+1 counters equal to this creature's power${def.enterBonus.addType ? ` and as ${def.enterBonus.addType}s` : ''}`);
   if (def.counterDamageDouble) out.push('Your creatures with counters deal double damage');
   if (def.counterDouble) out.push('Twice as many +1/+1 counters on your creatures');
   if (def.vigor) out.push('Damage to your other creatures becomes +1/+1 counters');
@@ -735,6 +748,7 @@ export function rulesSummary(def: CardDef): string[] {
   }
   if (def.paidTimes) out.push(`${def.paidTimes.kind === 'squad' ? 'Squad' : 'Replicate'} ${costText(def.paidTimes.cost)}: pay it any number of times; one copy for each`);
   else if (def.xCost) out.push('X is chosen when cast');
+  if (def.anthems?.some((x) => x.filter?.noAbilities)) out.push('Your creatures with no abilities get +1/+1');
   out.push(...tmntSummary(def));
   if (def.ward) out.push(`Ward ${def.ward}`);
   if (def.improvise) out.push('Improvise');
