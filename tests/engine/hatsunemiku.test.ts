@@ -636,6 +636,34 @@ describe('costs and lands', () => {
     expect(s.players.filter((p) => !p.eliminated).map((p) => p.id)).toEqual([0]);
   });
 
+  it('Halo Fountain counts creatures tapped for mana while paying (601.2g)', () => {
+    let s = blankGame();
+    const h = give(s, 0, card('Halo Fountain'), 'battlefield');
+    const pilgrim = give(s, 0, card("Avacyn's Pilgrim"), 'battlefield');
+    s.objects[pilgrim]!.summoningSick = true;
+    expect(abilities(s, h)).toHaveLength(0);
+    s.objects[pilgrim]!.summoningSick = false;
+    // Its {W} pays for the ability, and it is untapped for the same cost.
+    s = settleTo(activate(s, h, 0));
+    expect(ids(s, 0, 'Citizen')).toHaveLength(1);
+    expect(s.objects[pilgrim]!.tapped).toBe(false);
+    expect(s.objects[h]!.tapped).toBe(true);
+  });
+
+  it('Halo Fountain: a tapped creature and a mana creature pay for the second ability together', () => {
+    let s = blankGame();
+    giveLands(s, 0, ['W']);
+    const h = give(s, 0, card('Halo Fountain'), 'battlefield');
+    const a = give(s, 0, bear('A'), 'battlefield');
+    s.objects[a]!.tapped = true;
+    const pilgrim = give(s, 0, card("Avacyn's Pilgrim"), 'battlefield');
+    s.objects[pilgrim]!.summoningSick = false;
+    const hand = s.players[0]!.hand.length;
+    s = settleTo(activate(s, h, 1));
+    expect(s.players[0]!.hand).toHaveLength(hand + 1);
+    expect([a, pilgrim].map((id) => s.objects[id]!.tapped)).toEqual([false, false]);
+  });
+
   it('Grove of the Guardian taps two creatures and is sacrificed for an 8/8', () => {
     let s = game();
     const g = give(s, 0, card('Grove of the Guardian'), 'battlefield');
@@ -721,6 +749,17 @@ describe('spells', () => {
     const lb = give(s, 0, bear('Lib', 3, 3, { cost: { generic: 9 } }), 'library');
     give(s, 0, bear('Too big', 9, 9, { cost: { generic: 13 } }), 'library');
     s = castIt(s, card('Finale of Devastation'), (a) => a.x === 12);
+    // Which zones to search comes first, before the library is seen.
+    expect(s.upToAsks[0]).toMatchObject({ what: 'name', goal: 'finaleZone', names: ['Library and graveyard', 'Graveyard only'] });
+    // Graveyard only: the library is neither shown nor shuffled ("If you search your library this way, shuffle").
+    const order = [...s.players[0]!.library];
+    const only = settleTo(act(s, { type: 'UpToChoice', x: 1 }));
+    expect(only.upToAsks[0]!.candidates).toEqual([gy]);
+    const kept = choose(only, gy);
+    expect(kept.players[0]!.battlefield).toContain(gy);
+    expect(kept.players[0]!.library).toEqual(order);
+    expect(choose(only).players[0]!.library).toEqual(order);
+    s = settleTo(act(s, { type: 'UpToChoice', x: 0 }));
     expect(s.upToAsks[0]).toMatchObject({ what: 'search', goal: 'finale' });
     expect([...s.upToAsks[0]!.candidates].sort()).toEqual([gy, lb].sort());
     const none = choose(s);

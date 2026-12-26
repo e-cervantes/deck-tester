@@ -249,6 +249,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'moveCount': return 'Choose how many counters to move.';
     case 'triadColor': return 'You add one mana. Choose its colour.';
     case 'triggerOrder': return 'These abilities of yours triggered at the same time. Choose the order in which they resolve.';
+    case 'finaleZone': return 'Your library is shuffled only if you search it.';
     case 'chekov': return 'Until your next upkeep, when you would draw a card:';
     default: return 'Choose one.';
   }
@@ -289,7 +290,7 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'endCombat': return 'End the combat phase? Attackers and blockers leave combat, and every spell and ability on the stack is exiled.';
     case 'reselect': return 'Choose up to two attacking creatures. Then choose what each one attacks instead.';
     case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
-    case 'search': return ask.goal === 'finale' ? 'Choose a creature card from your library or graveyard to put onto the battlefield.' : 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
+    case 'search': return ask.goal === 'finale' ? 'Choose a creature card to put onto the battlefield.' : 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
     case 'legend': return 'Legend rule: you control two or more legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [

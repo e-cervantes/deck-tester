@@ -3152,7 +3152,7 @@ export type UpToGoal =
   | 'populate' | 'tokenModel' | 'castAmong' | 'calamity' | 'whichOpp' | 'plarggPick' | 'pilePick' | 'pileCast' | 'stormsinger' | 'newTargets' | 'costDiscard'
   | 'hypothesis' | 'parity' | 'doublePlus' | 'divideCounters'
   | 'jacePay' | 'handBottom' | 'dackTo' | 'urPick' | 'fofSplit' | 'fofPick' | 'amassPick' | 'empowerPick' | 'epiphany'
-  | 'costUntap' | 'finale' | 'dinoAttack' | 'payLife' | 'distribute';
+  | 'costUntap' | 'finale' | 'finaleZone' | 'dinoAttack' | 'payLife' | 'distribute';
 
 /** Casting a card without paying its mana cost, as something resolves ('play' with goal 'freeCast'). */
 export interface FreeCast {

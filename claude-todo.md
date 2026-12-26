@@ -65,4 +65,4 @@ Open engine, docs and test work after v0.65.0. Strike through an item when it is
 19. ~~Copy badges and discounted Equip costs: the engine data exists, so this is unblocked.~~ Done by Codex in v0.68.0 (Phase 19).
 20. ~~Dedicated screens for the v0.62.0 choices (up-to kinds `cards`, `may` and `name` with a `goal`), which still use the generic sheets.~~ Done in v0.78.0 by Claude (`docs/PLAN.md` Round 60).
 21. ~~Retire the older-counter fallback (`storedCounterKind`): `namedCounters` covers it since v0.70.0.~~ Done in v0.78.0.
-32. Two small differences on Hatsune Miku cards (`AUTO` and `RULES_GAPS` in `scripts/card-type-notes.ts`): Finale of Devastation always searches the library too, so it always shuffles; Halo Fountain counts tapped creatures before its mana is paid, so a mana creature has to be tapped by hand first.
+32. ~~Two small differences on Hatsune Miku cards: Finale of Devastation always searched the library too, and Halo Fountain needed mana creatures tapped by hand first.~~ Done in v0.89.0.

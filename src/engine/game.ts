@@ -2510,6 +2510,55 @@ export function manaActions(s: GameState, playerId: number): Action[] {
   return out;
 }
 
+/** Tap a mana source by hand: its mana goes to the pool. */
+function tapByHand(s: GameState, p: Player, action: Extract<Action, { type: 'TapMana' }>): void {
+  if (action.limited && !obj(s, action.id).def.mana?.anyFor && lentArtifacts(s, p).includes(action.id)) {
+    // Galazeth Prismari's mana: it pays only for instants and sorceries.
+    const from = obj(s, action.id);
+    tapForMana(s, Object.assign([action.id], { lent: [action.id] }));
+    setPool(s, p, { ...poolOf(s, p) }, poolAllTurn(s, p), [...poolTagged(s, p), { color: action.color, from: action.id, only: { typeAny: ['instant', 'sorcery'] } }]);
+    log(s, `taps ${from.def.name} for {${action.color}} (instants and sorceries only)`);
+    return;
+  }
+  const pay: Payment = [action.id];
+  const src = manaSources(s, p.id).find((x) => x.id === action.id) as Source;
+  if (src.pain && action.color !== 'C') pay.pain = [action.id];
+  const o = obj(s, action.id);
+  const { name, mana: m } = o.def;
+  const only = action.limited ? tagFilter(o) : undefined;
+  tapForMana(s, pay);
+  const mana = { ...poolOf(s, p) };
+  let tagged = poolTagged(s, p);
+  if (action.pay !== undefined) {
+    // A filter land: one mana from the pool pays for the two it makes.
+    const c = action.pay;
+    if (mana[c]) mana[c] = (mana[c] as number) - 1;
+    else {
+      const at = tagged.findIndex((t) => !t.only && t.color === c);
+      tagged = tagged.filter((_, k) => k !== at);
+    }
+    const made = action.color2 ? [action.color, action.color2] : [action.color];
+    if (m?.commanderCast) tagged = [...tagged, { color: action.color, from: action.id, commanderCast: m.commanderCast }];
+    else if (m?.only) tagged = [...tagged, ...made.map((color): PoolTag => ({ color, from: action.id, only: m.only as CardFilter, ...(m.anyForAbilities ? { abilities: true } : {}) }))];
+    else for (const x of made) mana[x] = (mana[x] ?? 0) + 1;
+    if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
+  } else if (src.pair && action.color2) {
+    for (const c of [action.color, action.color2]) mana[c] = (mana[c] ?? 0) + 1;
+    // The first colour named is the one there is more of.
+    if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
+  } else if (only || m?.ancestry) {
+    const tag: PoolTag = { color: action.color, from: action.id, ...(only ? { only } : {}), ...(only && m?.anyForAbilities ? { abilities: true } : {}), ...(m?.ancestry ? { ancestry: true } : {}) };
+    // The land's rider doesn't apply to the mana Mirari's Wake adds.
+    tagged = [...tagged, ...Array.from({ length: src.amount - (src.bonus ?? 0) }, () => tag)];
+    if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
+  } else if (isArtifact(o.def) && p.battlefield.some((id) => obj(s, id).def.artifactManaCounters)) {
+    // Coin of Mastery counts the mana that came from artifacts.
+    tagged = [...tagged, ...Array.from({ length: src.amount }, (): PoolTag => ({ color: action.color, from: action.id, artifact: true }))];
+  } else mana[action.color] = (mana[action.color] ?? 0) + src.amount;
+  setPool(s, p, mana, false, tagged);
+  log(s, `taps ${name} for ${action.color2 ? `{${action.color}}{${action.color2}}` : action.color === 'C' ? 'colourless mana' : `{${action.color}}`}`);
+}
+
 /** The artifacts a player can tap for Galazeth Prismari's mana. */
 function lentArtifacts(s: GameState, p: Player): number[] {
   if (!p.battlefield.some((id) => obj(s, id).def.artifactSpellMana && !obj(s, id).blank)) return [];
@@ -5026,6 +5075,14 @@ function tappedCreatures(s: GameState, p: Player): GameObject[] {
   return p.battlefield.map((id) => obj(s, id)).filter((o) => isCreature(o) && o.tapped).sort((a, b) => creatureValue(s, b) - creatureValue(s, a) || a.id - b.id);
 }
 
+/** Untapped creatures whose mana ability can help pay for an ability, and so be untapped for its cost (601.2g: mana comes first). */
+function manaCreatures(s: GameState, p: Player, a: Activated, exclude: number): { id: number; color: Color | 'C' }[] {
+  return manaSources(s, p.id, exclude)
+    .filter((x) => isCreature(obj(s, x.id)) && !x.filter && !x.pair && !x.lent && !manaOf(s, obj(s, x.id))?.sacrifice && !obj(s, x.id).def.mana?.anyFor)
+    .map((x) => ({ id: x.id, color: x.colors.find((c) => a.mana?.[c]) ?? x.colors[0] ?? 'C' }))
+    .sort((x, y) => Number(!!a.mana?.[y.color as Color]) - Number(!!a.mana?.[x.color as Color]) || x.id - y.id);
+}
+
 const isEquip = (a: Activated): boolean => !!a.sorcery && a.effects.some((e) => e.k === 'attach');
 
 /** The mana an activated ability costs right now (X and cost reductions applied). */
@@ -5146,7 +5203,7 @@ function extrasProblem(s: GameState, p: Player, o: GameObject, a: NonNullable<Ca
   if (a.sacPermanent && !p.battlefield.some((id) => matches(s, obj(s, id), a.sacPermanent))) return `Needs a ${a.sacPermanent.subtype ?? 'permanent'} to sacrifice`;
   if (a.cond?.madeToken && p.tokenTurn !== s.turn) return "Only if you've created a token this turn";
   if (a.cond?.greenPermanents && p.battlefield.filter((id) => colorsNow(obj(s, id)).includes('G')).length < a.cond.greenPermanents) return `Needs ${a.cond.greenPermanents} green permanents`;
-  if (a.untapCreatures && tappedCreatures(s, p).length < a.untapCreatures) return `Needs ${a.untapCreatures} tapped creature${a.untapCreatures > 1 ? 's' : ''} to untap`;
+  if (a.untapCreatures && tappedCreatures(s, p).length + manaCreatures(s, p, a, o.id).length < a.untapCreatures) return `Needs ${a.untapCreatures} tapped creature${a.untapCreatures > 1 ? 's' : ''} to untap`;
   const c = a.cond;
   if (c?.sameNameLands !== undefined) {
     const names = new Map<string, number>();
@@ -5985,6 +6042,11 @@ export function applyAction(
       const a = (o.def.activated as NonNullable<typeof o.def.activated>)[action.ability] as NonNullable<
         typeof o.def.activated
       >[number];
+      // Too few creatures are tapped: tap some for mana first, then untap them as the cost (Halo Fountain).
+      if (a.untapCreatures) {
+        const more = a.untapCreatures - tappedCreatures(s, p).length;
+        if (more > 0) for (const x of manaCreatures(s, p, a, o.id).slice(0, more)) tapByHand(s, p, { type: 'TapMana', id: x.id, color: x.color });
+      }
       if (a.mana || a.reduce || a.xCost) {
         const pay = findPayment(s, p.id, activationCost(s, p, o, a, action.x ?? 0, action.target), o.id, false, undefined, o, action.sac);
         if (!pay) throw new Error('Cannot pay');
@@ -6388,7 +6450,8 @@ export function applyAction(
             log(s, `puts ${obj(s, pick).def.name} onto the battlefield from the ${zone}`);
             move(s, pick, zone, 'battlefield');
           } else log(s, 'finds nothing');
-          shuffleInPlace(asker.library, () => rand(s));
+          // "If you search your library this way, shuffle."
+          if (a.n) shuffleInPlace(asker.library, () => rand(s));
           resumeAsk(s, a);
           break;
         }
@@ -6702,54 +6765,9 @@ export function applyAction(
       if (d.n <= 0 || tapCandidates(s, p, d.filter).length === 0) s.tapAsks.shift();
       break;
     }
-    case 'TapMana': {
-      if (action.limited && !obj(s, action.id).def.mana?.anyFor && lentArtifacts(s, p).includes(action.id)) {
-        // Galazeth Prismari's mana: it pays only for instants and sorceries.
-        const from = obj(s, action.id);
-        tapForMana(s, Object.assign([action.id], { lent: [action.id] }));
-        setPool(s, p, { ...poolOf(s, p) }, poolAllTurn(s, p), [...poolTagged(s, p), { color: action.color, from: action.id, only: { typeAny: ['instant', 'sorcery'] } }]);
-        log(s, `taps ${from.def.name} for {${action.color}} (instants and sorceries only)`);
-        break;
-      }
-      const pay: Payment = [action.id];
-      const src = manaSources(s, p.id).find((x) => x.id === action.id) as Source;
-      if (src.pain && action.color !== 'C') pay.pain = [action.id];
-      const o = obj(s, action.id);
-      const { name, mana: m } = o.def;
-      const only = action.limited ? tagFilter(o) : undefined;
-      tapForMana(s, pay);
-      const mana = { ...poolOf(s, p) };
-      let tagged = poolTagged(s, p);
-      if (action.pay !== undefined) {
-        // A filter land: one mana from the pool pays for the two it makes.
-        const c = action.pay;
-        if (mana[c]) mana[c] = (mana[c] as number) - 1;
-        else {
-          const at = tagged.findIndex((t) => !t.only && t.color === c);
-          tagged = tagged.filter((_, k) => k !== at);
-        }
-        const made = action.color2 ? [action.color, action.color2] : [action.color];
-        if (m?.commanderCast) tagged = [...tagged, { color: action.color, from: action.id, commanderCast: m.commanderCast }];
-        else if (m?.only) tagged = [...tagged, ...made.map((color): PoolTag => ({ color, from: action.id, only: m.only as CardFilter, ...(m.anyForAbilities ? { abilities: true } : {}) }))];
-        else for (const x of made) mana[x] = (mana[x] ?? 0) + 1;
-        if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
-      } else if (src.pair && action.color2) {
-        for (const c of [action.color, action.color2]) mana[c] = (mana[c] ?? 0) + 1;
-        // The first colour named is the one there is more of.
-        if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
-      } else if (only || m?.ancestry) {
-        const tag: PoolTag = { color: action.color, from: action.id, ...(only ? { only } : {}), ...(only && m?.anyForAbilities ? { abilities: true } : {}), ...(m?.ancestry ? { ancestry: true } : {}) };
-        // The land's rider doesn't apply to the mana Mirari's Wake adds.
-        tagged = [...tagged, ...Array.from({ length: src.amount - (src.bonus ?? 0) }, () => tag)];
-        if (src.bonus) mana[action.color] = (mana[action.color] ?? 0) + src.bonus;
-      } else if (isArtifact(o.def) && p.battlefield.some((id) => obj(s, id).def.artifactManaCounters)) {
-        // Coin of Mastery counts the mana that came from artifacts.
-        tagged = [...tagged, ...Array.from({ length: src.amount }, (): PoolTag => ({ color: action.color, from: action.id, artifact: true }))];
-      } else mana[action.color] = (mana[action.color] ?? 0) + src.amount;
-      setPool(s, p, mana, false, tagged);
-      log(s, `taps ${name} for ${action.color2 ? `{${action.color}}{${action.color2}}` : action.color === 'C' ? 'colourless mana' : `{${action.color}}`}`);
+    case 'TapMana':
+      tapByHand(s, p, action);
       break;
-    }
     case 'ChannelMana': {
       loseLife(s, p.id, action.n);
       const mana = { ...poolOf(s, p) };
@@ -8474,21 +8492,15 @@ function runAbility(s: GameState, item: StackItem, start = 0): void {
         break;
       }
       case 'finale': {
-        const cap = item.x ?? 0;
-        const found = [...me.library, ...me.graveyard].map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && manaValue(c.def.cost) <= cap)
-          .sort((a, b) => cardWorth(b) + creatureValue(s, b) - cardWorth(a) - creatureValue(s, a) || a.id - b.id);
-        // The same card twice in the library is one choice.
-        const seen = new Set<string>();
-        const options = found.filter((c) => {
-          const key = `${c.def.name}|${me.library.includes(c.id)}`;
-          return !seen.has(key) && !!seen.add(key);
-        }).map((c) => c.id);
-        if (!options.length) {
-          shuffleInPlace(me.library, () => rand(s));
-          break;
+        // "Library and/or graveyard": say where you search before you see the library.
+        if (me.library.length) {
+          const worth = (ids: number[]) => Math.max(0, ...finaleCards(s, ids, item.x ?? 0).map((c) => cardWorth(c) + creatureValue(s, c)));
+          const gy = worth(me.graveyard);
+          askName(s, me.id, item.sourceName, 'finaleZone', ['Library and graveyard', 'Graveyard only'], gy > 0 && gy >= worth(me.library) ? 1 : 0, { ...rest });
+          return;
         }
-        s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'search', goal: 'finale', best: options.slice(0, 1), candidates: options, max: 1, n: 0, chosen: [], ...rest });
-        return;
+        if (askFinale(s, me, item, i + 1, false)) return;
+        break;
       }
       case 'finalePump': {
         const x = item.x ?? 0;
@@ -14174,6 +14186,29 @@ function counterAbilityItem(s: GameState, id: number | undefined): void {
   log(s, `counters ${removed.sourceName}'s ability`);
 }
 
+/** Creature cards Finale of Devastation can find among these, the best first. */
+function finaleCards(s: GameState, ids: number[], cap: number): GameObject[] {
+  return ids.map((id) => obj(s, id)).filter((c) => c.def.type === 'creature' && manaValue(c.def.cost) <= cap)
+    .sort((a, b) => cardWorth(b) + creatureValue(s, b) - cardWorth(a) - creatureValue(s, a) || a.id - b.id);
+}
+
+/** Finale of Devastation: find a creature card in the graveyard, and in the library if it is searched too. True when a choice is asked. */
+function askFinale(s: GameState, me: Player, item: StackItem, next: number, library: boolean): boolean {
+  // The same card twice in the library is one choice.
+  const seen = new Set<string>();
+  const options = finaleCards(s, [...(library ? me.library : []), ...me.graveyard], item.x ?? 0).filter((c) => {
+    const key = `${c.def.name}|${me.library.includes(c.id)}`;
+    return !seen.has(key) && !!seen.add(key);
+  }).map((c) => c.id);
+  if (!options.length) {
+    log(s, 'finds nothing');
+    if (library) shuffleInPlace(me.library, () => rand(s));
+    return false;
+  }
+  s.upToAsks.push({ player: me.id, sourceName: item.sourceName, what: 'search', goal: 'finale', best: options.slice(0, 1), candidates: options, max: 1, n: library ? 1 : 0, chosen: [], resume: { item, next } });
+  return true;
+}
+
 /** A yes/no ('may') or named-option ('name') ask is answered (`x`: 1 for yes, or the option's index). */
 function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void {
   const me = player(s, a.player);
@@ -14182,6 +14217,10 @@ function finishChoice(s: GameState, a: PendingUpTo, x: number | undefined): void
     case 'triggerOrder':
       placeTriggers(s, a, x ?? 0);
       return;
+    case 'finaleZone':
+      log(s, x === 1 ? 'searches their graveyard' : 'searches their library and graveyard');
+      if (a.resume && askFinale(s, me, a.resume.item, a.resume.next, x !== 1)) return;
+      break;
     case 'commandZone': {
       const c = a.source !== undefined ? s.objects[a.source] : undefined;
       if (!yes || !c) return;
