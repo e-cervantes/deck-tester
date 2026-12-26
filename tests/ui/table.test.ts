@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { modeOptions, type Ability, type CardDef, type GameObject, type GameState } from '../../src/engine';
 import { abilityText, rulesSummary } from '../../src/ui/describe';
-import { choiceDetails, copyPrompt, freeCastPrompt, groupCopies, handOffset, landStacks, logLine, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
+import { choiceDetails, copyPrompt, freeCastPrompt, groupCopies, groupHeading, handOffset, landStacks, logLine, mayPrompt, mobilePrompt, namePrompt, origin, visibleExile, zoneResults } from '../../src/ui/table';
 
 const land = (id: number, name = 'Island', tapped = false, basic = true) =>
   ({ id, def: { name, basic, type: 'land' }, tapped } as GameObject);
@@ -118,6 +118,19 @@ describe('rows of a choice', () => {
     const objects = { 1: jace(1, 2), 2: jace(2, 5) } as unknown as GameState['objects'];
     const gs = { objects, players: [{ battlefield: [1, 2], graveyard: [], hand: [], command: [], exile: [] }] } as unknown as GameState;
     expect([1, 2].map((id) => choiceDetails(gs, objects[id]!, 0, ['You']))).toEqual(['planeswalker · loyalty 2', 'planeswalker · loyalty 5']);
+  });
+});
+
+describe("whose cards a proliferate lists (701.34a: opponents' permanents and players too)", () => {
+  const gs = { objects: { 1: { owner: 0 }, 2: { owner: 0 }, 3: { owner: 1 }, 4: { owner: 1 }, 5: { owner: 2 } } } as unknown as GameState;
+  const heads = (left: number[], goal: 'proliferate' | 'populate' = 'proliferate') => left.map((_, at) => groupHeading(gs, { goal, left }, at, 0, ['You', 'Bot 1', 'Bot 2']));
+  it('puts a heading above each owner', () => {
+    const more = 'tick only to give them more counters';
+    expect(heads([1, 2, 3, 4, 5, -1, -2])).toEqual(['Your cards', undefined, `Bot 1's cards – ${more}`, undefined, `Bot 2's cards – ${more}`, 'Players', undefined]);
+  });
+  it('has no headings when every card is yours, or for other choices', () => {
+    expect(heads([1, 2])).toEqual([undefined, undefined]);
+    expect(heads([1, 3], 'populate')).toEqual([undefined, undefined]);
   });
 });
 

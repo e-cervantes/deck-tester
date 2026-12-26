@@ -170,6 +170,8 @@
   .pt.hurt { color: var(--bad); }
   .badge { position: absolute; z-index: 2; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 0 4px; background: #000c; }
   .badge.counters { left: 2px; bottom: 2px; color: var(--good); }
+  /* Small cards are too narrow for both side by side: the counters go above the power and toughness. */
+  .tile.sm:not(.battlefield):has(.pt) .badge.counters { bottom: 19px; }
   .badge.shield { left: 2px; top: 2px; color: #9fd0ff; }
   .badge.count { left: 2px; top: 2px; color: #1b1405; background: var(--gold); }
   .tile.stacked { box-shadow: 3px 3px 0 -1px var(--line), 6px 6px 0 -2px var(--line); margin-right: 6px; }
