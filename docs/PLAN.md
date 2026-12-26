@@ -62,7 +62,7 @@ Engine:
 - Triggered abilities ask their controller for a target when there is a choice (bots take the engine's heuristic pick). "Up to N" targets beyond the first, scry and surveil are player choices too (`upToAsks`, `scryAsks`). What the engine still decides is listed in `docs/MECHANICS.md`, section 7.
 
 Data:
-- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, meld, day/night, Rooms and prepare cards are flagged.
+- Rules text is compiled with strict patterns; anything unmatched is flagged and ignored. `*` power, multiple X symbols, auras that do more than change stats/keywords/attacking, equipment with extra abilities, vehicles, sagas, meld, day/night and most Rooms are flagged unless their text matches a pattern.
 
 Fan Content Policy: the standard notice is in the app footer and README. The live policy page could not be read from the build sandbox, so verify it before sharing widely.
 
@@ -895,9 +895,23 @@ A bug report: Bot 3's Plargg and Nassari cast the player's Venser, Fervent Forge
 - **Bots** pay for Mutagens and squad, cast Continue? only after enough creatures died, keep Wave Goodbye for boards it hurts less, and use the new activated abilities. 200 bot games with the deck ended without a stall; it won 23% in a mixed pod.
 - Tests: `tests/engine/turtlepower.test.ts` (62) and 34 cases in `tests/e2e/choice-cases.ts`. One is the question what an Aura put onto the battlefield enchants (Level Up), which no phone test reached before. 8 older cases and the Ruin Grinder phone test moved to new seeds.
 
-## Round 71 – Secrets of Strixhaven: Quandrix Unlimited (v0.87.0)
+## Round 71 – Hatsune Miku (v0.87.0)
 
-- **Quandrix Unlimited** (Secrets of Strixhaven Commander, 2026) is the 25th deck at 100%. Its commander is Zimone, Infinite Analyst. 50 of its 87 different nonbasic cards were missing. They are compiled in `src/data/quandrix.ts`.
+The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 different nonbasic cards) is 100%: 50 cards were missing. Their lines are in `src/data/miku.ts`. Checked against the Comprehensive Rules of 6 November 2026 and each card's rulings.
+
+- **Life:** Aetherflux Reservoir, Ancient Cornucopia, Lathiel, Nykthos Paragon, Cleric Class and others look at life gained this turn, on every player's turn. Invincible Hymn gains or loses the difference (119.5). Phyrexian Processor asks for any amount of life as it enters.
+- **Tokens:** plain populate (701.36), copies of each token (Rhys), of the creature that entered (Bramble Sovereign) and eternalize (702.129). A creature that is gone is copied or measured as it last was (608.2h).
+- **Demonstrate** for creature spells (Silverquill Lecturer) and convoke for them (Dazzling Theater, the first Room of a finished deck).
+- **Mana:** Mirari's Wake and Vorinclex add a mana of a type the land made, also when the game taps for you, and you choose the type when you tap by hand. Lands tapped under an opponent's Vorinclex stay tapped for one untap step.
+- **Costs and targets:** Halo Fountain untaps the creatures you choose; Pest Infestation takes up to X targets; Lathiel divides its counters as the trigger goes on the stack (601.2d).
+- **Fixed for every deck:** activated mana abilities (Painted Bluffs, Relic of Legends, Baxter Building and others) no longer use the stack (605.3b). A land that becomes a creature gets the colours its text gives it. Planeswalkers with hexproof can't be targeted by "any target". A land that made more than a colour needed pays the generic cost with the rest. A spell whose further targets are all gone does nothing (608.2b). When a player loses while casting another player's card, it goes to its owner's exile (800.4a; the last fuzz run found this).
+- Other cards that work now: Essence Warden, Zendikar Resurgent, Vitu-Ghazi Guildmage, Wayfaring Temple, Spawnwrithe, Giant Adephage, Jaspera Sentinel, Holdout Settlement, Blood Seeker.
+- **Bots** time Finale, Storm Herd, populate and Halo Fountain, and don't pay Aetherflux Reservoir's 50 life unless they survive it.
+- Tests: `tests/engine/hatsunemiku.test.ts` and 37 phone tests in `tests/e2e/choice-cases.ts`, one or more for each new choice. Ten seeded situations moved.
+
+## Round 72 – Secrets of Strixhaven: Quandrix Unlimited (v0.88.0)
+
+- **Quandrix Unlimited** (Secrets of Strixhaven Commander, 2026) is the 26th deck at 100%. Its commander is Zimone, Infinite Analyst. 50 of its 87 different nonbasic cards were missing. They are compiled in `src/data/quandrix.ts`.
 - **New mechanics:** "your first spell with {X} each turn" (cost and triggers), X target creatures, X as the target's mana value (202.3e), doubling X of a spell on the stack (Unbound Flourishing), copies of activated abilities with {X}, Fractals with counters, base power (613.4b), modified creatures by the full rule (700.9), Channel, flash for a turn, skulk (702.118b), protection from multicolored (702.16), blocks limited to greater power, prime numbers of lands, and mana that only pays for {X} (Elementalist's Palette) or comes from counters without tapping (Mana Bloom).
 - **Changed for every deck:**
   - A creature is modified with any kind of counter, or with an Equipment another player controls (700.9).

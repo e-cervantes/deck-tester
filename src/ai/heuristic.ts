@@ -280,7 +280,9 @@ function bestLand(s: GameState, p: Player, lands: Extract<Action, { type: 'PlayL
   for (const a of lands) {
     const d = faceOf(s, a);
     let score = 0;
-    for (const c of d.mana?.any ? p.identity : (d.mana?.colors ?? [])) {
+    // A land that fetches a basic (Brokers Hideout) counts as the colours it can find.
+    const finds = d.triggers?.some((t) => t.effects.some((e) => e.k === 'hideout')) ? p.identity : [];
+    for (const c of d.mana?.any ? p.identity : (d.mana?.colors ?? finds)) {
       score += Math.max(0, (needs[c] ?? 0) - (have[c] ?? 0)) * 2 + ((have[c] ?? 0) === 0 ? 3 : 0);
     }
     if (d.entersTapped || d.entersTappedUnless) score -= castable ? 4 : 0.5;
@@ -422,6 +424,9 @@ function scoreCast(s: GameState, a: Extract<Action, { type: 'Cast' }>, me: numbe
   }
 }
 
+/** The worth of a player's best creature token, 0 without one. */
+const bestToken = (s: GameState, me: number): number => Math.max(0, ...creaturesOf(s, me).filter((c) => c.isToken).map((c) => creatureValue(s, c)));
+
 /** Spells whose worth isn't in their kind (Prismari Artistry). Null: score it like any other. */
 function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: CardDef, me: number): number | null {
   if (d.type !== 'instant' && d.type !== 'sorcery') return null;
@@ -520,6 +525,19 @@ function scoreSpecial(s: GameState, a: Extract<Action, { type: 'Cast' }>, d: Car
     const paid = mine.reduce((v, c) => v + (c.isToken ? 0 : mv(c.def)), 0);
     return mine.length >= 2 && p.library.length > 15 && paid / mine.length < 3 ? 5 + mine.length : -1;
   }
+  // Hatsune Miku.
+  if (has('finale')) {
+    const x = a.x ?? 0;
+    const found = [...p.library, ...p.graveyard].map((id) => obj(s, id).def).filter((c) => c.type === 'creature' && mv(c) <= x);
+    const best = Math.max(0, ...found.map(mv));
+    return x >= 10 && s.step === 'main1' ? 14 : best >= 3 && best >= x - 1 ? 4 + best * 0.7 : -1;
+  }
+  if (has('lifeFromLibrary')) return p.library.length - p.life >= 10 ? 7 : -1;
+  if (d.xTargets) return (a.x ?? 0) >= 2 ? 5 + (a.x ?? 0) * 0.5 : -1;
+  if (eff.some((e) => e.k === 'gain' && e.who === 'target')) return a.target?.t === 'player' && a.target.id === me && s.players.flatMap((q) => creaturesOf(s, q.id)).length >= 5 ? 3 : -1;
+  if (has('gainStat') && has('regrow')) return target && mv(target.def) >= 3 ? 3 + mv(target.def) * 0.5 : -1;
+  if (eff[0]?.k === 'populate') return bestToken(s, me) >= 5 ? 3 + bestToken(s, me) * 0.15 : -1;
+  if (eff.some((e) => e.k === 'token' && e.xFrom?.of === 'life')) return p.life >= 8 ? 12 : 4;
   // Its best use is in answer to something, which the bot can't judge: only with nothing better to do.
   if (has('reproach')) return p.battlefield.filter((id) => obj(s, id).def.type === 'land').length >= 8 ? 0.5 : -1;
   // Only useful against removal or a sweep.
@@ -579,6 +597,18 @@ function scoreActivate(s: GameState, a: Extract<Action, { type: 'Activate' }>, m
   if (eff.some((e) => e.k === 'exploreTarget')) return a.target?.t === 'object' && obj(s, a.target.id).owner === me ? 2.5 : -1;
   if (eff.some((e) => e.k === 'hasteOnlySelf')) return s.step === 'main1' && !o.tapped && o.hasteOnlyTurn !== s.turn ? 0.5 : -1;
   if (o.def.type === 'land' && eff.some((e) => e.k === 'token')) return o.tapped ? -1 : 1;
+  // Hatsune Miku: populate, token copies, Halo Fountain, Aetherflux Reservoir, Phyrexian Processor and the graveyard copies.
+  if (eff.some((e) => e.k === 'winGame')) return 100;
+  if (eff.some((e) => e.k === 'populate')) return bestToken(s, me) > 0 ? 3 + bestToken(s, me) * 0.2 : -1;
+  if (eff.some((e) => e.k === 'copyEachToken')) return creaturesOf(s, me).filter((c) => c.isToken).length >= 2 ? 6 : -1;
+  if (ab.untapCreatures) return 4;
+  if (ab.xPaid) return (o.xPaid ?? 0) > 0 ? 5 : -1;
+  if (eff.some((e) => e.k === 'zombieCopy')) return a.target?.t !== 'object' || mv(obj(s, a.target.id).def) >= 3 ? 5 : -1;
+  if (o.def.id === 'token:Junk') return s.step === 'main1' ? 5 : -1;
+  if (ab.life !== undefined && ab.life >= 20) {
+    if (p.life <= ab.life) return -1;
+    return a.target?.t === 'player' && a.target.id !== me ? 60 - (s.players[a.target.id] as Player).life * 0.1 : -1;
+  }
   if (eff.some((e) => e.k === 'proteus')) {
     // Its own cheap creature for whatever comes next, or an opponent's best one.
     const c = a.target?.t === 'object' ? obj(s, a.target.id) : null;

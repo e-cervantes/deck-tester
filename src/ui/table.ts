@@ -124,8 +124,9 @@ const CARDS_PROMPTS: Partial<Record<UpToGoal, string>> = {
   exilePlay: 'You may exile one of the discarded cards. You may cast it this turn.',
   costReturn: "Cost: choose the artifact to return to its owner's hand.",
   costTap: 'Cost: choose what to tap.',
+  costUntap: 'Cost: choose the tapped creatures to untap.',
   costDiscard: 'Retrace: choose the land card to discard.',
-  populate: "Populate: choose the creature token to copy. The new token has haste, and you sacrifice it at the next end step.",
+  populate: 'Populate: choose the creature token to copy.',
   tokenModel: 'You may choose a token you control. Each other token you control becomes a copy of it.',
   castAmong: 'You may cast a spell from among these exiled cards without paying its mana cost.',
   plarggPick: "Choose the nonland card its caster can't cast. They may cast up to two of the others for free.",
@@ -156,6 +157,8 @@ const MAY_DO: Partial<Record<Effect['k'], [text: string, yes: string]>> = {
   topLandIn: ['The top card of your library is a land. Put it onto the battlefield tapped?', 'Put it there'],
   topToHand: ['The top card of your library is of the chosen type. Reveal it and put it into your hand?', 'Take it'],
   enchantPlayer: ['Attach this to the player who attacks you?', 'Attach it'],
+  countersAllX: ['Put that many +1/+1 counters on each creature you control? You may do this once each turn.', 'Put counters'],
+  gainColors: ["Gain 1 life for each of the spell's colours? You may do this once each turn.", 'Gain life'],
   demonstrate: ['Demonstrate: copy this spell? If you do, an opponent you choose copies it too.', 'Copy it'],
   copySpell: ['Copy the spell? You may do this once each turn.', 'Copy it'],
   uriangerLook: ['Exile the top card of your library with this?', 'Exile it'],
@@ -239,6 +242,7 @@ export function namePrompt(goal: UpToGoal | undefined, subject?: string): string
     case 'dackTo': return `Choose the opponent who gains control of ${subject ?? 'this creature'}. Each creature goes to a different one.`;
     case 'fofPick': return 'Choose the pile that goes to your hand. The other goes to your graveyard.';
     case 'pilePick': return 'Choose the pile that goes to its owner\'s graveyard. They may cast a spell from the other pile for free, and the rest go to their hand.';
+    case 'dinoAttack': return 'Choose what the Dinosaur attacks.';
     case 'stormsinger': return 'Choose what the copy of this token attacks.';
     case 'copyTrigger': return 'Choose the triggered ability to copy.';
     case 'counterKind': return 'Choose the kind of counter to remove.';
@@ -276,7 +280,7 @@ export function origin(c: GameObject): string {
 
 export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' | 'bonus' | 'farragut'> & { goal?: UpToGoal; n?: number }): string {
   switch (ask.what) {
-    case 'cards': return ask.goal === 'spread' ? `${ask.n ?? 0} damage to each target you choose.` : (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
+    case 'cards': return ask.goal === 'populate' && ask.n ? 'Populate: choose the creature token to copy. The new token has haste, and you sacrifice it at the next end step.' : ask.goal === 'spread' ? `${ask.n ?? 0} damage to each target you choose.` : (ask.goal && CARDS_PROMPTS[ask.goal]) ?? 'Choose the cards.';
     case 'goad': return 'Goad the creatures you choose.';
     case 'exile': return 'Exile the cards you choose.';
     case 'tap': return 'Tap the permanents you choose.';
@@ -285,7 +289,7 @@ export function mobilePrompt(ask: Pick<PendingUpTo, 'what' | 'zone' | 'tapped' |
     case 'endCombat': return 'End the combat phase? Attackers and blockers leave combat, and every spell and ability on the stack is exiled.';
     case 'reselect': return 'Choose up to two attacking creatures. Then choose what each one attacks instead.';
     case 'putBack': return 'Brainstorm: choose two cards from your hand to put back on top of your library. The second one you choose ends on top.';
-    case 'search': return 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
+    case 'search': return ask.goal === 'finale' ? 'Choose a creature card from your library or graveyard to put onto the battlefield.' : 'Choose a basic land card or Starship Enterprise from your library or graveyard to put into your hand.';
     case 'legend': return 'Legend rule: you control two or more legendary permanents with the same name. Choose the one to keep; the others go to the graveyard.';
     case 'sacThen': return 'You may sacrifice a creature to continue this effect. Choose none to skip it.';
     case 'toBattlefield': return [

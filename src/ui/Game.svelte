@@ -811,10 +811,14 @@
   async function confirmDivide() {
     // Tramplers assign to what they attack only after every blocker has lethal damage.
     const last = String(myUpTo?.trampleTo);
+    const spread = myUpTo?.goal === 'distribute' ? myUpTo.source : undefined;
     const parts = Object.entries(divideAlloc).filter(([, n]) => n > 0).sort((a, b) => Number(a[0] === last) - Number(b[0] === last));
     divideAlloc = {};
     try {
       for (const [id, n] of parts) if (gs.upToAsks.length) session.apply({ type: 'UpToChoice', id: Number(id), x: n });
+      // Counters left over: "up to that many".
+      const next = gs.upToAsks[0];
+      if (spread !== undefined && next?.goal === 'distribute' && next.source === spread && (!parts.length || next.chosen.length)) session.apply({ type: 'UpToChoice' });
     } catch {
       /* the choice changed under us */
     }
@@ -858,7 +862,7 @@
       const seat = ask.seats?.[k];
       if (seat !== undefined) return `${names[seat]} (${gs.players[seat]!.hand.length} in hand)`;
     }
-    if (ask.goal === 'myriad' || ask.goal === 'stormsinger') {
+    if (ask.goal === 'myriad' || ask.goal === 'stormsinger' || ask.goal === 'dinoAttack') {
       const to = ask.attack?.to[k];
       if (to) return to.pw !== undefined ? `Attack ${gs.objects[to.pw]?.def.name} (${names[to.target]})` : `Attack ${names[to.target]}`;
       return 'No token';
@@ -1574,7 +1578,7 @@
     {:else if myMulligan}
       <b class="result discardask" data-testid="mulligan-prompt">{myMulligan.putBack ? `Tap ${myMulligan.putBack} card${myMulligan.putBack > 1 ? 's' : ''} to put back` : 'Keep this hand?'}</b>
     {:else if myUpTo}
-      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'divide' ? `${myUpTo.goal === 'divideCounters' ? `distribute ${myUpTo.n} counters` : `divide ${myUpTo.n} damage`}` : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
+      <b class="result discardask" data-testid="upto-prompt">{myUpTo.sourceName}: {myUpTo.what === 'play' ? 'play the hidden card?' : myUpTo.what === 'may' ? 'yes or no?' : myUpTo.what === 'name' ? 'choose one' : myUpTo.what === 'divide' ? myUpTo.goal === 'divideCounters' ? `distribute ${myUpTo.n} counters` : myUpTo.goal === 'distribute' ? `distribute ${myUpTo.n} +1/+1 counter${myUpTo.n === 1 ? '' : 's'}` : `divide ${myUpTo.n} damage` : myUpTo.what === 'search' ? 'choose a card' : myUpTo.what === 'payX' ? (myUpTo.goal === 'payLife' ? 'pay any amount of life' : 'pay X?') : myUpTo.what === 'cards' ? `choose ${myUpTo.exact ? '' : 'up to '}${myUpTo.max} card${myUpTo.max === 1 ? '' : 's'}` : `choose up to ${myUpTo.max} creatures`}</b>
       <button class="primary orb" onclick={() => (upToHidden = null)} data-testid="primary-upto">Choose</button>
     {:else if myScry}
       <b class="result discardask" data-testid="scry-prompt">{myScry.sourceName}: {myScry.toGraveyard ? 'surveil' : 'scry'} {myScry.cards.length}</b>
@@ -1719,13 +1723,15 @@
   {@const used = Object.values(divideAlloc).filter((x) => x > 0).length}
   {@const fight = myUpTo.goal === 'combatDamage' ? myUpTo.source : undefined}
   {@const short1 = fight === undefined ? 0 : ids.reduce((n, id) => n + (id === myUpTo.trampleTo ? 0 : Math.max(0, lethalDamage(gs, id, fight) - (divideAlloc[id] ?? 0))), 0)}
-  <Sheet title={`${myUpTo.sourceName} — ${myUpTo.goal === 'divideCounters' ? `distribute ${total} +1/+1 counter${total === 1 ? '' : 's'}` : `divide ${total} damage`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  {@const counters = myUpTo.goal === 'distribute' || myUpTo.goal === 'divideCounters'}
+  <Sheet title={counters ? `${myUpTo.sourceName} — ${myUpTo.goal === 'distribute' ? 'up to' : 'distribute'} ${total} +1/+1 counter${total === 1 ? '' : 's'}` : `${myUpTo.sourceName} — divide ${total} damage`} onClose={() => (upToHidden = upToKey(myUpTo))}>
     {#if fight !== undefined}
     <p class="dim small" data-testid="combat-split">{myUpTo.sourceName} deals {total} combat damage: divide it as you choose{myUpTo.trampleTo !== undefined ? '. It tramples: once every blocker has lethal damage, the rest may go to what it attacks' : ' among its blockers'} ({total - given} left). Tap a card to see it.</p>
     {:else if myUpTo.goal === 'divideCounters'}
     <p class="dim small">Distribute {total} +1/+1 counter{total === 1 ? '' : 's'} among any number of creatures you control ({total - given} left). Tap a card to see it.</p>
     {:else}
-    <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>
+    {#if counters}<p class="dim small" data-testid="distribute-prompt">Distribute up to {total} +1/+1 counter{total === 1 ? '' : 's'} among any number of other target creatures ({total - given} left). Tap a card to see it.</p>{:else}
+    <p class="dim small">Divide {total} damage as you choose among up to {myUpTo.maxTargets ?? total} target{(myUpTo.maxTargets ?? total) > 1 ? 's' : ''} ({total - given} left). Tap a card to see it.</p>{/if}
     {/if}
     <div class="holdlist" data-testid="divide-options">
       {#each ids as id (id)}
@@ -1735,14 +1741,14 @@
           {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} counters={c.counters} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
           <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
           <div class="xpick">
-            <button aria-label={myUpTo.goal === 'divideCounters' ? 'Fewer counters' : 'Less damage'} disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
+            <button aria-label={counters ? 'Fewer counters' : 'Less damage'} disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
             <b data-testid="divide-value">{v}</b>
-            <button aria-label={myUpTo.goal === 'divideCounters' ? 'More counters' : 'More damage'} disabled={given >= total || (id === myUpTo.trampleTo && short1 > 0) || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
+            <button aria-label={counters ? 'More counters' : 'More damage'} disabled={given >= total || (id === myUpTo.trampleTo && short1 > 0) || (v === 0 && used >= (myUpTo.maxTargets ?? total))} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v + 1 })} data-testid="divide-plus">+</button>
           </div>
         </div>
       {/each}
     </div>
-    <button class="primary" disabled={given !== total || (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0)} onclick={confirmDivide} data-testid="divide-done">{given === total ? (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0 ? 'Blockers need lethal damage first' : 'Confirm') : `Assign ${total - given} more`}</button>
+    <button class="primary" disabled={(given !== total && !counters) || (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0)} onclick={confirmDivide} data-testid="divide-done">{given === total ? (short1 > 0 && (divideAlloc[myUpTo.trampleTo ?? NaN] ?? 0) > 0 ? 'Blockers need lethal damage first' : 'Confirm') : counters ? (given ? `Put ${given} counter${given === 1 ? '' : 's'}` : 'Put no counters') : `Assign ${total - given} more`}</button>
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'vote' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — vote`} onClose={() => (upToHidden = upToKey(myUpTo))}>
@@ -1886,17 +1892,21 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'payX' && upToHidden !== upToKey(myUpTo)}
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
-  <Sheet title={`${myUpTo.sourceName} — pay ${myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+  {@const life = myUpTo.goal === 'payLife'}
+  <Sheet title={`${myUpTo.sourceName} — pay ${life ? 'any amount of life' : myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
+    {#if life}<p class="dim small" data-testid="paylife-prompt">As {myUpTo.sourceName} enters, pay any amount of life (you have {gs.players[HUMAN]!.life}). The amount you pay is its X for the rest of the game.</p>
+    {#if xv >= myUpTo.max}<p class="small">Paying all your life loses the game.</p>{/if}{:else}
     <p class="dim small">You may pay {myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}. If you do, {myUpTo.sourceName} deals {myUpTo.xColor ? 'that much' : 'X'} damage to {myUpTo.resume?.item.target?.t === 'player' ? names[myUpTo.resume.item.target.id] : myUpTo.resume?.item.target?.t === 'object' && gs.objects[myUpTo.resume.item.target.id] ? gs.objects[myUpTo.resume.item.target.id]!.def.name : 'its target'}.</p>
+    {/if}
     <div class="xpick" data-testid="payx-pick">
-      <span>X =</span>
+      <span>{life ? 'Life' : 'X ='}</span>
       <button aria-label="Lower X" disabled={xv <= 1} onclick={() => (payX = xv - 1)} data-testid="payx-minus">−</button>
       <b data-testid="payx-value">{xv}</b>
       <button aria-label="Raise X" disabled={xv >= myUpTo.max} onclick={() => (payX = xv + 1)} data-testid="payx-plus">+</button>
       <span class="dim small">up to {myUpTo.max}</span>
     </div>
-    <button class="primary" onclick={() => { const x = xv; payX = null; act({ type: 'UpToChoice', x }); }} data-testid="payx-pay">Pay X={xv}</button>
-    <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">Don't pay</button>
+    <button class="primary" onclick={() => { const x = xv; payX = null; act({ type: 'UpToChoice', x }); }} data-testid="payx-pay">{life ? `Pay ${xv} life` : `Pay X=${xv}`}</button>
+    <button class="ghost" onclick={() => { payX = null; act({ type: 'UpToChoice' }); }} data-testid="payx-decline">{life ? 'Pay no life' : "Don't pay"}</button>
   </Sheet>
 {:else if myUpTo && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — ${myUpTo.what === 'punish' ? (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined ? 'sacrifice or lose life' : 'sacrifice or take damage') : myUpTo.what === 'legend' ? 'keep one' : upToMust ? `choose ${upToMust}` : `choose up to ${myUpTo.max}`}`} onClose={() => (upToHidden = upToKey(myUpTo))}>

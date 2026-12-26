@@ -14,11 +14,13 @@ export interface AutoPick {
 }
 
 export const AUTO: AutoPick[] = [
+  { card: "Finale of Devastation", keys: ["finale"], kind: "forced", printed: "search your library and/or graveyard", now: "Both are always searched, so your library is always shuffled, also when you take the card from your graveyard." },
 ];
 
 /** Rules that differ from the printed card but are not a choice taken from the player. */
 export const RULES_GAPS: { card: string; gap: string }[] = [
   { card: "Kinetic Ooze", gap: "With X of 10 or more, you choose the creatures whose counters double when the ability resolves, not as targets when it triggers (603.3d)." },
+  { card: "Halo Fountain", gap: "The creatures it untaps must be tapped before you activate it: a creature you want to tap for its mana has to be tapped by hand first." },
   { card: "Painful Truths", gap: "Converge always spends as many colours as your lands and other sources can make; to spend fewer, tap mana by hand first." },
 ];
 
@@ -67,6 +69,14 @@ export const PHONE: { title: string; card: string; keys: string[]; short: string
 
 /** Choices made while casting or paying, which the effect code does not show. Keys of card fields and ability options. */
 export const FIELD_CHOICE: Record<string, string> = {
+  distribute: "how many counters each creature gets, as the trigger goes on the stack",
+  untapCreatures: "up-to choice (cards: costUntap)",
+  entersPayLife: "up-to choice (payX: payLife), as it enters",
+  xTargets: "each target, right after casting, or no more",
+  xTargetMv: "the card; X is its mana value",
+  creaturesConvoke: "up-to choice (cards: convoke): the creatures to tap",
+  room: "which half to cast, and when to unlock the other door",
+  landManaBonus: "which colour the extra mana has, when a land that makes several is tapped by hand",
   modes: "mode on the cast screen",
   extraTargets: "each further target, right after casting",
   strive: "how many targets on the cast screen, then each further target",

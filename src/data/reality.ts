@@ -96,7 +96,7 @@ export function realityLine(line: string, out: LineOut & { next?: string }): boo
   // Lands
   else if (isLand && /^\{T\}: Add one mana of any type that a land you control could produce$/.test(l)) out.setMana({ colors: [], amount: 1, ownLandColors: true, needsLand: true });
   else if (isLand && /^\{1\}\{R\}, \{T\}: Create a 0\/1 red Kobold creature token named Kobolds of (?:~|Kher Keep)$/.test(l)) activated.push({ tap: true, mana: cost(1, { R: 1 }), effects: [{ k: 'token', n: 1, power: 0, toughness: 1, name: 'Kobolds of Kher Keep', subtypes: ['Kobold'], colors: ['R'] }] });
-  else if (isLand && /^\{1\}\{W\}\{U\}: Until end of turn, ~ becomes a 2\/3 white and blue Bird creature with flying\. It's still a land$/.test(l)) activated.push({ tap: false, mana: cost(1, { W: 1, U: 1 }), effects: [{ k: 'animate', power: 2, toughness: 3, types: ['Bird'], keywords: ['flying'] }] });
+  else if (isLand && /^\{1\}\{W\}\{U\}: Until end of turn, ~ becomes a 2\/3 white and blue Bird creature with flying\. It's still a land$/.test(l)) activated.push({ tap: false, mana: cost(1, { W: 1, U: 1 }), effects: [{ k: 'animate', power: 2, toughness: 3, types: ['Bird'], colors: ['W', 'U'], keywords: ['flying'] }] });
   else if (/^Whenever ~ attacks, create a Map token$/.test(l)) triggers.push({ on: 'attacks', effects: [{ k: 'map' }] });
 
   // Instants and sorceries
