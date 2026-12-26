@@ -85,3 +85,22 @@ describe('two-player games', () => {
     }
   });
 });
+
+describe('conceding', () => {
+  it('104.3a, 104.2a: a player may concede whoever decides, and the other one wins', () => {
+    for (const seat of [0, 1]) {
+      const s = keepAll(createGame(cfg(2, { chooseMulligan: [0, 1] })));
+      expect(legalActions(s).some((a) => a.type === 'Concede')).toBe(false);
+      const over = applyAction(s, { type: 'Concede', seat });
+      checkInvariants(over);
+      expect(over).toMatchObject({ status: 'won', winner: 1 - seat });
+      expect(() => applyAction(over, { type: 'Concede', seat })).toThrow('Game is over');
+    }
+    // During the mulligans too.
+    expect(applyAction(createGame(cfg(2, { chooseMulligan: [0, 1] })), { type: 'Concede', seat: 1 })).toMatchObject({ status: 'won', winner: 0, mulligan: null });
+  });
+
+  it('is refused while more than two players are left (not built, see docs/rules-gaps.md)', () => {
+    expect(() => applyAction(createGame(cfg(3)), { type: 'Concede', seat: 0 })).toThrow('Illegal action');
+  });
+});

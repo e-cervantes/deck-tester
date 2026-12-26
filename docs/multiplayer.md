@@ -1,12 +1,11 @@
 # Playing 1v1, and playing a friend by QR code
 
-How a player sets up a Commander 1v1 game, and the plan for playing a friend on another phone with no internet, server or account. The rules of the format are in [formats/commander-1v1.md](formats/commander-1v1.md).
+How Commander 1v1 works in the app, against a bot or against a friend on another phone with no internet, server or account. The rules of the format are in [formats/commander-1v1.md](formats/commander-1v1.md).
 
 | Part | Status |
 |---|---|
 | 1v1 against a bot | Built in v0.97.0 |
-| Playing from either seat, player names, conceding | Not built |
-| Playing a friend by QR code | Not built |
+| Playing a friend by QR code | Built in v0.100.0. Not tried on two real phones yet |
 
 ## Landing page
 
@@ -19,12 +18,13 @@ One switch at the top: **4 players | 1v1**. The rest of the page follows it, wit
 - **Remembered:** the app opens on the last choice. New players start on 4 players.
 - **Game in progress** starts with "1v1" when the saved game has two players. **Play again** keeps the same decks and mode.
 
-For friends, 1v1 gets a second switch: **Bot | Friend**. Friend replaces the bot's deck with **Host** and **Join** buttons.
+1v1 has a second switch: **Bot | Friend**. Friend replaces the bot's deck with your name and the **Host** and **Join** buttons.
 
 ## Rules that differ with two players
 
 - The player who goes first skips the draw step of their first turn (103.8a).
 - No mulligan is free: each one puts a card on the bottom (103.5, 103.5c). A bot's automatic redraw costs a card too.
+- A player can concede from the menu (104.3a), and the other one wins.
 - Everything else is as with four players: 40 life (903.7) and 21 commander damage (903.10a).
 
 The engine applies these when a game *begins* with two players. A pod that is down to two players keeps the multiplayer rules (100.1a, 100.1b).
@@ -34,45 +34,57 @@ The engine applies these when a game *begins* with two players. A pod that is do
 ### What the players do
 
 1. Both phones join the same Wi-Fi. With no Wi-Fi, one phone turns on its hotspot and the other joins it.
-2. The host picks a deck and taps **Host**. A QR code appears.
-3. The friend taps **Join**, picks a deck and scans the code. Their phone shows a reply code.
-4. The host scans the reply. Both see the two commanders, and the game starts.
+2. Each player picks a deck and enters a name. One taps **Host** and the other **Join**. Both allow the camera.
+3. The joining player scans the code on the host's phone. Their phone shows a reply code.
+4. The host taps **Next: scan the reply** and scans it.
+5. Both see the two decks. Either player can still change their own, then the host taps **Start game**.
 
-That is two scans. After that the phones send each other the moves directly.
+There is no hurry between the scans. With no camera, the codes can be copied and pasted instead.
 
-### Choosing decks
+### Decks
 
-- Each player picks on their own phone, with the usual deck picker.
-- Precons at 100% can be used, and so can the player's own decks. Locked precons stay locked. Both players may pick the same deck.
-- The reply code names the friend's deck. The full list of a custom deck is sent after connecting, so the other phone doesn't need to have it.
+- Each player picks on their own phone, with the usual deck picker. Locked precons stay locked, and both players may pick the same deck.
+- The phones send each other the full deck list, so a player's own deck works too.
 - Cards the app can't fully play are flagged to both players before the start.
-- **Play again** lets each player keep or change their deck without scanning again.
+
+### During the game
+
+- **Lost connection:** the game stops and says so on both phones. **Connect again** repeats the two scans and goes on from the same point. The game is saved on both phones, also when the app was closed.
+- **One phone lost the game:** it joins or hosts again from the landing page, and the other phone hands the game over.
+- **Leaving** tells the other player at once.
+- **Play again** goes back to the two decks without scanning.
+- **Replay and bug report links** are off until the game is over, because they show both hands.
 
 ### How it works
 
-- **Connection:** a WebRTC data channel with no STUN or TURN server. The two QR codes carry its offer and answer.
-- **Game:** both phones run the engine from the same seed and decks, and send only actions. The engine accepts actions from one seat at a time (`GameState.decider`), so there is one agreed order.
-- **Check:** the phones compare a hash of the game each turn. On a mismatch they rebuild it from the list of actions.
-- **Saving:** both phones save the seed, decks and actions, as solo games do.
+- **The codes** (`src/ui/friend/code.ts`): a WebRTC offer and its answer, cut down to the parts that differ, plus the app version. About 105 characters.
+- **Connection** (`rtc.ts`): a WebRTC data channel with no STUN or TURN server. Both phones open the camera first, because browsers then give the phone's real address on the network. Without it they give a stand-in name that some networks can't find.
+- **Keeping in step** (`link.ts`): both phones run the engine from the same seed and decks and send only actions. The engine takes actions from one seat at a time (`GameState.decider`), so there is one order. After a lost connection, the phone that is ahead sends what the other one missed.
+- **Check:** at the start and at each new turn the phones compare a hash of the whole game, card definitions included. If the hashes differ, the game stops and says so.
+- **Screen:** the app keeps it on during the game, where the browser allows that.
 
 ### Limits
 
-- Both players must have opened the app online once before, and need the same app version.
-- The codes must be scanned inside the app. The phone's own camera may open the browser instead of the installed app.
-- If a phone locks, the game may pause and need two new scans.
+- Both players must have opened the app online once before, and need the same app version. The app says so when the versions differ.
+- The codes must be scanned inside the app, not with the phone's own camera app.
+- A phone that is locked for a while drops the connection and needs two new scans.
 - Some public Wi-Fi stops phones from seeing each other. A hotspot usually avoids that.
-- Each phone holds the whole game, so someone technical could look at the other hand. It is for people who trust each other. Replay and bug-report links must stay off until the game ends, because they contain everything.
+- Each phone holds the whole game, so someone technical could look at the other hand. It is for people who trust each other.
+- A phone keeps one unfinished game. Starting another one replaces it, but the other phone can hand it over again.
 
 ### What was tested
 
-In December 2026, two separate Chromium browsers on one computer connected with no server in 20 ms, with 1-2 ms for a message there and back. The offer and the answer took about 430 bytes each when compressed, which fits in one QR code. In 28 bot games of 1v1, the turn to act changed hands 139 times in a typical game, so sending every move by QR code is not practical.
+- Two separate Chromium browsers on one computer, with no server: connected within 30 ms, also when the reply was read 100 seconds after it was made.
+- Whole games between two copies of the app, with connections cut at bad moments (`tests/ui/friend.test.ts`).
+- Games through the screens of two phone-sized browsers, reading real QR codes (`tests/e2e/friend.e2e.ts`).
 
-**Not tested yet:** two real phones. That is the biggest unknown, iPhone with Android above all.
+**Not tested yet:** two real phones. Try these first, iPhone with Android above all:
 
-## What comes next
+1. Host on one phone and join on the other, on home Wi-Fi. Then swap.
+2. The same on a hotspot, with mobile data off.
+3. Lock one phone for a minute during a game, then connect again.
 
-1. **Test page:** a small page that only connects two phones, to try on an iPhone and an Android phone.
-2. **Either seat:** the screens assume the player is seat 0 (`HUMAN` in `src/ui/session.ts`). Make it the session's seat, add player names, and add conceding (104.3a, 800.4a).
-3. **QR connection:** Host and Join, making and scanning codes, sending actions, reconnecting.
+## What could come next
 
-A relay server would allow play over the internet with one link and automatic reconnecting, but needs a hosting account. It could replace the QR connection without changing the game screens.
+- **Playing over the internet:** a relay server would allow one link and automatic reconnecting, but needs a hosting account. It would replace only `rtc.ts` and the two scans.
+- **Duel Commander** (20 life, no commander damage, its own ban list) as a third choice.

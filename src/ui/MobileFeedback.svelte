@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Action, GameState } from '../engine';
-  import { HUMAN } from './session';
+
+  let { me }: { me: number } = $props();
 
   type Point = { x: number; y: number };
   type Cue = {
@@ -39,7 +40,7 @@
   export function play(prev: GameState, next: GameState, action: Action | undefined, fast: boolean) {
     if (!action) return;
     const p = prev.players[prev.decider]!;
-    const mine = p.id === HUMAN;
+    const mine = p.id === me;
     const meter = '[data-testid="my-mana"]';
 
     async function fly(kind: Cue['kind'], id: number, from: string, to: string, tint: string) {

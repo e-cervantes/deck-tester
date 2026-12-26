@@ -1005,7 +1005,7 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The landing page has a switch, 4 players or 1v1. It is remembered, and the bots that sit out keep their decks. A saved 1v1 game says so.
 - Two-player rules, checked against the Comprehensive Rules of 6 November 2026: the player who goes first skips the draw step of their first turn (103.8a), and no mulligan is free (103.5c, `mulliganCost`). A bot's automatic redraw costs it a card as well. Games with more players are unchanged.
 - Desktop: the one opponent gets the whole width.
-- `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code, which is not built.
+- `docs/multiplayer.md` describes the setup and the plan for playing a friend by QR code (built in Round 84).
 - Tests: `tests/engine/duel.test.ts` (7), a phone and a desktop test in `tests/e2e/phone.e2e.ts`, and `HUMAN_PLAYERS=2` for the human-like soak.
 
 ## Round 82 – Whose cards a proliferate lists (v0.98.0)
@@ -1032,3 +1032,13 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - **Bots** pay a kicker that has something to hit, emerge only with a creature they can spare (never the commander), and use Eldrazi Confluence, Imprisoned in the Moon and Eldrazi Displacer on something worth it.
 - **Attachments:** a creature that Imprisoned in the Moon turns into a land loses its other Auras and its Equipment (704.5m, 704.5n). The fuzz test found this.
 - Tests: `tests/engine/eldrazi.test.ts` (74), 41 cases for the deck in `tests/e2e/choice-cases.ts` and two phone tests in `choices.e2e.ts` (Eldrazi Confluence with repeated modes, Eldrazi Temple's limited mana by hand). One older phone case whose game changed moved to a new seed.
+
+## Round 84 – Playing a friend by QR code (v0.100.0)
+
+- 1v1 has a second switch, Bot or Friend. Friend shows Host and Join: two scans connect two phones on the same Wi-Fi or hotspot, with no internet, server or account. `docs/multiplayer.md` describes it.
+- `src/ui/friend/`: `code.ts` (what the QR codes carry, about 105 characters), `rtc.ts` (the WebRTC data channel), `link.ts` (keeps both games in step), and the screens `Connect`, `Lobby`, `QrCode` and `QrScan`.
+- The screens no longer assume the player is seat 0: `Session.me` replaces `HUMAN`.
+- Conceding (104.3a) is an action, `Concede`, in the menu of every two-player game. It is refused with more than two players left (`docs/rules-gaps.md`).
+- Sorting in the engine no longer follows the device's language (`byText`), so two phones in different languages play the same game.
+- New dependency: `qr` (MIT or Apache-2.0, no dependencies of its own) makes and reads the codes. It is loaded only when connecting.
+- Tests: `tests/ui/friend.test.ts` keeps two games in step over a pretend connection that drops; `tests/e2e/friend.e2e.ts` plays between two browsers, where the camera of one films the screen of the other.

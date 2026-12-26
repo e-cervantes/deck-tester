@@ -2,7 +2,7 @@
 
 Offline Commander deck tester with AI opponents. Unofficial fan project, free and non-commercial, not affiliated with or endorsed by Wizards of the Coast.
 
-You play seat 1 of a four-player Commander pod against three bots, or Commander 1v1 against one, on a phone or desktop, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md). Rules of every Magic format: [docs/formats](docs/formats/README.md).
+You play seat 1 of a four-player Commander pod against three bots, or Commander 1v1 against one or against a friend on another phone (two QR scans, no internet needed), on a phone or desktop, with the network off. The same engine runs headless to simulate thousands of games and report win rates. Full plan and design notes: [docs/PLAN.md](docs/PLAN.md). Rules of every Magic format: [docs/formats](docs/formats/README.md).
 
 ## Status
 
@@ -90,6 +90,7 @@ How this project follows the policy:
 - Free and non-commercial: no ads, no paywall, no accounts, no donations.
 - No card images are bundled or redistributed. Each player's browser fetches images from Scryfall and caches them locally.
 - No Wizards logos or set symbols are used, and the name does not include "Magic" or "MTG".
+- QR codes are made and read with [qr](https://github.com/paulmillr/qr) (MIT or Apache-2.0).
 - Card data comes from [MTGJSON](https://mtgjson.com), which has its own license. Images and data from Scryfall are subject to Scryfall's terms.
 
 I could not read the live policy text when adding this (the sandbox blocked the page), so the notice follows the standard template. Check the [current policy](https://company.wizards.com/en/legal/fancontentpolicy) before sharing widely.

@@ -1924,6 +1924,9 @@ function chooseFor(s: GameState, o: GameObject): string | undefined {
   return best;
 }
 
+/** Text order that is the same on every device (`localeCompare` follows the device's language). */
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** Raise the Palisade: creature types on the battlefield, the engine's pick (most of the caster's own creatures) first. */
 function palisadeTypes(s: GameState, p: Player): string[] {
   const mine = new Map<string, number>();
@@ -1934,7 +1937,7 @@ function palisadeTypes(s: GameState, p: Player): string[] {
       if (c.owner === p.id) mine.set(t, (mine.get(t) ?? 0) + 1);
     }
   }
-  return [...all].sort((a, b) => (mine.get(b) ?? 0) - (mine.get(a) ?? 0) || a.localeCompare(b)).slice(0, 12);
+  return [...all].sort((a, b) => (mine.get(b) ?? 0) - (mine.get(a) ?? 0) || byText(a, b)).slice(0, 12);
 }
 
 /** Creature types a player may name, the engine's own pick first, then the most common ones. */
@@ -5492,7 +5495,7 @@ export function crewOptions(s: GameState, playerId: number, vehicle: number, n: 
       sets.push(ids);
     }
   }
-  sets.sort((a, b) => a.length - b.length || key(a).localeCompare(key(b)));
+  sets.sort((a, b) => a.length - b.length || byText(key(a), key(b)));
   return [...out, ...sets].slice(0, 20);
 }
 
@@ -6272,6 +6275,10 @@ export function sameAction(a: Action, b: Action): boolean {
 // Applying actions
 // ---------------------------------------------------------------------------
 
+/** Whether a seat may concede: only where it ends the game, with two players left. */
+export const canConcede = (s: GameState, seat: number): boolean =>
+  s.status === 'playing' && s.players[seat]?.eliminated === false && s.players.filter((p) => !p.eliminated).length === 2;
+
 export function applyAction(
   state: GameState,
   action: Action,
@@ -6279,7 +6286,8 @@ export function applyAction(
 ): GameState {
   if (state.status !== 'playing') throw new Error('Game is over');
   const ok = (): boolean =>
-    action.type === 'TapMana' || action.type === 'ChannelMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action))
+    action.type === 'Concede' ? canConcede(state, action.seat)
+    : action.type === 'TapMana' || action.type === 'ChannelMana' ? manaActions(state, state.decider).some((a) => sameAction(a, action))
     : action.type === 'Unattack' || action.type === 'Unblock' ? undoActions(state, state.decider).some((a) => sameAction(a, action))
     : action.type === 'Cast' && action.x !== undefined && !legalActions(state).some((a) => sameAction(a, action)) ? xActions(state, state.decider).some((a) => sameAction(a, action))
     : legalActions(state).some((a) => sameAction(a, action));
@@ -6294,6 +6302,14 @@ export function applyAction(
   stolenTokens = [];
   twinning = false;
   const s = cloneState(state);
+  if (action.type === 'Concede') {
+    // They leave at once and lose (104.3a, 800.4a); the last player left wins (104.2a).
+    s.mulligan = null;
+    log(s, `P${action.seat} concedes`);
+    eliminate(s, player(s, action.seat));
+    settle(s);
+    return s;
+  }
   const p = player(s, s.decider);
   if (s.mulligan) {
     applyMulligan(s, action);
@@ -11498,7 +11514,7 @@ function runEffects(s: GameState, item: StackItem, start = 0): void {
         const counts = new Map<string, number>();
         for (const id of me.battlefield) if (isCreature(obj(s, id))) for (const t of subs(obj(s, id))) counts.set(t, (counts.get(t) ?? 0) + 1);
         const named = item.objectId !== undefined ? s.objects[item.objectId]?.chosen : undefined;
-        const type = named ?? [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+        const type = named ?? [...counts.entries()].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))[0]?.[0];
         for (const c of battlefieldCreatures(s)) if (!type || !subs(c).includes(type)) move(s, c.id, 'battlefield', 'hand');
         log(s, `chooses ${type ?? 'no type'} (${item.sourceName})`);
         break;

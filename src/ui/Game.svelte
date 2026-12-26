@@ -23,6 +23,7 @@
     isCreature,
     legalActions,
     mulliganCost,
+    canConcede,
     activationQuote,
     counterKind,
     modeOptions,
@@ -54,7 +55,8 @@
   import type { Library } from './data';
   import { abilityText, costText, cyclingText, escalateText, rulesSummary, tapLong, tapShort, targetLabel } from './describe';
   import { objectStatus } from './status';
-  import { HUMAN, type Session } from './session';
+  import { deckOf, type Session } from './session';
+  import type { FriendLink } from './friend/link';
   import Sheet from './Sheet.svelte';
   import { encodeGame, linkFor } from './share';
   const COLOR_WORDS: Record<string, string> = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
@@ -65,9 +67,22 @@
     replay?: boolean;
     onExit: () => void;
     onRematch: () => void;
+    /** A game against a friend: the connection, a number that goes up when it changes, and how to connect again. */
+    link?: FriendLink | null;
+    linkTick?: number;
+    onReconnect?: () => void;
   }
-  let { session, lib, replay = false, onExit, onRematch }: Props = $props();
+  let { session, lib, replay = false, onExit, onRematch, link = null, linkTick = 0, onReconnect }: Props = $props();
 
+  /** The seat this screen shows from below: 0, or 1 for the player who joined a friend's game. */
+  const mySeat = session.me;
+  const friend = session.game.friend;
+  const friendName = friend?.names[mySeat === 0 ? 1 : 0] ?? '';
+  /** A friend's game waits while the phones are not connected and in step. */
+  const inStep = () => !friend || !!(link && link.connected && link.synced && !link.problem);
+  const linked = $derived((void linkTick, inStep()));
+  const tie = $derived((void linkTick, { problem: link?.problem ?? null, connected: !!link?.connected, left: !!link?.left, quiet: !!link?.quiet }));
+  const live = $derived(!replay && linked);
   type Speed = 'normal' | 'fast' | 'instant';
   const SPEED_MS: Record<Speed, number> = { normal: 450, fast: 80, instant: 0 };
 
@@ -77,7 +92,8 @@
   const shortScreen = new MediaQuery('(orientation: landscape) and (max-height: 520px)');
   let inspected = $state.raw<CardDef>();
   setInspector((card) => { if (desktop) inspected = card; });
-  let focus = $state(HUMAN);
+  const firstOpp = mySeat === 0 ? 1 : 0;
+  let focus = $state(mySeat);
   let speed = $state<Speed>((localStorage.getItem('deck-tester:speed') as Speed) || 'normal');
   let showImages = $state(localStorage.getItem('deck-tester:images') !== 'off');
   // `stack` lists the cards of the pile the card was opened from, shown as a strip so each can be previewed.
@@ -87,13 +103,13 @@
   let busy = false;
   let dead = false;
 
-  const names = session.cfg.decks.map((_, i) => (i === HUMAN ? 'You' : `Bot ${i}`));
-  const deckNames = session.cfg.decks.map((_, i) => lib.decks.find((x) => x.id === session.game.decks[i])?.name.replace(/^Practice: /, '') ?? '');
+  const names = session.cfg.decks.map((_, i) => (i === mySeat ? 'You' : (session.game.friend?.names[i] || `Bot ${i}`)));
+  const deckNames = session.cfg.decks.map((_, i) => deckOf(session.game, i, lib.decks)?.name.replace(/^Practice: /, '') ?? '');
 
   const obj = (id: number): GameObject => gs.objects[id] as GameObject;
-  const me = $derived(gs.players[HUMAN] as Player);
-  const legal = $derived<Action[]>(!replay && gs.status === 'playing' && gs.decider === HUMAN ? legalActions(gs) : []);
-  const myTurn = $derived(gs.decider === HUMAN && gs.status === 'playing');
+  const me = $derived(gs.players[mySeat] as Player);
+  const legal = $derived<Action[]>(live && gs.status === 'playing' && gs.decider === mySeat ? legalActions(gs) : []);
+  const myTurn = $derived((live || replay) && gs.decider === mySeat && gs.status === 'playing');
   /** Cards I still have to choose to discard (hand size, rummage, discard effects). */
   /** A "choose one" trigger of mine waiting for its mode. */
   const myModeAsk = $derived.by(() => {
@@ -108,6 +124,7 @@
     const multi = item.sourceName === 'Black Market Connections' && bullets.length === 3 && e.options.length === 7;
     return { item, labels, checks: multi ? bullets : [], actions: legal.filter((a): a is Extract<Action, { type: 'ChooseMode' }> => a.type === 'ChooseMode') };
   });
+  let conceding = $state(false);
   let modeHidden = $state<number | null>(null);
   /** My opening hand, waiting for Keep or Mulligan (or for cards to put back). */
   /** Creatures I must choose to tap for a cost (Sephara). */
@@ -120,18 +137,18 @@
   });
   let tapHidden = $state<number | null>(null);
   /** Mana sources I can tap by hand (kept out of `legal`, so they never block auto-passing). */
-  const manual = $derived(replay || gs.status !== 'playing' ? [] : manaActions(gs, HUMAN));
+  const manual = $derived(!live || gs.status !== 'playing' ? [] : manaActions(gs, mySeat));
   const isCreatureObj = (o: GameObject) => o.def.type === 'creature' || o.mirror || !!o.tmpBase || !!o.animated;
   /** Smaller values of X for my X spells (legal lists only the largest). */
   /** Cards castable now with X = 0 or unkicked only: marked as playable too. */
-  const zeroIds = $derived(replay || gs.status !== 'playing' ? [] : usefulZeroCasts(gs, HUMAN).map((a) => (a.type === 'Cast' ? a.id : -1)));
-  const xOpts = $derived(replay || gs.status !== 'playing' ? [] : xActions(gs, HUMAN));
+  const zeroIds = $derived(!live || gs.status !== 'playing' ? [] : usefulZeroCasts(gs, mySeat).map((a) => (a.type === 'Cast' ? a.id : -1)));
+  const xOpts = $derived(!live || gs.status !== 'playing' ? [] : xActions(gs, mySeat));
   /** Double-faced card whose other face the card sheet shows. */
   let otherFace = $state<number | null>(null);
   /** The X chosen in the card sheet (null: the largest I can pay). */
   let xChoice = $state<number | null>(null);
   /** Attacks and blocks I can still take back. */
-  const undo = $derived(replay || gs.status !== 'playing' ? [] : undoActions(gs, HUMAN));
+  const undo = $derived(!live || gs.status !== 'playing' ? [] : undoActions(gs, mySeat));
   /** Targets of a spell or ability that its own question chose (up-to and second targets). */
   const aimedAt = (i: { aimed?: Record<string, number[]> }) => Object.values(i.aimed ?? {}).flat();
   /** Objects targeted by something on the stack: highlighted on the battlefield. */
@@ -268,7 +285,7 @@
 
   // Mobile has one visible opponent board. Desktop has a separate anchor for every seat.
   function anchor(seat: number, zone: string) {
-    const key = seat === HUMAN ? `my-${zone}` : desktop ? `opp-${seat}-${zone}` : seat === oppId ? `opp-${zone}` : `opp-${seat}`;
+    const key = seat === mySeat ? `my-${zone}` : desktop ? `opp-${seat}-${zone}` : seat === oppId ? `opp-${zone}` : `opp-${seat}`;
     return document.querySelector<HTMLElement>(`[data-testid="${key}"]`);
   }
 
@@ -298,13 +315,22 @@
   }
 
   /** Shows the session's latest state. When that state dealt combat damage, the attackers lunge first, one at a time. */
+  let refreshing = 0;
   async function refresh() {
+    refreshing++;
+    try {
+      await show();
+    } finally {
+      refreshing--;
+    }
+  }
+  async function show() {
     const next = session.state;
     if (!replay) {
-      const life = next.players[HUMAN]!.life - gs.players[HUMAN]!.life;
-      if (next.status !== 'playing') chime(next.status === 'draw' ? 'draw' : next.winner === HUMAN ? 'victory' : 'defeat');
+      const life = next.players[mySeat]!.life - gs.players[mySeat]!.life;
+      if (next.status !== 'playing') chime(next.status === 'draw' ? 'draw' : next.winner === mySeat ? 'victory' : 'defeat');
       else if (life) chime(life > 0 ? 'heal' : 'hit');
-      else if (next.active === HUMAN && gs.turn !== next.turn) chime('turn');
+      else if (next.active === mySeat && gs.turn !== next.turn) chime('turn');
       else if (next.stack.length > gs.stack.length && next.stack.at(-1)?.kind === 'spell') chime('spell');
     }
     feedback?.play(gs, next, session.actions.at(-1), speed === 'fast');
@@ -329,7 +355,7 @@
         const hidden = await playLeaves(leaves, {
           ms: LEAVE_MS[speed],
           find: (id) => document.querySelector<HTMLElement>(`[data-oids~="${id}"]`),
-          seat: (owner) => document.querySelector<HTMLElement>(owner === HUMAN ? '[data-testid="my-life"]' : `[data-testid="opp-${owner}"]`),
+          seat: (owner) => document.querySelector<HTMLElement>(owner === mySeat ? '[data-testid="my-life"]' : `[data-testid="opp-${owner}"]`),
         });
         gs = next;
         await tick();
@@ -458,11 +484,20 @@
   }
 
   async function advance() {
-    if (busy || replay) return;
+    // Whoever shows a new state goes on from there afterwards.
+    if (busy || refreshing || replay) return;
     busy = true;
     try {
       let n = 0;
+      // Actions caught up with after a lost connection.
+      if (session.state !== gs) await refresh();
       while (!dead && session.state.status === 'playing') {
+        if (link?.waiting) {
+          link.next();
+          await refresh();
+          continue;
+        }
+        if (!inStep()) break;
         const auto = session.autoAction();
         // Only override a suggested pass. Legal actions, stack responses and bots stay unchanged.
         const state = session.state;
@@ -471,13 +506,13 @@
         // On mobile let the player review the last reversible declaration,
         // including after reloading. Empty combat steps still pass automatically.
         if (!desktop && (auto?.type === 'DoneAttacking' || auto?.type === 'DoneBlocking') &&
-            undoActions(session.state, HUMAN).length) break;
+            undoActions(session.state, mySeat).length) break;
         if (auto) {
           session.apply(auto);
           await refresh();
           continue;
         }
-        if (session.state.decider === HUMAN) break;
+        if (session.state.decider === mySeat || friend) break;
         const ms = SPEED_MS[speed];
         if (ms > 0 || ++n % 20 === 0) await new Promise((r) => setTimeout(r, ms));
         await session.botThink(breathe, () => dead);
@@ -501,6 +536,11 @@
     await refresh();
     void advance();
   }
+
+  // Something came from the friend's phone, or the connection changed.
+  $effect(() => {
+    if (friend && linkTick) untrack(() => void advance());
+  });
 
   function flash(msg: string) {
     toast = msg;
@@ -589,7 +629,7 @@
           a.gy === 'exile' ? ` from exile${o.impulse?.free ? ' without paying its mana cost' : ''}${o.impulse?.anyMana ? ' (any mana)' : ''}` :
           a.gy === 'foretell' ? ` foretold (${costText(o.def.foretell ?? o.def.cost)})` :
           a.gy === 'top' ? ' from the top of your library' :
-          a.gy === 'static' ? (o.owner === HUMAN ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
+          a.gy === 'static' ? (o.owner === mySeat ? ' from your graveyard' : ` from ${names[o.owner]}'s graveyard`) :
           a.flash && o.def.flashExtra ? ` as though it had flash (${costText(o.def.flashExtra)} more)` :
           a.kicked && o.def.kickers ? ` kicked (${o.def.kickers.filter((_, i) => (a.kicks ?? 0) & (1 << i)).map((k) => `+${costText(k)}`).join(' and ')})` :
           a.emerge ? ` with emerge (${costText(o.def.emerge ?? o.def.cost)}, less ${manaValue(obj(a.sac!).def.cost)})` :
@@ -675,9 +715,9 @@
       else {
         const o = obj(t.id);
         const c = CATEGORIES.findIndex(([, f]) => f(o));
-        const who = o.owner === HUMAN ? 'Yours' : names[o.owner];
+        const who = o.owner === mySeat ? 'Yours' : names[o.owner];
         // Opponents first (in seat order), yours last; then by category.
-        rank = 10 + (o.owner === HUMAN ? 900 : o.owner * 10) + (c < 0 ? 9 : c);
+        rank = 10 + (o.owner === mySeat ? 900 : o.owner * 10) + (c < 0 ? 9 : c);
         head = `${who} · ${c < 0 ? 'Other' : CATEGORIES[c]![0]}`;
       }
       const g = groups.get(head) ?? { rank, head, items: [] };
@@ -873,7 +913,7 @@
     }
     if (ask.goal === 'redirect') {
       const to = ask.attack?.to[k];
-      if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === HUMAN ? 'you' : names[to.target]}`;
+      if (to) return `${k === 0 ? 'Keep attacking ' : ''}${to.pw !== undefined ? `${gs.objects[to.pw]?.def.name} (${names[to.target]})` : k === 0 && to.target === mySeat ? 'you' : names[to.target]}`;
     }
     if (ask.goal === 'giftTo' || ask.goal === 'demonstrateTo' || ask.goal === 'whichOpp' || ask.goal === 'dackTo') {
       const seat = ask.seats?.[k];
@@ -942,7 +982,7 @@
   });
   const centerFloats = (pid: number) => floats.filter((f) => f.pid === pid && f.at >= shownAt);
   const winnerText = $derived(
-    gs.status === 'won' ? (gs.winner === HUMAN ? 'You win!' : `${names[gs.winner as number]} wins`) : gs.status === 'draw' ? 'Draw' : '',
+    gs.status === 'won' ? (gs.winner === mySeat ? 'You win!' : `${names[gs.winner as number]} wins`) : gs.status === 'draw' ? 'Draw' : '',
   );
 
   function zoneCards(seat: number, zone: 'graveyard' | 'exile') {
@@ -956,13 +996,13 @@
     }
     return sources;
   });
-  const canSee = (o: GameObject) => visibleExile(o, HUMAN, stashed.get(o.id));
+  const canSee = (o: GameObject) => visibleExile(o, mySeat, stashed.get(o.id));
   const inExile = (o: GameObject) => gs.players.some(p => p.exile.includes(o.id));
   const outside = $derived.by(() => {
     const choices = new Set(legal.flatMap(a => a.type === 'Cast' || a.type === 'PlayLand' ? [a.id] : []));
     return gs.players.flatMap(p => [
       ...p.exile.map(obj).filter(o => o.foretold === undefined && canSee(o) && (choices.has(o.id) ||
-        (o.impulse && (o.impulse.by ?? o.owner) === HUMAN && o.impulse.until >= gs.turn)))
+        (o.impulse && (o.impulse.by ?? o.owner) === mySeat && o.impulse.until >= gs.turn)))
         .map(o => ({ o, label: o.preparedBy !== undefined ? 'Prepared' : o.def.adventure ? 'Adventure' : 'Exile', can: choices.has(o.id) })),
       ...p.graveyard.filter(id => choices.has(id)).map(id => ({ o: obj(id), label: 'Graveyard', can: true })),
       // The top card of the library, when a permanent lets you play it (Augur of Autumn, Summoning Materia).
@@ -1042,7 +1082,7 @@
   ] as const;
   const phase = $derived(PHASES.find(ph => ph.k === gs.step)!);
   const priorityWindow = $derived(!desktop && gs.window ? windows[gs.window] : undefined);
-  const oppSeats = $derived(gs.players.filter((p) => p.id !== HUMAN));
+  const oppSeats = $derived(gs.players.filter((p) => p.id !== mySeat));
   /** Identical tokens in the same state (same age, tapped, damage...) share one tile with a count. */
 
   /** Auras and Equipment on the battlefield, by the permanent they are attached to. */
@@ -1130,7 +1170,7 @@
     };
   };
   const myBoard = $derived(boardOf(me));
-  const oppBoard = $derived(boardOf(gs.players[focus === HUMAN ? 1 : focus] as Player));
+  const oppBoard = $derived(boardOf(gs.players[focus === mySeat ? firstOpp : focus] as Player));
   const short = (o: GameObject) => o.def.name.split(',')[0] as string;
 
   function defenderLabel(a: { target: number; pw?: number }, full = false) {
@@ -1153,7 +1193,7 @@
     if (desktop || !c) return [];
     return c.attackers.map(a => {
       const blocks = c.blocks.filter(b => b.attacker === a.id);
-      const menace = gs.step === 'blockers' && c.pendingDefenders[0] === HUMAN && a.target === HUMAN &&
+      const menace = gs.step === 'blockers' && c.pendingDefenders[0] === mySeat && a.target === mySeat &&
         hasKeyword(obj(a.id), 'menace') && blocks.length < 2;
       return {
         ...a, blocks,
@@ -1184,7 +1224,7 @@
       byTarget.set(a.target, m);
     }
     for (const [t, m] of byTarget) {
-      lines.push(`⚔ ${names[gs.active]} ${gs.active === HUMAN ? 'attack' : 'attacks'} ${names[t]}: ${[...m].map(([l, n]) => (n > 1 ? `${l} ×${n}` : l)).join(', ')}`);
+      lines.push(`⚔ ${names[gs.active]} ${gs.active === mySeat ? 'attack' : 'attacks'} ${names[t]}: ${[...m].map(([l, n]) => (n > 1 ? `${l} ×${n}` : l)).join(', ')}`);
     }
     for (const b of c.blocks) lines.push(`🛡 ${names[obj(b.blocker).owner]}'s ${short(obj(b.blocker))} blocks ${short(obj(b.attacker))}`);
     return lines;
@@ -1196,9 +1236,9 @@
     const a = gs.active;
     if (a === lastActive) return;
     lastActive = a;
-    if (a !== HUMAN && !replay) focus = a;
+    if (a !== mySeat && !replay) focus = a;
   });
-  const oppId = $derived(focus === HUMAN ? 1 : focus);
+  const oppId = $derived(focus === mySeat ? firstOpp : focus);
   const oppP = $derived(gs.players[oppId] as Player);
 
   /** Fan layout: rotate each card around a point below the hand, like Arena. */
@@ -1411,13 +1451,13 @@
 <div class="game" class:desktop data-mat={$mat} class:motion class:fast={speed === 'fast'} data-testid="game">
   <TableEffects bind:this={effects} />
   {#if !desktop && gs.combat?.attackers.length && !gs.combat.damageDone && !replay}
-    <CombatLinks combat={gs.combat} opponent={oppId} animate={motion && !reduced.current} fast={speed === 'fast'} />
+    <CombatLinks combat={gs.combat} me={mySeat} opponent={oppId} animate={motion && !reduced.current} fast={speed === 'fast'} />
   {/if}
   {#if !desktop && motion && !reduced.current}
-    <MobileFeedback bind:this={feedback} />
+    <MobileFeedback me={mySeat} bind:this={feedback} />
   {/if}
   {#if desktop}
-    <CardInspector card={inspected ?? commandersOf(session.cfg.commanders, HUMAN)[0] ?? me.hand.map(obj)[0]?.def} {showImages} />
+    <CardInspector card={inspected ?? commandersOf(session.cfg.commanders, mySeat)[0] ?? me.hand.map(obj)[0]?.def} {showImages} />
     <aside class="activity" aria-label="Match activity">
       <div class="tools">
         <span class="display">Table</span>
@@ -1485,9 +1525,9 @@
     {#if gs.status === 'playing'}
       {#key gs.turn}
         {#if motion && !gs.mulligan && gs.turn !== resumedTurn}
-          <div class="turn-banner display" class:human={gs.active === HUMAN} data-testid="turn-banner" aria-hidden="true">
+          <div class="turn-banner display" class:human={gs.active === mySeat} data-testid="turn-banner" aria-hidden="true">
             <span>Turn {gs.turn}</span>
-            {gs.active === HUMAN ? 'Your turn' : `${names[gs.active]}'s turn`}
+            {gs.active === mySeat ? 'Your turn' : `${names[gs.active]}'s turn`}
           </div>
         {/if}
       {/key}
@@ -1513,7 +1553,7 @@
 
     <div class="half my-half" class:landing={targets.has('field')} aria-label="Your battlefield">
       {@render board(myBoard, true, 'my')}
-      {@render zonePills(HUMAN, 'my')}
+      {@render zonePills(mySeat, 'my')}
     </div>
 
     {#if !desktop && gs.stack.length}
@@ -1535,16 +1575,16 @@
 
   <section class="me">
     <div class="mybadges">
-      <button class="avatar me-avatar" data-drop={'player-' + HUMAN} class:aimable={targets.has('player-' + HUMAN)} class:locked={hovered === 'player-' + HUMAN} aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: HUMAN })}>
-        <CommanderSeal player={me} commander={commandersOf(session.cfg.commanders, HUMAN)[0]} {showImages} active={gs.active === HUMAN} />
+      <button class="avatar me-avatar" data-drop={'player-' + mySeat} class:aimable={targets.has('player-' + mySeat)} class:locked={hovered === 'player-' + mySeat} aria-label={`Your commander and damage, ${me.life} life`} onclick={() => (sheet = { kind: 'seat', zone: mySeat })}>
+        <CommanderSeal player={me} commander={commandersOf(session.cfg.commanders, mySeat)[0]} {showImages} active={gs.active === mySeat} />
         <span class="lifebadge mine" data-testid="my-life">{me.life}
-          {#each floatsFor(HUMAN) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
+          {#each floatsFor(mySeat) as f (f.key)}<span class="life-ring" class:gain={f.n > 0}></span><span class="lifefloat big" class:gain={f.n > 0} data-testid="my-life-float">{f.n > 0 ? '+' : ''}{f.n}</span>{/each}
         </span>
         {#if Object.keys(me.commanderDamage).length}
           <span class="cmdr" title="Highest commander damage">{Math.max(...Object.values(me.commanderDamage))}/21</span>
         {/if}
       </button>
-      <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: HUMAN })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
+      <button class="pile mypile" data-testid="my-library" onclick={() => (sheet = { kind: 'zone', zone: mySeat })} aria-label="Your library, graveyard and exile">{me.library.length}<small>Gy {me.graveyard.length}</small></button>
     </div>
     {#if outside.length}
       <div class="outside" data-testid="outside" aria-label="Playable from exile, graveyard and library">
@@ -1586,7 +1626,7 @@
       {:else}
         <span class="pips">
           {#each PHASES as ph}
-            <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === HUMAN} aria-current={gs.step === ph.k ? 'step' : undefined}>
+            <span class="pip" title={ph.label} class:on={gs.step === ph.k} class:mine={gs.active === mySeat} aria-current={gs.step === ph.k ? 'step' : undefined}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ph.icon} /></svg>
             </span>
           {/each}
@@ -1650,10 +1690,39 @@
       {/if}
       <button class="primary orb" data-step={primary.a.type === 'PassPriority' ? 'priority' : gs.step} onclick={() => act(primary.a)} data-testid="primary">{primary.label}</button>
     {:else}
-      <button class="primary orb" disabled data-testid="primary">{gs.active === HUMAN ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
+      <button class="primary orb" disabled data-testid="primary">{friend && gs.decider !== mySeat && (gs.active === mySeat || gs.mulligan) ? `${friendName} decides` : gs.active === mySeat ? 'Resolving…' : `${names[gs.active]}'s turn`}</button>
     {/if}
     <span class="lastlog dim small">{logLine(lastLog[lastLog.length - 1] ?? '', names).text}</span>
   </footer>
+
+  {#if friend && !replay && gs.status === 'playing'}
+    {#if tie.problem}
+      <div class="link stopped" role="alert" data-testid="link-problem">
+        <b>{tie.problem === 'other-game' ? 'That phone is in another game' : 'The game had to stop'}</b>
+        <span class="small">
+          {tie.problem === 'data' ? `Your phones have different card data. Open the app online on both, then start a new game.`
+            : tie.problem === 'apart' ? `Your phone and ${friendName}'s no longer agree on the game, so it can't go on.`
+            : `Connect again once ${friendName} has opened this game.`}
+        </span>
+        <div class="row">
+          {#if tie.problem === 'other-game'}<button class="primary grow" onclick={onReconnect}>Connect again</button>{/if}
+          <button class="grow" onclick={onExit}>Leave game</button>
+        </div>
+      </div>
+    {:else if !tie.connected}
+      <div class="link stopped" role="alert" data-testid="link-lost">
+        <b>{tie.left ? `${friendName} left the game` : `Not connected to ${friendName}`}</b>
+        <span class="small">The game is saved on both phones. Connect again to go on from here.</span>
+        <div class="row">
+          <button class="primary grow" onclick={onReconnect}>Connect again</button>
+          <button class="grow" onclick={onExit}>Leave game</button>
+        </div>
+      </div>
+    {:else if tie.quiet}
+      <div class="link" role="status" data-testid="link-quiet"><span class="small">{friendName}'s phone isn't answering. It may be locked.</span>
+        <button class="small" onclick={onReconnect}>Connect again</button></div>
+    {/if}
+  {/if}
 
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 
@@ -1761,7 +1830,7 @@
         {@const v = divideAlloc[id] ?? 0}
         <div class="holdrow">
           {#if c}<CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />{/if}
-          <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
+          <span class="grow">{c ? c.def.name : names[-id - 1]} <span class="small dim">{c ? `(${isCreatureObj(c) ? `${creatureStats(gs, c)[0]}/${creatureStats(gs, c)[1] - c.damage}` : `loyalty ${c.loyalty}`}${c.owner !== mySeat ? ` · ${names[c.owner]}` : ''})` : `(life ${gs.players[-id - 1]!.life})`}</span></span>
           <div class="xpick">
             <button aria-label={counters ? 'Fewer counters' : 'Less damage'} disabled={v <= 0} onclick={() => (divideAlloc = { ...divideAlloc, [id]: v - 1 })} data-testid="divide-minus">−</button>
             <b data-testid="divide-value">{v}</b>
@@ -1774,7 +1843,7 @@
   </Sheet>
 {:else if myUpTo && myUpTo.what === 'vote' && upToHidden !== upToKey(myUpTo)}
   <Sheet title={`${myUpTo.sourceName} — vote`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    <p class="dim small">Each player votes for wild or free{myUpTo.caster !== undefined && myUpTo.caster !== HUMAN ? `, for ${names[myUpTo.caster]}` : ''}. Wild: reveal cards from the top of the library until a creature card for each wild vote; they go onto the battlefield. Free: a permanent card from hand onto the battlefield for each free vote.</p>
+    <p class="dim small">Each player votes for wild or free{myUpTo.caster !== undefined && myUpTo.caster !== mySeat ? `, for ${names[myUpTo.caster]}` : ''}. Wild: reveal cards from the top of the library until a creature card for each wild vote; they go onto the battlefield. Free: a permanent card from hand onto the battlefield for each free vote.</p>
     <p class="small" data-testid="vote-tally">Votes so far: {myUpTo.votes?.wild ?? 0} wild, {myUpTo.votes?.free ?? 0} free</p>
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 0 })} data-testid="vote-wild">Vote wild</button>
     <button class="primary" onclick={() => act({ type: 'UpToChoice', x: 1 })} data-testid="vote-free">Vote free</button>
@@ -1788,7 +1857,7 @@
           {@const c = obj(a.id)}
           <div class="holdrow">
             <CardTile def={c.def} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(c.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
-            <span class="grow">{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== HUMAN ? ` · ${names[c.owner]}` : ''}, attacking {a.target === HUMAN ? 'you' : names[a.target]})</span></span>
+            <span class="grow">{c.def.name} <span class="small dim">({creatureStats(gs, c).join('/')}{c.owner !== mySeat ? ` · ${names[c.owner]}` : ''}, attacking {a.target === mySeat ? 'you' : names[a.target]})</span></span>
           </div>
         {/each}
       </div>
@@ -1801,7 +1870,7 @@
   {@const asks = myUpTo.resume?.item}
   <Sheet title={myUpTo.sourceName} onClose={() => (upToHidden = upToKey(myUpTo))}>
     {#if asks && asks.kind !== 'spell'}
-      <p class="dim small" data-testid="may-source">{asks.controller === HUMAN ? 'Your' : `${names[asks.controller]}'s`} {asks.sourceName}{printedSentence(asks) ? `: “${printedSentence(asks)}”` : ''}</p>
+      <p class="dim small" data-testid="may-source">{asks.controller === mySeat ? 'Your' : `${names[asks.controller]}'s`} {asks.sourceName}{printedSentence(asks) ? `: “${printedSentence(asks)}”` : ''}</p>
     {/if}
     <p data-testid="may-prompt">{q.text}</p>
     {#each mayCards(gs, myUpTo) as id (id)}
@@ -1840,7 +1909,7 @@
       {@const atk = obj(myUpTo.attack.id)}
       <div class="holdrow" data-testid="name-attacker">
         <CardTile def={atk.def} size="sm" {showImages} {...tileStats(atk)} onclick={() => preview(atk.id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
-        <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, HUMAN, names)})</span></span>
+        <span class="grow">{atk.def.name} <span class="small dim">({choiceDetails(gs, atk, mySeat, names)})</span></span>
       </div>
     {/if}
     {#if myUpTo.goal === 'dackTo' && gs.objects[myUpTo.source ?? -1]}
@@ -1920,7 +1989,7 @@
   {@const xv = Math.min(myUpTo.max, Math.max(1, payX ?? myUpTo.xBest ?? 1))}
   {@const life = myUpTo.goal === 'payLife'}
   <Sheet title={`${myUpTo.sourceName} — pay ${life ? 'any amount of life' : myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}?`} onClose={() => (upToHidden = upToKey(myUpTo))}>
-    {#if life}<p class="dim small" data-testid="paylife-prompt">As {myUpTo.sourceName} enters, pay any amount of life (you have {gs.players[HUMAN]!.life}). The amount you pay is its X for the rest of the game.</p>
+    {#if life}<p class="dim small" data-testid="paylife-prompt">As {myUpTo.sourceName} enters, pay any amount of life (you have {gs.players[mySeat]!.life}). The amount you pay is its X for the rest of the game.</p>
     {#if xv >= myUpTo.max}<p class="small">Paying all your life loses the game.</p>{/if}{:else}
     <p class="dim small">You may pay {myUpTo.xColor ? `any amount of {${myUpTo.xColor}}` : '{X}{R}'}. If you do, {myUpTo.sourceName} deals {myUpTo.xColor ? 'that much' : 'X'} damage to {myUpTo.resume?.item.target?.t === 'player' ? names[myUpTo.resume.item.target.id] : myUpTo.resume?.item.target?.t === 'object' && gs.objects[myUpTo.resume.item.target.id] ? gs.objects[myUpTo.resume.item.target.id]!.def.name : 'its target'}.</p>
     {/if}
@@ -1940,22 +2009,22 @@
       {#if choicePrompt}
         {choicePrompt}
       {:else}
-      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== HUMAN ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
+      {myUpTo.what === 'damage' ? `${myUpTo.sourceName} deals ${myUpTo.n} damage to each creature you choose.` : myUpTo.what === 'noBlock' ? "The creatures you choose can't block this turn." : myUpTo.what === 'shield' ? `Each creature you choose gets a shield counter (it prevents the next damage or destroy).${myUpTo.gain ? ` You gain ${myUpTo.gain} life.` : ''}` : myUpTo.what === 'move' ? `Move a counter from ${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} onto each creature you choose (or none).` : myUpTo.what === 'destroy' ? 'Destroy the artifact you choose (or none).' : myUpTo.what === 'fromTop' ? `You looked at the top ${myUpTo.looked?.length ?? 8} cards of your library. You may put the card you choose onto the battlefield; the rest go to the bottom in a random order.` : myUpTo.what === 'courser' ? 'You may put the commander you choose onto the battlefield with haste. It returns to the command zone at the next end step.' : myUpTo.what === 'drain' ? `Remove all counters from the permanents you choose. ${myUpTo.sourceName} gets twice that many +1/+1 counters.` : myUpTo.what === 'fight' ? `${myUpTo.source !== undefined && gs.objects[myUpTo.source] ? gs.objects[myUpTo.source]!.def.name : myUpTo.sourceName} fights the creature you choose (or none).` : myUpTo.what === 'sacrifice' ? 'Sacrifice a creature. If you do, draw a card, then you may put a creature card and a land card from your hand onto the battlefield.' : myUpTo.what === 'keep' ? (myUpTo.max === 2 ? 'Choose up to two creatures to keep.' : 'Choose the creature that keeps a vow counter. You sacrifice your other creatures.') : myUpTo.what === 'toHand' ? 'Return the cards you choose from your graveyard to your hand.' : myUpTo.what === 'toBattlefield' ? 'Put the card you choose from your hand onto the battlefield (or none).' : myUpTo.what === 'punish' && (myUpTo.loseOnly || myUpTo.loseDrawFor !== undefined) ? `Sacrifice a nontoken creature, or lose ${myUpTo.n} life${myUpTo.loseDrawFor !== undefined ? ` and ${names[myUpTo.loseDrawFor]} draws two cards` : ''}.` : myUpTo.what === 'punish' ? `Sacrifice the creature you choose, or choose none and take ${myUpTo.n} damage.` : myUpTo.what === 'shuffleIn' ? `Shuffle the cards you choose from ${myUpTo.zoneOf !== undefined && myUpTo.zoneOf !== mySeat ? `${names[myUpTo.zoneOf]}'s` : 'your'} graveyard into that library.` : `Each creature you choose gets ${myUpTo.n > 1 ? `${myUpTo.n} +1/+1 counters` : 'a +1/+1 counter'}.`}
       {/if}
       {upToMust ? `Choose ${upToMust}` : `Choose up to ${myUpTo.max}`} ({upToPicked.length} chosen). Tap a card to see it.
-      {#if groupHeading(gs, myUpTo, 0, HUMAN, names)}<span data-testid="upto-others">You may choose other players' cards too, but you don't have to.</span>{/if}
+      {#if groupHeading(gs, myUpTo, 0, mySeat, names)}<span data-testid="upto-others">You may choose other players' cards too, but you don't have to.</span>{/if}
       {#if myUpTo.aim}<span data-testid="upto-aim">These are targets: you choose them now, and it happens when {myUpTo.sourceName} resolves.</span>{/if}
     </p>
     <div class="holdlist" data-testid="upto-options">
       {#each myUpTo.left as id, at (id)}
         {@const on = upToPicked.includes(id)}
-        {@const heading = groupHeading(gs, myUpTo, at, HUMAN, names)}
+        {@const heading = groupHeading(gs, myUpTo, at, mySeat, names)}
         {#if heading}<h3 class="holdhead" data-testid="upto-heading">{heading}</h3>{/if}
         {#if id < 0}
           {@const q = gs.players[-id - 1]!}
           <div class="holdrow">
             <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && myUpTo.max > 1 && upToPicked.length >= myUpTo.max} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
-              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === HUMAN ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : myUpTo.goal === 'proliferate' ? [q.poison ? `${q.poison} poison` : '', q.experience ? `${q.experience} experience` : ''].filter(Boolean).join(', ') : `life ${q.life}`})</span></span>
+              <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{q.id === mySeat ? 'You' : names[q.id]} <span class="small dim">({myUpTo.goal === 'gyExile' ? `${q.graveyard.length} in graveyard` : myUpTo.goal === 'proliferate' ? [q.poison ? `${q.poison} poison` : '', q.experience ? `${q.experience} experience` : ''].filter(Boolean).join(', ') : `life ${q.life}`})</span></span>
             </button>
           </div>
         {:else}
@@ -1963,7 +2032,7 @@
         <div class="holdrow">
           <CardTile def={c.def} tapped={c.tapped} size="sm" {showImages} {...tileStats(c)} onclick={() => preview(id, () => (upToHidden = upToKey(myUpTo)), () => (upToHidden = null))} />
           <button class="modeopt grow" class:on aria-pressed={on} disabled={!on && ((myUpTo.max > 1 && upToPicked.length >= myUpTo.max) || !budgetFits(gs, myUpTo, [...upToPicked, id]))} onclick={() => (upToPicked = on ? upToPicked.filter((x) => x !== id) : myUpTo.max === 1 ? [id] : [...upToPicked, id])} data-testid="upto-option">
-            <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({myUpTo.what === 'legend' ? `${origin(c)} · ` : ''}{choiceDetails(gs, c, HUMAN, names)}{myUpTo.what === 'legend' && isCreature(c) && c.summoningSick ? ' · just arrived' : ''})</span>{#if myUpTo.what === 'copy' && copyClash(gs, myUpTo, id)}<span class="small" style="display: block" data-testid="copy-clash">You already control this legend: you'll keep only one.</span>{/if}</span>
+            <span class="tick" class:radio={myUpTo.max === 1}>{on ? (ordered(myUpTo) ? upToPicked.indexOf(id) + 1 : '✓') : ''}</span><span>{c.def.name} <span class="small dim">({myUpTo.what === 'legend' ? `${origin(c)} · ` : ''}{choiceDetails(gs, c, mySeat, names)}{myUpTo.what === 'legend' && isCreature(c) && c.summoningSick ? ' · just arrived' : ''})</span>{#if myUpTo.what === 'copy' && copyClash(gs, myUpTo, id)}<span class="small" style="display: block" data-testid="copy-clash">You already control this legend: you'll keep only one.</span>{/if}</span>
           </button>
         </div>
         {/if}
@@ -2050,7 +2119,7 @@
       {#each myPickAsk.actions as a (a.id)}
         {#if a.id < 0}
           <div class="holdrow">
-            <button class="primary grow" onclick={() => act(a)} data-testid="pick-player">{-a.id - 1 === HUMAN ? 'You' : names[-a.id - 1]} <span class="small">(life {gs.players[-a.id - 1]!.life})</span></button>
+            <button class="primary grow" onclick={() => act(a)} data-testid="pick-player">{-a.id - 1 === mySeat ? 'You' : names[-a.id - 1]} <span class="small">(life {gs.players[-a.id - 1]!.life})</span></button>
           </div>
         {:else}
           {@const c = obj(a.id)}
@@ -2173,7 +2242,7 @@
     {#if inExile(o)}
       {#if o.rebound}<span class="chip">Rebound</span>{/if}
       {#if o.phasedUntil !== undefined}<span class="chip">Phased out until its controller's next turn begins</span>{/if}
-      {#if o.def.id === 'manifest' && o.owner === HUMAN && o.baseDef}<span class="chip" data-testid="face-down-name">Face down: {o.baseDef.name}</span>{/if}
+      {#if o.def.id === 'manifest' && o.owner === mySeat && o.baseDef}<span class="chip" data-testid="face-down-name">Face down: {o.baseDef.name}</span>{/if}
       {#if o.def.adventure && o.impulse}<span class="chip">On an adventure</span>{/if}
       {#if o.jailedBy !== undefined}<span class="chip">Held until the monarch changes</span>{/if}
     {/if}
@@ -2206,7 +2275,7 @@
           {/if}
           {#if o.hidden !== undefined && gs.objects[o.hidden]}
             {@const kept = gs.objects[o.hidden]!}
-            <div data-testid="hidden-card">Hidden card · {kept.faceDown === HUMAN ? kept.def.name : 'face down'}</div>
+            <div data-testid="hidden-card">Hidden card · {kept.faceDown === mySeat ? kept.def.name : 'face down'}</div>
           {/if}
           {#if o.linked?.length}<div>Linked cards · {o.linked.length}</div>{/if}
           {#if gs.bottoms?.includes(o.id)}<div>Next end step · Goes to the bottom of the library and its controller draws a card</div>{/if}
@@ -2235,7 +2304,7 @@
         {#if o.guarding !== undefined && gs.objects[o.guarding]}<div>Guarding {obj(o.guarding).def.name}</div>{/if}
         {#each gs.players as p}
           {#if p.dynasty && p.dynasty.until >= gs.turn && p.dynasty.ids.includes(o.id)}
-            <div>Kang Dynasty · {names[p.id]} {p.id === HUMAN ? 'draw' : 'draws'} when this deals combat damage to a player.</div>
+            <div>Kang Dynasty · {names[p.id]} {p.id === mySeat ? 'draw' : 'draws'} when this deals combat damage to a player.</div>
           {/if}
         {/each}
         {#each st.parts as line}<div class="small">{line}</div>{/each}
@@ -2369,8 +2438,8 @@
         <button class="primary" onclick={() => act(a)}>{optionLabel(a)}</button>
       {/each}
     {/each}
-    {#if o.owner === HUMAN && gs.status === 'playing'}
-      {@const why = explainUnavailable(gs, HUMAN, o.id)}
+    {#if o.owner === mySeat && gs.status === 'playing'}
+      {@const why = explainUnavailable(gs, mySeat, o.id)}
       {#if why.length}
         <div class="why" data-testid="unavailable">
           {#each why as w}
@@ -2387,7 +2456,7 @@
 {:else if sheet?.kind === 'lands' && sheet.zone !== undefined}
   {@const list = (sheet.stack ?? []).map(obj)}
   <Sheet title={`${names[sheet.zone]} · ${list[0]?.def.name ?? 'Lands'} (${list.length})`} onClose={() => (sheet = null)}>
-    <p class="dim small">{list.filter((o) => !o.tapped).length} untapped · {list.filter((o) => o.tapped).length} tapped{sheet.zone === HUMAN ? '. Tap a land for mana with its button, or open it.' : ''}</p>
+    <p class="dim small">{list.filter((o) => !o.tapped).length} untapped · {list.filter((o) => o.tapped).length} tapped{sheet.zone === mySeat ? '. Tap a land for mana with its button, or open it.' : ''}</p>
     <div class="landview" data-testid="land-view">
       {#each list as o (o.id)}
         {@const auras = attachments.get(o.id) ?? []}
@@ -2396,7 +2465,7 @@
           <CardTile def={o.def} tapped={o.tapped} size="sm" {showImages} note={o.tapped ? 'tapped' : ''} onclick={() => tapCard(o.id, list.map((x) => x.id))} />
           {#each auras as a (a.id)}<button class="ghost small linkish" onclick={() => tapCard(a.id)}>✦ {a.def.name}</button>{/each}
           {#each taps as a (JSON.stringify(a))}<button class="small tapbtn" onclick={() => act(a)}>Tap {tapShort(gs, a)}</button>{/each}
-          {#if !o.tapped && o.def.mana?.filter && sheet.zone === HUMAN && !taps.some((a) => a.pay !== undefined)}
+          {#if !o.tapped && o.def.mana?.filter && sheet.zone === mySeat && !taps.some((a) => a.pay !== undefined)}
             <small class="dim" data-testid="filter-hint">{o.def.mana.filter === 'prism' ? 'Any color' : 'Two mana'}: first tap {o.def.mana.filter !== 'hybrid' ? 'another source' : `a source of ${o.def.mana.colors.join(' or ')}`} into your pool</small>
           {/if}
         </div>
@@ -2486,7 +2555,7 @@
 {:else if sheet?.kind === 'mana' && sheet.zone !== undefined}
   {const seat = $derived(sheet.zone)}
   <Sheet title={`${names[seat]} · Mana`} onClose={() => (sheet = null)}>
-    <ManaDisplay {gs} player={gs.players[seat]!} prefix="details" details actions={seat === HUMAN ? manual : []} onTap={act} />
+    <ManaDisplay {gs} player={gs.players[seat]!} prefix="details" details actions={seat === mySeat ? manual : []} onTap={act} />
   </Sheet>
 {:else if sheet?.kind === 'seat' && sheet.zone !== undefined}
   {const seat = $derived(sheet.zone)}
@@ -2530,7 +2599,7 @@
     {#if player.emblems?.includes('elspeth')}<div>Emblem · Creatures you control get +2/+2 and have flying</div>{/if}
     {#if player.emblems?.includes('jaya')}<div>Emblem · Can cast instants and sorceries from the graveyard; they are exiled afterwards</div>{/if}
     {#if player.phased?.length}
-      <b>Phased out · back as {seat === HUMAN ? 'your' : 'their'} next turn begins</b>
+      <b>Phased out · back as {seat === mySeat ? 'your' : 'their'} next turn begins</b>
       <div class="holdrow wrap" data-testid="seat-phased">
         {#each player.phased as id (id)}
           <CardTile def={obj(id).def} tapped={obj(id).tapped} size="sm" {showImages} {...tileStats(obj(id))} onclick={() => tapCard(id)} />
@@ -2564,7 +2633,7 @@
     {/each}
   </Sheet>
 {:else if sheet?.kind === 'menu'}
-  <Sheet title="Menu" onClose={() => (sheet = null)}>
+  <Sheet title="Menu" onClose={() => ((sheet = null), (conceding = false))}>
     <div class="row">
       {#each ['normal', 'fast', 'instant'] as const as sp}
         <button class="grow" class:primary={speed === sp} onclick={() => setSpeed(sp)}>{sp}</button>
@@ -2573,8 +2642,15 @@
     {#if !desktop && !replay}<PriorityStops {stops} change={changeStops} />{/if}
     <TableSettings />
     <button onclick={toggleImages}>Card images: {showImages ? 'on' : 'off'}</button>
-    <button onclick={() => shareLink()}>Share replay link</button>
-    <button onclick={() => shareLink('bug report')}>Report a bug (copies replay link)</button>
+    {#if friend && !replay && gs.status === 'playing'}
+      <p class="dim small">Replay and bug report links show both hands, so they come back when the game is over.</p>
+    {:else}
+      <button onclick={() => shareLink()}>Share replay link</button>
+      <button onclick={() => shareLink('bug report')}>Report a bug (copies replay link)</button>
+    {/if}
+    {#if !replay && canConcede(gs, mySeat)}
+      <button onclick={() => (conceding ? act({ type: 'Concede', seat: mySeat }) : (conceding = true))} data-testid="concede">{conceding ? 'Tap again to concede' : 'Concede'}</button>
+    {/if}
     <button onclick={onExit}>{replay ? 'Close replay' : 'Leave game'}</button>
     <p class="dim small" data-testid="menu-version">Deck Tester v{__APP_VERSION__}</p>
   </Sheet>
@@ -2628,6 +2704,12 @@
     background-size: 47px 59px, cover, min(90%, 420px) auto;
     background-repeat: repeat, no-repeat, no-repeat;
   }
+  .link {
+    position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 15; width: min(330px, 86%);
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--gold); box-shadow: 0 10px 40px #000b;
+  }
+  .link.stopped { flex-direction: column; align-items: stretch; text-align: center; padding: 16px; gap: 10px; }
   .game[data-mat="Minimal"] { background: #101722; }
   .top .icon {
     min-width: 38px; min-height: 40px; color: #ffe1ac; border-radius: 50%;
