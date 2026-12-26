@@ -971,3 +971,10 @@ The Secret Lair Commander deck Hatsune Miku (Trostani, Selesnya's Voice; 86 diff
 - The rest are single cards: see the tests' names.
 - `HoldChoice` and `GameState.holdAsks` are gone: Grasp of Fate asks like every other "for each opponent" target.
 - Tests: `tests/engine/card-audit.test.ts` (77).
+
+## Round 77 – The game log tells which creatures died (v0.93.0)
+
+- A player reported that Dreadhorde Invasion didn't grow their Zombie Army. The replay showed amass was right (701.47a): the 2/2 Army had died to Electric Seaweed on Bot 3's turn, and the next upkeep started a new one at 1/1. Nothing on screen said so.
+- The log now has a line for each creature that dies, with its size and controller, and for each amass, with the Army's new size.
+- The phone log and the footer's last line use "You" and "Bot 1" instead of P0 and P1, as the desktop history did (`logLine` in `src/ui/table.ts`). Both show the last 120 lines (80 before).
+- Tests: a scenario test for a new Army after the old one dies, a wording test, and a phone test that reads the log.

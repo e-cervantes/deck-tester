@@ -464,6 +464,7 @@ describe('triggers', () => {
 
   it('Dreadhorde Invasion amasses one Army, a Zombie, that gains lifelink with power 6', () => {
     let s = board();
+    s.logging = true;
     give(s, 0, card('Dreadhorde Invasion'), 'battlefield');
     s = until(s, 5);
     let [z] = field(s, 'Zombie Army');
@@ -472,9 +473,25 @@ describe('triggers', () => {
     s = until(s, 9);
     expect(field(s, 'Zombie Army')).toHaveLength(1);
     expect(stats(s, z!)).toEqual([2, 2]);
+    expect(s.log.some((l) => l.endsWith('amasses Zombies 1: Zombie Army is 2/2 (P0)'))).toBe(true);
     s.objects[z!]!.counters = 6;
     s = attack(s, [z!], 1);
     expect(hasKeyword(s.objects[z!]!, 'lifelink')).toBe(true);
+  });
+
+  it('Dreadhorde Invasion starts a new Army after the old one dies, and the history says so (701.47a)', () => {
+    let s = board();
+    s.logging = true;
+    give(s, 0, card('Dreadhorde Invasion'), 'battlefield');
+    s = until(s, 9);
+    const old = field(s, 'Zombie Army')[0]!;
+    expect(stats(s, old)).toEqual([2, 2]);
+    s.objects[old]!.damage = 2;
+    s = until(s, 13);
+    const [now] = field(s, 'Zombie Army');
+    expect(now).not.toBe(old);
+    expect(stats(s, now!)).toEqual([1, 1]);
+    expect(s.log.some((l) => l.endsWith('Zombie Army 2/2 (P0) dies'))).toBe(true);
   });
 });
 

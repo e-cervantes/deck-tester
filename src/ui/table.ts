@@ -373,3 +373,12 @@ export function choiceDetails(gs: GameState, c: GameObject, viewer: number, name
   }
   return out.join(' · ');
 }
+
+/** A line of the game log for a player: "T32 P3: ..." with the seats' names. */
+export function logLine(line: string, names: readonly string[]): { turn?: string; player?: string; text: string } {
+  const m = /^T(\d+) P(\d+): (.*)$/s.exec(line);
+  const named = (x: string) => x.replace(/\bP(\d+)\b/g, (label, id) => names[Number(id)] ?? label);
+  if (!m) return { text: named(line) };
+  const player = names[Number(m[2])];
+  return { turn: m[1]!, ...(player !== undefined ? { player } : {}), text: named(m[3]!) };
+}

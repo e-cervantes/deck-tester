@@ -1504,6 +1504,19 @@ describe('phone portrait UI', () => {
       await g.done();
     });
 
+    it('tells in the game log that the Zombie Army died and a new one was amassed (701.47a)', async () => {
+      // Multiverse Reforged in all four seats: our 2/2 Army died on Bot 2's turn, and our upkeep made a new one.
+      const g = await openSave(effectSave(4111, 486, 'MultiverseReforged_FRC'));
+      await g.page.getByRole('button', { name: 'Log', exact: true }).tap();
+      const log = await g.page.getByRole('dialog', { name: 'Game log' }).innerText();
+      expect(log).toContain('Turn 24 · Bot 2: Zombie Army 2/2 (You) dies');
+      expect(log).toContain('Turn 25 · You: amasses Zombies 1: Zombie Army is 1/1 (You)');
+      await g.page.getByRole('dialog', { name: 'Game log' }).getByRole('button', { name: 'Close' }).tap();
+      await g.page.locator('.my-half [data-name="Zombie Army"]').first().tap({ timeout: 5000 });
+      expect(await g.page.getByRole('dialog', { name: 'Zombie Army' }).innerText()).toContain('+1/+1 from 1 +1/+1 counter');
+      await g.done();
+    });
+
     it("sets Pavel Chekov's draws", async () => {
       const g = await openSave(effectSave(32, 337, 'LandingParty_TRC'));
       await g.sheet(/Pavel Chekov/).waitFor();
